@@ -108,11 +108,12 @@ function save(userId: string, conversations: LuxiaAiConversation[]) {
 function readSnapshot(userId: string): LuxiaAiConversationsSnapshot {
   const existing = snapshots.get(userId);
   if (existing) return existing;
-  const conversations = load(userId);
+  const all = load(userId);
   const homeId = homeConversation.get(userId) ?? null;
   const snapshot: LuxiaAiConversationsSnapshot = {
-    conversations,
-    homeConversationId: homeId && conversations.some((entry) => entry.id === homeId) ? homeId : null,
+    // A reset conversation has no messages until the next question: it is not listed anywhere.
+    conversations: all.filter((entry) => entry.messages.length > 0),
+    homeConversationId: homeId && all.some((entry) => entry.id === homeId) ? homeId : null,
     pendingIds: new Set(pending.get(userId) ?? []),
   };
   snapshots.set(userId, snapshot);
@@ -173,7 +174,13 @@ export function askLuxiaAi(
   const conversations = load(userId);
   const existing = conversationId ? conversations.find((entry) => entry.id === conversationId) : undefined;
   const conversation: LuxiaAiConversation = existing
-    ? { ...existing, updatedAt: now, messages: [...existing.messages, asked] }
+    ? {
+      ...existing,
+      // After a reset the next question names the conversation again (unless the user renamed it).
+      ...(existing.messages.length === 0 && !existing.titleEdited ? { title: titleFromQuestion(text) } : {}),
+      updatedAt: now,
+      messages: [...existing.messages, asked],
+    }
     : { id: newId("lxai"), title: titleFromQuestion(text), createdAt: now, updatedAt: now, messages: [asked] };
   if (options.forHome) homeConversation.set(userId, conversation.id);
   const ids = pending.get(userId) ?? new Set<string>();
@@ -211,6 +218,40 @@ export function renameLuxiaAiConversation(userId: string, conversationId: string
   if (!conversations.some((entry) => entry.id === conversationId)) return;
   save(userId, conversations.map((entry) =>
     entry.id === conversationId ? { ...entry, title: next.slice(0, 120), titleEdited: true } : entry));
+}
+
+/**
+ * Reset: clears this conversation's messages in place. Same id, so no new conversation is created
+ * and the Home box keeps showing it; a pending answer is cancelled. Other conversations are untouched.
+ */
+export function clearLuxiaAiConversation(userId: string, conversationId: string) {
+  const conversations = load(userId);
+  if (!conversations.some((entry) => entry.id === conversationId)) return;
+  const timer = timers.get(conversationId);
+  if (timer !== undefined) window.clearTimeout(timer);
+  timers.delete(conversationId);
+  pending.get(userId)?.delete(conversationId);
+  save(userId, conversations.map((entry) => (entry.id === conversationId
+    ? { ...entry, messages: [], updatedAt: Date.now(), ...(entry.titleEdited ? {} : { title: "New conversation" }) }
+    : entry)));
+}
+
+/**
+ * Deletes exactly these conversations in one save (Home bulk delete). Same rules as the single
+ * delete: pending answers are cancelled and the Home box is cleared if it showed one of them.
+ */
+export function deleteLuxiaAiConversations(userId: string, conversationIds: readonly string[]) {
+  const ids = new Set(conversationIds);
+  if (ids.size === 0) return;
+  for (const id of ids) {
+    const timer = timers.get(id);
+    if (timer !== undefined) window.clearTimeout(timer);
+    timers.delete(id);
+    pending.get(userId)?.delete(id);
+  }
+  const homeId = homeConversation.get(userId);
+  if (homeId && ids.has(homeId)) homeConversation.set(userId, null);
+  save(userId, load(userId).filter((entry) => !ids.has(entry.id)));
 }
 
 export function deleteLuxiaAiConversation(userId: string, conversationId: string) {

@@ -9,3 +9,4 @@ export {
   useLuxiaAiConversations,
   type LuxiaAiConversation,
 } from "./conversationStore";
+export { LUXIA_AI_WORKSPACE_AVAILABLE } from "./availability";

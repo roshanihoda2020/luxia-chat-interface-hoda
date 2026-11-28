@@ -1,6 +1,18 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Check, ChevronDown, ChevronRight, CircleAlert, Info, MessageSquare } from "lucide-react";
+import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
+import { BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Info, Layers, ListChecks, MessageSquare, Minus, MoreHorizontal, PanelRightClose, PanelRightOpen, Paperclip, Pencil, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { ENABLE_HOME_ASK_TOOLS, ENABLE_PERSISTENT_ASK_HEADING, ENABLE_REFINED_HOME_CHAT_CARD, ENABLE_UNIFIED_HOME_HISTORY } from "./homeAskLuxiaFlags";
+import { SearchField } from "@/app/features/shared/SearchField";
+import { formatHomeChatActivity } from "./homeBuilder/chatActivity";
 import { Button } from "@/app/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/app/components/ui/dropdown-menu";
+import { LuxiaDialog } from "@/app/app-sections/ChatDialogs";
+import { LuxiaToolIcon } from "@/app/features/tools/ToolIcon";
 import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/app/components/ui/popover";
 import {
@@ -23,9 +35,15 @@ import {
 } from "./luxiaAssistant";
 import {
   askLuxiaAi,
+  clearLuxiaAiConversation,
+  deleteLuxiaAiConversation,
+  deleteLuxiaAiConversations,
+  matchesLuxiaAiConversation,
+  renameLuxiaAiConversation,
   setHomeLuxiaAiConversation,
   useLuxiaAiConversations,
 } from "@/app/features/luxia-ai/conversationStore";
+import { LuxiaAiDeleteDialog, LuxiaAiRenameDialog } from "@/app/features/luxia-ai/LuxiaAiDeleteDialog";
 import type { HomeProjectCard } from "./types";
 import { HomeKnowledgeSelect, HomeProjectConversation, OpenFullChatButton, type HomeProjectChatController } from "./HomeProjectChat";
 
@@ -71,10 +89,102 @@ interface HomeStartPanelProps {
   };
   /** Opens the Luxia AI workspace, on one saved conversation or a new one. */
   onOpenLuxiaAiWorkspace?: (conversationId: string | null) => void;
+  /** The VerifAI access rule (a Project role + a usable Constellation). Gates VerifAI in the "+" menu. */
+  canRunVerifai?: boolean;
+}
+
+/** One "+" menu entry: runs `onSelect`, or shows why it isn't available (`hint` only = disabled). */
+type PlusMenuAction = { onSelect?: () => void; hint: string };
+
+const PLUS_ITEM = "items-start gap-2.5 py-2";
+const REFINED_PLUS_ITEM = "items-center gap-2.5 rounded-[10px] px-2.5 py-2";
+
+/**
+ * The composer "+" menu (bottom-left, as in other chat apps): Attach file, then the Tools.
+ * Built on the app's dropdown menu, so keyboard, Escape and focus return are the standard ones.
+ */
+function ComposerPlusMenu({ attachHint, verifai, onWritingAssistant, refined = false }: {
+  attachHint: string;
+  verifai: PlusMenuAction | null;
+  onWritingAssistant?: () => void;
+  /** Refined card: tinted round trigger, "Tools and attachments", one-line rows (hint only when unavailable). */
+  refined?: boolean;
+}) {
+  const row = (icon: ReactNode, label: string, hint: string, available = true) => refined ? (
+    <>
+      <span aria-hidden className="flex size-5 shrink-0 items-center justify-center" style={{ color: "var(--luxia-purple-60)" }}>{icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block luxia-type-body-dense-strong" style={{ color: "var(--luxia-text-primary)" }}>{label}</span>
+        {available ? <span className="sr-only">{hint}</span> : <span className="block luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{hint}</span>}
+      </span>
+    </>
+  ) : (
+    <>
+      <span aria-hidden className="mt-0.5 flex size-5 shrink-0 items-center justify-center" style={{ color: "var(--luxia-purple-60)" }}>{icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block luxia-type-body-dense-strong" style={{ color: "var(--luxia-text-primary)" }}>{label}</span>
+        <span className="block luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{hint}</span>
+      </span>
+    </>
+  );
+  return (
+    <DropdownMenu>
+      {/* Native tooltip (like the context chips): a Radix tooltip layer here would take Escape from the menu. */}
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={refined ? "Tools and attachments" : "Add files and tools"}
+          title={refined ? "Tools and attachments" : "Add files and tools"}
+          className={refined
+            ? `inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-transparent bg-[var(--luxia-opacity-brand-secondary-08)] transition-colors hover:bg-[var(--luxia-opacity-brand-secondary-12)] active:bg-[var(--luxia-opacity-brand-secondary-16)] data-[state=open]:border-[var(--luxia-opacity-brand-secondary-24)] data-[state=open]:bg-[var(--luxia-opacity-brand-secondary-12)] [@media(pointer:coarse)]:size-10 ${FOCUS_RING}`
+            : `inline-flex size-8 shrink-0 items-center justify-center rounded-full border transition-colors hover:border-[var(--luxia-opacity-brand-secondary-24)] hover:bg-[var(--luxia-opacity-brand-secondary-08)] data-[state=open]:bg-[var(--luxia-opacity-brand-secondary-08)] @max-[519px]:size-9 [@media(pointer:coarse)]:size-10 ${FOCUS_RING}`}
+          style={refined ? { color: "var(--luxia-purple-70)" } : { borderColor: "var(--luxia-border-default)", color: "var(--luxia-purple-70)" }}
+          data-home-ask-plus=""
+        >
+          <Plus size={17} aria-hidden />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="top" align="start" sideOffset={8} collisionPadding={16} className={refined ? "w-[min(240px,calc(100vw-32px))] rounded-[14px] p-1.5 shadow-[var(--luxia-shadow-md)]" : "w-[min(290px,calc(100vw-32px))] rounded-[14px] p-1.5"} data-home-ask-plus-menu="">
+        <DropdownMenuItem disabled className={refined ? REFINED_PLUS_ITEM : PLUS_ITEM} data-home-ask-plus-item="attach">
+          {row(<Paperclip size={16} />, "Attach file", attachHint, false)}
+        </DropdownMenuItem>
+        {(verifai || onWritingAssistant) && !refined ? <DropdownMenuSeparator /> : null}
+        {verifai ? (
+          <DropdownMenuItem disabled={!verifai.onSelect} onSelect={verifai.onSelect} className={refined ? REFINED_PLUS_ITEM : PLUS_ITEM} data-home-ask-plus-item="verifai">
+            {row(<LuxiaToolIcon toolId="verifai" size={16} />, "VerifAI", verifai.hint, Boolean(verifai.onSelect))}
+          </DropdownMenuItem>
+        ) : null}
+        {onWritingAssistant ? (
+          <DropdownMenuItem onSelect={onWritingAssistant} className={refined ? REFINED_PLUS_ITEM : PLUS_ITEM} data-home-ask-plus-item="writing-assistant">
+            {row(<LuxiaToolIcon toolId="writing-assistant" size={16} />, "Writing Assistant", "Opens the Writing Assistant")}
+          </DropdownMenuItem>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }
 
 const INK = "var(--luxia-purple-70)";
+/** Refined composer box: a faint Luxia tint over the white surface (the typing field stays white). */
+const COMPOSER_BOX_BG = "linear-gradient(var(--luxia-opacity-brand-secondary-04), var(--luxia-opacity-brand-secondary-04)), var(--luxia-surface)";
 const SOFT_BORDER = "var(--luxia-opacity-brand-secondary-24)";
+/** Composer focus motion: calm deceleration, no overshoot. */
+const COMPOSER_EASE = "ease-[cubic-bezier(0.2,0,0,1)]";
+/**
+ * History hidden: the Ask Luxia content (name, heading, chat card, starters) is centred at this
+ * maximum width inside the full-width gradient, for a focused reading width. One value to adjust
+ * or remove; with History shown the two-column layout already sets the width.
+ */
+const HOME_ASK_LUXIA_MAX_WIDTH = 1000;
+/*
+ * Shared header geometry for the two Home columns (Ask Luxia hero, Conversations panel), so their headings
+ * share one baseline: the same top inset on wide layouts and the same 40px row (the icon tile's height),
+ * content vertically centred. The row's centre also meets the History toggle's (top-3, 32px tall).
+ */
+const HOME_HEADER_INSET = "@[900px]/homehero:pt-2";
+const HOME_HEADER_ROW = "flex min-h-10 min-w-0 items-center gap-2.5";
+/** One heading style for "Ask Luxia" and "Conversations". */
+const HOME_HEADER_TITLE = "luxia-type-title-card";
 const FOCUS_RING = "outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]";
 /** Menus with at least this many Projects show a Recent group first. */
 const RECENT_GROUP_MIN_PROJECTS = 6;
@@ -84,7 +194,7 @@ function knowledgeLabel(project: HomeProjectCard): string {
   return `${project.constellationCount} Constellation${project.constellationCount === 1 ? "" : "s"}`;
 }
 
-/** Atmospheric light: a soft aurora band, a quiet lower-left glow and two faint orbits. */
+/** Atmospheric light: a lavender-to-blue wash and a soft lower-left glow. Decorative only. */
 function HeroBackdrop() {
   return (
     <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-[24px]" data-home-hero-backdrop="">
@@ -92,18 +202,60 @@ function HeroBackdrop() {
         className="absolute inset-0"
         style={{
           background:
-            "linear-gradient(112deg, transparent 16%, var(--luxia-opacity-brand-tertiary-12) 40%, var(--luxia-opacity-brand-secondary-08) 58%, transparent 82%)",
+            "linear-gradient(112deg, transparent 10%, var(--luxia-opacity-brand-tertiary-12) 42%, var(--luxia-opacity-brand-secondary-08) 62%, transparent 88%)",
         }}
       />
       <span
-        className="absolute -bottom-44 -left-36 size-[460px] rounded-full"
+        className="absolute -bottom-48 -left-40 size-[480px] rounded-full"
         style={{ background: "radial-gradient(closest-side, var(--luxia-opacity-brand-secondary-12), transparent)" }}
       />
-      <svg viewBox="0 0 640 320" preserveAspectRatio="xMaxYMin slice" focusable="false" className="absolute right-0 top-0 hidden h-full w-[70%] sm:block">
-        <ellipse cx="560" cy="34" rx="330" ry="150" fill="none" stroke="var(--luxia-opacity-brand-secondary-12)" strokeWidth="1" />
-        <ellipse cx="596" cy="12" rx="460" ry="220" fill="none" stroke="var(--luxia-opacity-brand-tertiary-24)" strokeWidth="1" />
-      </svg>
     </span>
+  );
+}
+
+/** Starter-question icons, in the order of `suggestedQuestions` (what / how to start / tools). */
+const STARTER_ICONS = [Sparkles, BookOpen, Layers] as const;
+
+/**
+ * The one Hide / Show history toggle. Same element, size and style in every state; anchored by the
+ * caller to the hero area's top-right corner, so it never moves when History opens or closes and
+ * keeps keyboard focus across toggles. Wide (two-column) layouts only: stacked layouts always show
+ * the panel, so no toggle there.
+ */
+function HistoryToggle({ hidden, onToggle, className = "" }: { hidden: boolean; onToggle: () => void; className?: string }) {
+  const label = hidden ? "Show history" : "Hide history";
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={!hidden}
+      aria-controls="home-luxia-recents"
+      aria-label={label}
+      title={label}
+      // One fixed size in both states (label always shown), so nothing shifts when it flips.
+      className={`hidden h-8 w-[92px] shrink-0 items-center justify-center gap-1.5 rounded-[var(--luxia-radius-8)] border px-2.5 luxia-type-label-small transition-colors hover:border-[var(--luxia-opacity-brand-secondary-32)] @[900px]/homehero:inline-flex ${hidden ? 'border-[var(--luxia-border-default)] bg-[var(--luxia-surface)] text-[var(--luxia-text-secondary)] hover:bg-[var(--luxia-opacity-brand-secondary-04)] hover:text-[var(--luxia-purple-70)]' : 'border-[var(--luxia-opacity-brand-secondary-24)] bg-[var(--luxia-opacity-brand-secondary-08)] text-[var(--luxia-purple-70)] hover:bg-[var(--luxia-opacity-brand-secondary-12)]'} ${FOCUS_RING} ${className}`}
+      data-home-history-toggle={hidden ? "show" : "hide"}
+    >
+      {hidden ? <PanelRightOpen size={16} aria-hidden /> : <PanelRightClose size={16} aria-hidden />}
+      <span>History</span>
+    </button>
+  );
+}
+
+/** "No conversations yet": two overlapping chat bubbles in the brand tints. Decorative only. */
+function RecentsEmptyIllustration() {
+  return (
+    <svg viewBox="0 0 120 96" aria-hidden focusable="false" className="h-[72px] w-auto @max-[519px]/homehero:h-12">
+      <rect x="10" y="14" width="66" height="44" rx="12" style={{ fill: "var(--luxia-opacity-brand-secondary-08)", stroke: "var(--luxia-opacity-brand-secondary-32)" }} strokeWidth="2" />
+      <path d="M24 58v12l12-12" style={{ fill: "var(--luxia-opacity-brand-secondary-08)", stroke: "var(--luxia-opacity-brand-secondary-32)" }} strokeWidth="2" strokeLinejoin="round" />
+      <path d="M22 30h40M22 42h26" style={{ stroke: "var(--luxia-opacity-brand-secondary-32)" }} strokeWidth="3" strokeLinecap="round" />
+      <rect x="44" y="36" width="64" height="42" rx="12" style={{ fill: "var(--luxia-surface)", stroke: "var(--luxia-purple-50, #8E63EB)" }} strokeWidth="2" />
+      <path d="M94 78v10l-10-10" style={{ fill: "var(--luxia-surface)", stroke: "var(--luxia-purple-50, #8E63EB)" }} strokeWidth="2" strokeLinejoin="round" />
+      <circle cx="64" cy="57" r="3" style={{ fill: "var(--luxia-purple-50, #8E63EB)" }} />
+      <circle cx="76" cy="57" r="3" style={{ fill: "var(--luxia-purple-50, #8E63EB)" }} />
+      <circle cx="88" cy="57" r="3" style={{ fill: "var(--luxia-purple-50, #8E63EB)" }} />
+      <path d="M104 14l-4 10M114 22l-9 5" style={{ stroke: "var(--luxia-purple-50, #8E63EB)" }} strokeWidth="2.5" strokeLinecap="round" />
+    </svg>
   );
 }
 
@@ -277,6 +429,7 @@ export function HomeStartPanel({
   onNewProject,
   assistant,
   onOpenLuxiaAiWorkspace,
+  canRunVerifai = false,
 }: HomeStartPanelProps) {
   const project = projects.find((entry) => entry.id === selectedProjectId) ?? projects[0] ?? null;
   const [mode, setMode] = useState<"luxia-ai" | "project">("luxia-ai");
@@ -298,16 +451,47 @@ export function HomeStartPanel({
     ? Boolean(question.trim()) && !pending
     : pc ? Boolean(pc.knowledge && pc.draft.trim()) : Boolean(project && hasKnowledge);
   const inlineConversation = (aiMode && messages.length > 0) || Boolean(pc && pc.messageCount > 0);
+  // [home refinements] see homeAskLuxiaFlags.ts
+  const refined = ENABLE_REFINED_HOME_CHAT_CARD;
+  const aiConversation = aiMode && messages.length > 0;
+  const persistentHeading = ENABLE_PERSISTENT_ASK_HEADING && aiConversation;
+  /** Refined card with an Ask Luxia conversation: header / messages / composer are full-bleed regions. */
+  const cardRegions = refined && aiConversation;
   const canAddKnowledge = Boolean(project && onOpenConstellations && canCreateConstellation(project.viewerProjectRole));
   const sendLabel = aiMode
     ? LUXIA_ASSISTANT_CONFIG.displayName
     : pc && project ? `Send to ${project.name}`
     : !project ? "Ask" : question.trim() ? `Ask in ${project.name}` : `Start a Chat in ${project.name}`;
 
+  // Below the composer: the starters, before the first message only. Follow-ups live in the conversation.
+  const suggestions: readonly string[] = showStarters ? LUXIA_ASSISTANT_CONFIG.suggestedQuestions : [];
+
+  /*
+   * "+" menu: what this mode and this user can really do. Ask Luxia never reaches Project data, so
+   * VerifAI opens its own workspace there (existing rule); in a Project it runs in this chat with the
+   * Project Chat Verify Review dialog, once knowledge is chosen. Hidden when the user can't run it.
+   */
+  const plusVerifai: PlusMenuAction | null = aiMode
+    ? (canRunVerifai && assistant.actions.verifai ? { onSelect: assistant.actions.verifai, hint: "Opens the VerifAI workspace" } : null)
+    : pc && pc.options.length > 0
+      ? (pc.onVerify ? { onSelect: pc.onVerify, hint: "Check a document in this chat" } : { hint: "Choose a Constellation or Galaxy first" })
+      : null;
+
+  /** Reset chat: same conversation (same id), messages cleared after confirmation; mode is kept. */
+  const [resetOpen, setResetOpen] = useState(false);
+  function confirmReset() {
+    setResetOpen(false);
+    if (luxiaAi.homeConversationId) clearLuxiaAiConversation(assistant.sessionKey, luxiaAi.homeConversationId);
+    setView("open");
+    toast("Chat reset", { id: "luxia-ai-reset" });
+    window.requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+  }
+
   function askAssistant(text: string) {
     const trimmed = text.trim();
     if (!trimmed || pending) return;
-    askLuxiaAi(assistant.sessionKey, homeConversation?.id ?? null, trimmed, assistant.abilities, { forHome: true });
+    // The Home box's conversation, even right after a reset (no messages, so not in the lists).
+    askLuxiaAi(assistant.sessionKey, luxiaAi.homeConversationId, trimmed, assistant.abilities, { forHome: true });
     setQuestion("");
     setView((current) => (current === "collapsed" ? "open" : current));
     inputRef.current?.focus();
@@ -323,7 +507,7 @@ export function HomeStartPanel({
     setView("open");
     inputRef.current?.focus();
     if (!previous) return;
-    toast("New chat started. Your previous conversation is saved in Recent Ask Luxia conversations.", {
+    toast(`New chat started. Your previous conversation is saved in ${ENABLE_UNIFIED_HOME_HISTORY ? "Conversations" : "Recent Ask Luxia conversations"}.`, {
       id: "luxia-ai-new-conversation",
       duration: 6000,
       action: { label: "Undo", onClick: () => { setHomeLuxiaAiConversation(assistant.sessionKey, previous); setView("open"); } },
@@ -340,6 +524,151 @@ export function HomeStartPanel({
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       composer?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
       inputRef.current?.focus({ preventScroll: true });
+    });
+  }
+
+  /*
+   * Hide / Show history: collapses only the Recent conversations panel (wide two-column layout only).
+   * A view preference: nothing is deleted or reset, the conversation and composer are untouched.
+   * Remembered per user in this browser.
+   */
+  const historyKey = `luxia-home-history-hidden:v1:${assistant.sessionKey}`;
+  const [historyHidden, setHistoryHidden] = useState(() => {
+    try { return window.localStorage.getItem(historyKey) === "1"; } catch { return false; }
+  });
+  const heroRef = useRef<HTMLDivElement>(null);
+  /*
+   * Toggling history changes only the hero's width. A wider hero can re-wrap its own text (starter
+   * pills, description) and get shorter, so on Hide its current height is kept as a minimum; Show
+   * removes it again (back to the original width, so the original height). Any change of what the
+   * hero shows (messages, mode) drops the lock and the natural height applies.
+   */
+  // The chat card is held the same way: its controls re-flow at 520px of width (Send beside or below).
+  const composerCardRef = useRef<HTMLDivElement>(null);
+  const [heroLockHeight, setHeroLockHeight] = useState<{ hero: number; card: number } | null>(null);
+  // Released by ANY change in what the chat shows (messages, mode, collapse/resize), so a hold never
+  // outlives the toggle it was for: the height is then content-driven again.
+  useEffect(() => { setHeroLockHeight(null); }, [messages.length, mode, pc?.messageCount, view, inlineConversation]);
+  function setHistoryVisibility(hidden: boolean) {
+    setHeroLockHeight(hidden && heroRef.current && composerCardRef.current
+      ? { hero: heroRef.current.getBoundingClientRect().height, card: composerCardRef.current.getBoundingClientRect().height }
+      : null);
+    setHistoryHidden(hidden);
+    try {
+      if (hidden) window.localStorage.setItem(historyKey, "1");
+      else window.localStorage.removeItem(historyKey);
+    } catch {
+      // Storage unavailable: the choice still applies to this page.
+    }
+    // One persistent toggle: it keeps keyboard focus itself, nothing to move.
+  }
+
+  /*
+   * History panel modes, on Home: "recent" = the latest five (Home's existing list); "all" = every
+   * saved Ask Luxia conversation with search over titles and messages (the store's own matcher).
+   * Same store as the Ask Luxia workspace, so open/rename/delete here show up there too.
+   */
+  const [historyAll, setHistoryAll] = useState(false);
+  const [historyQuery, setHistoryQuery] = useState("");
+  function setHistoryMode(all: boolean) {
+    setHistoryAll(all);
+    if (!all) {
+      setHistoryQuery("");
+      exitSelection();
+    }
+  }
+
+  /*
+   * Select mode (All conversations): a set of conversation IDs. Selections survive search changes, so
+   * the count includes selected conversations the current search hides (and says so). "Select all"
+   * acts on the current results only; "Deselect all" clears everything, hidden ones included. Bulk
+   * delete removes exactly these IDs, after one confirmation.
+   */
+  const [selecting, setSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  function exitSelection() {
+    setSelecting(false);
+    setSelectedIds(new Set());
+  }
+  function toggleSelected(conversationId: string) {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(conversationId)) next.delete(conversationId);
+      else next.add(conversationId);
+      return next;
+    });
+  }
+  const allConversationItems = (() => {
+    const query = historyQuery.trim();
+    const items = luxiaAi.conversations
+      .filter((conversation) => matchesLuxiaAiConversation(conversation, query))
+      .map((conversation) => ({
+        conversationId: conversation.id,
+        title: conversation.title,
+        when: formatHomeChatActivity(conversation.updatedAt, undefined)?.short,
+      }));
+    return { items, total: luxiaAi.conversations.length };
+  })();
+  // Unified history: one list of every saved conversation (newest activity first, the store's order).
+  const showAll = ENABLE_UNIFIED_HOME_HISTORY || historyAll;
+  const panelItems = showAll
+    ? allConversationItems.items
+    : continueItems.map((item) => ({ conversationId: item.conversationId ?? item.id, title: item.title, when: item.when }));
+  // Only IDs that still exist count (a conversation deleted elsewhere drops out of the selection).
+  const existingIds = new Set(luxiaAi.conversations.map((conversation) => conversation.id));
+  const selected = [...selectedIds].filter((conversationId) => existingIds.has(conversationId));
+  const visibleIds = allConversationItems.items.map((item) => item.conversationId);
+  const visibleIdSet = new Set(visibleIds);
+  const selectedHidden = selected.filter((conversationId) => !visibleIdSet.has(conversationId)).length;
+  const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((conversationId) => selectedIds.has(conversationId));
+  const someVisibleSelected = visibleIds.some((conversationId) => selectedIds.has(conversationId));
+  function toggleSelectAllVisible() {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (allVisibleSelected) visibleIds.forEach((conversationId) => next.delete(conversationId));
+      else visibleIds.forEach((conversationId) => next.add(conversationId));
+      return next;
+    });
+  }
+  function confirmBulkDelete() {
+    const count = selected.length;
+    deleteLuxiaAiConversations(assistant.sessionKey, selected);
+    setBulkDeleteOpen(false);
+    exitSelection();
+    toast(`${count} ${count === 1 ? "conversation" : "conversations"} deleted`, { id: "luxia-ai-bulk-deleted" });
+    window.requestAnimationFrame(() => {
+      const nav = recentsRef.current;
+      // Never onto a control that changes state (View all / Show recent, Select): a repeated Enter or
+      // Space there would switch the panel. Next card, else the panel heading (focusable, inert).
+      (nav?.querySelector<HTMLElement>("[data-home-continue-item]") ?? document.getElementById("home-continue-title"))?.focus();
+    });
+  }
+
+  /** Rename from Home: the store's rename (same as the workspace), with its dialog's rules. */
+  const [renamingRecent, setRenamingRecent] = useState<{ id: string; title: string } | null>(null);
+  /** Set by a ⋯ menu item that opens a dialog, so the closing menu doesn't pull focus back to ⋯. */
+  const menuOpenedDialogRef = useRef(false);
+  const [renameValue, setRenameValue] = useState("");
+  function confirmRenameRecent() {
+    if (!renamingRecent || !renameValue.trim()) return;
+    renameLuxiaAiConversation(assistant.sessionKey, renamingRecent.id, renameValue);
+    setRenamingRecent(null);
+    toast("Conversation renamed", { id: "luxia-ai-renamed" });
+  }
+
+  /** Recent conversations: Delete asks with the workspace's own confirmation, then uses its delete. */
+  const [deletingRecent, setDeletingRecent] = useState<{ id: string; title: string } | null>(null);
+  const recentsRef = useRef<HTMLElement>(null);
+  function confirmDeleteRecent() {
+    if (!deletingRecent) return;
+    deleteLuxiaAiConversation(assistant.sessionKey, deletingRecent.id);
+    setDeletingRecent(null);
+    toast("Conversation deleted", { id: "luxia-ai-deleted" });
+    // The X that opened the dialog is gone: continue from the first remaining card, or "View all".
+    window.requestAnimationFrame(() => {
+      const nav = recentsRef.current;
+      (nav?.querySelector<HTMLElement>("[data-home-continue-item]") ?? document.getElementById("home-continue-title"))?.focus();
     });
   }
 
@@ -361,12 +690,56 @@ export function HomeStartPanel({
     setMode("project");
   }
 
+  const draft = pc ? pc.draft : question;
   useEffect(() => {
     const input = inputRef.current;
     if (!input) return;
+    // Short drafts keep height:auto so the CSS min-height (compact or focused) sets the size and
+    // animates; a px height is only locked in once the text is taller than that.
     input.style.height = "auto";
-    input.style.height = `${Math.min(input.scrollHeight, 168)}px`;
-  }, [question, showStarters, aiMode]);
+    if (input.scrollHeight > input.clientHeight) input.style.height = `${Math.min(input.scrollHeight, 168)}px`;
+  }, [draft, showStarters, aiMode]);
+
+  /*
+   * Focus state of the composer. Radix popovers render outside the card, but React focus events
+   * still bubble to it, so moving into them keeps the composer active. When focus really leaves,
+   * the collapse waits for the pointer or key to be released, so the content below never moves
+   * between press and release (a click on a Recent conversation lands where it was aimed).
+   */
+  const [composerActive, setComposerActive] = useState(false);
+  const releaseCleanup = useRef<(() => void) | null>(null);
+  useEffect(() => () => releaseCleanup.current?.(), []);
+  const insideComposer = (node: Element | null, card: HTMLElement) =>
+    Boolean(node && (card.contains(node) || node.closest("[data-radix-popper-content-wrapper]")));
+  function onComposerFocus() {
+    releaseCleanup.current?.();
+    setComposerActive(true);
+  }
+  function onComposerBlur(event: FocusEvent<HTMLDivElement>) {
+    const card = event.currentTarget;
+    if (insideComposer(event.relatedTarget as Element | null, card)) return;
+    releaseCleanup.current?.();
+    const settle = () => {
+      releaseCleanup.current?.();
+      setComposerActive(insideComposer(document.activeElement, card));
+    };
+    // Keyboard (Tab), programmatic blur, closing the mobile keyboard: nothing is pressed, settle now.
+    if (!document.querySelector(":active")) {
+      setComposerActive(false);
+      return;
+    }
+    const events = ["mouseup", "touchend"] as const;
+    events.forEach((type) => document.addEventListener(type, settle, true));
+    releaseCleanup.current = () => {
+      events.forEach((type) => document.removeEventListener(type, settle, true));
+      releaseCleanup.current = null;
+    };
+  }
+  const inputEnabled = aiMode || Boolean(project);
+  const composerHighlighted = composerActive && inputEnabled;
+  // The writing area grows on focus and keeps that size while a draft exists. Not while an inline
+  // conversation is open: there the space belongs to the messages.
+  const composerExpanded = (composerActive || draft.length > 0) && inputEnabled && !inlineConversation;
 
   function ask() {
     if (aiMode) {
@@ -404,32 +777,129 @@ export function HomeStartPanel({
       aria-labelledby="home-start-title"
       data-home-start-panel=""
       data-home-hero="composer"
-      className="relative isolate mb-6 min-w-0 rounded-[24px] border px-4 pb-5 pt-5 sm:px-8 sm:pb-6 sm:pt-6"
-      style={{
-        borderColor: SOFT_BORDER,
-        background: [
-          "radial-gradient(120% 140% at 100% 0%, var(--luxia-opacity-brand-tertiary-24) 0%, transparent 45%)",
-          "radial-gradient(90% 120% at 0% 100%, var(--luxia-opacity-brand-secondary-16) 0%, transparent 55%)",
-          "linear-gradient(var(--luxia-opacity-brand-secondary-04), var(--luxia-opacity-brand-secondary-04))",
-          "var(--luxia-surface)",
-        ].join(", "),
-      }}
+      className="@container/homehero relative mb-8 min-w-0"
     >
+      {/* Two columns on wide panels (Ask Luxia ≈ 2/3, Recent conversations ≈ 1/3), stacked below 900px. */}
+      {/* History hidden (wide only): the right track eases to zero and Ask Luxia takes the full width. */}
+      <div
+        className={`grid min-w-0 items-stretch gap-5 transition-[grid-template-columns,column-gap] duration-300 ${COMPOSER_EASE} motion-reduce:transition-none ${historyHidden
+          ? "@[900px]/homehero:grid-cols-[minmax(0,1fr)_minmax(0,0fr)] @[900px]/homehero:gap-x-0"
+          : "@[900px]/homehero:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] @[900px]/homehero:gap-x-6"}`}
+        data-home-hero-grid=""
+        data-history-hidden={historyHidden ? "" : undefined}
+      >
+      <div
+        className={`relative isolate min-w-0 rounded-[24px] border px-4 pb-6 pt-5 sm:px-8 sm:pb-8 sm:pt-7 @[900px]/homehero:px-10 ${HOME_HEADER_INSET} ${historyHidden ? "@[900px]/homehero:px-[112px]" : ""}`}
+        style={{
+          borderColor: SOFT_BORDER,
+          background: [
+            "radial-gradient(110% 130% at 100% 0%, var(--luxia-opacity-brand-tertiary-24) 0%, transparent 50%)",
+            "radial-gradient(90% 120% at 0% 100%, var(--luxia-opacity-brand-secondary-16) 0%, transparent 58%)",
+            "linear-gradient(var(--luxia-opacity-brand-secondary-04), var(--luxia-opacity-brand-secondary-04))",
+            "var(--luxia-surface)",
+          ].join(", "),
+          boxShadow: "var(--luxia-shadow-sm)",
+          ...(heroLockHeight && historyHidden ? { minHeight: heroLockHeight.hero } : {}),
+        }}
+        ref={heroRef}
+        data-home-hero-main=""
+      >
       <HeroBackdrop />
-      {/* Chat column: 1000–1320px on desktop, never wider than its container. */}
-      <div className="@container relative mx-auto min-w-0" style={{ width: "min(100%, clamp(1000px, calc(76% + 48px), 1320px))" }} data-home-hero-column="">
-        <h2
+      <div
+        className={`@container relative min-w-0 ${historyHidden ? "mx-auto w-full" : ""}`}
+        style={historyHidden ? { maxWidth: HOME_ASK_LUXIA_MAX_WIDTH } : undefined}
+        data-home-hero-column=""
+      >
+        {/* Empty state: name, heading and one line of guidance lead. Once a conversation shows, its own
+            header names the chat and these step aside (the heading stays for screen readers). */}
+        {persistentHeading ? (
+          // Active conversation: a compact section heading stays above the card (the card names the chat).
+          // Same row as the empty state's identity (icon · heading · Demo, centred); the description sits
+          // under the heading in the second column of the grid.
+          <div className="mb-4 grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2.5" data-home-hero-compact="">
+            <span
+              aria-hidden
+              className="row-span-1 flex size-10 shrink-0 items-center justify-center self-center rounded-[12px] border"
+              style={{ background: "var(--luxia-opacity-brand-secondary-08)", borderColor: "var(--luxia-opacity-brand-secondary-12)", color: "var(--luxia-purple-60)" }}
+            >
+              <LuxiaAiIcon size={20} color="currentColor" />
+            </span>
+            <div className="contents">
+              <div className={`${HOME_HEADER_ROW} gap-x-2`} data-home-header-row="hero">
+                <h2 id="home-start-title" className={HOME_HEADER_TITLE} style={{ color: INK }} data-home-header-title="">{LUXIA_ASSISTANT_CONFIG.displayName}</h2>
+                <span
+                  className="inline-flex h-6 items-center rounded-full px-2.5 luxia-type-label-small"
+                  style={{ background: "var(--luxia-opacity-brand-secondary-12)", color: "var(--luxia-purple-70)" }}
+                  title={LUXIA_ASSISTANT_CONFIG.disclosure}
+                  data-home-hero-demo=""
+                >
+                  Demo
+                </span>
+              </div>
+              <p className="col-start-2 luxia-type-body-dense" style={{ color: "var(--luxia-text-secondary)" }} data-home-hero-description="">
+                Your guide to exploring and using Luxia.
+              </p>
+            </div>
+          </div>
+        ) : null}
+        {!inlineConversation ? (
+          <div className={`mb-4 ${HOME_HEADER_ROW}`} data-home-hero-identity="" data-home-header-row="hero">
+            <span
+              aria-hidden
+              className="flex size-10 shrink-0 items-center justify-center rounded-[12px] border"
+              style={{ background: "var(--luxia-opacity-brand-secondary-08)", borderColor: "var(--luxia-opacity-brand-secondary-12)", color: "var(--luxia-purple-60)" }}
+            >
+              <LuxiaAiIcon size={20} color="currentColor" />
+            </span>
+            <span className={HOME_HEADER_TITLE} style={{ color: INK }} data-home-header-title="">{LUXIA_ASSISTANT_CONFIG.displayName}</span>
+            {aiMode ? (
+              <span
+                className="inline-flex h-6 items-center rounded-full px-2.5 luxia-type-label-small"
+                style={{ background: "var(--luxia-opacity-brand-secondary-12)", color: "var(--luxia-purple-70)" }}
+                title={LUXIA_ASSISTANT_CONFIG.disclosure}
+                data-home-hero-demo=""
+              >
+                Demo
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+        {persistentHeading ? null : <h2
           id="home-start-title"
-          className="mb-3 luxia-type-heading-h4 sm:text-center"
-          style={{ color: INK }}
+          className={inlineConversation ? "sr-only" : "luxia-type-heading-h2 max-w-[640px]"}
+          style={inlineConversation ? undefined : { color: INK, fontSize: "clamp(24px, 1vw + 16px, 32px)", lineHeight: 1.2, letterSpacing: "-0.01em" }}
         >
           {aiMode || project ? "What would you like to find out?" : "You're not in a Project yet"}
-        </h2>
+        </h2>}
+        {!inlineConversation ? (
+          <p className="mt-2 max-w-[600px] luxia-type-body-default" style={{ color: "var(--luxia-text-secondary)" }} data-home-hero-description="">
+            {aiMode
+              ? "Get instant answers, explore capabilities, and learn how to make the most of Luxia."
+              : project
+                ? "Ask about a Project's documents and data. Answers only use the knowledge of the Project you choose."
+                : "Projects hold the documents and data Luxia answers from."}
+          </p>
+        ) : null}
 
         <div
-          className="min-w-0 rounded-[20px] border px-3 pb-3 pt-3 transition-shadow focus-within:shadow-[0_0_0_3px_var(--luxia-opacity-brand-secondary-16),var(--luxia-shadow-md)] sm:px-4"
-          style={{ background: "var(--luxia-surface)", borderColor: SOFT_BORDER, boxShadow: "var(--luxia-shadow-md)" }}
+          // scroll-mt: when the app scrolls the chat into view (resume, expand), phones (< 768px, where the
+          // shared navigation opener floats top-left) stop it below that button instead of under it.
+          className={`${inlineConversation ? "" : "mt-6 "}min-w-0 scroll-mt-4 rounded-[20px] border transition-[border-color,box-shadow] duration-200 ${COMPOSER_EASE} motion-reduce:transition-none max-md:scroll-mt-[68px] ${cardRegions ? "p-0" : refined ? "p-2.5 sm:p-3" : "px-3 pb-3 pt-3 sm:px-5 sm:pb-4 sm:pt-4"}`}
+          style={{
+            // Refined, no conversation: the card IS the composer box (tinted), so there is one border only.
+            background: refined && !inlineConversation ? COMPOSER_BOX_BG : "var(--luxia-surface)",
+            borderColor: composerHighlighted && !cardRegions ? "var(--luxia-border-focus)" : SOFT_BORDER,
+            boxShadow: composerHighlighted && !cardRegions
+              ? "0 0 0 3px var(--luxia-opacity-brand-secondary-12), var(--luxia-shadow-md)"
+              : "var(--luxia-shadow-md)",
+            ...(heroLockHeight && historyHidden ? { minHeight: heroLockHeight.card } : {}),
+          }}
+          ref={composerCardRef}
+          onFocus={onComposerFocus}
+          onBlur={onComposerBlur}
           data-home-ask-composer=""
+          data-focused={composerHighlighted ? "" : undefined}
+          data-expanded={composerExpanded ? "" : undefined}
         >
           {pc && (pc.messageCount > 0 || pc.notice) ? <HomeProjectConversation chat={pc} /> : null}
           {aiMode && messages.length > 0 ? (
@@ -439,20 +909,32 @@ export function HomeStartPanel({
               view={view}
               onViewChange={setView}
               onClear={requestNewConversation}
+              onReset={() => setResetOpen(true)}
               onFollowUp={askAssistant}
               canRun={canRun}
               onRun={run}
               onOpenWorkspace={onOpenLuxiaAiWorkspace && homeConversation
                 ? () => onOpenLuxiaAiWorkspace(homeConversation.id)
                 : undefined}
+              refined={refined}
+              title={persistentHeading ? homeConversation?.title || "New conversation" : null}
             />
           ) : null}
           <label htmlFor="home-ask-input" className="sr-only">
             {aiMode ? `Your question for ${LUXIA_ASSISTANT_CONFIG.displayName}` : project ? `Your question for ${project.name}` : "Your question"}
           </label>
           <div
-            className={`grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-2 [grid-template-areas:'input_send'_'starters_starters'_'context_context'_'status_status'] ${inlineConversation ? "" : "@[520px]:[grid-template-areas:'input_input'_'starters_starters'_'context_send'_'status_status']"}`}
+            className={refined
+              // Refined: one composer box — typing field on top, Tools + modes + Send on one row below.
+              ? `grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 [grid-template-areas:'input_input'_'context_send'_'status_status'] ${cardRegions ? "m-3 rounded-[16px] border p-2.5 transition-[border-color,box-shadow] duration-200 motion-reduce:transition-none sm:m-4 sm:mt-1" : ""}`
+              : `grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-2 [grid-template-areas:'input_send'_'context_context'_'status_status'] ${inlineConversation ? "" : "@[520px]:[grid-template-areas:'input_input'_'context_send'_'status_status']"}`}
+            style={cardRegions ? {
+              background: COMPOSER_BOX_BG,
+              borderColor: composerHighlighted ? "var(--luxia-border-focus)" : SOFT_BORDER,
+              boxShadow: composerHighlighted ? "0 0 0 3px var(--luxia-opacity-brand-secondary-12)" : "none",
+            } : undefined}
             data-home-ask-layout=""
+            data-refined={refined ? "" : undefined}
           >
             <textarea
               id="home-ask-input"
@@ -464,29 +946,27 @@ export function HomeStartPanel({
               disabled={!aiMode && !project}
               placeholder={placeholder}
               data-home-ask-input=""
-              className={`block w-full resize-none ${aiMode ? "min-h-[38px]" : "min-h-[52px]"} bg-transparent px-1.5 pb-2 pt-1 text-[17px] leading-[26px] outline-none [grid-area:input] placeholder:text-[var(--luxia-text-muted)] disabled:cursor-not-allowed`}
-              style={{ color: "var(--luxia-text-primary)" }}
+              className={refined
+                // Refined: a defined writing field (white, subtle border) inside the tinted composer box.
+                ? `block w-full resize-none rounded-[12px] border bg-[var(--luxia-surface)] ${aiMode ? (composerExpanded ? "min-h-[84px]" : "min-h-[60px]") : (composerExpanded ? "min-h-[96px]" : "min-h-[76px]")} transition-[min-height,border-color] duration-200 ${COMPOSER_EASE} motion-reduce:transition-none px-3.5 py-2.5 text-[16px] leading-[24px] outline-none [grid-area:input] placeholder:text-[var(--luxia-text-muted)] disabled:cursor-not-allowed`
+                : `block w-full resize-none ${aiMode ? (composerExpanded ? "min-h-[62px]" : "min-h-[38px]") : (composerExpanded ? "min-h-[76px]" : "min-h-[52px]")} transition-[min-height] duration-200 ${COMPOSER_EASE} motion-reduce:transition-none bg-transparent px-1.5 pb-2 pt-1 text-[17px] leading-[26px] outline-none [grid-area:input] placeholder:text-[var(--luxia-text-muted)] disabled:cursor-not-allowed`}
+              style={refined ? { color: "var(--luxia-text-primary)", borderColor: "var(--luxia-border-default)" } : { color: "var(--luxia-text-primary)" }}
             />
-            {showStarters ? (
-              <div role="group" aria-label="Suggested questions" className="flex min-w-0 flex-wrap gap-2 px-1 pb-2 [grid-area:starters]" data-home-ai-starters="">
-                {LUXIA_ASSISTANT_CONFIG.suggestedQuestions.map((suggestion) => (
-                  <button
-                    key={suggestion}
-                    type="button"
-                    onClick={() => askAssistant(suggestion)}
-                    className={`inline-flex min-h-8 items-center rounded-[10px] border px-2.5 luxia-type-caption font-medium transition-colors hover:border-[var(--luxia-opacity-brand-secondary-24)] hover:bg-[var(--luxia-opacity-brand-secondary-08)] ${FOCUS_RING}`}
-                    style={{ background: "var(--luxia-opacity-brand-secondary-04)", borderColor: "var(--luxia-opacity-brand-secondary-12)", color: INK }}
-                    data-home-ai-starter=""
-                  >
-                    {suggestion}
-                  </button>
-                ))}
-              </div>
+            <div className={refined ? "mt-2.5 flex min-w-0 items-center gap-2 justify-self-stretch [grid-area:context] [&_[data-context-kind]]:h-9 [&_[data-context-kind]]:flex-none [&_[data-context-kind]]:px-3 [&_[data-home-ask-contexts]]:flex-wrap [&_[data-home-ask-contexts]]:gap-y-2" : "mt-1 flex min-w-0 items-center gap-2 justify-self-stretch [grid-area:context] @[520px]:justify-self-start"}>
+            {/* "+" Tools menu (one per composer): Chat in a Project, and Ask Luxia too when
+                ENABLE_HOME_ASK_TOOLS is on (its VerifAI opens the VerifAI workspace; Attach is not available yet). */}
+            {inputEnabled && (!aiMode || ENABLE_HOME_ASK_TOOLS) ? (
+              <ComposerPlusMenu
+                refined={refined}
+                attachHint="Not available in chat yet"
+                verifai={plusVerifai}
+                onWritingAssistant={assistant.actions["writing-assistant"]}
+              />
             ) : null}
             <div
               role="group"
               aria-label="Conversation context"
-              className={`mt-1 flex min-w-0 items-center gap-2 justify-self-stretch [grid-area:context] @[520px]:justify-self-start${pc ? " flex-wrap" : ""}`}
+              className={`flex min-w-0 flex-1 items-center gap-2${pc ? " flex-wrap" : ""}`}
               data-home-ask-contexts=""
             >
               <LuxiaAiContext active={aiMode} onSelect={() => setMode("luxia-ai")} />
@@ -516,8 +996,9 @@ export function HomeStartPanel({
                 </button>
               )}
             </div>
-            <span className="shrink-0 self-end [grid-area:send]" title={canAsk ? sendLabel : undefined}>
-              <ChatSendButton canSend={canAsk} onClick={ask} aria-label={sendLabel} className="h-11 w-11" />
+            </div>
+            <span className={refined ? "mt-2.5 shrink-0 self-center [grid-area:send]" : "shrink-0 self-end [grid-area:send]"} title={canAsk ? sendLabel : undefined} data-home-ask-send="">
+              <ChatSendButton canSend={canAsk} onClick={ask} aria-label={sendLabel} className={refined ? "h-10 w-10 focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)] focus-visible:ring-offset-2" : "h-11 w-11"} />
             </span>
 
             {!aiMode && project && hasKnowledge ? (
@@ -584,42 +1065,262 @@ export function HomeStartPanel({
           </div>
         </div>
 
-        {/* Recent Luxia AI conversations only. Project Chats and Galaxies keep their own Project history. */}
-        <nav aria-labelledby="home-continue-title" className="mt-3 min-w-0" data-home-continue="" data-home-luxia-recents="">
-          <div className="mb-1.5 flex min-w-0 items-center justify-between gap-3 px-1">
-            <h3 id="home-continue-title" className="min-w-0 truncate luxia-type-body-dense-strong" style={{ color: "var(--luxia-text-secondary)" }}>
-              Recent {LUXIA_ASSISTANT_CONFIG.displayName} conversations
+        {/* Starter questions: below the composer, before the first message only. They wrap on narrow
+            screens (never scroll sideways). Follow-ups later sit under each answer. */}
+        {suggestions.length > 0 ? (
+          <div
+            role="group"
+            aria-label="Suggested questions"
+            className="mt-5 flex min-w-0 flex-wrap gap-2.5 sm:gap-3"
+            data-home-ai-starters=""
+          >
+            {suggestions.map((suggestion, index) => {
+              const Icon = STARTER_ICONS[index % STARTER_ICONS.length];
+              return (
+                <button
+                  key={suggestion}
+                  type="button"
+                  onClick={() => askAssistant(suggestion)}
+                  className={`inline-flex min-h-10 max-w-full items-center gap-2 rounded-full border border-[var(--luxia-opacity-brand-secondary-16)] bg-[var(--luxia-surface)] px-4 text-left luxia-type-body-dense font-medium shadow-[0_1px_3px_rgba(48,33,78,0.06)] transition-[border-color,background-color,box-shadow] hover:border-[var(--luxia-opacity-brand-secondary-32)] hover:shadow-[var(--luxia-shadow-sm)] active:bg-[var(--luxia-opacity-brand-secondary-04)] sm:min-h-11 sm:gap-2 sm:px-4 sm:text-[14px] ${FOCUS_RING}`}
+                  style={{ color: INK }}
+                  data-home-ai-starter=""
+                >
+                  <Icon size={17} aria-hidden className="shrink-0" style={{ color: "var(--luxia-purple-60)" }} />
+                  {suggestion}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
+      </div>
+
+        {/* Recent Luxia AI conversations only. Project Chats and Galaxies keep their own Project history.
+            Two-column: the panel fills its cell absolutely, so the row height comes from Ask Luxia alone
+            (never from this list); a longer list scrolls inside the panel. */}
+        {/* The one History toggle: pinned to the hero area's top-right corner (12px in), outside both
+            columns, so it stays put when History opens or closes. Space is reserved for it: the Recents
+            panel content starts below it, and the hidden-History hero keeps equal side padding (content stays centred). */}
+        <HistoryToggle hidden={historyHidden} onToggle={() => setHistoryVisibility(!historyHidden)} className="absolute right-3 top-3 z-[2]" />
+        <div className="relative min-w-0" data-home-recents-cell="">
+        <nav
+          id="home-luxia-recents"
+          ref={recentsRef}
+          aria-labelledby="home-continue-title"
+          // Hidden history (wide only): fades out and leaves the tab order (visibility), never unmounted,
+          // so its list and any open confirmation keep their state. Stacked layouts always show it.
+          className={`luxia-scrollbar luxia-scrollbar-light luxia-scrollbar-vertical flex min-w-0 flex-col overflow-hidden rounded-[24px] border p-4 transition-[opacity,visibility] duration-200 motion-reduce:transition-none sm:p-6 ${HOME_HEADER_INSET} @[900px]/homehero:absolute @[900px]/homehero:inset-0 ${historyHidden ? "@[900px]/homehero:invisible @[900px]/homehero:opacity-0" : ""}`}
+          style={{
+            borderColor: SOFT_BORDER,
+            background: "linear-gradient(180deg, color-mix(in srgb, var(--luxia-surface) 92%, transparent), color-mix(in srgb, var(--luxia-surface) 78%, transparent))",
+            boxShadow: "var(--luxia-shadow-sm)",
+          }}
+          data-home-continue=""
+          data-home-luxia-recents=""
+        >
+          {/* Heading row shares the History toggle's row (32px, toggle pinned top-right, its space reserved);
+              View all / Show recent sits on its own row below, aligned right. */}
+          <div className={`flex min-w-0 shrink-0 flex-col gap-1 ${ENABLE_UNIFIED_HOME_HISTORY ? "mb-3" : "mb-3 sm:mb-4"}`}>
+            <div className={`${HOME_HEADER_ROW} @[900px]/homehero:pr-[84px]`} data-home-header-row="history">
+            {/* First line centred on the 32px toggle row (4px + 24px line); a wrapped title grows downward. */}
+            <h3 id="home-continue-title" tabIndex={-1} className={`min-w-0 rounded-[6px] ${HOME_HEADER_TITLE} outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]`} style={{ color: INK }} data-home-header-title="">
+              {ENABLE_UNIFIED_HOME_HISTORY ? "Conversations" : historyAll ? "All conversations" : `Recent ${LUXIA_ASSISTANT_CONFIG.displayName} conversations`}
             </h3>
+            </div>
+            {ENABLE_UNIFIED_HOME_HISTORY ? null : <div className="flex min-w-0 justify-end">
+            {/* View all / Show recent: switches THIS panel between the latest five and the full,
+                searchable history. Not the same action as Hide history (which hides the panel). */}
             <button
               type="button"
-              onClick={onOpenLuxiaAiWorkspace ? () => onOpenLuxiaAiWorkspace(null) : onViewAllWork}
-              aria-label={`View all ${LUXIA_ASSISTANT_CONFIG.displayName} conversations`}
-              title={`All ${LUXIA_ASSISTANT_CONFIG.displayName} conversations, in the ${LUXIA_ASSISTANT_CONFIG.displayName} workspace`}
+              onClick={() => setHistoryMode(!historyAll)}
+              aria-label={historyAll ? "Show recent conversations" : "View all conversations"}
+              title={historyAll ? "Show recent conversations" : "View all conversations"}
+              aria-controls="home-luxia-recents-list"
+              aria-expanded={historyAll}
               data-home-continue-all=""
-              className={`-mr-1 inline-flex min-h-7 shrink-0 items-center gap-0.5 rounded-[8px] px-1.5 luxia-type-body-dense-strong hover:underline ${FOCUS_RING}`}
+              data-history-mode={historyAll ? "all" : "recent"}
+              className={`-mr-1 inline-flex min-h-7 shrink-0 items-center gap-0.5 rounded-[8px] px-1.5 luxia-type-body-dense-strong hover:underline [@media(pointer:coarse)]:min-h-10 ${FOCUS_RING}`}
               style={{ color: "var(--luxia-purple-60)" }}
             >
-              View all
-              <ChevronRight size={15} aria-hidden />
+              {historyAll ? <><ChevronLeft size={15} aria-hidden />Show recent</> : <>View all<ChevronRight size={15} aria-hidden /></>}
             </button>
+            </div>}
           </div>
-          {continueItems.length === 0 ? (
-            <p
-              className="flex min-h-11 min-w-0 items-center gap-2 rounded-[14px] border border-dashed px-3 py-2 luxia-type-caption"
-              style={{ borderColor: SOFT_BORDER, color: "var(--luxia-text-secondary)" }}
+          {showAll && allConversationItems.total > 0 ? (
+            <div className="mb-3 flex min-w-0 flex-none items-center gap-2">
+              <SearchField
+                value={historyQuery}
+                onChange={setHistoryQuery}
+                density="page"
+                placeholder="Search conversations"
+                aria-label="Search conversations"
+                clearable
+                className="min-w-0 flex-1 [&_input]:rounded-[12px]"
+              />
+              {selecting ? null : (
+                <button
+                  type="button"
+                  onClick={() => setSelecting(true)}
+                  title="Select conversations to delete several at once"
+                  data-home-history-select-start=""
+                  className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[12px] border px-3 luxia-type-body-dense-strong transition-colors hover:border-[var(--luxia-opacity-brand-secondary-24)] hover:bg-[var(--luxia-opacity-brand-secondary-04)] ${FOCUS_RING}`}
+                  style={{ borderColor: "var(--luxia-border-default)", color: INK }}
+                >
+                  {ENABLE_UNIFIED_HOME_HISTORY ? <ListChecks size={16} aria-hidden /> : null}
+                  Select
+                </button>
+              )}
+            </div>
+          ) : null}
+          {showAll && selecting && allConversationItems.total > 0 ? (
+            // One compact row, no container: [master checkbox + "Select all" / "N selected"] … [Delete] [X].
+            // The master box is unchecked / indeterminate / checked for the current results and toggles them.
+            <div className="mb-3 flex min-w-0 flex-none flex-wrap items-center gap-x-1.5 gap-y-1 pl-3 pr-0.5" data-home-history-selection="">
+                <label className="inline-flex min-h-8 min-w-0 cursor-pointer items-center gap-2 luxia-type-body-dense-strong [@media(pointer:coarse)]:min-h-10" style={{ color: INK }}>
+                  <span className="relative flex size-5 shrink-0 items-center justify-center">
+                    <input
+                      type="checkbox"
+                      checked={allVisibleSelected}
+                      ref={(element) => { if (element) element.indeterminate = !allVisibleSelected && someVisibleSelected; }}
+                      onChange={toggleSelectAllVisible}
+                      disabled={visibleIds.length === 0}
+                      aria-label={historyQuery.trim() ? "Select all matching conversations" : "Select all conversations"}
+                      className="peer absolute inset-0 m-0 size-full cursor-pointer opacity-0"
+                      data-home-history-select-all=""
+                    />
+                    <span
+                      aria-hidden
+                      className="pointer-events-none flex size-5 items-center justify-center rounded-[6px] border-2 peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--luxia-border-focus)]"
+                      style={allVisibleSelected || someVisibleSelected
+                        ? { background: "var(--luxia-purple-60)", borderColor: "var(--luxia-purple-60)", color: "var(--luxia-text-inverse, #fff)" }
+                        : { background: "var(--luxia-surface)", borderColor: "var(--luxia-neutral-400, #94A3B8)" }}
+                    >
+                      {allVisibleSelected ? <Check size={14} strokeWidth={3} /> : someVisibleSelected ? <Minus size={14} strokeWidth={3} /> : null}
+                    </span>
+                  </span>
+                  <span role="status" aria-live="polite" className="min-w-0 truncate" data-home-history-selected-count="">
+                    {selected.length > 0 ? `${selected.length} selected` : historyQuery.trim() ? "Select all matches" : "Select all"}
+                  </span>
+                </label>
+                {/* Selections the search hides: one compact chip that says so and clears everything. */}
+                {selectedHidden > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedIds(new Set())}
+                    aria-label={`${selectedHidden} selected ${selectedHidden === 1 ? "conversation is" : "conversations are"} hidden by the search. Clear all selections`}
+                    title="Hidden by the search · click to clear all selections"
+                    data-home-history-deselect-all=""
+                    data-home-history-hidden-count=""
+                    className={`inline-flex h-6 shrink-0 items-center gap-0.5 rounded-full px-2 luxia-type-caption font-semibold transition-colors hover:bg-[var(--luxia-opacity-brand-secondary-12)] [@media(pointer:coarse)]:h-8 ${FOCUS_RING}`}
+                    style={{ background: "var(--luxia-opacity-brand-secondary-08)", color: "var(--luxia-purple-70)" }}
+                  >
+                    {selectedHidden} hidden
+                    <X size={12} aria-hidden />
+                  </button>
+                ) : null}
+                <span className="ml-auto flex shrink-0 items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="destructiveGhost"
+                    size="compact"
+                    disabled={selected.length === 0}
+                    onClick={() => setBulkDeleteOpen(true)}
+                    aria-label={selected.length > 0 ? `Delete ${selected.length} selected ${selected.length === 1 ? "conversation" : "conversations"}` : "Delete selected conversations"}
+                    className="px-2 [@media(pointer:coarse)]:h-10! [@media(pointer:coarse)]:min-h-10!"
+                    data-home-history-delete-selected=""
+                  >
+                    <Trash2 size={15} aria-hidden />
+                    Delete
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={exitSelection}
+                    aria-label="Exit selection mode"
+                    title="Exit selection mode"
+                    data-home-history-select-cancel=""
+                    className={`inline-flex size-8 items-center justify-center rounded-full text-[var(--luxia-text-secondary)] transition-colors hover:bg-[var(--luxia-opacity-brand-secondary-08)] [@media(pointer:coarse)]:size-10 ${FOCUS_RING}`}
+                  >
+                    <X size={16} aria-hidden />
+                  </button>
+                </span>
+            </div>
+          ) : null}
+          {panelItems.length === 0 && showAll && allConversationItems.total > 0 ? (
+            <p role="status" className="px-1 py-6 text-center luxia-type-body-dense" style={{ color: "var(--luxia-text-secondary)" }} data-home-history-no-results="">
+              No conversations match &ldquo;{historyQuery.trim()}&rdquo;.
+            </p>
+          ) : panelItems.length === 0 ? (
+            <div
+              className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1.5 px-2 py-6 text-center @max-[519px]/homehero:py-1"
               data-home-luxia-recents-empty=""
             >
-              <MessageSquare size={15} aria-hidden className="shrink-0" style={{ color: "var(--luxia-text-muted)" }} />
-              <span className="min-w-0">No conversations yet. Your questions to {LUXIA_ASSISTANT_CONFIG.displayName} are saved automatically and appear here.</span>
-            </p>
+              <RecentsEmptyIllustration />
+              <p className="mt-2 luxia-type-title-card" style={{ color: INK }}>No conversations yet</p>
+              <p className="max-w-[280px] luxia-type-body-dense" style={{ color: "var(--luxia-text-secondary)" }}>
+                Your questions to {LUXIA_ASSISTANT_CONFIG.displayName} are saved automatically and will appear here.
+              </p>
+            </div>
           ) : (
-            <ul className="grid min-w-0 grid-cols-1 gap-2 @[620px]:grid-cols-3">
-              {continueItems.map((item, index) => {
-                const conversationId = item.conversationId ?? item.id;
+            // Only this list scrolls: inside the panel on wide layouts, capped on stacked ones (All).
+            <ul
+              id="home-luxia-recents-list"
+              className={`luxia-scrollbar luxia-scrollbar-light luxia-scrollbar-vertical -m-1 flex min-h-0 min-w-0 flex-col gap-2.5 overflow-y-auto p-1 @[900px]/homehero:flex-1 ${showAll ? "max-h-[360px] @[900px]/homehero:max-h-none" : ""}`}
+              data-home-history-list={showAll ? "all" : "recent"}
+            >
+              {panelItems.map((item) => {
+                const conversationId = item.conversationId;
                 const current = conversationId === homeConversation?.id;
                 const meta = current ? "Open above" : item.when ?? "";
+                if (showAll && selecting) {
+                  const checked = selectedIds.has(conversationId);
+                  // Select mode: same card size; the chat icon's slot holds the checkbox, no chevron or ⋯
+                  // menu, and the whole card is its label (a click toggles, it never opens the chat).
+                  // Selected = purple fill + border + checked box; the open conversation keeps its own
+                  // "Open above" marker, so being open never looks like being selected.
+                  return (
+                    <li key={conversationId} className="relative min-w-0">
+                      <label
+                        title={item.title}
+                        data-home-continue-item=""
+                        data-selected={checked ? "" : undefined}
+                        data-current={current ? "" : undefined}
+                        className="flex min-h-[60px] w-full min-w-0 cursor-pointer items-center gap-3 rounded-[14px] border py-2.5 pl-3 pr-11 text-left shadow-[0_1px_3px_rgba(48,33,78,0.05)] transition-colors hover:border-[var(--luxia-opacity-brand-secondary-32)] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--luxia-border-focus)]"
+                        style={{
+                          borderColor: checked ? "var(--luxia-purple-50, #8E63EB)" : "var(--luxia-border-default)",
+                          background: checked ? "var(--luxia-opacity-brand-secondary-08)" : "var(--luxia-surface)",
+                          color: INK,
+                        }}
+                      >
+                        <span className="relative flex size-9 shrink-0 items-center justify-center" data-home-history-checkbox-slot="">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleSelected(conversationId)}
+                            aria-label={`Select conversation ${item.title}`}
+                            className="peer absolute inset-0 m-0 size-full cursor-pointer opacity-0"
+                            data-home-history-select=""
+                          />
+                          <span
+                            aria-hidden
+                            className="pointer-events-none flex size-5 items-center justify-center rounded-[6px] border-2 transition-colors"
+                            style={checked
+                              ? { background: "var(--luxia-purple-60)", borderColor: "var(--luxia-purple-60)", color: "var(--luxia-text-inverse, #fff)" }
+                              : { background: "var(--luxia-surface)", borderColor: "var(--luxia-neutral-400, #94A3B8)" }}
+                            data-home-history-checkbox={checked ? "checked" : "unchecked"}
+                          >
+                            {checked ? <Check size={14} strokeWidth={3} /> : null}
+                          </span>
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate luxia-type-body-dense-strong">{item.title}</span>
+                          <span className="block truncate luxia-type-caption leading-4" style={{ color: current ? "var(--luxia-purple-60)" : "var(--luxia-text-muted)" }}>{meta}</span>
+                        </span>
+                      </label>
+                    </li>
+                  );
+                }
                 return (
-                  <li key={item.id} className={`min-w-0 ${index >= 2 ? "@max-[619px]:hidden" : ""}`}>
+                  <li key={conversationId} className="group/recent relative min-w-0">
                     <button
                       type="button"
                       onClick={() => resumeLuxiaAiConversation(conversationId)}
@@ -627,35 +1328,95 @@ export function HomeStartPanel({
                       aria-current={current ? "true" : undefined}
                       title={`${item.title}${item.when ? ` · ${item.when}` : ""}`}
                       data-home-continue-item=""
-                      data-kind={item.kind}
+                      data-kind="luxia-ai"
                       data-current={current ? "" : undefined}
-                      className={`flex min-h-11 w-full min-w-0 items-center gap-2.5 rounded-[14px] border py-1 pl-1 pr-3 text-left transition-colors hover:border-[var(--luxia-opacity-brand-secondary-32)] hover:bg-[var(--luxia-opacity-brand-secondary-04)] ${FOCUS_RING}`}
+                      className={`flex min-h-[60px] w-full min-w-0 items-center gap-3 rounded-[14px] border py-2.5 pl-3 pr-11 text-left shadow-[0_1px_3px_rgba(48,33,78,0.05)] transition-[border-color,background-color,box-shadow] hover:border-[var(--luxia-opacity-brand-secondary-32)] hover:bg-[var(--luxia-opacity-brand-secondary-04)] hover:shadow-[var(--luxia-shadow-sm)] ${FOCUS_RING}`}
                       style={{
-                        borderColor: current ? "var(--luxia-opacity-brand-secondary-32)" : SOFT_BORDER,
+                        borderColor: current ? "var(--luxia-opacity-brand-secondary-32)" : "var(--luxia-border-default)",
                         background: current ? "var(--luxia-opacity-brand-secondary-04)" : "var(--luxia-surface)",
                         color: INK,
                       }}
                     >
                       <span
                         aria-hidden
-                        className="flex size-8 shrink-0 items-center justify-center rounded-full"
+                        className="flex size-9 shrink-0 items-center justify-center rounded-[10px]"
                         style={{ background: "var(--luxia-neutral-100)", color: "var(--luxia-text-secondary)" }}
                         data-home-continue-icon=""
                       >
-                        <MessageSquare size={16} />
+                        <MessageSquare size={17} />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate luxia-type-body-dense-strong">{item.title}</span>
                         <span className="block truncate luxia-type-caption leading-4" style={{ color: "var(--luxia-text-muted)" }}>{meta}</span>
                       </span>
+                      {/* Opens the conversation; the ⋯ menu takes this spot on hover, focus and touch. */}
+                      <ChevronRight size={16} aria-hidden className="absolute right-4 top-1/2 -translate-y-1/2 transition-opacity group-focus-within/recent:opacity-0 group-hover/recent:opacity-0 group-has-[[data-state=open]]/recent:opacity-0 [@media(pointer:coarse)]:hidden" style={{ color: "var(--luxia-text-muted)" }} />
                     </button>
+                    {/* Rename and Delete in one compact menu, a sibling of the card (never nested), so neither
+                        opens the conversation. Delete uses the existing confirmation. */}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          type="button"
+                          aria-label={`More actions for ${LUXIA_ASSISTANT_CONFIG.displayName} conversation ${item.title}`}
+                          title="More actions"
+                          data-home-continue-menu=""
+                          className={`absolute right-2 top-1/2 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-[var(--luxia-text-secondary)] opacity-0 transition-[opacity,background-color] hover:bg-[var(--luxia-opacity-brand-secondary-08)] focus-visible:opacity-100 group-hover/recent:opacity-100 data-[state=open]:bg-[var(--luxia-opacity-brand-secondary-08)] data-[state=open]:opacity-100 [@media(pointer:coarse)]:size-10 [@media(pointer:coarse)]:opacity-100 ${FOCUS_RING}`}
+                        >
+                          <MoreHorizontal size={17} aria-hidden />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent
+                        align="end"
+                        sideOffset={6}
+                        collisionPadding={12}
+                        className="w-44"
+                        // An item that opens a dialog keeps focus there (on Cancel); otherwise focus returns to ⋯.
+                        onCloseAutoFocus={(event) => { if (menuOpenedDialogRef.current) { event.preventDefault(); menuOpenedDialogRef.current = false; } }}
+                        data-home-continue-menu-content=""
+                      >
+                        <DropdownMenuItem onSelect={() => { menuOpenedDialogRef.current = true; setRenamingRecent({ id: conversationId, title: item.title }); setRenameValue(item.title); }} data-home-continue-rename="">
+                          <Pencil size={14} aria-hidden />
+                          Rename
+                        </DropdownMenuItem>
+                        <DropdownMenuItem variant="destructive" onSelect={() => { menuOpenedDialogRef.current = true; setDeletingRecent({ id: conversationId, title: item.title }); }} data-home-continue-delete="">
+                          <Trash2 size={14} aria-hidden />
+                          Delete
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </li>
                 );
               })}
             </ul>
           )}
         </nav>
+        </div>
       </div>
+      <LuxiaAiDeleteDialog conversation={deletingRecent} onCancel={() => setDeletingRecent(null)} onConfirm={confirmDeleteRecent} />
+      <LuxiaAiDeleteDialog conversation={null} count={bulkDeleteOpen ? selected.length : 0} onCancel={() => setBulkDeleteOpen(false)} onConfirm={confirmBulkDelete} />
+      <LuxiaAiRenameDialog
+        open={Boolean(renamingRecent)}
+        value={renameValue}
+        onChange={setRenameValue}
+        onCancel={() => setRenamingRecent(null)}
+        onConfirm={confirmRenameRecent}
+      />
+      <LuxiaDialog
+        open={resetOpen}
+        onClose={() => setResetOpen(false)}
+        size="compact"
+        role="alertdialog"
+        title="Reset this chat?"
+        footer={<>
+          <Button type="button" variant="secondary" onClick={() => setResetOpen(false)}>Cancel</Button>
+          <Button type="button" variant="destructive" onClick={confirmReset} data-home-ai-reset-confirm="">Reset chat</Button>
+        </>}
+      >
+        <p className="py-4 luxia-type-body-small" style={{ color: "var(--luxia-text-secondary)" }}>
+          All messages in this conversation will be cleared. You stay in {LUXIA_ASSISTANT_CONFIG.displayName}. This can&rsquo;t be undone.
+        </p>
+      </LuxiaDialog>
     </section>
   );
 }

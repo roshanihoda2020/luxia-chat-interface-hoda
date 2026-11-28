@@ -38,13 +38,15 @@ import {
   useLuxiaAiConversations,
   type LuxiaAiConversation,
 } from "./conversationStore";
+import { LUXIA_AI_DELETE_ICON_TONE, LuxiaAiDeleteDialog } from "./LuxiaAiDeleteDialog";
 
 const INK = "var(--luxia-purple-70)";
 const ACCENT = "var(--luxia-purple-60)";
 const BORDER = "var(--luxia-border-default)";
 const SOFT_BORDER = "var(--luxia-opacity-brand-secondary-24)";
 const FOCUS_RING = "outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]";
-const ICON_BUTTON = `inline-flex size-8 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-[var(--luxia-opacity-brand-secondary-08)] ${FOCUS_RING}`;
+const ICON_BUTTON_BASE = `inline-flex size-8 shrink-0 items-center justify-center rounded-full transition-colors ${FOCUS_RING}`;
+const ICON_BUTTON = `${ICON_BUTTON_BASE} hover:bg-[var(--luxia-opacity-brand-secondary-08)]`;
 const PANEL = "min-w-0 rounded-[16px] border bg-[var(--luxia-surface)]";
 
 export interface LuxiaAiWorkspacePageProps {
@@ -367,7 +369,7 @@ export function LuxiaAiWorkspacePage({
             <button type="button" onClick={() => requestRename(active)} aria-label="Rename this conversation" title="Rename" className={ICON_BUTTON} style={{ color: ACCENT }} data-luxia-ai-rename-open="">
               <Pencil size={15} aria-hidden />
             </button>
-            <button type="button" onClick={() => setDeleting(active)} aria-label="Delete this conversation" title="Delete" className={ICON_BUTTON} style={{ color: ACCENT }} data-luxia-ai-delete-open="">
+            <button type="button" onClick={() => setDeleting(active)} aria-label="Delete this conversation" title="Delete" className={`${ICON_BUTTON_BASE} ${LUXIA_AI_DELETE_ICON_TONE}`} data-luxia-ai-delete-open="">
               <Trash2 size={15} aria-hidden />
             </button>
           </>
@@ -523,21 +525,7 @@ export function LuxiaAiWorkspacePage({
         </label>
       </LuxiaDialog>
 
-      <LuxiaDialog
-        open={Boolean(deleting)}
-        onClose={() => setDeleting(null)}
-        size="compact"
-        role="alertdialog"
-        title="Delete this conversation?"
-        footer={<>
-          <Button type="button" variant="secondary" onClick={() => setDeleting(null)}>Cancel</Button>
-          <Button type="button" variant="destructive" onClick={confirmDelete} data-luxia-ai-delete-confirm="">Delete</Button>
-        </>}
-      >
-        <p className="py-4 luxia-type-body-small" style={{ color: "var(--luxia-text-secondary)" }}>
-          &ldquo;{deleting?.title}&rdquo; will be removed from your Ask Luxia conversations. This can&rsquo;t be undone.
-        </p>
-      </LuxiaDialog>
+      <LuxiaAiDeleteDialog conversation={deleting} onCancel={() => setDeleting(null)} onConfirm={confirmDelete} />
     </LuxiaPageFrame>
   );
 }

@@ -1,0 +1,341 @@
+/*
+ * DESIGN EXPERIMENT: connected Project Chat / Galaxy workspace tabs.
+ * Only applied when ENABLE_CONNECTED_WORKSPACE_TABS is true (see connectedWorkspaceTabs.ts).
+ * Everything is scoped to the .lx-ctabs-* / .lx-cws* classes; deleting this file removes the look.
+ *
+ * Structure (see ConnectedWorkspaceColumn): one column holds the tab strip and the workspace, so both
+ * share the same left/right edges; the Inspector is a sibling outside it.
+ */
+
+.lx-ctabs-root {
+  --ctab-bg: #f0f3f5;        /* active tab + connected workspace (identical) */
+  --ctab-page: #fafbfc;      /* surrounding page surface */
+  --ctab-border: #cdd4dc;    /* connected boundary, 1px everywhere */
+  --ctab-inactive: #ffffff;  /* inactive tabs */
+  --ctab-top-r: 12px;        /* active tab upper corners */
+  --ctab-r: 10px;            /* concave lower corners */
+  --ctab-ws-r: 16px;         /* workspace lower corners */
+  --ctab-ws-top-r: 12px;     /* workspace upper corners */
+  --ctab-inset: 16px;        /* flat top edge before the first tab's concave corner */
+  --ctab-gap: 14px;          /* between tabs (≥ concave radius, so curves never touch a neighbour) */
+  background: var(--ctab-page);
+}
+
+/* Heading: full width, on the page surface (no Galaxy tint or divider line in the experiment). */
+.lx-ctabs-root .luxia-page-header-shell {
+  background: transparent !important;
+  border-bottom: 0 !important;
+}
+
+/* Column owning tab strip + workspace (left margin = page gutter, set inline). */
+.lx-cws-col {
+  margin-right: 12px;
+  margin-bottom: 12px;
+  padding-top: 12px;
+}
+
+/* Tab strip: everything stays inside the workspace's width. The padding holds the first tab's inset and
+   concave-corner clearance (left) and a right inset; the strip's overflow calculation uses the content
+   width inside it, so extra tabs go to the "+N" menu instead of spilling out. Paints above the
+   workspace's top border so the active tab covers it. */
+.lx-ctabs {
+  position: relative;
+  z-index: 1;
+  border-bottom: 0 !important;
+  gap: var(--ctab-gap) !important;
+  padding-top: 4px !important;
+  padding-bottom: 0 !important;
+  padding-left: calc(var(--ctab-inset) + var(--ctab-r) + 1px) !important;
+  padding-right: 12px !important;
+  align-items: flex-end !important;
+}
+
+/* Inactive tabs and strip controls (+N, Add tab): same 36px height, same offset above the workspace
+   edge, so all share one centre line; only the active tab reaches down to the workspace. */
+.lx-ctabs .lx-ctab,
+.lx-ctabs .lx-ctabs-control {
+  margin-bottom: 6px;
+}
+.lx-ctabs .lx-ctabs-control {
+  height: 36px !important;
+  min-height: 36px;
+}
+.lx-ctabs button.lx-ctabs-control[data-chat-tab-new] {
+  width: 36px !important;
+}
+.lx-ctabs .lx-ctab:not(.lx-ctab-active) {
+  background: var(--ctab-inactive) !important;
+}
+
+/* Active tab: reaches down to the workspace edge. Its surface and outline are drawn by ONE SVG path
+   (ConnectedTabOutline): the CSS border stays 1px wide but transparent so the tab's box, size and
+   position are unchanged. */
+.lx-ctabs .lx-ctab.lx-ctab-active {
+  position: relative;
+  margin-bottom: 0;
+  height: 42px !important;          /* 36px tab + the 6px inactive offset */
+  padding-bottom: 6px;              /* label stays on the same line as inactive tabs */
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  border-radius: var(--ctab-top-r) var(--ctab-top-r) 0 0 !important;
+  box-shadow: none !important;
+  z-index: 1;
+}
+
+/* The outline: one continuous path (workspace edge → left concave → rounded top → right concave →
+   workspace edge), one 1px stroke, one fill. Behind the tab's label and buttons, no pointer events. */
+.lx-ctab-outline {
+  position: absolute;
+  left: calc(-1 * var(--ctab-r) - 1px);
+  bottom: -1px;
+  z-index: -1;
+  overflow: visible;
+  pointer-events: none;
+}
+.lx-ctab-outline__fill {
+  fill: var(--ctab-bg);
+  stroke: none;
+}
+.lx-ctab-outline__stroke {
+  fill: none;
+  stroke: var(--ctab-border);
+  stroke-width: 1px;
+  stroke-linejoin: round;
+  stroke-linecap: butt;
+}
+
+/* Connected workspace: messages + composer only. Its top border runs under the strip's last pixel row,
+   where the active tab covers it; elsewhere it stays visible. */
+.lx-cws {
+  background: var(--ctab-bg);
+  border: 1px solid var(--ctab-border);
+  border-radius: var(--ctab-ws-top-r) var(--ctab-ws-top-r) var(--ctab-ws-r) var(--ctab-ws-r);
+  margin-top: -1px;
+}
+
+/* Message scrollbar: a small inset from the workspace's right edge and rounded top corner. */
+.lx-cws .luxia-scrollbar-messages {
+  margin-top: 6px;
+  margin-right: 6px;
+}
+
+/* ───────────────────────────────────────────────────────────────────────────────────────────────
+ * SUB-EXPERIMENT: Chrome-like tab states + adaptive compression (ENABLE_CHROME_TAB_STATES).
+ * Only applies with .lx-ctabs--chrome on the strip. The active tab's connected geometry is unchanged.
+ * Tab widths are set inline by ChatTabBar; the strip's data-density picks how much each tab shows:
+ *   comfortable → compact (less padding) → tight (no type label; inactive ✕ on hover/focus only) → icon (no title).
+ * No size, margin or font change on hover or selection, so nothing moves.
+ * ─────────────────────────────────────────────────────────────────────────────────────────────── */
+.lx-ctabs.lx-ctabs--chrome {
+  --ctab-gap: 3px;
+  --ctab-hover: #e9edf0;            /* neutral grey, visible on the #fafbfc page surface */
+  overflow-x: auto !important;      /* only reached once every tab is at its minimum width */
+  overflow-y: hidden !important;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  scroll-padding-left: 14px;        /* keyboard focus / scrollIntoView: clear of the concave corner */
+  scroll-padding-right: 60px;       /* … and of the pinned Add tab button */
+}
+.lx-ctabs.lx-ctabs--chrome::-webkit-scrollbar { display: none; }
+
+/* Inactive: no box, just content. Hover: soft rounded grey (background only). */
+.lx-ctabs--chrome .lx-ctab:not(.lx-ctab-active) {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  border-radius: 10px !important;
+  transition: background-color 120ms ease !important;
+}
+/* Widths change at once (no animation), so selection never slides tabs and the active tab can be
+   scrolled into view from its final size. */
+.lx-ctabs--chrome .lx-ctab.lx-ctab-active { transition: none !important; }
+.lx-ctabs--chrome .lx-ctab:not(.lx-ctab-active):hover {
+  background: var(--ctab-hover) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lx-ctabs--chrome .lx-ctab:not(.lx-ctab-active) { transition: none !important; }
+}
+
+/* Short dividers between two inactive tabs, centred in the gap; hidden next to the active tab (by the
+   selector) and next to a hovered or keyboard-focused tab. */
+.lx-ctabs--chrome .lx-ctab:not(.lx-ctab-active) + .lx-ctab:not(.lx-ctab-active)::before {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--ctab-gap) / 2 - 0.5px);
+  top: 50%;
+  width: 1px;
+  height: 18px;
+  transform: translateY(-50%);
+  background: var(--ctab-border);
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+.lx-ctabs--chrome .lx-ctab:hover::before,
+.lx-ctabs--chrome .lx-ctab:hover + .lx-ctab::before,
+.lx-ctabs--chrome .lx-ctab:focus-within::before,
+.lx-ctabs--chrome .lx-ctab:focus-within + .lx-ctab::before {
+  opacity: 0;
+}
+
+/* Icon shown only for icon-only tabs (plain chats; Galaxy has its own icon, Constellations their type). */
+.lx-ctabs--chrome .lx-ctab-icon { display: none; }
+
+/* compact: less horizontal padding before titles truncate. */
+.lx-ctabs--chrome[data-density="compact"] .lx-ctab:not(.lx-ctab-active) > button:first-of-type { padding-left: 10px; }
+.lx-ctabs--chrome[data-density="compact"] .lx-ctab:not(.lx-ctab-active) [data-chat-tab-close] { margin-right: 4px; }
+
+/* tight / icon: minimum padding; the inactive close button leaves the layout and floats over the tab's
+   right end, invisible and click-through until revealed — on hover (tight) or keyboard focus (both).
+   It stays focusable the whole time and revealing it never reflows the tab, so a mouse press can't
+   shift content between mousedown and mouseup and Tab always reaches it. */
+.lx-ctabs--chrome[data-density="tight"] .lx-ctab:not(.lx-ctab-active) > button:first-of-type { padding-left: 8px; padding-right: 8px; }
+.lx-ctabs--chrome[data-density="tight"] .lx-ctab:not(.lx-ctab-active) [data-chat-tab-close],
+.lx-ctabs--chrome[data-density="icon"] .lx-ctab:not(.lx-ctab-active) [data-chat-tab-close] {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  margin: 0;
+  transform: translateY(-50%);
+  background: var(--ctab-hover);     /* masks the title end under it */
+  opacity: 0;
+  pointer-events: none;
+}
+.lx-ctabs--chrome[data-density="tight"] .lx-ctab:not(.lx-ctab-active):is(:hover, :has(:focus-visible)) [data-chat-tab-close],
+.lx-ctabs--chrome[data-density="icon"] .lx-ctab:not(.lx-ctab-active):has(:focus-visible) [data-chat-tab-close] {
+  opacity: 1;                        /* icon-only: keyboard focus only (no room for it on hover) */
+  pointer-events: auto;
+}
+
+/* icon: title hidden (name stays in the tooltip and accessible name), content centred. */
+.lx-ctabs--chrome[data-density="icon"] .lx-ctab:not(.lx-ctab-active) > button:first-of-type {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+/* tight: the source-type label (e.g. CSV) gives its room to the title; icon: the title is hidden and the
+   type label (Constellations) or icon stands in for it. Both stay in the accessible name. */
+.lx-ctabs--chrome[data-density="tight"] .lx-ctab:not(.lx-ctab-active) [data-chat-tab-type],
+.lx-ctabs--chrome[data-density="icon"] .lx-ctab:not(.lx-ctab-active) [data-chat-tab-title] {
+  position: absolute;                /* visually hidden, still part of the accessible name */
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.lx-ctabs--chrome[data-density="icon"] .lx-ctab:not(.lx-ctab-active) .lx-ctab-icon { display: block; }
+
+/* Add tab: always reachable at the strip's right edge, also while the strip scrolls. Its dashed outline
+   moves to ::before so that ::after (behind it) can cover tabs scrolling under it and the strip's right
+   padding. */
+.lx-ctabs--chrome button.lx-ctabs-control[data-chat-tab-new] {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  margin-left: 9px;                  /* + the 3px gap: room for the active tab's concave corner (CHROME_ADD_CLEARANCE) */
+  border-color: transparent !important;
+  background: transparent;
+}
+.lx-ctabs--chrome button.lx-ctabs-control[data-chat-tab-new]::before {
+  content: "";
+  position: absolute;
+  inset: -1.5px;
+  border: 1.5px dashed var(--ctab-border);
+  border-radius: 8px;
+  pointer-events: none;
+}
+.lx-ctabs--chrome button.lx-ctabs-control[data-chat-tab-new]::after {
+  content: "";
+  position: absolute;
+  top: -8px;
+  bottom: -5px;                      /* stops above the workspace border row */
+  left: -2px;                        /* never over the active tab's corner when it sits next to Add tab */
+  right: -13px;                      /* the strip's right padding (12px) + 1px */
+  background: var(--ctab-page);
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* ───────────────────────────────────────────────────────────────────────────────────────────────
+ * FINAL POLISH (ENABLE_TAB_POLISH): minimal Add tab button. Only applies with .lx-ctabs--polish.
+ * Same 36px box, icon, position and reserved space; the dashed outline (::before) becomes a hover
+ * surface and the keyboard focus ring (::before paints above the scroll cover, so the ring is never
+ * hidden by it).
+ * ─────────────────────────────────────────────────────────────────────────────────────────────── */
+.lx-ctabs--polish button.lx-ctabs-control[data-chat-tab-new] {
+  opacity: 1 !important;             /* no fade on hover: the cover behind must stay opaque */
+  box-shadow: none !important;       /* focus ring is drawn on ::before instead */
+}
+.lx-ctabs--polish button.lx-ctabs-control[data-chat-tab-new]::before {
+  inset: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  transition: background-color 120ms ease;
+}
+.lx-ctabs--polish button.lx-ctabs-control[data-chat-tab-new]:hover::before {
+  background: var(--ctab-hover);
+}
+.lx-ctabs--polish button.lx-ctabs-control[data-chat-tab-new]:focus-visible::before {
+  box-shadow: 0 0 0 2px var(--luxia-border-focus);
+}
+.lx-ctabs--polish button.lx-ctabs-control[data-chat-tab-new] > svg {
+  position: relative;                /* above its own ::before hover surface */
+}
+@media (prefers-reduced-motion: reduce) {
+  .lx-ctabs--polish button.lx-ctabs-control[data-chat-tab-new]::before { transition: none; }
+}
+
+/* ───────────────────────────────────────────────────────────────────────────────────────────────
+ * OPEN TABS MENU (ENABLE_OPEN_TABS_MENU): "Search open tabs" chevron pinned at the strip's start.
+ * Only applies with .lx-ctabs--menu. The strip's left padding drops to the flat inset (the button now
+ * holds that space) and the button keeps 11px + the 3px gap free for the first active tab's concave
+ * corner (OPEN_TABS_MENU_SPACE in ChatContentSection). Same minimal surface as the Add tab button.
+ * ─────────────────────────────────────────────────────────────────────────────────────────────── */
+.lx-ctabs.lx-ctabs--menu {
+  padding-left: var(--ctab-inset) !important;
+  scroll-padding-left: 62px;          /* keyboard focus / scrollIntoView: clear of the pinned menu */
+}
+.lx-ctabs--menu button[data-chat-tabs-menu] {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  width: 36px !important;
+  margin-right: 11px;
+  background: transparent;
+}
+.lx-ctabs--menu button[data-chat-tabs-menu]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  background: transparent;
+  transition: background-color 120ms ease;
+  pointer-events: none;
+}
+.lx-ctabs--menu button[data-chat-tabs-menu]:hover::before,
+.lx-ctabs--menu button[data-chat-tabs-menu][data-state="open"]::before {
+  background: var(--ctab-hover);
+}
+.lx-ctabs--menu button[data-chat-tabs-menu]:focus-visible {
+  box-shadow: none !important;
+}
+.lx-ctabs--menu button[data-chat-tabs-menu]:focus-visible::before {
+  box-shadow: 0 0 0 2px var(--luxia-border-focus);
+}
+/* Covers tabs scrolling under the pinned button (strip padding to just past the button). */
+.lx-ctabs--menu button[data-chat-tabs-menu]::after {
+  content: "";
+  position: absolute;
+  top: -8px;
+  bottom: -5px;
+  left: calc(-1 * var(--ctab-inset) - 1px);
+  right: 0;                           /* never over the first active tab's corner */
+  background: var(--ctab-page);
+  z-index: -1;
+  pointer-events: none;
+}
+.lx-ctabs--menu button[data-chat-tabs-menu] > svg { position: relative; }
+@media (prefers-reduced-motion: reduce) {
+  .lx-ctabs--menu button[data-chat-tabs-menu]::before { transition: none; }
+}

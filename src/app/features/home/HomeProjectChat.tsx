@@ -30,6 +30,11 @@ export interface HomeProjectChatController {
   onSend: () => void;
   canOpenFullChat: boolean;
   onOpenFullChat: () => void;
+  /**
+   * VerifAI in this chat: Project Chat's own Verify Review dialog, result in this conversation.
+   * Given once knowledge is chosen (same availability as "@verifai" in Project Chat).
+   */
+  onVerify?: () => void;
   /** "New conversation": keeps the current chat; the next message starts a new one (same scope). */
   canStartNew: boolean;
   onStartNew: () => void;
@@ -267,7 +272,9 @@ export function HomeProjectConversation({ chat }: { chat: HomeProjectChatControl
           const log = event.currentTarget;
           stick.current = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
         }}
-        className="luxia-scrollbar luxia-scrollbar-light luxia-scrollbar-vertical min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain px-1 max-h-[min(420px,55vh)]"
+        // The full chat's message components carry a 28px bottom margin (page rhythm). In this compact
+        // Home box: 16px between messages and none after the last, so short chats stay tight.
+        className="luxia-scrollbar luxia-scrollbar-light luxia-scrollbar-vertical min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain px-1 pt-1 max-h-[min(420px,55vh)] [&>*]:mb-4! [&>*:last-child]:mb-1!"
         data-home-project-log=""
       >
         {chat.renderMessages()}
