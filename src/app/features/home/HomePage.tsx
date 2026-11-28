@@ -95,6 +95,7 @@ import {
 } from "@/app/features/permissions";
 import { HomeStartPanel, type HomeContinueItem } from "./HomeStartPanel";
 import { useLuxiaAiConversations } from "@/app/features/luxia-ai/conversationStore";
+import { LUXIA_AI_WORKSPACE_AVAILABLE } from "@/app/features/luxia-ai/availability";
 import { readUserHomePreference, writeUserHomePreference } from "./homePreferenceScope";
 import { sortContinueWorkItems } from "./browserUtils";
 import { getHomeLayoutStorageKey, type HomeDefaultStage } from "./homeBuilder";
@@ -393,7 +394,8 @@ export function HomePage({
       <ContinueWorkingBrowser
         luxiaConversations={luxiaAi.conversations}
         onOpenLuxiaConversation={onOpenLuxiaAi ? (conversationId) => onOpenLuxiaAi(conversationId) : undefined}
-        onOpenLuxiaWorkspace={onOpenLuxiaAi ? () => onOpenLuxiaAi(null) : undefined}
+        // The standalone Ask Luxia page is inactive: no "workspace" button here (conversations still open, on Home).
+        onOpenLuxiaWorkspace={LUXIA_AI_WORKSPACE_AVAILABLE && onOpenLuxiaAi ? () => onOpenLuxiaAi(null) : undefined}
         items={workWithPin}
         dismissedKeys={dismissedContinueKeys}
         heroEntityKey={heroResolution.heroEntityKey}
@@ -1402,11 +1404,11 @@ export function HomePage({
   }
 
   /**
-   * Recent Luxia AI conversations under Ask Luxia: this user's three most recent, newest first.
+   * Recent Luxia AI conversations beside Ask Luxia: this user's five most recent, newest first.
    * Project Chats and Galaxies are not listed here; they keep their Project history and All conversations.
    */
   const continueItems: HomeContinueItem[] = luxiaAi.conversations
-    .slice(0, 3)
+    .slice(0, 5)
     .map((conversation) => {
       const when = formatHomeChatActivity(conversation.updatedAt, undefined)?.short;
       return {
@@ -1491,10 +1493,11 @@ export function HomePage({
             explore: onOpenExplore ? () => onOpenExplore("whats-new") : undefined,
             verifai: onOpenTool ? () => onOpenTool("verifai") : undefined,
             tools: onOpenTool ? () => onOpenTool("tools") : undefined,
-            "luxia-ai-workspace": onOpenLuxiaAi ? () => onOpenLuxiaAi(null) : undefined,
+            "luxia-ai-workspace": LUXIA_AI_WORKSPACE_AVAILABLE && onOpenLuxiaAi ? () => onOpenLuxiaAi(null) : undefined,
           },
         }}
-        onOpenLuxiaAiWorkspace={onOpenLuxiaAi}
+        onOpenLuxiaAiWorkspace={LUXIA_AI_WORKSPACE_AVAILABLE ? onOpenLuxiaAi : undefined}
+        canRunVerifai={canRunVerifaiReview}
         recentProjectIds={recentAskProjectIds}
         onAsk={startChatInProject}
         projectChat={projectChat}

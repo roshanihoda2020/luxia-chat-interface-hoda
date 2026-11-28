@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo, useCallback } from "react";
+import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from "react";
 import {
   LoginPage,
   MfaInAppNudge,
@@ -325,7 +325,10 @@ import {
   queueWritingAssistantHandoff,
 } from "@/app/features/writing-assistant";
 import { ToolsPage } from "@/app/features/tools";
-import { LuxiaAiWorkspacePage } from "@/app/features/luxia-ai";
+import { connectedTabsClass, ENABLE_CONNECTED_WORKSPACE_TABS } from "@/app/features/chat/connectedWorkspaceTabs"; // [connected-tabs experiment]
+import { ConnectedWorkspaceColumn } from "@/app/features/chat/ConnectedWorkspaceColumn"; // [connected-tabs experiment]
+import { ENABLE_WORKSPACE_DEFAULT_LAYOUT, SHOW_FIND_CHATS_HEADER_ACTION, WORKSPACE_CHATS_PANEL_MIN_VIEWPORT } from "@/app/features/chat/workspaceLayoutDefaults"; // [workspace default layout]
+import { getLuxiaAiConversation, LUXIA_AI_WORKSPACE_AVAILABLE, LuxiaAiWorkspacePage, setHomeLuxiaAiConversation } from "@/app/features/luxia-ai";
 import { ExplorePage } from "@/app/features/explore/ExplorePage";
 import { useExploreFeed } from "@/app/features/explore/useExploreFeed";
 import type { ExploreAction, ExploreContentSectionId, ExploreReturnTo, ExploreSectionId } from "@/app/features/explore/types";
@@ -1085,6 +1088,8 @@ export default function App() {
   const lastOpenedAtRef = useRef<Record<string, number>>({});
   /** Chat awaiting delete confirmation (sidebar Chats actions). */
   const [pendingDeleteChatId, setPendingDeleteChatId] = useState<string | null>(null);
+  /** [chats bulk delete] ids awaiting the one confirmation, and the sidebar's completion callback. */
+  const [pendingBulkChatDelete, setPendingBulkChatDelete] = useState<{ ids: string[]; done: (failedIds: string[]) => void } | null>(null);
   /** Closed tabs: hidden from the open capsules but kept (messages, knowledge) and reopenable. */
   const [closedChatIds, setClosedChatIds] = useState<ReadonlySet<string>>(() => new Set());
   /** Deleted Chats, including seeded ones, never reappear during this session. */
@@ -1411,7 +1416,25 @@ export default function App() {
   const isMobileNav = viewportWidth < LEFT_NAV_MOBILE_BREAKPOINT;
   const isInspectorNarrow = viewportWidth <= INSPECTOR_NARROW_BREAKPOINT;
 
-  const leftNavCollapsed = isMobileNav ? true : leftNavCollapsedPreference;
+  // [workspace default layout] inside the Chat/Galaxy workspace the navigation starts collapsed; the
+  // user's toggles there are kept for this visit only (the global preference is not written).
+  const inChatWorkspace = appView === "chat";
+  const [workspaceNavCollapsed, setWorkspaceNavCollapsed] = useState<boolean | null>(null);
+  const [workspaceChatsToken, setWorkspaceChatsToken] = useState(0);
+  const wasInChatWorkspaceRef = useRef(false);
+  useLayoutEffect(() => {
+    if (!ENABLE_WORKSPACE_DEFAULT_LAYOUT) return;
+    if (inChatWorkspace && !wasInChatWorkspaceRef.current) {
+      setWorkspaceNavCollapsed(true);
+      if (window.innerWidth >= WORKSPACE_CHATS_PANEL_MIN_VIEWPORT) setWorkspaceChatsToken((token) => token + 1);
+    } else if (!inChatWorkspace && wasInChatWorkspaceRef.current) {
+      setWorkspaceNavCollapsed(null);
+    }
+    wasInChatWorkspaceRef.current = inChatWorkspace;
+  }, [inChatWorkspace]);
+  const workspaceNavOverride = ENABLE_WORKSPACE_DEFAULT_LAYOUT && inChatWorkspace ? workspaceNavCollapsed : null;
+
+  const leftNavCollapsed = isMobileNav ? true : workspaceNavOverride ?? leftNavCollapsedPreference;
 
   const sidebarCollapsed = isInspectorNarrow
     ? !inspectorExpandedDespiteNarrow
@@ -1921,6 +1944,12 @@ export default function App() {
         setVerifaiToolView(resolved.view);
         setVerifaiToolReviewId(resolved.reviewId);
         setAppView("verifai-tool");
+        return;
+      }
+
+      if (resolved.kind === "luxia-ai" && !LUXIA_AI_WORKSPACE_AVAILABLE) {
+        // Standalone page inactive: an old link lands on Home (that conversation open, if it exists).
+        openLuxiaAiOnHome(resolved.conversationId, { replace: true });
         return;
       }
 
@@ -2494,6 +2523,10 @@ export default function App() {
   function handleLeftNavToggle() {
     if (isMobileNav) {
       setMobileNavOpen((prev) => !prev);
+      return;
+    }
+    if (workspaceNavOverride !== null) { // [workspace default layout] this visit only
+      setWorkspaceNavCollapsed(!workspaceNavOverride);
       return;
     }
     setLeftNavCollapsedPreference((prev) => !prev);
@@ -3488,8 +3521,41 @@ export default function App() {
     else if (toolId === "tools") handleOpenTools();
   }
 
-  /** Luxia AI workspace: a global page (no Project), on one saved conversation or a new one. */
+  /**
+   * Ask Luxia on Home: resumes a saved conversation in the Home chat (when it exists in this user's
+   * history) and shows Home. `replace` swaps the current URL (an old `/luxia-ai` link) for `/`.
+   */
+  function openLuxiaAiOnHome(conversationId: string | null, options: { replace?: boolean } = {}) {
+    if (conversationId && getLuxiaAiConversation(prototypeUserId, conversationId)) {
+      setHomeLuxiaAiConversation(prototypeUserId, conversationId);
+    }
+    if (!options.replace) {
+      navigateHomeView("overview");
+      return;
+    }
+    setSharedReviewShareId(null);
+    setAppView("home");
+    setHomeBrowseMode("overview");
+    setActiveProjectId(null);
+    setProjectBrowseMode("overview");
+    setSettingsConstellationId(null);
+    setSettingsCapabilityPath(null);
+    setSettingsSection("general");
+    setAccessLevelId(null);
+    setOrganizationUserId(null);
+    setDataSourceSettingsId(null);
+    if (typeof window !== "undefined") luxiaHistory.replace({ luxiaView: "home" }, "", "/");
+  }
+
+  /**
+   * Luxia AI workspace: a global page (no Project), on one saved conversation or a new one. While the
+   * standalone page is inactive (`LUXIA_AI_WORKSPACE_AVAILABLE`), every caller lands on Home instead.
+   */
   function handleOpenLuxiaAi(conversationId: string | null = null, options: { replace?: boolean } = {}) {
+    if (!LUXIA_AI_WORKSPACE_AVAILABLE) {
+      openLuxiaAiOnHome(conversationId, options);
+      return;
+    }
     setActiveProjectId(null);
     setSettingsConstellationId(null);
     setSettingsCapabilityPath(null);
@@ -5937,6 +6003,59 @@ export default function App() {
     }
   }
 
+  /**
+   * [chats bulk delete] Delete several Chats after ONE confirmation, with the single-delete rules for each
+   * id: only Chats the user may delete (never a Galaxy), never the last accessible Chat, open tabs close,
+   * and an active Chat falls back like a single delete. Returns the ids that were NOT deleted.
+   */
+  function handleDeleteChats(ids: string[]): string[] {
+    const allowed = ids.filter((id) => canDeleteChat(id));
+    const removing = new Set(allowed);
+    const refused = ids.filter((id) => !removing.has(id));
+    if (allowed.length === 0) return ids;
+    if (workingAccessibleChats.filter((c) => !removing.has(c.id)).length === 0) return ids;
+    const active = activeChat ? chats.find((c) => c.id === activeChat) : undefined;
+    if (active && removing.has(active.id)) {
+      const sameProjectOpen = openAccessibleChats.filter((c) => c.projectId === active.projectId && (c.id === active.id || !removing.has(c.id)));
+      const nextChat = nextOpenChatAfter(active.id, active.projectId, sameProjectOpen)
+        ?? workingAccessibleChats.find((c) => !removing.has(c.id) && c.projectId === active.projectId);
+      if (nextChat && !removing.has(nextChat.id)) focusChat(nextChat);
+      else if (active.projectId) handleOpenProjectOverview(active.projectId, "chats");
+    }
+    const without = <T,>(record: Record<string, T>) => {
+      if (!allowed.some((id) => id in record)) return record;
+      const next = { ...record };
+      allowed.forEach((id) => { delete next[id]; });
+      return next;
+    };
+    setChats((p) => p.filter((c) => !removing.has(c.id)));
+    setChatMessages(without);
+    setGalaxySessions(without);
+    setDraftsByChatId(without);
+    setClosedChatIds((prev) => {
+      if (!allowed.some((id) => prev.has(id))) return prev;
+      const next = new Set(prev);
+      allowed.forEach((id) => next.delete(id));
+      return next;
+    });
+    setDeletedChatIds((prev) => {
+      const next = new Set(prev);
+      allowed.forEach((id) => next.add(id));
+      return next;
+    });
+    const pinnedKeys = chats
+      .filter((c) => removing.has(c.id) && c.pinned)
+      .map((c) => (c.chatType === "galaxy" ? getGalaxyEntityKey(c.id) : getChatEntityKey(c.id)));
+    if (pinnedKeys.length > 0) {
+      setPinnedEntityOrder((order) => {
+        const next = order.filter((entry) => !pinnedKeys.includes(entry));
+        writePinnedEntityOrder(next);
+        return next;
+      });
+    }
+    return refused;
+  }
+
   function handleSelectChat(chatId: string) {
     activateChat(chatId);
   }
@@ -6027,8 +6146,9 @@ export default function App() {
   }
 
   /** VerifAI: open Verify Review for a Chat, scoped to its Project and knowledge. */
-  function openVerifai(chatId: string) {
-    const chat = chats.find((c) => c.id === chatId);
+  function openVerifai(chatId: string, created?: Chat) {
+    // `created`: a chat made in this same event (Home), not in `chats` state until the next render.
+    const chat = chats.find((c) => c.id === chatId) ?? (created?.id === chatId ? created : undefined);
     if (!chat?.projectId) return;
     let constellations: Array<{ id: string; label: string }>;
     if (chat.chatType === "constellation") {
@@ -6056,6 +6176,8 @@ export default function App() {
     const chatId = input.origin.chatId;
     const now = new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
     const uid = `u${counterRef.current++}`, aid = `a${counterRef.current++}`;
+    // Like a first message: a draft chat (new, never messaged) becomes a real Chat.
+    promoteDraftChat(chatId);
     noteChatActivity(chatId);
     setChatMessages((p) => ({
       ...p,
@@ -7414,6 +7536,14 @@ export default function App() {
         : undefined,
       onStartNew: () => startNewHomeConversation(projectId),
       onOpenFullChat: () => whenUnsavedNavigationAllows(() => openHomeChatInFullChat(projectId)),
+      // Same as "@verifai" in Project Chat: the Verify Review dialog for this chat (created as a
+      // draft if it has no message yet; the first review message saves it).
+      onVerify: current.knowledge
+        ? () => {
+          const target = ensureHomeChat(projectId);
+          if (target) openVerifai(target.id, target);
+        }
+        : undefined,
       notice: homeNotice?.projectId === projectId ? homeNotice.notice : null,
     };
   }
@@ -7601,6 +7731,20 @@ export default function App() {
     );
   }
 
+  /** The Project Chat / Galaxy tab strip: one element, placed by the connected-tabs experiment flag. */
+  const chatTabBar = (
+    <ChatTabBar
+      chats={projectOpenChats} activeId={activeChat}
+      galaxyTabLabel="galaxy"
+      onSelect={handleSelectChat} onNew={handleNewChatInProject}
+      onClose={handleCloseChat}
+      onPin={handleChatPin}
+      onRename={(id, label) => renameChat(id, label)}
+      projects={homeProjects}
+      constellations={allConstellations}
+    />
+  );
+
   return (
     <div
       className="flex h-dvh max-h-dvh overflow-hidden"
@@ -7710,6 +7854,7 @@ export default function App() {
         onOpenChat={(chatId) => whenUnsavedNavigationAllows(() => handleSelectChat(chatId))}
         canDeleteChat={canDeleteChat}
         onRequestDeleteChat={(chatId) => setPendingDeleteChatId(chatId)}
+        onRequestDeleteChats={(chatIds, done) => setPendingBulkChatDelete({ ids: chatIds, done })} // [chats bulk delete]
         onOpenConstellation={(projectId, constellationId) => {
           whenUnsavedNavigationAllows(() => {
             handleOpenConstellationSettings(projectId, constellationId, "general");
@@ -7747,6 +7892,7 @@ export default function App() {
           });
         }}
         onSecondaryRailOpenChange={setLeftNavSecondaryOpen}
+        workspaceChatsPanel={ENABLE_WORKSPACE_DEFAULT_LAYOUT ? { openToken: workspaceChatsToken, inWorkspace: inChatWorkspace } : undefined} // [workspace default layout]
       />
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
@@ -7822,6 +7968,13 @@ export default function App() {
               onOpenDashboard={(projectId, dashboardId) => handleOpenProjectDashboard(projectId, dashboardId ?? null)}
               onOpenTool={handleOpenTool}
               onOpenLuxiaAi={(conversationId) => handleOpenLuxiaAi(conversationId)}
+            />
+            {/* Home "+" → VerifAI in a Project chat: the same Verify Review dialog as Project Chat. */}
+            <VerifyReviewModal
+              open={Boolean(verifaiLaunch)}
+              context={verifaiLaunch}
+              onOpenChange={(open) => { if (!open) setVerifaiLaunch(null); }}
+              onStart={handleStartVerifai}
             />
           </HomePageShell>
         ) : appView === "project" ? (
@@ -9173,7 +9326,7 @@ export default function App() {
             />
           </HomePageShell>
         ) : (
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${connectedTabsClass("root")}`} /* [connected-tabs experiment] */>
           <PageHeader
             chatLabel={activeData?.label ?? "Chat 1"}
             chat={activeData ?? INITIAL_CHATS[0]}
@@ -9202,7 +9355,7 @@ export default function App() {
             onRenameChat={(name) => renameChat(activeChat, name)}
             onDeleteChat={() => handleDeleteChat(activeChat)}
             leadingAction={
-              chatHeaderCompact && activeData?.chatType !== "galaxy" ? undefined : (
+              !SHOW_FIND_CHATS_HEADER_ACTION || (chatHeaderCompact && activeData?.chatType !== "galaxy") ? undefined : (
                 <Button
                   type="button"
                   {...LUXIA_PAGE_HEADER_ACTION.settings}
@@ -9217,7 +9370,7 @@ export default function App() {
                 </Button>
               )
             }
-            leadingMenuItems={chatHeaderCompact && activeData?.chatType !== "galaxy"
+            leadingMenuItems={SHOW_FIND_CHATS_HEADER_ACTION && chatHeaderCompact && activeData?.chatType !== "galaxy"
               ? [{ id: "find-chats", label: "Find chats", icon: <SearchIcon size={15} strokeWidth={1.8} aria-hidden />, onSelect: () => window.setTimeout(openChatFinder, 0) }]
               : []}
             onOpenGalaxySettings={
@@ -9235,24 +9388,18 @@ export default function App() {
                 )
                 : undefined
             }
-            tabs={(
-              <ChatTabBar
-                chats={projectOpenChats} activeId={activeChat}
-                galaxyTabLabel="galaxy"
-                onSelect={handleSelectChat} onNew={handleNewChatInProject}
-                onClose={handleCloseChat}
-                onPin={handleChatPin}
-                onRename={(id, label) => renameChat(id, label)}
-                projects={homeProjects}
-                constellations={allConstellations}
-              />
-            )}
+            // [connected-tabs experiment] with the experiment on, the strip sits above the workspace instead.
+            tabs={ENABLE_CONNECTED_WORKSPACE_TABS ? undefined : chatTabBar}
           />
 
           <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+            {/* [connected-tabs experiment] one column owns the tab strip AND the workspace, so their left and
+                right edges are the same; the Inspector stays a sibling. Off: the original column only. */}
+            <ConnectedWorkspaceColumn tabBar={chatTabBar} marginLeft={LUXIA_PAGE_INTRO.padInline}>
             <div
-              className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+              className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${connectedTabsClass("workspace")}`} /* [connected-tabs experiment] */
               style={{ minWidth: 0 }}
+              data-chat-workspace=""
             >
             <div
               className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto luxia-scrollbar luxia-scrollbar-light luxia-scrollbar-vertical luxia-scrollbar-messages pt-6 pb-5"
@@ -9373,6 +9520,7 @@ export default function App() {
               onStart={handleStartVerifai}
             />
             </div>
+            </ConnectedWorkspaceColumn>
 
           {activeData?.chatType === "galaxy" && activeGalaxySession ? (
             <div
@@ -9559,6 +9707,24 @@ export default function App() {
           />
         );
       })() : null}
+      {pendingBulkChatDelete ? ( // [chats bulk delete] one confirmation for the whole selection (Cancel focused first)
+        <DeleteChatDialog
+          open
+          entityName={`${pendingBulkChatDelete.ids.length} ${pendingBulkChatDelete.ids.length === 1 ? "conversation" : "conversations"}`}
+          title={`Delete ${pendingBulkChatDelete.ids.length} ${pendingBulkChatDelete.ids.length === 1 ? "conversation" : "conversations"}?`}
+          description={<p>This action cannot be undone.</p>}
+          confirmLabel="Delete"
+          onClose={() => setPendingBulkChatDelete(null)}
+          onDelete={() => {
+            const { ids, done } = pendingBulkChatDelete;
+            const failed = handleDeleteChats(ids);
+            const deleted = ids.length - failed.length;
+            if (deleted > 0) toast(`${deleted} ${deleted === 1 ? "conversation" : "conversations"} deleted`, { id: "chats-bulk-deleted" });
+            if (failed.length > 0) toast.error(`${failed.length} ${failed.length === 1 ? "conversation" : "conversations"} couldn't be deleted`, { id: "chats-bulk-failed" });
+            done(failed);
+          }}
+        />
+      ) : null}
       {showNewChatModal && (
         <NewChatModal
           onCreate={handleNewChatCreate}

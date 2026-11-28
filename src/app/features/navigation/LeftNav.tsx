@@ -11,7 +11,9 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { Check, ChevronDown, Compass, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Trash2, Users, X } from "lucide-react";
+import { Check, ChevronDown, Compass, ListChecks, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Trash2, Users, X } from "lucide-react";
+import { ENABLE_CHATS_BULK_DELETE } from "@/app/features/navigation/chatsBulkDelete"; // [chats bulk delete]
+import { SelectionCheckbox } from "@/app/features/navigation/SelectionCheckbox"; // [chats bulk delete]
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -234,6 +236,11 @@ export type LeftNavProps = {
   canDeleteChat?: (chatId: string) => boolean;
   /** Ask the app to confirm and delete this Chat (the app shows the confirmation dialog). */
   onRequestDeleteChat?: (chatId: string) => void;
+  /**
+   * [chats bulk delete] Ask the app to confirm and delete these Chats (one dialog). `done` receives the ids
+   * that could NOT be deleted (empty = all deleted); it is not called when the user cancels.
+   */
+  onRequestDeleteChats?: (chatIds: string[], done: (failedIds: string[]) => void) => void;
   onOpenConstellation?: (projectId: string, constellationId: string) => void;
   onOpenDashboard?: (projectId: string, dashboardId: string) => void;
   onOpenVidget?: (projectId: string, vidgetId: string) => void;
@@ -247,6 +254,12 @@ export type LeftNavProps = {
   onLogout?: () => void;
   /** Notifies shell when desktop secondary rail open state changes (for content width). */
   onSecondaryRailOpenChange?: (open: boolean) => void;
+  /**
+   * [workspace default layout] Each new `openToken` (> 0) opens the Chats panel once (desktop only) and
+   * reveals the current Chat. When `inWorkspace` turns false, a panel opened this way and not touched
+   * since is closed again. Manual toggles always win inside the workspace.
+   */
+  workspaceChatsPanel?: { openToken: number; inWorkspace: boolean };
 };
 
 /** Explore Luxia: a compass, drawn at the nav icon size and colour like the Luxia icons. */
@@ -873,6 +886,8 @@ function SidebarSecondaryRail({
   isEmptyList,
   onClose,
   closeLabel,
+  searchAction,
+  toolbar,
 }: {
   id: string;
   title: string;
@@ -886,6 +901,10 @@ function SidebarSecondaryRail({
   /** Closes only the secondary rail — does not affect primary expand/collapse. */
   onClose: () => void;
   closeLabel: string;
+  /** [chats bulk delete] control beside the search input (e.g. "Select"). */
+  searchAction?: ReactNode;
+  /** [chats bulk delete] row under the search, outside the scrolling list (selection toolbar). */
+  toolbar?: ReactNode;
 }) {
   const searching = query.trim().length > 0;
 
@@ -944,7 +963,8 @@ function SidebarSecondaryRail({
             <X size={16} strokeWidth={2} aria-hidden />
           </button>
         </div>
-        <label className="mt-2.5 block">
+        <div className="mt-2.5 flex min-w-0 items-center gap-1.5">
+        <label className="block min-w-0 flex-1">
           <span className="sr-only">{searchPlaceholder}</span>
           <input
             type="search"
@@ -959,6 +979,9 @@ function SidebarSecondaryRail({
             }}
           />
         </label>
+        {searchAction}
+        </div>
+        {toolbar}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2 luxia-scrollbar luxia-scrollbar-dark luxia-scrollbar-vertical">
         {isEmptyList ? (
@@ -1022,6 +1045,7 @@ export function LeftNav({
   onOpenChat,
   canDeleteChat,
   onRequestDeleteChat,
+  onRequestDeleteChats,
   onOpenConstellation,
   onOpenDashboard,
   onOpenVidget,
@@ -1034,6 +1058,7 @@ export function LeftNav({
   onSettingsClick,
   onLogout,
   onSecondaryRailOpenChange,
+  workspaceChatsPanel,
 }: LeftNavProps) {
   const reactId = useId();
   const constellationsPanelId = `${reactId}-constellations-rail`;
@@ -1065,6 +1090,12 @@ export function LeftNav({
   const restoreFocusKindRef = useRef<FlyoutKind | null>(null);
 
   const [flyout, setFlyout] = useState<FlyoutKind | null>(null);
+  /** [workspace default layout] true while the Chats panel is open only because the workspace default opened it. */
+  const autoOpenedChatsRef = useRef(false);
+  // [chats bulk delete] selection mode in the Chats panel; ids survive search changes.
+  const [chatSelecting, setChatSelecting] = useState(false);
+  const [selectedChatIds, setSelectedChatIds] = useState<ReadonlySet<string>>(() => new Set());
+  const exitChatSelection = useCallback(() => { setChatSelecting(false); setSelectedChatIds(new Set()); }, []);
   const [constellationQuery, setConstellationQuery] = useState("");
   const [chatQuery, setChatQuery] = useState("");
   const [dashboardQuery, setDashboardQuery] = useState("");
@@ -1264,6 +1295,7 @@ export function LeftNav({
   }, [closeFlyout]);
 
   const toggleFlyout = useCallback((kind: FlyoutKind) => {
+    autoOpenedChatsRef.current = false; // [workspace default layout] a manual choice from here on
     setFlyout((prev) => {
       if (prev === kind) {
         restoreFocusKindRef.current = kind;
@@ -1324,6 +1356,30 @@ export function LeftNav({
     onSecondaryRailOpenChange?.(!isMobileDrawer && flyout !== null);
   }, [flyout, isMobileDrawer, onSecondaryRailOpenChange]);
 
+  // [chats bulk delete] closing the Chats panel ends selection mode.
+  useEffect(() => { if (flyout !== "chats") exitChatSelection(); }, [flyout, exitChatSelection]);
+
+  // [workspace default layout] open the Chats panel once per workspace entry, reveal the current Chat.
+  const workspaceOpenToken = workspaceChatsPanel?.openToken ?? 0;
+  const workspaceActive = workspaceChatsPanel?.inWorkspace ?? false;
+  useEffect(() => {
+    if (!workspaceOpenToken || isMobileDrawer) return;
+    autoOpenedChatsRef.current = true;
+    restoreFocusKindRef.current = null;
+    setChatQuery("");
+    setFlyout("chats");
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(chatsPanelId)?.querySelector<HTMLElement>("[aria-current]")?.scrollIntoView({ block: "nearest" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per entry token only
+  }, [workspaceOpenToken]);
+  useEffect(() => {
+    if (workspaceActive || !autoOpenedChatsRef.current) return;
+    autoOpenedChatsRef.current = false;
+    setFlyout((prev) => (prev === "chats" ? null : prev));
+  }, [workspaceActive]);
+
   useEffect(() => {
     if (collapsePipelinesCollector) {
       clearSecondaryRail();
@@ -1331,7 +1387,14 @@ export function LeftNav({
   }, [collapsePipelinesCollector, clearSecondaryRail]);
 
   useEffect(() => {
+    // [workspace default layout] the Chats panel the workspace default opened (and the user has not
+    // touched) stays open while the Project context resolves after a page load / route restore.
+    if (autoOpenedChatsRef.current && workspaceChatsPanel?.inWorkspace && showProjectContext) {
+      setChatQuery("");
+      return;
+    }
     clearSecondaryRail();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- same triggers as before
   }, [projectId, prototypeUser?.id, showProjectContext, clearSecondaryRail]);
 
   useEffect(() => {
@@ -1352,13 +1415,19 @@ export function LeftNav({
     if (!flyout) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        // [chats bulk delete] Escape that belongs to a dialog, menu or popover (a delete confirmation, the
+        // Open tabs menu, a dropdown) only closes that layer, never the Chats panel behind it.
+        const origin = event.target instanceof Element ? event.target : null;
+        if (origin?.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper]')) return;
         event.preventDefault();
+        // In selection mode, Escape first leaves selection (the panel stays open).
+        if (chatSelecting) { exitChatSelection(); return; }
         closeFlyout({ restoreFocus: true });
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [flyout, closeFlyout]);
+  }, [flyout, closeFlyout, chatSelecting, exitChatSelection]);
 
   useEffect(() => {
     if (!isMobileDrawer || !mobileOpen) return;
@@ -1506,9 +1575,147 @@ export function LeftNav({
     ? constellationSearchRows.map(renderConstellationRow)
     : quickConstellations.map(renderConstellationRow);
 
-  const chatRows = chatQuery.trim()
-    ? chatSearchRows.map(renderChatRow)
-    : quickChats.map(renderChatRow);
+  // [chats bulk delete] eligible = the app's own delete rule (never the Galaxy). Select all acts on the
+  // current results (all Chats, or the search matches); the count includes selections the search hides.
+  const bulkDeleteEnabled = ENABLE_CHATS_BULK_DELETE && Boolean(onRequestDeleteChats && canDeleteChat);
+  const chatCanBeSelected = (chatId: string) => Boolean(canDeleteChat?.(chatId));
+  const chatResults = chatQuery.trim() ? chatSearchRows : quickChats;
+  const visibleSelectableIds = bulkDeleteEnabled ? chatResults.filter((c) => chatCanBeSelected(c.id)).map((c) => c.id) : [];
+  const selectableIds = bulkDeleteEnabled ? new Set(projectChats.filter((c) => chatCanBeSelected(c.id)).map((c) => c.id)) : new Set<string>();
+  const selectedChatList = [...selectedChatIds].filter((chatId) => selectableIds.has(chatId));
+  const visibleSelectableSet = new Set(visibleSelectableIds);
+  const hiddenSelectedChats = selectedChatList.filter((chatId) => !visibleSelectableSet.has(chatId)).length;
+  const allVisibleChatsSelected = visibleSelectableIds.length > 0 && visibleSelectableIds.every((chatId) => selectedChatIds.has(chatId));
+  const someVisibleChatsSelected = visibleSelectableIds.some((chatId) => selectedChatIds.has(chatId));
+  const toggleChatSelected = (chatId: string) => setSelectedChatIds((current) => {
+    const next = new Set(current);
+    if (next.has(chatId)) next.delete(chatId); else next.add(chatId);
+    return next;
+  });
+  const toggleAllVisibleChats = () => setSelectedChatIds((current) => {
+    const next = new Set(current);
+    if (allVisibleChatsSelected) visibleSelectableIds.forEach((chatId) => next.delete(chatId));
+    else visibleSelectableIds.forEach((chatId) => next.add(chatId));
+    return next;
+  });
+  const requestBulkChatDelete = () => {
+    if (!onRequestDeleteChats || selectedChatList.length === 0) return;
+    onRequestDeleteChats(selectedChatList, (failed) => {
+      if (failed.length === 0) exitChatSelection();
+      else setSelectedChatIds(new Set(failed)); // keep what could not be deleted
+    });
+  };
+  function renderSelectableChatRow(item: LeftNavChatPreview) {
+    const eligible = chatCanBeSelected(item.id);
+    const checked = selectedChatIds.has(item.id);
+    const current = activeChatId === item.id;
+    if (!eligible) {
+      return (
+        <div
+          key={item.id}
+          aria-disabled="true"
+          title={item.chatSource === "galaxy" ? "The Galaxy can't be deleted" : "You can't delete this Chat"}
+          className="flex h-[40px] w-full items-center gap-3 rounded-[10px] px-3.5 opacity-45"
+          data-chats-select-row={item.id}
+          data-ineligible=""
+        >
+          <span className="flex size-5 shrink-0 items-center justify-center" aria-hidden>
+            {item.chatSource === "galaxy" ? <LuxiaGalaxyIcon size={16} color="rgba(255,255,255,0.55)" /> : <LuxiaChatIcon size={16} color="rgba(255,255,255,0.55)" />}
+          </span>
+          <span className="min-w-0 flex-1 truncate luxia-type-nav-sidebar" style={{ color: "rgba(255,255,255,0.7)" }}>{item.label}</span>
+        </div>
+      );
+    }
+    // The whole row is the checkbox's label: a click toggles selection, it never opens the Chat.
+    // Selected = violet tint; the open Chat keeps its own "Open" marker (open ≠ selected).
+    return (
+      <label
+        key={item.id}
+        className="flex h-[40px] w-full cursor-pointer items-center gap-3 rounded-[10px] px-3.5 transition-colors hover:bg-[rgba(255,255,255,0.05)]"
+        style={checked ? { background: "rgba(142,99,235,0.24)" } : undefined}
+        data-chats-select-row={item.id}
+        data-selected={checked ? "" : undefined}
+      >
+        <SelectionCheckbox checked={checked} onChange={() => toggleChatSelected(item.id)} label={`Select chat ${item.label}`} dataAttr="data-chats-select" />
+        <span className="min-w-0 flex-1 truncate luxia-type-nav-sidebar" style={{ color: checked || current ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.72)" }}>{item.label}</span>
+        {current ? <span className="shrink-0 luxia-type-caption" style={{ color: "rgba(150,219,251,0.85)" }} data-chats-select-current="">Open</span> : null}
+      </label>
+    );
+  }
+  const chatRows = chatSelecting && bulkDeleteEnabled
+    ? chatResults.map(renderSelectableChatRow)
+    : chatQuery.trim()
+      ? chatSearchRows.map(renderChatRow)
+      : quickChats.map(renderChatRow);
+  const chatSearchAction = bulkDeleteEnabled && !chatSelecting && selectableIds.size > 0 ? (
+    <button
+      type="button"
+      onClick={() => setChatSelecting(true)}
+      title="Select Chats to delete several at once"
+      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[8px] border px-2.5 luxia-type-caption font-semibold transition-colors hover:bg-[rgba(255,255,255,0.1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(150,219,251,0.45)]"
+      style={{ borderColor: "rgba(255,255,255,0.14)", color: "rgba(255,255,255,0.85)" }}
+      data-chats-select-start=""
+    >
+      <ListChecks size={14} aria-hidden />
+      Select
+    </button>
+  ) : null;
+  const chatSelectionToolbar = bulkDeleteEnabled && chatSelecting ? (
+    <div className="mt-2 flex min-w-0 items-center gap-1 pl-1" data-chats-selection="">
+      <label className="inline-flex min-h-8 min-w-0 cursor-pointer items-center gap-2 luxia-type-caption font-semibold" style={{ color: "rgba(255,255,255,0.9)" }}>
+        <SelectionCheckbox
+          checked={allVisibleChatsSelected}
+          indeterminate={someVisibleChatsSelected}
+          onChange={toggleAllVisibleChats}
+          disabled={visibleSelectableIds.length === 0}
+          label={chatQuery.trim() ? "Select all matching Chats" : "Select all Chats"}
+          dataAttr="data-chats-select-all"
+        />
+        <span role="status" aria-live="polite" className="min-w-0 truncate" data-chats-selected-count="">
+          {selectedChatList.length > 0 ? `${selectedChatList.length} selected` : chatQuery.trim() ? "Select all matches" : "Select all"}
+        </span>
+      </label>
+      {hiddenSelectedChats > 0 ? (
+        <button
+          type="button"
+          onClick={() => setSelectedChatIds(new Set())}
+          aria-label={`${hiddenSelectedChats} selected ${hiddenSelectedChats === 1 ? "Chat is" : "Chats are"} hidden by the search. Clear all selections`}
+          title="Hidden by the search · click to clear all selections"
+          className="inline-flex h-6 shrink-0 items-center gap-0.5 rounded-full px-2 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(150,219,251,0.45)]"
+          style={{ background: "rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.85)" }}
+          data-chats-deselect-all=""
+        >
+          {hiddenSelectedChats} hidden
+          <X size={11} aria-hidden />
+        </button>
+      ) : null}
+      <span className="ml-auto flex shrink-0 items-center gap-0.5">
+        <button
+          type="button"
+          onClick={requestBulkChatDelete}
+          disabled={selectedChatList.length === 0}
+          aria-label={selectedChatList.length > 0 ? `Delete ${selectedChatList.length} selected ${selectedChatList.length === 1 ? "Chat" : "Chats"}` : "Delete selected Chats"}
+          className="inline-flex h-8 items-center gap-1 rounded-[8px] px-2 luxia-type-caption font-semibold transition-colors enabled:hover:bg-[rgba(248,113,113,0.14)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(150,219,251,0.45)]"
+          style={{ color: "#FCA5A5" }}
+          data-chats-delete-selected=""
+        >
+          <Trash2 size={14} aria-hidden />
+          Delete
+        </button>
+        <button
+          type="button"
+          onClick={exitChatSelection}
+          aria-label="Exit selection mode"
+          title="Exit selection mode"
+          className="flex size-8 items-center justify-center rounded-[8px] transition-colors hover:bg-[rgba(255,255,255,0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(150,219,251,0.45)]"
+          style={{ color: "rgba(255,255,255,0.7)" }}
+          data-chats-select-cancel=""
+        >
+          <X size={15} aria-hidden />
+        </button>
+      </span>
+    </div>
+  ) : null;
 
   const dashboardRows = dashboardQuery.trim()
     ? dashboardSearchRows.map(renderDashboardRow)
@@ -1608,6 +1815,8 @@ export function LeftNav({
         isEmptyList={chatListEmpty}
         onClose={closeSecondaryRail}
         closeLabel="Close Chats navigation"
+        searchAction={chatSearchAction}
+        toolbar={chatSelectionToolbar}
       />
     ) : !isMobileDrawer && flyout === "dashboard" ? (
       <SidebarSecondaryRail
@@ -1742,6 +1951,8 @@ export function LeftNav({
                 isEmptyList={chatListEmpty}
                 onClose={closeSecondaryRail}
                 closeLabel="Close Chats navigation"
+                searchAction={chatSearchAction}
+                toolbar={chatSelectionToolbar}
               />
             </div>
           ) : null}

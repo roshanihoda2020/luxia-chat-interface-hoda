@@ -157,7 +157,7 @@ const TOPICS: readonly Topic[] = [
     id: "chats",
     keywords: ["chat history", "my chats", "previous", "recent chats", "conversations", "where are my chats", "continue", "chats"],
     answer: () =>
-      "Your Ask Luxia conversations are saved in the Ask Luxia workspace, where you can search, rename and delete them. The latest ones appear under Recent Ask Luxia conversations, just below this box; View all opens the full list. Your Project Chats and Galaxy conversations stay in their Projects, and All conversations lists every type together.",
+      "Your Ask Luxia conversations are saved automatically. On Home, the latest five appear in Recent Ask Luxia conversations beside this chat; View all expands that panel to every Ask Luxia conversation, where you can search, rename and delete them without leaving Home. Your Project Chats and Galaxy conversations stay in their Projects; Open All conversations lists every type together.",
     actions: () => ["luxia-ai-workspace", "chat-history"],
     followUps: ["What is a Galaxy?", "How do I customize Home?"],
   },

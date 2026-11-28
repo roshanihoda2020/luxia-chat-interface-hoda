@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type ReactElement, type ReactNode } from "react";
-import { ArrowUpRight, ChevronDown, ChevronUp, FoldVertical, SquarePen, UnfoldVertical } from "lucide-react";
+import { ArrowUpRight, ChevronDown, ChevronUp, FoldVertical, RotateCcw, SquarePen, UnfoldVertical } from "lucide-react";
 import { LuxiaStarLogo } from "@/app/components/LuxiaStarLogo";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/components/ui/tooltip";
 import { LuxiaAiIcon, LuxiaArrowRightIcon } from "@/assets/icons";
@@ -21,6 +21,7 @@ export const ICON_BUTTON = `inline-flex size-8 shrink-0 items-center justify-cen
  * Compact 32px controls on desktop (8px radius, neutral border, no fill); 40px touch targets when the
  * header is phone-width or the pointer is coarse. Brand tint only on hover, press and focus.
  */
+// Narrow phones (320px): the five 40px actions keep their size; only the gap between them tightens.
 const TOUCH_SIZE = "@max-[440px]/askluxia:h-10 [@media(pointer:coarse)]:h-10";
 const TOOLBAR_BUTTON = [
   "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[var(--luxia-radius-8)] border",
@@ -50,12 +51,36 @@ interface HomeAssistantConversationProps {
   view: HomeAssistantView;
   onViewChange: (view: HomeAssistantView) => void;
   onClear: () => void;
+  /** Reset chat: asks for confirmation, then clears this conversation's messages in place. */
+  onReset: () => void;
   onFollowUp: (question: string) => void;
   canRun: (action: LuxiaAssistantActionId) => boolean;
   onRun: (action: LuxiaAssistantActionId) => void;
   /** Opens this saved conversation in the Luxia AI workspace. */
   onOpenWorkspace?: () => void;
+  /**
+   * Refined chat card (ENABLE_REFINED_HOME_CHAT_CARD): the header and the messages are separate regions
+   * of the card (divider under the header, padded scroll area) and answers carry the Ask Luxia icon.
+   */
+  refined?: boolean;
+  /**
+   * The conversation's saved title, shown as the header's heading instead of "Ask Luxia · Demo"
+   * (ENABLE_PERSISTENT_ASK_HEADING: the section heading then sits above the card).
+   */
+  title?: string | null;
 }
+
+/** Ask Luxia icon beside each answer (refined card): the approved assistant mark in a soft tile. */
+const ANSWER_AVATAR = (
+  <span
+    aria-hidden
+    className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-[10px]"
+    style={{ background: "var(--luxia-opacity-brand-secondary-08)", color: "var(--luxia-purple-60)" }}
+    data-home-ai-avatar=""
+  >
+    <LuxiaAiIcon size={16} color="currentColor" />
+  </span>
+);
 
 /** The Luxia AI conversation inside the Hero: scrolls on its own, collapses without losing messages. */
 export function HomeAssistantConversation({
@@ -64,10 +89,13 @@ export function HomeAssistantConversation({
   view,
   onViewChange,
   onClear,
+  onReset,
   onFollowUp,
   canRun,
   onRun,
   onOpenWorkspace,
+  refined = false,
+  title = null,
 }: HomeAssistantConversationProps) {
   const logRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
@@ -92,10 +120,22 @@ export function HomeAssistantConversation({
   const last = messages[messages.length - 1];
 
   return (
-    <div className="mb-2 min-w-0 border-b pb-2" style={{ borderColor: "var(--luxia-border-default)" }} data-home-ai-conversation={view}>
+    <div className={refined ? "min-w-0" : "mb-2 min-w-0 border-b pb-2"} style={refined ? undefined : { borderColor: "var(--luxia-border-default)" }} data-home-ai-conversation={view} data-refined={refined ? "" : undefined}>
       {/* Narrow panels (phones): the actions wrap to a second, right-aligned row instead of crowding the name. */}
       {/* Header is a size container: on phone-width panels New chat becomes icon-only so the four actions keep one compact row. */}
-      <div className="@container/askluxia flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 px-1 pb-1" data-home-ai-header="">
+      <div
+        className={refined
+          ? "@container/askluxia flex min-h-[60px] min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-4 py-2.5 sm:px-5"
+          : "@container/askluxia flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 px-1 pb-1"}
+        style={refined ? { borderColor: "var(--luxia-border-default)" } : undefined}
+        data-home-ai-header=""
+      >
+        {title ? (
+          // Persistent heading on: the section is named above the card, so this names the conversation.
+          <h3 className="min-w-[min(100%,10rem)] flex-1 truncate luxia-type-title-card" style={{ color: "var(--luxia-purple-70)" }} title={title} data-home-ai-title="">
+            <span className="sr-only">Conversation: </span>{title}
+          </h3>
+        ) : (<>
         {/* The one assistant identity mark in this panel: answers below carry no repeated avatar. */}
         <span className="flex min-w-0 items-center gap-1.5" data-home-ai-identity="">
           <span aria-hidden className="flex shrink-0" style={{ color: "var(--luxia-purple-60)" }}><LuxiaAiIcon size={15} color="currentColor" /></span>
@@ -109,8 +149,9 @@ export function HomeAssistantConversation({
         >
           Demo
         </span>
+        </>)}
         <span className="sr-only">{LUXIA_ASSISTANT_CONFIG.disclosure}</span>
-        <span className="ml-auto flex shrink-0 items-center gap-1 @max-[440px]/askluxia:gap-1.5" data-home-ai-toolbar="">
+        <span className="ml-auto flex shrink-0 items-center gap-1 @max-[440px]/askluxia:gap-1.5 @max-[236px]/askluxia:-mr-1 @max-[236px]/askluxia:gap-0.5" data-home-ai-toolbar="">
           {/* The one way to start over from this panel: labelled, not icon-only. The current conversation stays saved. */}
           <ToolbarTip label="Start a new conversation. This one stays saved.">
             <button
@@ -122,6 +163,19 @@ export function HomeAssistantConversation({
             >
               <SquarePen size={TOOLBAR_ICON} aria-hidden />
               <span className="@max-[440px]/askluxia:hidden" data-home-ai-clear-label="">New chat</span>
+            </button>
+          </ToolbarTip>
+          {/* Reset: clears this conversation's messages (after a confirmation). Not a new chat, not a delete. */}
+          <ToolbarTip label="Reset chat: clear these messages">
+            <button
+              type="button"
+              onClick={onReset}
+              disabled={count === 0}
+              aria-label="Reset chat: clear the messages of this conversation"
+              className={TOOLBAR_ICON_BUTTON}
+              data-home-ai-reset=""
+            >
+              <RotateCcw size={TOOLBAR_ICON} aria-hidden />
             </button>
           </ToolbarTip>
           {view !== "collapsed" ? (
@@ -171,7 +225,7 @@ export function HomeAssistantConversation({
         <button
           type="button"
           onClick={() => onViewChange("open")}
-          className={`flex w-full min-w-0 items-center gap-2 rounded-[10px] px-2 py-1.5 text-left luxia-type-caption hover:bg-[var(--luxia-opacity-brand-secondary-04)] ${FOCUS_RING}`}
+          className={`flex w-full min-w-0 items-center gap-2 rounded-[10px] px-2 py-1.5 text-left luxia-type-caption ${refined ? "mx-2 my-2 w-[calc(100%-16px)] sm:mx-3 sm:w-[calc(100%-24px)]" : ""} hover:bg-[var(--luxia-opacity-brand-secondary-04)] ${FOCUS_RING}`}
           style={{ color: "var(--luxia-text-secondary)" }}
           data-home-ai-collapsed-summary=""
         >
@@ -194,10 +248,13 @@ export function HomeAssistantConversation({
           const log = event.currentTarget;
           stickToBottom.current = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
         }}
-        className={`luxia-scrollbar luxia-scrollbar-light luxia-scrollbar-vertical min-w-0 overflow-y-auto overscroll-contain px-1 ${view === "expanded" ? "max-h-[min(560px,62vh)]" : "max-h-[min(280px,42vh)]"}`}
+        // Its own region below the header: 16px margin + the list's 4px top padding + the header's 4px
+        // bottom padding = 24px from the header controls to the first message; the scrollbar starts here.
+        className={`luxia-scrollbar luxia-scrollbar-light luxia-scrollbar-vertical min-w-0 overflow-y-auto overscroll-contain ${refined ? "px-4 py-4 sm:px-5" : "mt-4 px-1"} ${view === "expanded" ? "max-h-[min(560px,62vh)]" : "max-h-[min(280px,42vh)]"}`}
         data-home-ai-log=""
       >
-        <LuxiaAiMessageList messages={messages} pending={pending} onFollowUp={onFollowUp} canRun={canRun} onRun={onRun} showAvatar={false} />
+        {/* Follow-ups belong to the conversation: right under the latest answer, aligned with it. */}
+        <LuxiaAiMessageList messages={messages} pending={pending} onFollowUp={onFollowUp} canRun={canRun} onRun={onRun} showAvatar={refined} avatar={refined ? ANSWER_AVATAR : undefined} />
       </div>
     </div>
   );
@@ -214,7 +271,9 @@ export function LuxiaAiMessageList({
   canRun,
   onRun,
   showAvatar = true,
+  showFollowUps = true,
   renderAnswerFooter,
+  avatar,
 }: {
   messages: readonly LuxiaAssistantMessage[];
   pending: boolean;
@@ -226,9 +285,18 @@ export function LuxiaAiMessageList({
    * answer bubble's side and surface tell it apart from the person's, and screen readers hear the name.
    */
   showAvatar?: boolean;
+  /** Suggested follow-ups under the last answer (on by default). */
+  showFollowUps?: boolean;
   /** Optional actions under one answer (the Ask Luxia workspace adds "Open in Writing Assistant"). Home passes none. */
   renderAnswerFooter?: (message: LuxiaAssistantMessage) => ReactNode;
+  /** Replaces the default star avatar (the refined Home card uses the Ask Luxia icon tile). */
+  avatar?: ReactNode;
 }) {
+  const avatarNode = avatar ?? (
+    <span aria-hidden className="mt-0.5 flex size-7 shrink-0 items-center justify-center" data-home-ai-avatar="">
+      <LuxiaStarLogo size={18} />
+    </span>
+  );
   const last = messages[messages.length - 1];
   const lastAnswer = last?.role === "assistant" ? last : null;
   return (
@@ -240,11 +308,7 @@ export function LuxiaAiMessageList({
             className={`flex min-w-0 ${message.role === "user" ? "justify-end" : "justify-start gap-2"}`}
             data-home-ai-message={message.role}
           >
-            {message.role === "assistant" && showAvatar ? (
-              <span aria-hidden className="mt-0.5 flex size-7 shrink-0 items-center justify-center" data-home-ai-avatar="">
-                <LuxiaStarLogo size={18} />
-              </span>
-            ) : null}
+            {message.role === "assistant" && showAvatar ? avatarNode : null}
             <div
               className={`min-w-0 max-w-[min(100%,620px)] whitespace-pre-wrap break-words rounded-[14px] px-3.5 py-2.5 luxia-type-body-dense ${message.role === "user" ? "rounded-br-[6px]" : "rounded-tl-[6px]"}`}
               style={message.role === "user"
@@ -276,19 +340,15 @@ export function LuxiaAiMessageList({
         ))}
         {pending ? (
           <li className="flex min-w-0 justify-start gap-2" data-home-ai-pending="">
-            {showAvatar ? (
-              <span aria-hidden className="mt-0.5 flex size-7 shrink-0 items-center justify-center" data-home-ai-avatar="">
-                <LuxiaStarLogo size={18} />
-              </span>
-            ) : null}
+            {showAvatar ? avatarNode : null}
             <span className="rounded-[14px] px-3.5 py-2.5 luxia-type-body-dense" style={{ color: "var(--luxia-text-muted)" }}>
               {`${LUXIA_ASSISTANT_CONFIG.displayName} is answering…`}
             </span>
           </li>
         ) : null}
       </ol>
-      {lastAnswer?.followUps?.length && !pending ? (
-        <div className={`flex flex-wrap gap-1.5 pb-1 pt-1 ${showAvatar ? "pl-9" : ""}`} aria-label="Suggested questions" role="group" data-home-ai-followups="">
+      {showFollowUps && lastAnswer?.followUps?.length && !pending ? (
+        <div className={`flex flex-wrap gap-1.5 pb-1 pt-1 ${showAvatar ? (avatar ? "pl-10" : "pl-9") : ""}`} aria-label="Suggested questions" role="group" data-home-ai-followups="">
           {lastAnswer.followUps.slice(0, 2).map((question) => (
             <button
               key={question}
