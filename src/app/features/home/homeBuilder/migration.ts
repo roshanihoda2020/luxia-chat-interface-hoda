@@ -1,4 +1,4 @@
-import { HOME_LAYOUT_SCHEMA_VERSION } from "./types";
+import { HOME_LAYOUT_SCHEMA_VERSION, HOME_SYSTEM_SECTION_TILE_TYPES, type HomeSections } from "./types";
 
 /**
  * Saved Home layouts are user data, so old versions are converted, never
@@ -8,6 +8,13 @@ import { HOME_LAYOUT_SCHEMA_VERSION } from "./types";
  *
  * Version 1 → 2: the Pinned projects / Recent projects tiles become the
  * Projects collection with the matching view. Everything else is unchanged.
+ *
+ * Version 2 → 3: system-managed sections leave the tile grid. "Continue where you
+ * left off" (Your focus) is removed; Get started and Discover become section
+ * visibility (shown unless the user had hidden or removed the tile); a What's New
+ * tile is removed (the Updates notice keeps its own per-user preference). Every
+ * other tile keeps its id, position, size, style, target and config. The raw text
+ * is backed up before anything is saved (storage.ts).
  */
 
 /** Tile types that only exist in version 1 layouts, and the Projects view each becomes. */
@@ -46,6 +53,30 @@ function migrateTileV1(raw: unknown, context: HomeLayoutMigrationContext): unkno
   return { ...raw, type: "projects-collection", config: { ...config, view, ...limit } };
 }
 
+const SYSTEM_TYPES: readonly string[] = HOME_SYSTEM_SECTION_TILE_TYPES;
+
+function guideVisibility(tiles: unknown[], type: string): "shown" | "hidden" {
+  const tile = tiles.find((entry) => isPlainObject(entry) && entry.type === type);
+  if (!isPlainObject(tile)) return "hidden"; // removed (or never added): respect it, don't force it back
+  const config = isPlainObject(tile.config) ? tile.config : {};
+  return config.hidden === true ? "hidden" : "shown";
+}
+
+function migrateV2(raw: Record<string, unknown> & { tiles: unknown[] }): Record<string, unknown> {
+  const sections: HomeSections = {
+    // A Get started tile the user kept follows onboarding again ("auto": shown while setup is
+    // unfinished); one they hid or removed stays hidden.
+    getStarted: guideVisibility(raw.tiles, "get-started") === "shown" ? "auto" : "hidden",
+    discover: guideVisibility(raw.tiles, "try-example"),
+  };
+  return {
+    ...raw,
+    schemaVersion: 3,
+    tiles: raw.tiles.filter((tile) => !(isPlainObject(tile) && typeof tile.type === "string" && SYSTEM_TYPES.includes(tile.type))),
+    sections,
+  };
+}
+
 /**
  * Converts stored layout data to the current schema. Data that is already
  * current, or that isn't a recognisable layout, is returned unchanged (and
@@ -55,15 +86,14 @@ export function migrateHomeLayoutData(
   raw: unknown,
   context: HomeLayoutMigrationContext = {},
 ): HomeLayoutMigrationResult {
-  if (!isPlainObject(raw) || raw.schemaVersion !== 1 || !Array.isArray(raw.tiles)) {
+  if (!isPlainObject(raw) || !Array.isArray(raw.tiles) || (raw.schemaVersion !== 1 && raw.schemaVersion !== 2)) {
     return { data: raw };
   }
-  return {
-    data: {
-      ...raw,
-      schemaVersion: HOME_LAYOUT_SCHEMA_VERSION,
-      tiles: raw.tiles.map((tile) => migrateTileV1(tile, context)),
-    },
-    migratedFrom: 1,
-  };
+  const migratedFrom = raw.schemaVersion as number;
+  let data: Record<string, unknown> & { tiles: unknown[] } = raw as Record<string, unknown> & { tiles: unknown[] };
+  if (data.schemaVersion === 1) {
+    data = { ...data, schemaVersion: 2, tiles: data.tiles.map((tile) => migrateTileV1(tile, context)) };
+  }
+  if (data.schemaVersion === 2) data = migrateV2(data) as typeof data;
+  return { data: { ...data, schemaVersion: HOME_LAYOUT_SCHEMA_VERSION }, migratedFrom };
 }

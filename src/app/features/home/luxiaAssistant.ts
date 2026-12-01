@@ -179,11 +179,19 @@ const TOPICS: readonly Topic[] = [
   },
   {
     id: "tools",
-    keywords: ["tool", "tools", "agents", "agent"],
+    keywords: ["tool", "tools"],
     answer: () =>
-      "Tools are standalone workspaces, listed under Tools in the sidebar: the Writing Assistant and VerifAI. Each opens in its own workspace with its own history; they don't run inside this conversation. You can also add them to Home as tiles.",
+      "Tools are capabilities that extend what Luxia can do. The ones you can open today are listed under Tools in the sidebar; each opens in its own workspace with its own history and doesn't run inside this conversation. You can also add them to Home as tiles.",
     actions: () => ["tools", "writing-assistant", "verifai"],
     followUps: ["How do I customize Home?"],
+  },
+  {
+    id: "agents",
+    keywords: ["agent", "agents", "specialist", "specialists"],
+    answer: () =>
+      "Luxia doesn't offer standalone agents here. Specialized answers come from your Projects: each Constellation holds focused knowledge, and a Project's Galaxy combines its Constellations to answer broader questions. Tools add capabilities on top, such as writing or document verification.",
+    actions: () => ["projects", "tools"],
+    followUps: ["What is a Constellation?", "What is a Galaxy?"],
   },
   {
     id: "dashboards",

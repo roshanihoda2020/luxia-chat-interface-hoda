@@ -605,6 +605,15 @@
 .luxia-home-grid-guides > span[data-target] {
   background: var(--luxia-opacity-brand-secondary-08);
 }
+/* Gap assistance: columns left empty in the rows the tile will span (dashed = empty below a tile). */
+.luxia-home-grid-guides > span[data-free] {
+  background: var(--luxia-opacity-brand-primary-04);
+  outline: 1.5px dashed var(--luxia-opacity-brand-primary-24);
+  outline-offset: -1.5px;
+}
+.luxia-home-grid-guides > span[data-free="partial"] {
+  outline-style: dotted;
+}
 @keyframes luxia-home-guides-in {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -881,3 +890,468 @@
   .luxia-home-tile-card:hover .lx-tool-tile__art,
   .luxia-home-tile-card:hover .lx-tool-mini__art { transform: none; }
 }
+
+/*
+ * Layered collection surface (ENABLE_HOME_COLLECTION_LAYERING) — approved "upper-right stack".
+ * One shared treatment for every collection tile that opts in (registry `layeredSurface`): the front
+ * card is unchanged (same size, same content); one solid lavender card sits behind it, rotated
+ * clockwise and shifted up and right, so it shows along the top and the right edge — a collection
+ * reads as a stack, while a tile for one item stays a single surface.
+ *
+ * Geometry, from the space that already exists around the card (measured): the backing card is the
+ * front card's size minus 24px wide / 22px tall, rotated around its own centre by --home-layer-a, and
+ * positioned (the wrapper is a size container: 100cqw × 100cqh is the front card) so its rotated
+ * bounding box rises 13px into the 16px gap under the tile heading (3px clear of the heading text)
+ * and reaches 8px into the 16px column gap (half, so neighbouring stacks never meet). Its left and
+ * bottom stay hidden behind the front card. Grid gaps, tile sizes and positions are unchanged.
+ * Solid fill, no border, no shadow. A pseudo-element: no pointer events, no focus, nothing announced.
+ */
+[data-home-tile-layered] {
+  --home-layer-a: 2.2deg;
+  --home-layer-up: 13px;
+  --home-layer-right: 8px;
+  --home-layer-shrink-w: 24px;
+  --home-layer-shrink-h: 22px;
+  --home-layer-radius: 14px;
+  --home-layer-bg: color-mix(in srgb, var(--luxia-purple-30) 75%, var(--luxia-purple-60));
+  position: relative;
+  isolation: isolate;
+  container-type: size;
+}
+
+[data-home-tile-layered]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  --w: calc(100cqw - var(--home-layer-shrink-w));
+  --h: calc(100cqh - var(--home-layer-shrink-h));
+  width: var(--w);
+  height: var(--h);
+  left: calc(100cqw + var(--home-layer-right) - (var(--w) * cos(var(--home-layer-a)) + var(--h) * sin(var(--home-layer-a))) / 2 - var(--w) / 2);
+  top: calc(-1 * var(--home-layer-up) + (var(--w) * sin(var(--home-layer-a)) + var(--h) * cos(var(--home-layer-a))) / 2 - var(--h) / 2);
+  border-radius: var(--home-layer-radius);
+  background: var(--home-layer-bg);
+  transform-origin: center;
+  transform: rotate(var(--home-layer-a));
+  pointer-events: none;
+}
+
+/* Size: the angle shrinks as the card gets wider, so the top edge still shows across the card and
+   stays inside the 13px it may use (Medium 2.2° and Two-thirds 1° as reviewed). */
+[data-home-tile-layered][data-home-layer-size="small"] { --home-layer-a: 3deg; --home-layer-radius: 12px; }
+[data-home-tile-layered][data-home-layer-size="medium"] { --home-layer-a: 2.2deg; }
+[data-home-tile-layered][data-home-layer-size="large"] { --home-layer-a: 1.4deg; }
+[data-home-tile-layered][data-home-layer-size="two-thirds"] { --home-layer-a: 1deg; }
+[data-home-tile-layered][data-home-layer-size="wide"] { --home-layer-a: 0.7deg; }
+/* Stacked (narrow) Home: every tile is full width. */
+.luxia-home-tile-grid[data-stacked] [data-home-tile-layered] { --home-layer-a: 0.7deg; }
+
+/* Appearance. */
+[data-home-tile-layered][data-home-layer-surface="soft"] {
+  --home-layer-bg: color-mix(in srgb, var(--luxia-purple-30) 62%, var(--luxia-purple-60));
+}
+[data-home-tile-layered][data-home-layer-surface="featured"] {
+  --home-layer-bg: color-mix(in srgb, var(--luxia-purple-60) 72%, var(--luxia-purple-30));
+}
+
+/* Full-tall: content-height and its heading/controls sit above the card panel, so the same card goes
+   behind the panel only, with a very small angle for the wide panel. */
+[data-home-tile-layered][data-home-layer-size="wide-tall"] {
+  container-type: normal;
+  --home-layer-a: 0.35deg;
+}
+.luxia-home-tile-grid[data-stacked] [data-home-tile-layered][data-home-layer-size="wide-tall"] { --home-layer-a: 0.1deg; }
+[data-home-tile-layered][data-home-layer-size="wide-tall"]::before {
+  content: none;
+}
+[data-home-tile-layered][data-home-layer-size="wide-tall"] .luxia-home-tile-panel {
+  position: relative;
+}
+[data-home-tile-layered][data-home-layer-size="wide-tall"] .luxia-home-tile-panel::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: calc(-1 * var(--home-layer-up) + 6px);
+  left: 24px;
+  right: calc(-1 * var(--home-layer-right) + 3px);
+  bottom: 22px;
+  border-radius: var(--luxia-radius-16);
+  background: var(--home-layer-bg);
+  transform-origin: center;
+  transform: rotate(var(--home-layer-a));
+  pointer-events: none;
+}
+
+/*
+ * Home tile primary action (HomeTilePrimaryAction): one size and type for Continue chat, Open
+ * project and Open dashboard on every tile. Colour, gradient, shadow and states come from the
+ * existing Luxia primary button (and its on-dark gradient on Featured cards, above).
+ */
+.luxia-home-primary-cta.luxia-button {
+  height: 40px;
+  padding: 0 12px;
+  gap: 6px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.luxia-home-primary-cta svg {
+  transition: transform 150ms ease;
+}
+.luxia-home-primary-cta:hover svg {
+  transform: translateX(2px);
+}
+/* The label of a card-wide link follows the card's hover, like the real button's own hover. */
+:is(.group\/chat, .group\/project, .group\/dash):hover .luxia-home-primary-cta[data-home-cta-proxy] {
+  opacity: 0.94;
+}
+:is(.group\/chat, .group\/project, .group\/dash):hover .luxia-home-primary-cta[data-home-cta-proxy] svg {
+  transform: translateX(2px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .luxia-home-primary-cta svg { transition: none; transform: none !important; }
+}
+
+/*
+ * Quick appearance switcher (Customize Home, ENABLE_HOME_QUICK_APPEARANCE_SWITCHER): three 13px
+ * swatches at the right end of the tile's outer heading (outside the card), 8px apart, no
+ * background. Each target is 21 × 24px. The selected swatch carries a refined outline ring (not
+ * colour alone). In Customize Home the heading row reserves their width so titles never run under
+ * them. Positioned: no layout space in the grid, no shift of any card.
+ */
+.luxia-home-appearance-switcher {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  height: 24px;
+}
+/* The space is reserved on the heading's text column, not the heading row: the row is a size
+   container (its icon hides below 239px), so its width must not change. */
+.luxia-home-tile-edit-frame[data-home-quick-appearance] .luxia-home-tile-heading > :last-child {
+  padding-right: 72px;
+}
+.luxia-home-appearance-swatch {
+  position: relative;
+  display: inline-flex;
+  width: 21px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  cursor: pointer;
+  outline: none;
+}
+.luxia-home-appearance-dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 9999px;
+  border: 1px solid var(--home-swatch-border);
+  background: var(--home-swatch-fill);
+  box-shadow: 0 1px 2px rgba(48, 33, 78, 0.12);
+  transition: transform 140ms ease, outline-color 140ms ease;
+  outline: 1.5px solid transparent;
+  outline-offset: 1.5px;
+}
+.luxia-home-appearance-swatch[data-appearance="default"] { --home-swatch-fill: var(--luxia-surface); --home-swatch-border: var(--luxia-neutral-300); }
+.luxia-home-appearance-swatch[data-appearance="soft"] { --home-swatch-fill: color-mix(in srgb, var(--luxia-purple-10) 70%, var(--luxia-surface)); --home-swatch-border: var(--luxia-opacity-brand-secondary-48); }
+.luxia-home-appearance-swatch[data-appearance="featured"] { --home-swatch-fill: var(--luxia-purple-70); --home-swatch-border: var(--luxia-purple-70); }
+.luxia-home-appearance-swatch:hover .luxia-home-appearance-dot { transform: scale(1.12); }
+.luxia-home-appearance-swatch[aria-checked="true"] .luxia-home-appearance-dot { outline-color: var(--luxia-purple-60); }
+.luxia-home-appearance-swatch:focus-visible { box-shadow: 0 0 0 2px var(--luxia-border-focus); }
+@media (prefers-reduced-motion: reduce) {
+  .luxia-home-appearance-dot { transition: none; }
+  .luxia-home-appearance-swatch:hover .luxia-home-appearance-dot { transform: none; }
+}
+
+/*
+ * Simplified Customize Home chrome (ENABLE_SIMPLIFIED_TILE_CONTROLS): a light toolbar with neutral
+ * icons (accent on hover, destructive red only on Remove's hover / focus), one tile outline (the
+ * keyboard focus uses the same outline, no second ring), and resize grips shown on hover, keyboard
+ * focus and while moving or resizing — always on touch screens, where there is no hover.
+ */
+.luxia-home-tile-controls[data-variant="simplified"] {
+  border-color: var(--luxia-border-default);
+  box-shadow: 0 1px 2px rgba(48, 33, 78, 0.08);
+}
+.luxia-home-tile-controls[data-variant="simplified"] button,
+.luxia-home-tile-controls[data-variant="simplified"] [data-home-tile-grip] {
+  color: var(--luxia-text-secondary);
+}
+.luxia-home-tile-controls[data-variant="simplified"] [data-home-tile-grip]:hover {
+  color: var(--luxia-text-primary);
+  background: var(--luxia-opacity-brand-secondary-08);
+}
+.luxia-home-tile-controls[data-variant="simplified"] button:hover,
+.luxia-home-tile-controls[data-variant="simplified"] button[data-state="open"] {
+  color: var(--luxia-purple-60);
+  background: var(--luxia-opacity-brand-secondary-12);
+}
+.luxia-home-tile-controls[data-variant="simplified"] button[data-home-tile-control="remove"] {
+  color: var(--luxia-text-secondary);
+}
+.luxia-home-tile-controls[data-variant="simplified"] button[data-home-tile-control="remove"]:hover,
+.luxia-home-tile-controls[data-variant="simplified"] button[data-home-tile-control="remove"]:focus-visible {
+  color: var(--luxia-error-70);
+  background: var(--luxia-opacity-error-08);
+}
+.luxia-home-tile-edit-frame[data-home-simplified-controls]:focus-visible {
+  box-shadow: none !important;
+  outline: 2px solid var(--luxia-purple-60);
+  outline-offset: 3px;
+}
+.luxia-home-tile-edit-frame[data-home-simplified-controls] [data-home-tile-resize] > span {
+  opacity: 0 !important;
+  transition: opacity 150ms ease;
+}
+.luxia-home-tile-edit-frame[data-home-simplified-controls]:hover [data-home-tile-resize] > span,
+.luxia-home-tile-edit-frame[data-home-simplified-controls]:focus-visible [data-home-tile-resize] > span,
+.luxia-home-tile-edit-frame[data-home-simplified-controls]:focus-within [data-home-tile-resize] > span,
+.luxia-home-tile-edit-frame[data-home-simplified-controls][data-home-tile-lifted] [data-home-tile-resize] > span,
+.luxia-home-tile-edit-frame[data-home-simplified-controls] [data-home-tile-resize]:active > span {
+  opacity: 1 !important;
+}
+@media (hover: none) {
+  .luxia-home-tile-edit-frame[data-home-simplified-controls] [data-home-tile-resize] > span {
+    opacity: 0.7 !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .luxia-home-tile-edit-frame[data-home-simplified-controls] [data-home-tile-resize] > span { transition: none; }
+}
+
+/*
+ * Edit controls inside the tile heading (ENABLE_TILE_CONTROLS_IN_HEADER): swatches + the compact
+ * white control box at the right end of the heading row. The title reserves the cluster's measured
+ * width (--home-edit-cluster-w); the subtitle keeps the full width below it. Small tiles: a more
+ * compact cluster, and the heading icon gives its room to the title in Customize Home only.
+ */
+.luxia-home-edit-cluster {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.luxia-home-tile-edit-frame[data-home-edit-in-header][data-home-quick-appearance] .luxia-home-tile-heading > :last-child {
+  padding-right: 0;
+}
+.luxia-home-tile-edit-frame[data-home-edit-in-header] .luxia-home-tile-heading > :last-child {
+  flex: 1 1 auto;
+}
+.luxia-home-tile-edit-frame[data-home-edit-in-header] .luxia-home-tile-heading h2 {
+  padding-right: calc(var(--home-edit-cluster-w, 168px) + 8px);
+}
+.luxia-home-tile-edit-frame[data-home-edit-in-header][data-home-edit-compact] .luxia-home-tile-heading-icon {
+  display: none;
+}
+.luxia-home-edit-cluster .luxia-home-tile-controls[data-inline] {
+  padding: 2px;
+  border-radius: 10px;
+}
+.luxia-home-edit-cluster[data-compact] {
+  gap: 4px;
+}
+.luxia-home-edit-cluster[data-compact] .luxia-home-appearance-swatch {
+  width: 18px;
+}
+.luxia-home-edit-cluster[data-compact] .luxia-home-appearance-dot {
+  width: 12px;
+  height: 12px;
+}
+.luxia-home-edit-cluster[data-compact] .luxia-home-tile-controls button {
+  width: 24px;
+  height: 24px;
+}
+.luxia-home-edit-cluster[data-compact] [data-home-tile-grip] {
+  width: 18px;
+}
+/* A section that draws its own heading (Full-tall), on narrow (stacked) Homes: its title shortens on
+   one line to leave room for the cluster after it (no wrap, so the section's height never changes). */
+.luxia-home-tile-grid[data-stacked] .luxia-home-tile-edit-frame[data-home-edit-in-header]:not(:has(> .luxia-home-tile-heading)) [data-home-tile-body] h2 {
+  max-width: calc(100% - var(--home-edit-cluster-w, 168px) - 18px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Recommended layouts gallery (ENABLE_HOME_RECOMMENDED_LAYOUTS).
+ * ------------------------------------------------------------------------------------------- */
+.luxia-home-gallery-card {
+  border-color: rgba(48, 33, 78, 0.1);
+  background: #FFFFFF;
+  transition: border-color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
+}
+.luxia-home-gallery-card:hover { border-color: rgba(118, 82, 196, 0.36); box-shadow: 0 4px 14px rgba(48, 33, 78, 0.08); }
+.luxia-home-gallery-card[data-active] {
+  border-color: var(--luxia-purple-60);
+  box-shadow: 0 0 0 1px var(--luxia-purple-60), 0 6px 18px rgba(118, 82, 196, 0.16);
+}
+.luxia-home-gallery-card[data-unavailable] { opacity: 0.72; }
+.luxia-home-gallery-badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+}
+.luxia-home-gallery-badge[data-tone="current"] { background: var(--luxia-purple-60); color: #FFFFFF; }
+.luxia-home-gallery-badge[data-tone="muted"] { background: rgba(48, 33, 78, 0.06); color: var(--luxia-text-secondary); }
+
+/* ---------------------------------------------------------------------------------------------
+ * Tool tiles in the original Tools-page identity (ENABLE_REFINED_HOME_TOOL_TILES).
+ * The tool's approved scene (ToolIllustration) on its tinted stage, as on the Tools page: Medium
+ * stacks the stage above the text, Large puts it on a full-height panel beside the text; chips are
+ * the shared informational ToolHighlights. Colours follow the tile surface (Default / Soft / Featured).
+ * ------------------------------------------------------------------------------------------- */
+.lx-home-tool,
+.lx-home-tool-card {
+  --lx-chip-bg: var(--home-tile-chip-bg);
+  --lx-chip-border: var(--home-tile-chip-border);
+  --lx-chip-fg: var(--home-tile-text-secondary);
+  --lx-chip-dot: var(--home-tile-accent);
+  --lx-home-tool-tint: var(--luxia-opacity-brand-secondary-12);
+}
+.lx-home-tool[data-tool="verifai"],
+.lx-home-tool-card[data-tool="verifai"],
+[data-home-tool-card="stack"][data-tool="verifai"] { --lx-home-tool-tint: var(--luxia-opacity-brand-secondary-16); }
+.lx-home-tool__stage,
+.lx-home-tool-card__stage,
+.lx-home-tool__thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(70% 90% at 50% 50%, var(--lx-home-tool-tint) 0%, transparent 70%),
+    linear-gradient(160deg, var(--home-tile-panel) 0%, color-mix(in srgb, var(--home-tile-panel) 82%, var(--luxia-purple-20)) 100%);
+}
+.lx-home-tool__art {
+  display: block;
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  aspect-ratio: 4 / 3;
+  box-shadow: inset 0 0 0 1px var(--luxia-opacity-brand-secondary-16), var(--luxia-shadow-sm) !important;
+  transition: transform 200ms ease;
+}
+.luxia-home-tile-card:hover .lx-home-tool__art,
+.lx-home-tool-card:hover .lx-home-tool__art,
+[data-home-tool-card="stack"]:hover .lx-home-tool__art { transform: translateY(-2px); }
+.lx-home-tool__description {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--home-tile-text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.lx-home-tool {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+.lx-home-tool__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  min-width: 0;
+}
+/* Medium: the stage across the top, bleeding to the card's edges. */
+.lx-home-tool--medium { flex-direction: column; gap: 16px; }
+.lx-home-tool--medium .lx-home-tool__stage {
+  flex: 1 1 140px;
+  min-height: 118px;
+  margin: -20px -20px 0;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--home-tile-divider);
+  border-radius: var(--home-tile-radius, 16px) var(--home-tile-radius, 16px) 0 0;
+  container-type: size;
+}
+.lx-home-tool--medium .lx-home-tool__art { height: min(100cqh, 150px); }
+.lx-home-tool--medium .lx-home-tool__body { flex: 0 0 auto; gap: 14px; }
+/* Large: text left, the stage on a full-height panel to the right (the Tools page's wide card). */
+.lx-home-tool--large { flex-direction: row; gap: 24px; }
+.lx-home-tool--large .lx-home-tool__body { order: 1; flex: 1 1 0; padding-top: 4px; }
+.lx-home-tool--large .lx-home-tool__stage {
+  order: 2;
+  flex: 0 0 46%;
+  margin: -20px -20px -20px 0;
+  padding: 20px;
+  border-left: 1px solid var(--home-tile-divider);
+  border-radius: 0 var(--home-tile-radius, 16px) var(--home-tile-radius, 16px) 0;
+}
+.lx-home-tool--large .lx-home-tool__art { height: auto; width: min(100%, 250px); }
+/* Small: a launcher with the scene as a thumbnail. */
+.lx-home-tool--small {
+  position: relative;
+  align-items: center;
+  gap: 12px;
+  margin: -4px;
+  padding: 4px;
+  border-radius: 12px;
+}
+.lx-home-tool__thumb {
+  flex: 0 0 auto;
+  height: 76px;
+  aspect-ratio: 4 / 3.2;
+  padding: 7px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--home-tile-divider);
+}
+.lx-home-tool__thumb--row { height: 72px; }
+/* Rich collection: the Tools page card. */
+.lx-home-tool-card {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--home-tile-panel);
+  box-shadow: inset 0 0 0 1px var(--home-tile-divider);
+  transition: background-color 160ms ease;
+}
+.lx-home-tool-card:hover { background: var(--home-tile-panel-hover); }
+.lx-home-tool-card__stage {
+  flex: 1 1 120px;
+  min-height: 100px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--home-tile-divider);
+  container-type: size;
+}
+.lx-home-tool-card__stage .lx-home-tool__art { height: min(100cqh, 132px); }
+.lx-home-tool-card__body {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px 16px 0;
+}
+.luxia-home-tile-grid[data-stacked] .lx-home-tool--large { flex-direction: column; }
+.luxia-home-tile-grid[data-stacked] .lx-home-tool--large .lx-home-tool__stage {
+  order: 0; flex: 0 0 150px; margin: -20px -20px 0; border-left: 0; border-bottom: 1px solid var(--home-tile-divider);
+  border-radius: var(--home-tile-radius, 16px) var(--home-tile-radius, 16px) 0 0;
+}
+.luxia-home-tile-grid[data-stacked] .lx-home-tool--large .lx-home-tool__art { height: 118px; width: auto; }
+@media (prefers-reduced-motion: reduce) {
+  .lx-home-tool__art { transition: none; }
+  .luxia-home-tile-card:hover .lx-home-tool__art, .lx-home-tool-card:hover .lx-home-tool__art { transform: none; }
+}
+/* Large: the description and chips sit centred in the space above the bottom-aligned Open action
+   (the Tools page's balanced wide card, with the Home CTA alignment), in a larger reading size. */
+.lx-home-tool--large .lx-home-tool__body > :first-child { margin-block: auto; }
+.lx-home-tool--large .lx-home-tool__description { font-size: 16px; line-height: 24px; -webkit-line-clamp: 3; }
+.lx-home-tool__thumb--row { height: 58px; padding: 5px; }

@@ -8,8 +8,10 @@ import {
   LuxiaGalaxyIcon,
   LuxiaProjectsIcon,
   LuxiaToolsGalleryIcon,
+  LuxiaVirtualAssistantIcon,
   LuxiaWritingAssistantIcon,
 } from "@/assets/icons";
+import { ENABLE_REFINED_HOME_TOOL_TILES, ENABLE_REFINED_HOME_VIDGET_TILES } from "../homeAskLuxiaFlags";
 import { LUXIA_TOOLS } from "@/app/features/tools/data";
 import { LuxiaToolIcon } from "@/app/features/tools/ToolIcon";
 import { HS } from "../homeSurfaces";
@@ -64,9 +66,26 @@ export const HOME_TILE_SECTIONS: Record<HomeTileType, HomeTileSection> = {
   },
   "vidgets-collection": {
     title: "Vidgets",
-    subtitle: "Customer-facing assistants in the Projects you manage.",
+    // Home shows Vidgets to the Project roles that manage or review them (Owner, Manager, Analyst).
+    subtitle: ENABLE_REFINED_HOME_VIDGET_TILES
+      ? "Customer-facing assistants in Projects where you manage or review them."
+      : "Customer-facing assistants in the Projects you manage.",
     shortSubtitle: "Your customer assistants.",
-    icon: <Bot size={ICON_SIZE} strokeWidth={1.75} />,
+    icon: ENABLE_REFINED_HOME_VIDGET_TILES
+      ? <LuxiaVirtualAssistantIcon size={ICON_SIZE} color="currentColor" />
+      : <Bot size={ICON_SIZE} strokeWidth={1.75} />,
+  },
+  "tools-collection": {
+    title: "Tools",
+    subtitle: ENABLE_REFINED_HOME_TOOL_TILES ? "The Luxia tools you open directly." : "Start writing or verifying with a Luxia tool.",
+    shortSubtitle: "Luxia tools.",
+    icon: <LuxiaToolsGalleryIcon size={ICON_SIZE} color="currentColor" />,
+  },
+  vidget: {
+    title: "Vidget",
+    subtitle: "A customer-facing assistant from your Project.",
+    shortSubtitle: "Customer assistant.",
+    icon: <LuxiaVirtualAssistantIcon size={ICON_SIZE} color="currentColor" />,
   },
   "whats-new": {
     title: "What's New",
@@ -150,15 +169,17 @@ const PROJECTS_VIEW_ICONS: Record<HomeProjectsView, ReactNode> = {
 };
 
 /** Per-tool heading overrides (the tile's own tool is the clearest label). */
+// With the refined Tool tiles the card shows the tool's description, so the heading names its role
+// instead of repeating it (Tools page: "specialized AI workspaces").
 const TOOL_SECTIONS: Record<string, Omit<HomeTileSection, "title">> = {
   "writing-assistant": {
-    subtitle: "Write and edit documents with AI.",
-    shortSubtitle: "Write with AI.",
+    subtitle: ENABLE_REFINED_HOME_TOOL_TILES ? "AI writing workspace." : "Write and edit documents with AI.",
+    shortSubtitle: ENABLE_REFINED_HOME_TOOL_TILES ? "Writing workspace." : "Write with AI.",
     icon: <LuxiaWritingAssistantIcon size={ICON_SIZE} color="currentColor" />,
   },
   verifai: {
-    subtitle: "Verify documents against a checklist.",
-    shortSubtitle: "Verify documents.",
+    subtitle: ENABLE_REFINED_HOME_TOOL_TILES ? "AI verification workspace." : "Verify documents against a checklist.",
+    shortSubtitle: ENABLE_REFINED_HOME_TOOL_TILES ? "Verification workspace." : "Verify documents.",
     icon: <LuxiaToolIcon toolId="verifai" size={ICON_SIZE} />,
   },
 };

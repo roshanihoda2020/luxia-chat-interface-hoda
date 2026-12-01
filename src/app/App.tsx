@@ -97,7 +97,7 @@ import {
 } from "@/app/features/home";
 import type { HomeBrowseMode, HomeProjectCard, HomeRecentWorkItem } from "@/app/features/home";
 import { getProjectNameById, ProjectManageDialogs, deriveProjectEntityCounts, filterActiveProjects } from "@/app/features/project";
-import type { ProjectManageMode, ProjectConstellationSourceEntry } from "@/app/features/project";
+import type { ProjectManageMode, ProjectConstellationSourceEntry, ProjectDestination } from "@/app/features/project";
 import {
   ConstellationSettingsPage,
   ConstellationCapabilityManagePage,
@@ -4847,12 +4847,27 @@ export default function App() {
    * without, the Project's Dashboards list.
    */
   function handleOpenProjectDashboard(projectId: string, dashboardId: string | null = null) {
+    // A plain open never re-opens an output preview from an earlier output link.
+    setDashboardFocusOutputId(null);
     setActiveDashboardId(dashboardId);
     handleOpenProjectOverview(projectId, "dashboards", { dashboardId });
   }
 
-  /** Project › All Outputs, optionally opening one output's preview. */
+  /**
+   * Project › Dashboards for one saved output (or old All outputs links). An output a Dashboard
+   * shows opens in that Dashboard with its preview; one on no Dashboard opens in the Dashboards
+   * page's "Saved outputs not on a Dashboard" section. Nothing is moved or changed.
+   */
   function handleOpenProjectOutputs(projectId: string, options?: { outputId?: string }) {
+    if (options?.outputId) {
+      const host = listProjectDashboards(projectId).find((dashboard) => dashboard.outputIds.includes(options.outputId!));
+      if (host) {
+        setDashboardFocusOutputId(options.outputId);
+        setActiveDashboardId(host.id);
+        handleOpenProjectOverview(projectId, "dashboards", { dashboardId: host.id });
+        return;
+      }
+    }
     if (options?.outputId) {
       setDashboardFocusOutputId(options.outputId);
     } else {
@@ -4866,11 +4881,24 @@ export default function App() {
     handleOpenProjectOutputs(projectId, { outputId });
   }
   function handleNavigateProjectDestination(
-    destination: "galaxy" | "constellations" | "openProject",
+    destination: ProjectDestination,
     projectId: string,
   ) {
     if (destination === "galaxy") {
       handleOpenGalaxyFromHome(projectId);
+      return;
+    }
+    // Project Quick access (Home): the same pages as the Project sidebar.
+    if (destination === "chats") {
+      handleOpenChatsList(projectId);
+      return;
+    }
+    if (destination === "dashboards") {
+      handleOpenProjectDashboard(projectId, null);
+      return;
+    }
+    if (destination === "vidgets") {
+      handleOpenProjectVidgets(projectId);
       return;
     }
     if (destination === "constellations") {
@@ -6913,6 +6941,32 @@ export default function App() {
     ? projectAssistantSessions[contextProjectId] ?? []
     : [];
 
+  /**
+   * Accessible Chats per Project for Home's Project Quick access: the same chats and access rule
+   * as the Project sidebar / Chats page (isWorkingChatAccessible), for every Project at once.
+   */
+  const homeProjectChatCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const chat of overviewChats) {
+      const accessible = isWorkingChatAccessible({
+        chatType: chat.chatSource === "galaxy" ? "galaxy" : "constellation",
+        projectId: chat.projectId,
+        constellationId: chat.constellationId,
+        userId: prototypeUserId,
+        memberships: projectMembershipsState,
+        accessLevels: accessLevelsState,
+        dataSources: dataSourcesState,
+        connectedSourceIds: chat.constellationId
+          ? (constellationSettingsById[chat.constellationId]
+            ?? getConstellationSettingsRecord(chat.constellationId))
+            ?.connectedSources.map((source) => source.id) ?? []
+          : [],
+      });
+      if (accessible) counts[chat.projectId] = (counts[chat.projectId] ?? 0) + 1;
+    }
+    return counts;
+  }, [overviewChats, prototypeUserId, projectMembershipsState, accessLevelsState, dataSourcesState, constellationSettingsById]);
+
   const sidebarProjectChats = useMemo(() => {
     if (!contextProjectId || !contextProjectMembership) return [];
     return overviewChats
@@ -7945,6 +7999,8 @@ export default function App() {
               projectChat={homeProjectChatFor}
               homeVidgets={vidgetsState}
               onOpenProjectVidgets={handleOpenProjectVidgets}
+              onOpenVidgetSettings={(projectId, vidgetId) => handleOpenVidgetSettings(projectId, vidgetId)}
+              projectChatCounts={homeProjectChatCounts}
               onNewProject={() => setShowNewProjectModal(true)}
               onNavigateProjectDestination={handleNavigateProjectDestination}
               onOpenProjectDashboards={(projectId) => handleOpenProjectOverview(projectId, "dashboards")}
@@ -7967,6 +8023,7 @@ export default function App() {
               onOpenExplore={(section, slug) => handleOpenExplore(section ?? null, { slug, from: "home" })}
               onOpenDashboard={(projectId, dashboardId) => handleOpenProjectDashboard(projectId, dashboardId ?? null)}
               onOpenTool={handleOpenTool}
+              onOpenTools={handleOpenTools}
               onOpenLuxiaAi={(conversationId) => handleOpenLuxiaAi(conversationId)}
             />
             {/* Home "+" → VerifAI in a Project chat: the same Verify Review dialog as Project Chat. */}

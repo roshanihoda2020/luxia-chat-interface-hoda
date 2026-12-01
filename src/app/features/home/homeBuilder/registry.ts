@@ -1,3 +1,4 @@
+import { ENABLE_HOME_COLLECTION_LAYERING, ENABLE_HOME_QUICK_APPEARANCE_SWITCHER, ENABLE_HOME_TWO_THIRDS_SIZE, ENABLE_REFINED_HOME_TOOL_TILES, ENABLE_REFINED_HOME_VIDGET_TILES, ENABLE_REFINED_HOME_DASHBOARD_TILES, ENABLE_REFINED_HOME_PROJECT_TILES } from "../homeAskLuxiaFlags";
 import { HOME_TILE_GRID, findHomeTileSizeByDimensions, getHomeTileSizePreset } from "./grid";
 import {
   isHomeTileSurfaceStyle,
@@ -70,6 +71,17 @@ export interface HomeTileDefinition {
    * section margin, so the grid must not add its row gap below it.
    */
   ownBottomSpacingSizes?: readonly HomeTileSize[];
+  /**
+   * Collection tiles drawn as a layered surface on Home (ENABLE_HOME_COLLECTION_LAYERING): a
+   * decorative backing card behind the tile, so a collection reads differently from a tile for
+   * one item. Opt-in per collection family; individual tiles never have it.
+   */
+  layeredSurface?: boolean;
+  /**
+   * Customize Home shows the quick appearance switcher (Default / Soft / Featured swatches) on
+   * this tile's card (ENABLE_HOME_QUICK_APPEARANCE_SWITCHER). Opt-in per tile type.
+   */
+  quickAppearance?: boolean;
 }
 
 function itemTile(
@@ -94,6 +106,21 @@ function itemTile(
     defaultConfig: {},
   };
 }
+
+/**
+ * Two-thirds (8 × 4) only for tiles with a designed Two-thirds layout, and only while its flag is
+ * on. Listed by width so the Size menu reads Small → Full width.
+ */
+const TWO_THIRDS: readonly HomeTileSize[] = ENABLE_HOME_TWO_THIRDS_SIZE ? ["two-thirds"] : [];
+
+/**
+ * Sizes only the refined Project tiles design (ENABLE_REFINED_HOME_PROJECT_TILES): Full width
+ * 12 × 4 for the Projects collection, Two-thirds for the individual Project (with its own flag).
+ */
+const PROJECTS_FULL_WIDTH: readonly HomeTileSize[] = ENABLE_REFINED_HOME_PROJECT_TILES ? ["wide"] : [];
+const PROJECT_TWO_THIRDS: readonly HomeTileSize[] = ENABLE_REFINED_HOME_PROJECT_TILES ? TWO_THIRDS : [];
+/** Two-thirds for the individual Dashboard: only with the refined Dashboard design (its own flag). */
+const DASHBOARD_TWO_THIRDS: readonly HomeTileSize[] = ENABLE_REFINED_HOME_DASHBOARD_TILES ? TWO_THIRDS : [];
 
 /** Collections never have a target and may be added any number of times. */
 function collectionTile(
@@ -131,9 +158,11 @@ export const HOME_TILE_DEFINITIONS: Record<HomeTileType, HomeTileDefinition> = {
     "Your pinned, recently updated or all Projects.",
     "projects",
     {
-      allowedSizes: ["small", "medium", "large", "wide-tall"],
+      allowedSizes: ["small", "medium", "large", ...TWO_THIRDS, ...PROJECTS_FULL_WIDTH, "wide-tall"],
       defaultConfig: { view: "pinned" },
       contentHeightSizes: ["wide-tall"],
+      layeredSurface: true,
+      quickAppearance: true,
     },
   ),
   "chats-collection": collectionTile(
@@ -141,6 +170,7 @@ export const HOME_TILE_DEFINITIONS: Record<HomeTileType, HomeTileDefinition> = {
     "Chats",
     "Your Constellation Chats, most recently opened first.",
     "chats",
+    { allowedSizes: ["small", "medium", "large", ...TWO_THIRDS, "wide"], layeredSurface: true, quickAppearance: true },
   ),
   "galaxies-collection": collectionTile(
     "galaxies-collection",
@@ -165,6 +195,7 @@ export const HOME_TILE_DEFINITIONS: Record<HomeTileType, HomeTileDefinition> = {
     "Dashboards",
     "Named Dashboards from your Projects, recently updated first.",
     "dashboards",
+    { allowedSizes: ["small", "medium", "large", ...TWO_THIRDS, "wide"], layeredSurface: true, quickAppearance: true },
   ),
   "your-focus": {
     type: "your-focus",
@@ -183,23 +214,29 @@ export const HOME_TILE_DEFINITIONS: Record<HomeTileType, HomeTileDefinition> = {
     // At Full width HomeHero's root section carries HI.sectionGap (mb-7).
     ownBottomSpacingSizes: ["wide"],
   },
-  project: itemTile(
+  project: {
+    ...itemTile(
     "project",
     "Project",
     "One Project card with quick links to its Galaxy.",
     "projects",
     "project",
     "medium",
-    ["small", "medium", "large"],
-  ),
-  chat: itemTile(
+    ["small", "medium", "large", ...PROJECT_TWO_THIRDS],
+    ),
+    quickAppearance: true,
+  },
+  chat: {
+    ...itemTile(
     "chat",
     "Chat",
     "Continue one Constellation Chat.",
     "chats",
     "chat",
     "small",
-  ),
+    ),
+    quickAppearance: true,
+  },
   galaxy: itemTile(
     "galaxy",
     "Galaxy",
@@ -224,20 +261,38 @@ export const HOME_TILE_DEFINITIONS: Record<HomeTileType, HomeTileDefinition> = {
     "data-source",
     "small",
   ),
-  dashboard: itemTile(
+  dashboard: {
+    ...itemTile(
     "dashboard",
     "Dashboard",
     "One named Dashboard and its saved outputs.",
     "dashboards",
     "dashboard",
     "small",
-    ["small", "medium", "large"],
-  ),
+    ["small", "medium", "large", ...DASHBOARD_TWO_THIRDS],
+    ),
+    quickAppearance: true,
+  },
   "vidgets-collection": collectionTile(
     "vidgets-collection",
     "Vidgets",
     "Customer-facing assistants in the Projects you manage.",
     "vidgets",
+    ENABLE_REFINED_HOME_VIDGET_TILES
+      ? { allowedSizes: ["small", "medium", "large", ...TWO_THIRDS, "wide"], layeredSurface: true, quickAppearance: true }
+      : { allowedSizes: ["small", "medium", "large", "wide"] },
+  ),
+  // Refined Tools only: every available tool with equal weight (offered by the library while
+  // ENABLE_REFINED_HOME_TOOL_TILES is on; a saved one shows as a plain list when it is off).
+  "tools-collection": collectionTile(
+    "tools-collection",
+    "Tools",
+    "Every Luxia tool you can use, side by side.",
+    "tools",
+    // Compact access (Small), both tools stacked (Medium) and the rich side-by-side Tools page cards
+    // (Two-thirds). Large is no longer offered: two tool cards don't fill it without stretching; a
+    // saved Large tile is shown at the nearest offered size and keeps its saved size (recovery).
+    { allowedSizes: ["small", "medium", ...TWO_THIRDS], layeredSurface: true, quickAppearance: true },
   ),
   "whats-new": collectionTile(
     "whats-new",
@@ -254,12 +309,28 @@ export const HOME_TILE_DEFINITIONS: Record<HomeTileType, HomeTileDefinition> = {
       "tools",
       "tool",
       "small",
-      // Large: the tool's illustration beside its text (container-aware layout in ToolHomeTile).
-      ["small", "medium", "large"],
+      // Refined: Small (launcher) and Medium (the Tools page card with its stage). Large is no longer
+      // offered: one tool's card leaves too much empty space at 6 × 4. A saved Large tool tile is shown
+      // at the nearest offered size and keeps its saved size (saved-layout recovery).
+      ENABLE_REFINED_HOME_TOOL_TILES ? ["small", "medium"] : ["small", "medium", "large"],
     ),
-    // A Large tool card is a compact product card, not a 4-row block.
-    compactHeightSizes: ["large"],
-    cardOwnsHeading: true,
+    // Previous design: a Large tool card is a compact product card that shows its own heading.
+    ...(ENABLE_REFINED_HOME_TOOL_TILES
+      ? { quickAppearance: true }
+      : { compactHeightSizes: ["large"] as HomeTileSize[], cardOwnsHeading: true }),
+  },
+  // Refined Vidgets only: one Vidget the user manages or reviews (Home's Vidget rule).
+  vidget: {
+    ...itemTile(
+      "vidget",
+      "Vidget",
+      "One customer-facing assistant from a Project you manage.",
+      "vidgets",
+      "vidget",
+      "medium",
+      ["small", "medium", "large", ...TWO_THIRDS],
+    ),
+    quickAppearance: true,
   },
   "get-started": {
     type: "get-started",
@@ -333,6 +404,21 @@ export function isHomeTileType(value: unknown): value is HomeTileType {
 
 export function getHomeTileDefinition(type: HomeTileType): HomeTileDefinition {
   return HOME_TILE_DEFINITIONS[type];
+}
+
+/**
+ * Whether a tile is drawn as a layered collection surface: from its registration (a collection
+ * that opts in), never from its title, item count or size. Off while ENABLE_HOME_COLLECTION_LAYERING is off.
+ */
+/** Whether Customize Home shows the quick appearance switcher on this tile (from its registration). */
+export function homeTileHasQuickAppearance(tile: Pick<HomeTile, "type">): boolean {
+  return ENABLE_HOME_QUICK_APPEARANCE_SWITCHER && HOME_TILE_DEFINITIONS[tile.type].quickAppearance === true;
+}
+
+export function homeTileIsLayeredCollection(tile: Pick<HomeTile, "type">): boolean {
+  if (!ENABLE_HOME_COLLECTION_LAYERING) return false;
+  const definition = HOME_TILE_DEFINITIONS[tile.type];
+  return definition.model === "collection" && definition.layeredSurface === true;
 }
 
 /** The size preset a tile is currently at, if its dimensions match one. */

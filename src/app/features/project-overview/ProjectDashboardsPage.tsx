@@ -6,8 +6,6 @@ import {
   buildProjectDashboardBreadcrumbItems,
   buildProjectNamedDashboardBreadcrumbItems,
 } from "@/app/components/LuxiaBreadcrumb";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/components/ui/tabs";
-import { LUXIA_SETTINGS_TAB_TRIGGER_CLASS, LUXIA_SETTINGS_TABLIST_CLASS } from "@/app/features/shared/luxiaSettingsUx";
 import { ProjectDashboardPage } from "./ProjectDashboardPage";
 import { LuxiaEntityOptionsMenu, type LuxiaEntityOptionsItem } from "@/app/components/LuxiaEntityOptionsMenu";
 import { LuxiaPageHeader, LUXIA_PAGE_HEADER_ACTION } from "@/app/components/LuxiaPageHeader";
@@ -287,7 +285,7 @@ function DeleteDashboardDialog({
           <AlertDialogTitle>{dashboard ? `Delete “${dashboard.name}”?` : "Delete Dashboard?"}</AlertDialogTitle>
           <AlertDialogDescription>
             {outputCount > 0
-              ? `The Dashboard is removed for everyone in this Project. Its ${plural(outputCount, "output")} ${outputCount === 1 ? "stays" : "stay"} in All outputs and on any other Dashboards.`
+              ? `The Dashboard is removed for everyone in this Project. Its ${plural(outputCount, "output")} ${outputCount === 1 ? "stays" : "stay"} saved in this Project and on any other Dashboards.`
               : "The Dashboard is removed for everyone in this Project. No outputs are deleted."}
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -345,7 +343,7 @@ function ChooseOutputsDialog({
         <DialogHeader>
           <DialogTitle>Choose outputs</DialogTitle>
           <DialogDescription>
-            {`Select the saved outputs “${dashboard.name}” shows. Outputs you leave out stay in All outputs.`}
+            {`Select the saved outputs “${dashboard.name}” shows. Outputs you leave out stay saved in this Project.`}
           </DialogDescription>
         </DialogHeader>
         <div className="flex min-h-0 flex-1 flex-col gap-3 px-6 py-3">
@@ -512,7 +510,7 @@ export function AddToDashboardDialog({
           <DialogHeader>
             <DialogTitle>Add to Dashboard</DialogTitle>
             <DialogDescription>
-              {output ? `Show “${output.name}” on a Dashboard. It also stays in All outputs.` : null}
+              {output ? `Show “${output.name}” on a Dashboard. It stays saved in this Project.` : null}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 px-6 py-4" role="radiogroup" aria-label="Dashboard">
@@ -626,9 +624,9 @@ export interface ProjectDashboardsPageProps {
   onOpenProjectOverview: (projectId: string) => void;
   /** Opens one named Dashboard, or the Dashboards tab when `dashboardId` is null. */
   onOpenDashboard: (projectId: string, dashboardId: string | null) => void;
-  /** Opens the All outputs tab. */
+  /** Opens the Dashboards page at its saved outputs not on a Dashboard (old All outputs links). */
   onOpenAllOutputs: (projectId: string) => void;
-  /** All outputs tab: an output whose preview should open, and view-reset plumbing. */
+  /** A saved output whose preview should open (in its Dashboard, or below the Dashboards). */
   focusOutputId?: string | null;
   viewResetKey?: number;
   onViewOutputIdChange?: (outputId: string | null) => void;
@@ -647,10 +645,9 @@ export function DashboardTabToolbar({ summary, action }: { summary: string; acti
 }
 
 /**
- * The Project's Dashboard page (one sidebar item, "Dashboard"), with two tabs:
- * - Dashboards: the Project's named Dashboards (each a selection of outputs);
- * - All outputs: every saved output in the Project, on a Dashboard or not.
- * A named Dashboard opens as a child page of it (Home › Project › Dashboard › name).
+ * The Project's Dashboards page (one sidebar item): the Project's named Dashboards, each a
+ * selection of saved outputs. A Dashboard opens as a child page (Home › Project › Dashboards ›
+ * name) showing its outputs.
  */
 export function ProjectDashboardsPage(props: ProjectDashboardsPageProps) {
   const { projectId, projects, dashboardId, onNavigateHome, onViewProjects } = props;
@@ -660,28 +657,35 @@ export function ProjectDashboardsPage(props: ProjectDashboardsPageProps) {
   }
   return dashboardId
     ? <DashboardDetail {...props} projectId={projectId} dashboardId={dashboardId} project={project} />
-    : <DashboardPageTabs {...props} projectId={projectId} project={project} />;
+    : <DashboardsCollectionPage {...props} projectId={projectId} project={project} />;
 }
 
-const DASHBOARD_TABS: Array<{ id: ProjectDashboardTab; label: string }> = [
-  { id: "dashboards", label: "Dashboards" },
-  { id: "outputs", label: "All outputs" },
-];
-
-function DashboardPageTabs(props: ProjectDashboardsPageProps & { projectId: string; project: HomeProjectCard }) {
-  const { projectId, project, projects, tab, onNavigateHome, onOpenProjectOverview, onOpenDashboard, onOpenAllOutputs } = props;
+/**
+ * The Project's Dashboards page: the Dashboards collection (Project › Dashboards › a Dashboard ›
+ * its saved outputs). There is no separate All outputs view. Saved outputs that no Dashboard
+ * shows yet stay reachable in a contextual section below the Dashboards (never moved or changed).
+ */
+function DashboardsCollectionPage(props: ProjectDashboardsPageProps & { projectId: string; project: HomeProjectCard }) {
+  const { projectId, projects, tab, onNavigateHome, onOpenProjectOverview, onOpenDashboard } = props;
   useProjectDashboards();
-  const dashboardCount = listProjectDashboards(projectId).length;
+  const dashboards = listProjectDashboards(projectId);
   const outputs = useProjectOutputs(projectId);
   const projectName = getProjectNameById(projectId, projects, PROJECT_NAME_FALLBACK);
+  const onAnyDashboard = new Set(dashboards.flatMap((dashboard) => dashboard.outputIds));
+  const unassigned = outputs.filter((output) => !onAnyDashboard.has(output.id));
+  const unassignedRef = useRef<HTMLElement>(null);
+  // An old All outputs link (or an output on no Dashboard) lands on the contextual section.
+  useEffect(() => {
+    if (tab === "outputs" && unassigned.length > 0) unassignedRef.current?.scrollIntoView({ block: "start" });
+  }, [tab, unassigned.length]);
 
   return (
     <div className="min-w-0 w-full">
       <LuxiaPageHeader
         contentGap="page"
         className="mb-4"
-        pageTypeLabel="DASHBOARD"
-        title="Dashboard"
+        pageTypeLabel="DASHBOARDS"
+        title="Dashboards"
         titleStyle={{ color: "var(--luxia-purple-70)" }}
         breadcrumb={
           <LuxiaBreadcrumb
@@ -692,54 +696,41 @@ function DashboardPageTabs(props: ProjectDashboardsPageProps & { projectId: stri
         }
         context={
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 luxia-type-caption" style={{ color: "var(--luxia-text-secondary)" }}>
-            <span>{plural(dashboardCount, "Dashboard")}</span>
-            <span aria-hidden="true">·</span>
-            <span>{plural(outputs.length, "saved output")}</span>
+            <span>{plural(dashboards.length, "Dashboard")}</span>
             <span aria-hidden="true">·</span>
             <span className="truncate">{projectName}</span>
           </div>
         }
-        guide="Dashboards show the saved outputs you choose for them. All outputs lists every saved output in this Project."
       />
-
-      <Tabs
-        value={tab}
-        onValueChange={(next) => (next === "outputs" ? onOpenAllOutputs(projectId) : onOpenDashboard(projectId, null))}
-        className="gap-4"
-      >
-        <TabsList
-          aria-label="Dashboard sections"
-          className={`${LUXIA_SETTINGS_TABLIST_CLASS} !min-w-0 max-w-[22rem]`}
-          style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}
-        >
-          {DASHBOARD_TABS.map((entry) => (
-            <TabsTrigger key={entry.id} value={entry.id} className={LUXIA_SETTINGS_TAB_TRIGGER_CLASS} data-dashboard-tab={entry.id}>
-              <span className="block w-full truncate text-center">{entry.label}</span>
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <TabsContent value="dashboards" className="m-0 outline-none">
-          {tab === "dashboards" ? <DashboardsList {...props} projectId={projectId} project={project} /> : null}
-        </TabsContent>
-        <TabsContent value="outputs" className="m-0 outline-none">
-          {tab === "outputs" ? (
-            <ProjectDashboardPage
-              projectId={projectId}
-              projects={projects}
-              projectRole={props.projectRole}
-              currentUserId={props.currentUserId}
-              focusOutputId={props.focusOutputId}
-              viewResetKey={props.viewResetKey}
-              onViewOutputIdChange={props.onViewOutputIdChange}
-              onNavigateHome={onNavigateHome}
-              onViewProjects={props.onViewProjects}
-              onOpenProjectOverview={onOpenProjectOverview}
-              onOpenGalaxy={props.onOpenGalaxy}
-              onOpenDashboard={onOpenDashboard}
-            />
-          ) : null}
-        </TabsContent>
-      </Tabs>
+      <DashboardsList {...props} projectId={projectId} project={props.project} />
+      {/* Shown when some outputs are on no Dashboard, or to users who can add a new output. */}
+      {unassigned.length > 0 || canCreateDashboard(props.projectRole ?? null) ? (
+        <section ref={unassignedRef} className="mt-10 min-w-0 scroll-mt-6" aria-labelledby="dashboard-unassigned-heading" data-dashboard-unassigned="">
+          <h2 id="dashboard-unassigned-heading" className="luxia-type-title-section" style={{ color: "var(--luxia-purple-70)" }}>
+            Saved outputs not on a Dashboard
+          </h2>
+          <p className="mt-1 mb-4 luxia-type-body-dense" style={{ color: "var(--luxia-text-secondary)" }}>
+            {unassigned.length > 0
+              ? `${plural(unassigned.length, "saved output")} in this Project ${unassigned.length === 1 ? "isn't" : "aren't"} on any Dashboard yet. Open ${unassigned.length === 1 ? "it" : "one"}, or add ${unassigned.length === 1 ? "it" : "them"} to a Dashboard.`
+              : "New saved outputs appear here until you add them to a Dashboard."}
+          </p>
+          <ProjectDashboardPage
+            scope="unassigned"
+            projectId={projectId}
+            projects={projects}
+            projectRole={props.projectRole}
+            currentUserId={props.currentUserId}
+            focusOutputId={props.focusOutputId}
+            viewResetKey={props.viewResetKey}
+            onViewOutputIdChange={props.onViewOutputIdChange}
+            onNavigateHome={onNavigateHome}
+            onViewProjects={props.onViewProjects}
+            onOpenProjectOverview={onOpenProjectOverview}
+            onOpenGalaxy={props.onOpenGalaxy}
+            onOpenDashboard={onOpenDashboard}
+          />
+        </section>
+      ) : null}
     </div>
   );
 }
@@ -750,7 +741,6 @@ function DashboardsList({
   projectRole = null,
   currentUserId = CURRENT_USER_ID,
   onOpenDashboard,
-  onOpenAllOutputs,
 }: ProjectDashboardsPageProps & { projectId: string; project: HomeProjectCard }) {
   useProjectDashboards();
   const dashboards = listProjectDashboards(projectId);
@@ -795,7 +785,6 @@ function DashboardsList({
                 {canCreate ? (
                   <Button type="button" variant="primary" size="compact" onClick={() => setCreateOpen(true)}>New Dashboard</Button>
                 ) : null}
-                <Button type="button" variant="secondary" size="compact" onClick={() => onOpenAllOutputs(project.id)}>View all outputs</Button>
               </div>
             }
           />
@@ -881,7 +870,7 @@ function DashboardsList({
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => {
           if (deleteTarget && deleteProjectDashboard(deleteTarget.id)) {
-            toast.success(`${deleteTarget.name} deleted`, { description: "Its outputs are still in All outputs." });
+            toast.success(`${deleteTarget.name} deleted`, { description: "Its saved outputs are kept in this Project." });
           }
           setDeleteTarget(null);
         }}
@@ -899,7 +888,7 @@ function DashboardDetail({
   onNavigateHome,
   onOpenProjectOverview,
   onOpenDashboard,
-  onOpenAllOutputs,
+  focusOutputId = null,
 }: ProjectDashboardsPageProps & { projectId: string; dashboardId: string; project: HomeProjectCard }) {
   useProjectDashboards();
   const dashboard = listProjectDashboards(projectId).find((item) => item.id === dashboardId) ?? null;
@@ -909,6 +898,10 @@ function DashboardDetail({
   const [renameOpen, setRenameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [viewOutputId, setViewOutputId] = useState<string | null>(null);
+  // A link to one saved output opens its preview here when this Dashboard shows it.
+  useEffect(() => {
+    if (focusOutputId && dashboard?.outputIds.includes(focusOutputId)) setViewOutputId(focusOutputId);
+  }, [focusOutputId, dashboard?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!dashboard) {
     return (
@@ -930,11 +923,10 @@ function DashboardDetail({
         <div className="rounded-[12px] px-6 py-12" style={{ background: "var(--luxia-surface)", border: PANEL_BORDER }}>
           <ProjectModuleEmptyState
             title="This Dashboard isn't available"
-            description="It may have been deleted. The Project's saved outputs are still in All outputs."
+            description="It may have been deleted. The Project's saved outputs are kept."
             action={
               <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="primary" size="compact" onClick={() => onOpenDashboard(projectId, null)}>Back to Dashboard</Button>
-                <Button type="button" variant="secondary" size="compact" onClick={() => onOpenAllOutputs(projectId)}>View all outputs</Button>
+                <Button type="button" variant="primary" size="compact" onClick={() => onOpenDashboard(projectId, null)}>Back to Dashboards</Button>
               </div>
             }
           />
@@ -1004,11 +996,6 @@ function DashboardDetail({
             Choose outputs
           </Button>
         ) : undefined}
-        secondaryAction={
-          <Button type="button" {...LUXIA_PAGE_HEADER_ACTION.secondary} onClick={() => onOpenAllOutputs(projectId)}>
-            All outputs
-          </Button>
-        }
         options={dashboardMenu.length > 0 ? (
           <LuxiaEntityOptionsMenu
             entityLabel={dashboard.name}

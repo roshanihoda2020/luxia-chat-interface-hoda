@@ -278,7 +278,7 @@ export function DashboardsModule({
       }
       footer={
         <>
-          <ProjectViewAllLink label="View all outputs" onClick={onOpenAllOutputs} />
+          <ProjectViewAllLink label="View Dashboards" onClick={onOpenAllOutputs} />
           <ProjectViewAllLink
             label={dashboardCount === 0 ? "Dashboards" : `${dashboardCount} ${dashboardCount === 1 ? "Dashboard" : "Dashboards"}`}
             onClick={onOpenDashboards}

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Database, FileSpreadsheet, FileText, Sheet } from "lucide-react";
+import { ChevronRight, Database, FileSpreadsheet, FileText, Sheet } from "lucide-react";
+import { Button } from "@/app/components/ui/button";
 import { LuxiaArrowRightIcon } from "@/assets/icons";
 import type { ProjectDashboardOutputType } from "@/app/features/project-overview/types";
 import { DashboardOutputPreviewGraphic, outputTypeLabel } from "@/app/features/project-overview/DashboardOutputPreviews";
@@ -231,8 +232,15 @@ export function OpenCue({
   );
 }
 
+/**
+ * A collection's own action (never an item's): "View all chats", "View all projects", … or, where the
+ * items live in several Projects and no cross-Project page exists, an honest "Browse Projects".
+ * Shown whenever the collection has items, whatever their number (a one-item collection is still a
+ * collection). `shortLabel` for Small tiles.
+ */
 export interface HomeTileViewAll {
   label: string;
+  shortLabel?: string;
   ariaLabel?: string;
   onClick: () => void;
 }
@@ -303,3 +311,67 @@ export const HOME_TILE_ROW =
 /** Panel-card button shared by card compositions (background as a class so hover can replace it). */
 export const HOME_TILE_PANEL_BUTTON =
   `flex w-full min-w-0 rounded-[10px] bg-[var(--home-tile-panel)] text-left transition-colors hover:bg-[var(--home-tile-panel-hover)] ${HOME_TILE_FOCUS_RING}`;
+
+// Primary action
+
+/**
+ * Footer rule for every primary action on Home tiles (Continue chat, Open project, Open dashboard),
+ * measured from the OUTER tile: the button's bottom edge sits 34px above the tile's bottom edge — the
+ * tile's 20px padding plus this 14px footer inset. A featured or spotlight card nested in a
+ * collection tile already ends 20px above the tile and has 14px of its own bottom padding, so the
+ * same 34px holds there too: equal-height neighbours put their primary buttons on one baseline.
+ */
+export const HOME_TILE_CTA_FOOTER = "pb-3.5";
+
+/**
+ * A collection whose content box is narrower than this (a Large / Two-thirds / Full width tile on the
+ * stacked phone Home) uses its Medium composition, which is designed for that width.
+ */
+export const NARROW_COLLECTION_PX = 380;
+
+/** True when a collection of this size is too narrow for its own composition (Two-thirds and Full width need more room than Large). */
+export function isNarrowCollection(density: string, contentWidth: number): boolean {
+  if (density === "small" || density === "medium" || contentWidth <= 0) return false;
+  return contentWidth < (density === "two-thirds" || density === "wide" ? 460 : NARROW_COLLECTION_PX);
+}
+
+/**
+ * The one primary action of a Home tile card — Continue chat, Open project, Open dashboard — in
+ * every family and size: the existing Luxia primary button (luxia-button--primary: the gradient,
+ * its hover / focus / disabled states, and the on-dark gradient on Featured cards), full width,
+ * 40px, 14px semibold, 12px radius, a 16px chevron.
+ *
+ * `proxy`: on cards whose stretched title is already the card's one link (collection featured and
+ * spotlight cards), the action is that link's visible label — the same button classes on a
+ * non-interactive element, so there is never a control nested in a control. Its hover follows the
+ * card (homeTileSurfaces.css). Otherwise it is a real Button.
+ */
+export function HomeTilePrimaryAction({ label, onClick, ariaLabel, proxy = false, data }: {
+  label: string;
+  onClick?: () => void;
+  ariaLabel?: string;
+  proxy?: boolean;
+  /** A data attribute identifying the action for tests, e.g. "data-home-project-open". */
+  data?: string;
+}) {
+  const className = "luxia-home-primary-cta w-full min-w-0 justify-center";
+  const content = (
+    <>
+      {label}
+      <ChevronRight size={16} strokeWidth={2.2} aria-hidden />
+    </>
+  );
+  const dataProps = data ? { [data]: "" } : {};
+  if (proxy || !onClick) {
+    return (
+      <span aria-hidden className={`luxia-button luxia-button--primary pointer-events-none ${className}`} data-home-cta-proxy="" {...dataProps}>
+        {content}
+      </span>
+    );
+  }
+  return (
+    <Button type="button" variant="primary" onClick={onClick} aria-label={ariaLabel} className={`relative z-[1] ${className}`} {...dataProps}>
+      {content}
+    </Button>
+  );
+}

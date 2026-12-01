@@ -21,3 +21,11 @@ export const LUXIA_TOOLS: LuxiaToolDefinition[] = [
 export function getLuxiaToolById(id: string): LuxiaToolDefinition | undefined {
   return LUXIA_TOOLS.find((tool) => tool.id === id);
 }
+
+/**
+ * Tools Home may show: tools the user opens directly (workspace kind) that are eligible for Home.
+ * Embedded and background tools live in their own context (Chat, Galaxy or Constellation settings).
+ */
+export function isHomeLaunchableTool(tool: LuxiaToolDefinition): boolean {
+  return (tool.kind ?? "workspace") === "workspace" && tool.homeEligible !== false;
+}

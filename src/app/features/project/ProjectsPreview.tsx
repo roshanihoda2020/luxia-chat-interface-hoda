@@ -1,5 +1,7 @@
-import { useState, type ReactNode } from "react";
-import { History, Pin, Plus } from "lucide-react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronRight, History, Pin, Plus } from "lucide-react";
+import { ENABLE_PROJECT_ADAPTIVE_GRID, ENABLE_REFINED_HOME_PROJECT_TILES } from "@/app/features/home/homeAskLuxiaFlags";
+import { ProjectManagementCard, adaptiveGridColumns, balancedGridRows } from "@/app/features/home/homeBuilder/ProjectListHomeTile";
 import { LuxiaArrowRightIcon, LuxiaProjectsIcon } from "@/assets/icons";
 import { Button } from "@/app/components/ui/button";
 import {
@@ -110,6 +112,12 @@ interface ProjectDestinationActionsProps {
   projectId: string;
   projectName: string;
   compact?: boolean;
+  /**
+   * "home": the quieter Home treatment (outlined Open project, text Open Galaxy) used only by
+   * the Home Projects section with the refined Project tiles. The Projects library never sets
+   * it and keeps its own design.
+   */
+  appearance?: "default" | "home";
   onOpenProject: (projectId: string) => void;
   onNavigate?: (destination: ProjectDestination, projectId: string) => void;
 }
@@ -120,10 +128,44 @@ export function ProjectDestinationActions({
   compact = false,
   onOpenProject,
   onNavigate,
+  appearance = "default",
 }: ProjectDestinationActionsProps) {
   const openGalaxy = () => onNavigate?.("galaxy", projectId);
   const openConstellations = () => onNavigate?.("constellations", projectId);
   const projectHref = getProjectPath(projectId);
+
+  if (appearance === "home") {
+    // Home: one clear primary action per row / card without a wall of identical gradient
+    // buttons. Same destinations and accessible names as the default treatment.
+    const ring = "outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]";
+    return (
+      <>
+        <a
+          href={projectHref}
+          aria-label={`Open Project ${projectName}`}
+          onClick={(e) => {
+            e.preventDefault();
+            onOpenProject(projectId);
+          }}
+          className={`inline-flex h-8 items-center justify-center gap-1 rounded-[10px] border px-3 text-[13px] font-semibold leading-[18px] transition-colors hover:bg-[var(--home-tile-row-hover)] ${ring}`}
+          style={{ borderColor: "var(--home-tile-chip-border)", color: "var(--home-tile-link)" }}
+          data-home-project-open=""
+        >
+          Open project
+          <ChevronRight size={14} strokeWidth={2.2} aria-hidden />
+        </a>
+        <button
+          type="button"
+          aria-label={`Open Galaxy for ${projectName}`}
+          onClick={openGalaxy}
+          className={`inline-flex h-8 items-center gap-1 rounded-[10px] px-2 text-[13px] font-semibold leading-[18px] transition-colors hover:bg-[var(--home-tile-row-hover)] ${ring}`}
+          style={{ color: "var(--home-tile-text-secondary)" }}
+        >
+          Open Galaxy
+        </button>
+      </>
+    );
+  }
 
   return (
     <>
@@ -255,6 +297,85 @@ function ProjectCardShell({
   const archived = isProjectArchived(project);
   const optionsItems = buildProjectCardOptions(project, handlers);
 
+  if (ENABLE_REFINED_HOME_PROJECT_TILES) {
+    // Home (refined): the same Project card as the Full width collection, with the management
+    // actions — Open project, Open Galaxy, Pin and the permission-aware options — in one row.
+    const pin = !archived ? (
+      <PinButton
+        pinned={project.isPinned}
+        label={project.name}
+        tone={onDark ? "dark" : "light"}
+        controlSize="project"
+        onToggle={() => handlers.onToggleProjectPin(project.id)}
+      />
+    ) : null;
+    const options = (
+      <LuxiaEntityOptionsMenu
+        entityType="Project"
+        entityLabel={project.name}
+        ariaLabel={`Project options for ${project.name}`}
+        tone={onDark ? "onDark" : "default"}
+        items={optionsItems}
+      />
+    );
+    if (ENABLE_PROJECT_ADAPTIVE_GRID) {
+      // Four-column card: Pin and options in the top-right corner, the destinations in the footer.
+      return (
+        <ProjectManagementCard
+          project={project}
+          onOpen={() => handlers.onOpenProject(project.id)}
+          corner={<>{pin}{options}</>}
+          actions={(
+            <ProjectDestinationActions
+              projectId={project.id}
+              projectName={project.name}
+              compact
+              onOpenProject={handlers.onOpenProject}
+              onNavigate={handlers.onNavigate}
+              appearance="home"
+            />
+          )}
+        />
+      );
+    }
+    return (
+      <ProjectManagementCard
+        project={project}
+        onOpen={() => handlers.onOpenProject(project.id)}
+        actions={(
+          <>
+            <ProjectDestinationActions
+              projectId={project.id}
+              projectName={project.name}
+              compact
+              onOpenProject={handlers.onOpenProject}
+              onNavigate={handlers.onNavigate}
+              appearance="home"
+            />
+            <span className="ml-auto flex items-center gap-1">
+              {!archived ? (
+                <PinButton
+                  pinned={project.isPinned}
+                  label={project.name}
+                  tone={onDark ? "dark" : "light"}
+                  controlSize="project"
+                  onToggle={() => handlers.onToggleProjectPin(project.id)}
+                />
+              ) : null}
+              <LuxiaEntityOptionsMenu
+                entityType="Project"
+                entityLabel={project.name}
+                ariaLabel={`Project options for ${project.name}`}
+                tone={onDark ? "onDark" : "default"}
+                items={optionsItems}
+              />
+            </span>
+          </>
+        )}
+      />
+    );
+  }
+
   return (
     <div className={`luxia-home-project-card relative flex h-full min-w-0 flex-col overflow-hidden ${HI.cardPadSupporting}`}>
       {/* Takes the panel's surface corner colours, like every Home Tile corner. */}
@@ -295,7 +416,7 @@ function ProjectCardShell({
             hideIcon
           />
         </div>
-        <h3 className="mt-2 luxia-type-title-card">
+        <h3 className="mt-2 luxia-type-title-card" style={ENABLE_REFINED_HOME_PROJECT_TILES ? { fontSize: 17, lineHeight: "23px", fontWeight: 700 } : undefined}>
           <a
             href={getProjectPath(project.id)}
             onClick={(e) => {
@@ -303,7 +424,7 @@ function ProjectCardShell({
               handlers.onOpenProject(project.id);
             }}
             className="line-clamp-2 max-w-full rounded-[4px] text-left outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]"
-            style={{ color: "var(--home-tile-title)", overflowWrap: "anywhere" }}
+            style={{ color: ENABLE_REFINED_HOME_PROJECT_TILES ? "var(--home-tile-text)" : "var(--home-tile-title)", overflowWrap: "anywhere" }}
             title={project.name}
             aria-label={`Open Project ${project.name}`}
           >
@@ -329,6 +450,7 @@ function ProjectCardShell({
             compact
             onOpenProject={handlers.onOpenProject}
             onNavigate={handlers.onNavigate}
+            appearance={ENABLE_REFINED_HOME_PROJECT_TILES ? "home" : "default"}
           />
         )}
       />
@@ -363,6 +485,67 @@ function ProjectListRow({
   ]
     .filter(Boolean)
     .join(" · ");
+
+  if (ENABLE_REFINED_HOME_PROJECT_TILES) {
+    // Home (refined): Project chip, a strong name, then two quiet metadata groups — who you are
+    // and when it changed; what it holds — and the actions grouped on the right.
+    const facts = metaLine;
+    const context = [roleLabel ? `Your role: ${roleLabel}` : null, `Updated ${project.updatedAt}`].filter(Boolean).join(" · ");
+    return (
+      <div role="listitem" className="luxia-home-project-list-row flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5">
+        <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-[10px]" style={{ background: "var(--home-tile-chip-bg)", color: "var(--home-tile-icon)" }}>
+          <LuxiaProjectsIcon size={18} color="currentColor" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <a
+            href={getProjectPath(project.id)}
+            onClick={(event) => {
+              event.preventDefault();
+              handlers.onOpenProject(project.id);
+            }}
+            className="block max-w-full truncate rounded-[4px] outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]"
+            style={{ color: "var(--home-tile-text)", fontSize: 15, lineHeight: "21px", fontWeight: 700 }}
+            aria-label={`Open Project ${project.name}`}
+          >
+            {project.name}
+          </a>
+          {description ? (
+            <p className="mt-0.5 line-clamp-1 luxia-type-caption" style={{ color: "var(--home-tile-text-secondary)" }}>{description}</p>
+          ) : null}
+          <p className="mt-1 flex min-w-0 flex-wrap gap-x-3 luxia-type-caption" style={{ color: "var(--home-tile-text-muted)" }}>
+            <span className="truncate">{context}</span>
+            <span className="truncate">{facts}</span>
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center justify-end gap-1.5">
+          <ProjectDestinationActions
+            projectId={project.id}
+            projectName={project.name}
+            compact
+            onOpenProject={handlers.onOpenProject}
+            onNavigate={handlers.onNavigate}
+            appearance="home"
+          />
+          {!archived ? (
+            <PinButton
+              pinned={project.isPinned}
+              label={project.name}
+              tone={onDark ? "dark" : "light"}
+              controlSize="project"
+              onToggle={() => handlers.onToggleProjectPin(project.id)}
+            />
+          ) : null}
+          <LuxiaEntityOptionsMenu
+            entityType="Project"
+            entityLabel={project.name}
+            ariaLabel={`Project options for ${project.name}`}
+            tone={onDark ? "onDark" : "default"}
+            items={optionsItems}
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -481,6 +664,10 @@ function ProjectCollection({
 }) {
   if (projects.length === 0) return null;
 
+  if (viewMode === "grid" && ENABLE_REFINED_HOME_PROJECT_TILES && ENABLE_PROJECT_ADAPTIVE_GRID) {
+    return <AdaptiveProjectGrid projects={projects} handlers={handlers} onDark={onDark} listLabel={listLabel} />;
+  }
+
   if (viewMode === "grid") {
     const hint = sparseHint && projects.length < 3 ? sparseHint : null;
     return (
@@ -500,6 +687,53 @@ function ProjectCollection({
       {projects.map((project) => (
         <ProjectListRow key={project.id} project={project} handlers={handlers} onDark={onDark} />
       ))}
+    </div>
+  );
+}
+
+const PROJECT_GRID_CARD_MIN_PX = 240;
+const PROJECT_GRID_GAP_PX = 12;
+
+/**
+ * Full-tall Grid view (ENABLE_PROJECT_ADAPTIVE_GRID): the Dashboards Full width grid — up to four
+ * cards per row where the measured width allows, balanced rows (5 → 3 + 2, 7 → 4 + 3 …), no
+ * empty cells. Rows keep their cards the same height.
+ */
+function AdaptiveProjectGrid({ projects, handlers, onDark, listLabel }: {
+  projects: readonly HomeProjectCard[];
+  handlers: ProjectHandlers;
+  onDark: boolean;
+  listLabel: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setWidth(el.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const columns = adaptiveGridColumns(width, PROJECT_GRID_CARD_MIN_PX, PROJECT_GRID_GAP_PX);
+  const rows = balancedGridRows(projects.length, columns);
+  let start = 0;
+  return (
+    <div ref={ref} className="flex min-w-0 flex-col gap-3" role="list" aria-label={listLabel} data-home-project-grid-columns={columns} data-home-project-grid-rows={rows.join("+")}>
+      {rows.map((size, rowIndex) => {
+        const rowProjects = projects.slice(start, start + size);
+        start += size;
+        return (
+          <div key={rowIndex} className="grid min-w-0 items-stretch gap-3" style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }}>
+            {rowProjects.map((project) => (
+              <div key={project.id} role="listitem" className="flex min-w-0">
+                <ProjectCardShell project={project} handlers={handlers} onDark={onDark} />
+              </div>
+            ))}
+          </div>
+        );
+      })}
     </div>
   );
 }

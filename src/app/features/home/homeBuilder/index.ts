@@ -100,11 +100,12 @@ export {
 } from "./HomeTileSurface";
 export type { HomeTileDensity } from "./HomeTileSurface";
 export { ProjectHomeTile } from "./ProjectHomeTile";
-export { ToolHomeTile } from "./ToolHomeTile";
+export { ToolHomeTile, ToolsCollectionHomeTile, VidgetHomeTile, VidgetsCollectionHomeTile } from "./ToolHomeTile";
+export type { HomeVidgetTileItem } from "./ToolHomeTile";
 export { EntityHomeTile } from "./EntityHomeTile";
 export type { EntityHomeTileAction, EntityHomeTileProps } from "./EntityHomeTile";
 export { FocusHomeTile } from "./FocusHomeTile";
-export { PROJECT_LIST_TILE_ROWS, ProjectListHomeTile } from "./ProjectListHomeTile";
+export { PROJECT_LIST_TILE_ROWS, ProjectListHomeTile, ProjectsEmptyTile } from "./ProjectListHomeTile";
 export { DEFAULT_HOME_TILE_IDS, createDefaultHomeLayout, type HomeDefaultFacts, type HomeDefaultStage } from "./defaultLayout";
 export {
   HOME_LAYOUT_LIMITS,
