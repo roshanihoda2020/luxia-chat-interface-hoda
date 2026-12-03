@@ -14,7 +14,30 @@
  * 2: collection tiles. Version 1 layouts (with the retired "pinned-projects" /
  * "recent-projects" types) are migrated on read; see migration.ts.
  */
-export const HOME_LAYOUT_SCHEMA_VERSION = 2;
+export const HOME_LAYOUT_SCHEMA_VERSION = 3;
+
+/**
+ * System-managed Home sections (not customizable tiles). Each can be hidden and restored; the
+ * choice is saved with the user's Home layout (so My Default, Undo and Reset carry it).
+ * - getStarted: "auto" follows onboarding (shown while setup is unfinished), "shown" / "hidden"
+ *   are the user's explicit choice.
+ * - discover: "shown" / "hidden".
+ * Updates (the What's New notice) keeps its existing per-user "Show updates on Home" preference.
+ */
+export type HomeGetStartedVisibility = "auto" | "shown" | "hidden";
+export type HomeSectionVisibility = "shown" | "hidden";
+export interface HomeSections {
+  getStarted: HomeGetStartedVisibility;
+  discover: HomeSectionVisibility;
+}
+export const DEFAULT_HOME_SECTIONS: HomeSections = { getStarted: "auto", discover: "shown" };
+
+/**
+ * Tile types that are no longer customizable tiles (layout version 3). Saved layouts are
+ * migrated: Your focus ("Continue where you left off") is removed; What's New, Get started and
+ * Discover become the system sections above.
+ */
+export const HOME_SYSTEM_SECTION_TILE_TYPES = ["your-focus", "whats-new", "get-started", "try-example"] as const;
 
 export const HOME_COLLECTION_TILE_TYPES = [
   "projects-collection",
@@ -25,6 +48,7 @@ export const HOME_COLLECTION_TILE_TYPES = [
   "dashboards-collection",
   "whats-new",
   "vidgets-collection",
+  "tools-collection",
 ] as const;
 export type HomeCollectionTileType = (typeof HOME_COLLECTION_TILE_TYPES)[number];
 
@@ -36,7 +60,8 @@ export type HomeItemTileType =
   | "constellation"
   | "data-source"
   | "dashboard"
-  | "tool";
+  | "tool"
+  | "vidget";
 
 /** Getting-started guidance. Dismissible: hidden with `config.hidden`, never removed by hiding. */
 export type HomeGuideTileType = "get-started" | "try-example";
@@ -60,6 +85,8 @@ export type HomeTileSize =
   | "small"
   | "medium"
   | "large"
+  /** 8 × 4, offered only behind ENABLE_HOME_TWO_THIRDS_SIZE (registry.ts). */
+  | "two-thirds"
   | "wide"
   | "wide-tall";
 
@@ -130,4 +157,6 @@ export interface HomeTile {
 export interface HomeLayout {
   schemaVersion: typeof HOME_LAYOUT_SCHEMA_VERSION;
   tiles: HomeTile[];
+  /** System section visibility (layout version 3). Missing: the Luxia default. */
+  sections?: HomeSections;
 }

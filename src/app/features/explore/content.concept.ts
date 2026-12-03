@@ -2,7 +2,7 @@ import type { ExploreConceptMapRow, ExploreEntry } from "./types";
 
 /**
  * Concept Demo content: an internal illustration of how Explore Luxia could
- * grow, from Margherita's proposals. Loaded only in internal builds
+ * grow, from internal design proposals. Loaded only in internal builds
  * (VITE_EXPLORE_CONCEPT_DEMO=true) and only once the demo is switched on, so it
  * never ships in a customer bundle. Every entry is `publication: "concept"` and
  * is labelled Concept Demo wherever it appears. Nothing here is a release, a
@@ -52,7 +52,7 @@ export const EXPLORE_CONCEPT_ENTRIES: readonly ExploreEntry[] = [
     body: ["Illustration only. A short recap with links to recordings or slides, once approved by Marketing."],
   },
 
-  // ---------- Products & Agents: Margherita's seven agent concepts
+  // ---------- Products & Agents: agent concepts (Concept Demo only)
   {
     id: "credit-agent",
     section: "products",

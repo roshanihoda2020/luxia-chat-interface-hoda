@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { LUXIA_TOOLS } from "@/app/features/tools/data";
+import { HOME_LAUNCHABLE_TOOLS, LUXIA_TOOLS } from "@/app/features/tools/data";
 import { ArrowRight, ChevronLeft, ChevronRight, LayoutList, MousePointerClick } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import {
@@ -11,6 +11,7 @@ import {
 } from "@/app/components/ui/dialog";
 import { SearchField } from "@/app/features/shared/SearchField";
 import { HOME_TILE_SECTIONS } from "./homeTileSections";
+import { ENABLE_HOME_TOOL_AVAILABILITY, ENABLE_REFINED_HOME_TOOL_TILES, ENABLE_REFINED_HOME_VIDGET_TILES } from "../homeAskLuxiaFlags";
 import { canAddHomeTileType, isHomeTileTargetOnLayout } from "./layoutOps";
 import {
   HOME_TILE_DEFINITIONS,
@@ -62,26 +63,19 @@ interface LibraryCategory {
   allHint?: string;
 }
 
+/**
+ * The customizable tile categories (six, two per row: Projects · Chats / Galaxies · Dashboards /
+ * Tools · Vidgets). Updates, Get started and Discover are system sections shown or hidden from
+ * Customize Home › Layout › Home sections, not tiles. Constellations and Data sources are no longer
+ * offered here (HOME_TILE_TYPES_NOT_ADDABLE); their tiles still render on layouts that have them.
+ */
+/** The same tools Home offers (HomePage `homeTools`), so the Library never lists a tool Home won't show. */
+const LIBRARY_TOOLS = ENABLE_HOME_TOOL_AVAILABILITY ? HOME_LAUNCHABLE_TOOLS : LUXIA_TOOLS;
+
 const CATEGORIES: LibraryCategory[] = [
   { id: "projects", allHint: "All your Projects, A–Z. Switch to Pinned or Recently updated anytime.", label: "Projects", one: "project", many: "projects", collection: "projects-collection", item: "project" },
   { id: "chats", allHint: "Your recent Chats, most recently opened first.", label: "Chats", one: "chat", many: "chats", collection: "chats-collection", item: "chat" },
   { id: "galaxies", allHint: "Every Project's Galaxy, latest activity first.", label: "Galaxies", one: "Galaxy", many: "Galaxies", collection: "galaxies-collection", item: "galaxy" },
-  {
-    id: "constellations", allHint: "See the Constellations you can use, grouped by Project.",
-    label: "Constellations",
-    one: "Constellation",
-    many: "Constellations",
-    collection: "constellations-collection",
-    item: "constellation",
-  },
-  {
-    id: "data-sources", allHint: "See all the Data Sources you can use, A–Z.",
-    label: "Data sources",
-    one: "data source",
-    many: "data sources",
-    collection: "data-sources-collection",
-    item: "data-source",
-  },
   {
     id: "dashboards", allHint: "Named Dashboards from all your Projects, recently updated first.",
     label: "Dashboards",
@@ -90,33 +84,18 @@ const CATEGORIES: LibraryCategory[] = [
     collection: "dashboards-collection",
     item: "dashboard",
   },
-  {
-    id: "continue",
-    label: "Continue where you left off",
-    one: "item",
-    many: "items",
-    item: "your-focus",
-    blurb: "Your most recent Chat or Galaxy",
-  },
-  { id: "tools", label: "Tools", one: "tool", many: "tools", item: "tool", blurb: LUXIA_TOOLS.map((tool) => tool.name).join(", ") },
-  {
-    id: "updates",
-    label: "Updates",
-    one: "update",
-    many: "updates",
-    collection: "whats-new",
-    allHint: "Product updates and Luxia news, newest first. Opens each update beside your work.",
-  },
+  ENABLE_REFINED_HOME_TOOL_TILES
+    ? { id: "tools", allHint: "The Luxia tools you open directly.", label: "Tools", one: "tool", many: "tools", collection: "tools-collection", item: "tool", blurb: LIBRARY_TOOLS.map((tool) => tool.name).join(", ") }
+    : { id: "tools", label: "Tools", one: "tool", many: "tools", item: "tool", blurb: LIBRARY_TOOLS.map((tool) => tool.name).join(", ") },
   {
     id: "vidgets",
     label: "Vidgets",
     one: "Vidget",
     many: "Vidgets",
     collection: "vidgets-collection",
+    ...(ENABLE_REFINED_HOME_VIDGET_TILES ? { item: "vidget" as const } : {}),
     allHint: "Customer-facing assistants in the Projects you manage, recently updated first.",
   },
-  { id: "guide", label: "Get started", one: "guide", many: "guides", item: "get-started", blurb: "Short steps to your first Chat" },
-  { id: "guide", label: "Discover", one: "starting point", many: "starting points", item: "try-example", blurb: "What Luxia can do, illustrated" },
 ];
 
 /** Tiles with nothing to choose (Your focus, Get started, Discover) are added straight away. */
@@ -124,8 +103,11 @@ function addsDirectly(category: LibraryCategory): boolean {
   return !category.collection && Boolean(category.item) && !HOME_TILE_DEFINITIONS[category.item!].requiresTarget;
 }
 
-/** Things in Luxia that can't be a Home Tile yet. */
-const COMING_LATER = "Coming later: single saved outputs and single Vidgets.";
+/**
+ * Things in Luxia that can't be a Home Tile yet. Saved outputs are never listed: they belong to
+ * Dashboards, which have their own tiles.
+ */
+const COMING_LATER = ENABLE_REFINED_HOME_VIDGET_TILES ? null : "Coming later: single Vidgets.";
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -180,8 +162,9 @@ export function HomeTileLibrary({
     ? `Choose a ${category.one}`
     : category ? category.label : "Add to your Home";
   // One line per step; the cards below carry the details.
+  // Tools list every Home-eligible tool, including one the user can see but not run yet.
   const description = pickDefinition && category
-    ? `Only ${category.many} you can open are listed.`
+    ? category.id === "tools" ? "Browse tools available to you." : `Only ${category.many} you can open are listed.`
     : category
       ? "Show all of them, or just one?"
       : "Pick what you'd like to see. Only your Home changes — nothing else in Luxia.";
@@ -314,7 +297,7 @@ function CategoryGrid({
           );
         })}
       </ul>
-      <p className="luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{COMING_LATER}</p>
+      {COMING_LATER ? <p className="luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{COMING_LATER}</p> : null}
     </div>
   );
 }

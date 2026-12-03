@@ -32,11 +32,14 @@ export function HomeTileSectionHeader({
   section,
   id,
   compact = false,
+  actions,
 }: {
   section: HomeTileSection;
   id?: string;
   /** Always use the short title, if any (no measuring). */
   compact?: boolean;
+  /** Optional controls at the heading's end (e.g. a section's overflow menu). */
+  actions?: ReactNode;
 }) {
   const rowRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -83,7 +86,7 @@ export function HomeTileSectionHeader({
       >
         {section.icon}
       </span>
-      <div className="min-w-0">
+      <div className={actions ? "min-w-0 flex-1" : "min-w-0"}>
         <h2
           ref={titleRef}
           id={id}
@@ -105,6 +108,7 @@ export function HomeTileSectionHeader({
           </p>
         ) : null}
       </div>
+      {actions ? <div className="ml-auto shrink-0">{actions}</div> : null}
     </div>
   );
 }

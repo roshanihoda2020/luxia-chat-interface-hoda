@@ -1,5 +1,6 @@
 import { HOME_TILE_GRID, getHomeTileSizePreset } from "./grid";
-import { getHomeTileDefinition } from "./registry";
+import { HOME_SYSTEM_SECTION_TILE_TYPES } from "./types";
+import { getHomeTileDefinition, homeTileUsesContentHeight } from "./registry";
 import type {
   HomeLayout,
   HomeTile,
@@ -47,7 +48,21 @@ export function countHomeTilesOfType(layout: HomeLayout, type: HomeTileType): nu
   return layout.tiles.filter((tile) => tile.type === type).length;
 }
 
+/**
+ * Tile types no longer offered when adding to Home (Constellations and Data sources). Their
+ * implementations, saved tiles and pages stay: a layout that already has one keeps showing it.
+ */
+export const HOME_TILE_TYPES_NOT_ADDABLE: readonly HomeTileType[] = [
+  "constellations-collection",
+  "constellation",
+  "data-sources-collection",
+  "data-source",
+];
+
 export function canAddHomeTileType(layout: HomeLayout, type: HomeTileType): boolean {
+  // System sections (Updates, Get started, Discover) and the removed Your focus are never tiles.
+  if ((HOME_SYSTEM_SECTION_TILE_TYPES as readonly string[]).includes(type)) return false;
+  if (HOME_TILE_TYPES_NOT_ADDABLE.includes(type)) return false;
   const max = getHomeTileDefinition(type).maxInstances;
   return max === undefined || countHomeTilesOfType(layout, type) < max;
 }
@@ -371,4 +386,76 @@ export function snapHomeTileSize(
     }
   }
   return best;
+}
+
+// Gap assistance (read-only analysis; nothing here changes a layout on its own)
+
+export interface HomeRowFit {
+  /** Columns empty in every grid row the tile spans. */
+  free: number[];
+  /** Columns empty in some, but not all, of those rows (room under a Small tile). */
+  partial: number[];
+  /** True when every column of every row the tile spans is used. */
+  complete: boolean;
+}
+
+/** How full the rows spanned by `tile` are in `layout` (the tile itself included). */
+export function analyzeHomeRowFit(layout: HomeLayout, tile: Pick<HomeTile, "id" | "x" | "y" | "w" | "h">): HomeRowFit {
+  const tiles = [...layout.tiles.filter((entry) => entry.id !== tile.id), tile as HomeTile];
+  const free: number[] = [];
+  const partial: number[] = [];
+  for (let column = 0; column < HOME_TILE_GRID.columns; column += 1) {
+    let used = 0;
+    for (let row = tile.y; row < tile.y + tile.h; row += 1) {
+      if (tiles.some((entry) => column >= entry.x && column < entry.x + entry.w && row >= entry.y && row < entry.y + entry.h)) used += 1;
+    }
+    if (used === 0) free.push(column);
+    else if (used < tile.h) partial.push(column);
+  }
+  return { free, partial, complete: free.length === 0 && partial.length === 0 };
+}
+
+export interface HomeRowFillSuggestion {
+  tileId: string;
+  size: HomeTileSize;
+  /** Empty columns the resize fills. */
+  columns: number;
+  /** The layout after the suggested resize (only that tile changes). */
+  next: HomeLayout;
+}
+
+/** Largest gap a suggestion fills; wider gaps are left as the user's choice. */
+const HOME_ROW_FILL_MAX_GAP = 4;
+
+/**
+ * One suggestion to complete a row: a tile that, at another allowed size of the same height, fills
+ * the empty columns beside it exactly, so every column of its rows is used. No other tile moves or
+ * changes size. Rows already complete, content-height tiles and gaps wider than 4 columns get no
+ * suggestion. Top-most row first. Null when there is nothing to suggest.
+ */
+export function suggestHomeRowFill(layout: HomeLayout): HomeRowFillSuggestion | null {
+  const candidates = [...layout.tiles].sort((a, b) => a.y - b.y || a.x - b.x);
+  for (const tile of candidates) {
+    if (homeTileUsesContentHeight(tile)) continue;
+    const fit = analyzeHomeRowFit(layout, tile);
+    if (fit.complete || fit.partial.length > 0 || fit.free.length > HOME_ROW_FILL_MAX_GAP) continue;
+    const others = layout.tiles.filter((entry) => entry.id !== tile.id);
+    for (const sizeId of getHomeTileDefinition(tile.type).allowedSizes) {
+      const size = getHomeTileSizePreset(sizeId);
+      if (size.h !== tile.h || size.w <= tile.w || size.listOnly) continue;
+      // Grow to the right first, then to the left; the tile keeps its row.
+      for (let x = tile.x; x >= Math.max(0, tile.x + tile.w - size.w); x -= 1) {
+        const rect = { x, y: tile.y, w: size.w, h: size.h };
+        if (x + size.w > HOME_TILE_GRID.columns || others.some((other) => overlaps(rect, other))) continue;
+        if (!analyzeHomeRowFit(layout, { id: tile.id, ...rect }).complete) continue;
+        return {
+          tileId: tile.id,
+          size: sizeId,
+          columns: size.w - tile.w,
+          next: { ...layout, tiles: layout.tiles.map((entry) => (entry.id === tile.id ? { ...entry, ...rect } : entry)) },
+        };
+      }
+    }
+  }
+  return null;
 }

@@ -130,6 +130,11 @@ export interface ProjectDashboardPageProps {
   onOpenGalaxy?: (projectId: string) => void;
   /** Opens one of this Project's Dashboards, or the Dashboards list when null. */
   onOpenDashboard?: (projectId: string, dashboardId: string | null) => void;
+  /**
+   * "unassigned": only the saved outputs that no Dashboard shows (the contextual section on the
+   * Dashboards page). Every output stays as it is; this only chooses which ones are listed.
+   */
+  scope?: "all" | "unassigned";
 }
 
 /**
@@ -151,8 +156,9 @@ export function ProjectDashboardPage({
   onOpenProjectOverview,
   onOpenGalaxy,
   onOpenDashboard,
+  scope = "all",
 }: ProjectDashboardPageProps) {
-  useProjectDashboards();
+  const allDashboards = useProjectDashboards();
   const [addToDashboardOutputId, setAddToDashboardOutputId] = useState<string | null>(null);
   const [typeFilter, setTypeFilter] = useState<OutputTypeFilter>("all");
   const [sourceFilter, setSourceFilter] = useState<ConversationSourceFilter>("all");
@@ -219,13 +225,20 @@ export function ProjectDashboardPage({
     onViewOutputIdChange?.(viewOutputId);
   }, [viewOutputId, onViewOutputIdChange]);
 
+  // Outputs this list shows: every saved output, or only those no Dashboard shows.
+  const scopedOutputs = useMemo(() => {
+    if (scope !== "unassigned" || !projectId) return outputs;
+    const onAny = new Set(allDashboards.filter((dashboard) => dashboard.projectId === projectId).flatMap((dashboard) => dashboard.outputIds));
+    return outputs.filter((item) => !onAny.has(item.id));
+  }, [scope, outputs, allDashboards, projectId]);
+
   const filteredOutputs = useMemo(() => {
-    return outputs.filter((item) => {
+    return scopedOutputs.filter((item) => {
       if (typeFilter !== "all" && item.outputType !== typeFilter) return false;
       if (sourceFilter !== "all" && item.conversationSource !== sourceFilter) return false;
       return matchesSearch(item, searchQuery);
     });
-  }, [outputs, typeFilter, sourceFilter, searchQuery]);
+  }, [scopedOutputs, typeFilter, sourceFilter, searchQuery]);
 
   const filtersActive = typeFilter !== "all" || sourceFilter !== "all" || searchQuery.trim().length > 0;
 
@@ -485,14 +498,16 @@ export function ProjectDashboardPage({
 
   const lastUpdated = outputs[0]?.updatedAt;
 
-  // Rendered as the Dashboard page's "All outputs" tab: the page header and tabs belong to ProjectDashboardsPage.
+  // Rendered inside the Dashboards page (the outputs no Dashboard shows); the page header belongs to it.
   return (
-    <div className="min-w-0 w-full" data-dashboard-tab-panel="outputs">
+    <div className="min-w-0 w-full" data-dashboard-tab-panel={scope === "unassigned" ? "unassigned" : "outputs"}>
       <DashboardTabToolbar
         summary={
-          outputs.length === 0
+          scope === "unassigned" && scopedOutputs.length === 0 && outputs.length > 0
+            ? "Every saved output in this Project is on a Dashboard."
+            : scopedOutputs.length === 0
             ? ""
-            : `${outputs.length} ${outputs.length === 1 ? "saved output" : "saved outputs"}${lastUpdated ? ` · Last updated ${lastUpdated}` : ""}`
+            : `${scopedOutputs.length} ${scopedOutputs.length === 1 ? "saved output" : "saved outputs"}${lastUpdated ? ` · Last updated ${lastUpdated}` : ""}`
         }
         action={canCreate ? (
           <Button type="button" {...LUXIA_PAGE_HEADER_ACTION.secondary} onClick={openCreateDialog}>
@@ -501,7 +516,7 @@ export function ProjectDashboardPage({
         ) : undefined}
       />
 
-      {outputs.length > 0 ? (
+      {scopedOutputs.length > 0 ? (
         <div
           className="flex min-w-0 flex-col gap-3"
           style={{ marginBottom: "var(--luxia-spacing-16)" }}
@@ -583,7 +598,9 @@ export function ProjectDashboardPage({
         </div>
       ) : null}
 
-      {outputs.length === 0 ? (
+      {scope === "unassigned" && scopedOutputs.length === 0 && outputs.length > 0 ? (
+        <span data-dashboard-unassigned-empty="" />
+      ) : outputs.length === 0 ? (
         <div
           className="rounded-[12px] px-6 py-12"
           style={{
@@ -784,7 +801,7 @@ export function ProjectDashboardPage({
             <DialogHeader>
               <DialogTitle>New output</DialogTitle>
               <DialogDescription>
-                Add a saved output to this Project's All outputs. It will be owned by you.
+                Add a saved output to this Project. It will be owned by you; add it to a Dashboard to show it there.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-2 px-6 py-4">
@@ -905,7 +922,7 @@ export function ProjectDashboardPage({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this output?</AlertDialogTitle>
             <AlertDialogDescription>
-              This output will be removed from All outputs. Its source Chat, Galaxy, or Constellation will not be deleted.
+              This saved output will be deleted from this Project and any Dashboard showing it. Its source Chat, Galaxy, or Constellation will not be deleted.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

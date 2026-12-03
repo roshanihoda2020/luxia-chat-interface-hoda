@@ -336,7 +336,7 @@ export function buildProjectDashboardBreadcrumbItems(input: {
     },
     {
       id: `dashboard-${input.projectId}`,
-      label: "Dashboard",
+      label: "Dashboards",
       destination: { kind: "current" },
     },
   ];
@@ -357,7 +357,7 @@ export function buildProjectNamedDashboardBreadcrumbItems(input: {
     },
     {
       id: `dashboard-${input.projectId}`,
-      label: "Dashboard",
+      label: "Dashboards",
       destination: { kind: "dashboard", projectId: input.projectId },
     },
     { id: `dashboard-${input.dashboard.id}`, label: input.dashboard.name, destination: { kind: "current" } },

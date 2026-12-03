@@ -1,6 +1,8 @@
+import { ENABLE_REFINED_LUXIA_DEFAULT } from "../homeAskLuxiaFlags";
 import { getHomeTileSizePreset } from "./grid";
 import { getHomeTileDefinition } from "./registry";
 import {
+  DEFAULT_HOME_SECTIONS,
   HOME_LAYOUT_SCHEMA_VERSION,
   type HomeLayout,
   type HomeTile,
@@ -27,6 +29,7 @@ export const DEFAULT_HOME_TILE_IDS = {
   constellations: "default-constellations",
   dataSources: "default-data-sources",
   galaxies: "default-galaxies",
+  tools: "default-tools",
 } as const;
 
 function defaultTile(
@@ -73,6 +76,8 @@ export interface HomeDefaultFacts {
    * and in Add Tile, but the default Home doesn't show a tool the user can't use yet.
    */
   canRunVerifai?: boolean;
+  /** The user can open at least one Dashboard (ENABLE_REFINED_LUXIA_DEFAULT). */
+  hasDashboards?: boolean;
 }
 
 /**
@@ -80,22 +85,19 @@ export interface HomeDefaultFacts {
  * The fixed header, Hero (Ask Luxia + Continue), search and What's New notice sit
  * above it and are not tiles.
  *
- * returning: discovery, then tools, then work
- *   ┌──────────────────────── 12 ─────────────────────────┐
- *   │ Discover · Full width · Featured                    │  rows 0–4
- *   ├────────────── 6 ───────────┬────────── 6 ───────────┤
- *   │ Writing Assistant · Large  │ VerifAI · Large        │  rows 4–8
+ * The system sections sit above the tiles and are not tiles either (layout version 3):
+ * Get started (while setup is unfinished) then Discover. Both can be hidden and restored.
+ *
+ * returning: tools, then work
+ *   ┌────────────── 6 ───────────┬────────── 6 ───────────┐
+ *   │ Writing Assistant · Large  │ VerifAI · Large        │  rows 0–4
  *   │ Soft                       │ Soft (with access)     │
  *   ├────────────────────────────┼────────────────────────┤
- *   │ Projects (updated) · Large │ Dashboards · Large     │  rows 8–12
+ *   │ Projects (updated) · Large │ Dashboards · Large     │  rows 4–8
  *   └────────────────────────────┴────────────────────────┘
  *
- * guided (setup not finished): onboarding first
- *   ┌──────────────────────── 12 ─────────────────────────┐
- *   │ Get started · Full width · Soft                     │  rows 0–4
- *   ├─────────────────────────────────────────────────────┤
- *   │ Discover · Full width · Featured                    │  rows 4–8
- *   ├────────────── 6 ───────────┬────────── 6 ───────────┤
+ * guided (setup not finished): work first when there is a Project
+ *   ┌────────────── 6 ───────────┬────────── 6 ───────────┐
  *   │ Projects · Large           │ Dashboards · Large     │  only with a Project
  *   ├────────────────────────────┼────────────────────────┤
  *   │ Writing Assistant · Large  │ VerifAI · Large        │  VerifAI with access
@@ -116,12 +118,9 @@ export function createDefaultHomeLayout(
   stage: HomeDefaultStage = "returning",
   facts: HomeDefaultFacts = {},
 ): HomeLayout {
+  if (ENABLE_REFINED_LUXIA_DEFAULT) return createRefinedDefaultHomeLayout(facts);
   const tiles: HomeTile[] = [];
   let y = 0;
-  const discover = () => {
-    tiles.push(defaultTile(DEFAULT_HOME_TILE_IDS.tryExample, "try-example", 0, y, "wide", { surface: "featured" }));
-    y += 4;
-  };
   const work = () => {
     tiles.push(
       defaultTile(DEFAULT_HOME_TILE_IDS.projects, "projects-collection", 0, y, "large", { view: "updated", surface: "default" }),
@@ -137,16 +136,54 @@ export function createDefaultHomeLayout(
     y += 4;
   };
 
+  // Get started and Discover are system sections above the tiles (layout version 3): Get started
+  // follows onboarding ("auto"), Discover is shown; both can be hidden and restored.
   if (stage === "guided") {
-    tiles.push(defaultTile(DEFAULT_HOME_TILE_IDS.getStarted, "get-started", 0, y, "wide", { surface: "soft" }));
-    y += 4;
-    discover();
     if (facts.hasProjects) work();
     tools();
   } else {
-    discover();
     tools();
     work();
   }
-  return { schemaVersion: HOME_LAYOUT_SCHEMA_VERSION, tiles };
+  return { schemaVersion: HOME_LAYOUT_SCHEMA_VERSION, tiles, sections: { ...DEFAULT_HOME_SECTIONS } };
+}
+
+/**
+ * The refined Luxia Default (ENABLE_REFINED_LUXIA_DEFAULT): the user's work first, then results and
+ * tools, built only from collections (each with a meaningful empty state), so it holds for every role
+ * and amount of data. Discover is shown (company default; users can hide it), Get started follows
+ * onboarding. No Featured tile: the dark sidebar and the dark Discover band already carry the weight;
+ * Soft groups the secondary tiles.
+ *
+ *   with Projects and Dashboards        with Projects, no Dashboards       no Projects yet
+ *   ┌──── 8 ─────────┬── 4 ──┐          ┌────────── 12 ──────────┐        ┌──── 8 ────────┬── 4 ──┐
+ *   │ Recently upd.  │ Chats │          │ Recently updated (FW)  │        │ Tools (Soft)  │ Chats │
+ *   │ projects       │ Soft  │          ├──── 8 ─────────┬── 4 ──┤        └───────────────┴───────┘
+ *   ├──── 8 ─────────┼── 4 ──┤          │ Chats (Soft)   │ Tools │
+ *   │ Dashboards     │ Tools │          └────────────────┴───────┘
+ *   └────────────────┴───────┘
+ * A missing Dashboards tile is never replaced by another Projects tile.
+ */
+function createRefinedDefaultHomeLayout(facts: HomeDefaultFacts): HomeLayout {
+  const tiles: HomeTile[] = [];
+  if (!facts.hasProjects) {
+    tiles.push(
+      defaultTile(DEFAULT_HOME_TILE_IDS.tools, "tools-collection", 0, 0, "two-thirds", { surface: "soft" }),
+      defaultTile(DEFAULT_HOME_TILE_IDS.chats, "chats-collection", 8, 0, "medium", { surface: "default" }),
+    );
+  } else if (!facts.hasDashboards) {
+    tiles.push(
+      defaultTile(DEFAULT_HOME_TILE_IDS.projects, "projects-collection", 0, 0, "wide", { view: "updated", surface: "default" }),
+      defaultTile(DEFAULT_HOME_TILE_IDS.chats, "chats-collection", 0, 4, "two-thirds", { surface: "soft" }),
+      defaultTile(DEFAULT_HOME_TILE_IDS.tools, "tools-collection", 8, 4, "medium", { surface: "soft" }),
+    );
+  } else {
+    tiles.push(
+      defaultTile(DEFAULT_HOME_TILE_IDS.projects, "projects-collection", 0, 0, "two-thirds", { view: "updated", surface: "default" }),
+      defaultTile(DEFAULT_HOME_TILE_IDS.chats, "chats-collection", 8, 0, "medium", { surface: "soft" }),
+      defaultTile(DEFAULT_HOME_TILE_IDS.dashboards, "dashboards-collection", 0, 4, "two-thirds", { surface: "default" }),
+      defaultTile(DEFAULT_HOME_TILE_IDS.tools, "tools-collection", 8, 4, "medium", { surface: "soft" }),
+    );
+  }
+  return { schemaVersion: HOME_LAYOUT_SCHEMA_VERSION, tiles, sections: { ...DEFAULT_HOME_SECTIONS } };
 }

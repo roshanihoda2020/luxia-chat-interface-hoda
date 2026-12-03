@@ -141,7 +141,7 @@ const TOPICS: readonly Topic[] = [
     id: "constellations",
     keywords: ["constellation", "constellations", "knowledge", "source of answers"],
     answer: () =>
-      "A Constellation is the knowledge a Chat answers from, built on one or more Data Sources inside a Project. You find them in a Project under Constellations. A Chat in a Project uses one Constellation, so its answers stay within that knowledge.",
+      "A Constellation is a focused unit of knowledge inside a Project, built on one or more Data Sources: the smallest unit of context Luxia answers from. You find them in a Project under Constellations. A Chat in a Project uses one Constellation, so its answers stay within that knowledge.",
     actions: () => ["projects"],
     followUps: ["What is a Galaxy?", "What is a Data Source?"],
   },
@@ -149,7 +149,7 @@ const TOPICS: readonly Topic[] = [
     id: "galaxies",
     keywords: ["galaxy", "galaxies", "whole project", "across the project", "all constellations"],
     answer: () =>
-      "A Galaxy asks across a whole Project: it picks the right Constellation for each question. Each Project has one. To use it, choose Chat in a Project here and pick Galaxy as the Chat type.",
+      "A Galaxy works across a whole Project: for each question it finds the relevant Constellations and combines what they know into one answer. Each Project has one. To use it, choose Chat in a Project here and pick Galaxy as the Chat type.",
     actions: (a) => (a.hasProjects ? ["project-chat"] : ["projects"]),
     followUps: ["What is a Constellation?", "Where are my Chats?"],
   },
@@ -179,11 +179,39 @@ const TOPICS: readonly Topic[] = [
   },
   {
     id: "tools",
-    keywords: ["tool", "tools", "agents", "agent"],
+    keywords: ["tool", "tools"],
     answer: () =>
-      "Tools are standalone workspaces, listed under Tools in the sidebar: the Writing Assistant and VerifAI. Each opens in its own workspace with its own history; they don't run inside this conversation. You can also add them to Home as tiles.",
+      "A tool is a specific capability that extends what Luxia's AI can do. The tools you can use today are listed under Tools in the sidebar; each opens in its own workspace and doesn't run inside this conversation. You can also add them to Home as tiles.",
     actions: () => ["tools", "writing-assistant", "verifai"],
-    followUps: ["How do I customize Home?"],
+    followUps: ["What is an agent?", "How do I customize Home?"],
+  },
+  {
+    id: "agents",
+    keywords: [
+      "agent", "agents", "agentic", "ai agent", "ai agents", "specialist", "specialists",
+      "agent and a tool", "agent and tool", "agents and tools", "tool and an agent", "tools and agents",
+      "agent vs tool", "agent or a tool", "create an agent", "build an agent",
+    ],
+    answer: () =>
+      "In general terms, an LLM is the language model that understands and writes text. Instructions tell it how to work, context gives it the knowledge relevant to a request, and a tool performs one specific capability. An agent combines these, deciding which tool to use for a task. Luxia doesn't offer standalone agents. In Luxia, a Constellation holds focused knowledge inside a Project, and a Project's Galaxy works across its Constellations to answer broader questions. The tools you can use are listed under Tools.",
+    actions: () => ["projects", "tools"],
+    followUps: ["What is a Constellation?", "What is context engineering?"],
+  },
+  {
+    id: "llm",
+    keywords: ["llm", "llms", "language model", "language models", "large language model", "large language models"],
+    answer: () =>
+      "An LLM (large language model) understands language, reasons and writes responses. On its own it has no access to your organisation's systems and can't act on them: Luxia gives it the relevant knowledge from your Projects' Constellations, and tools extend what it can do.",
+    actions: () => [],
+    followUps: ["What is context engineering?", "What is an agent?"],
+  },
+  {
+    id: "context-engineering",
+    keywords: ["context engineering", "context", "relevant information", "retrieval", "rag", "system prompt"],
+    answer: () =>
+      "Context engineering means giving the AI exactly what a request needs: its instructions, the question, relevant conversation history and knowledge retrieved for that question, rather than everything at once. In Luxia each Constellation is a focused unit of context inside a Project, and a Galaxy picks the relevant Constellations for each question.",
+    actions: (a) => (a.hasProjects ? ["project-chat"] : ["projects"]),
+    followUps: ["What is a Constellation?", "What is a Galaxy?"],
   },
   {
     id: "dashboards",

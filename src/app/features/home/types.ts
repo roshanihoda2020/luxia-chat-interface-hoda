@@ -118,6 +118,13 @@ export interface HomePageProps {
   /** Every Vidget in the prototype; Home lists only those in Projects the user manages or reviews. */
   homeVidgets?: readonly VidgetRecord[];
   onOpenProjectVidgets?: (projectId: string) => void;
+  /** Opens one Vidget's settings (Project Owners and Managers only; Home checks the role). */
+  onOpenVidgetSettings?: (projectId: string, vidgetId: string) => void;
+  /**
+   * Chats this user can open, per Project id (same chats and access rule as the Project sidebar /
+   * Chats page). A Project missing from the map shows no Chats number (data unavailable).
+   */
+  projectChatCounts?: Record<string, number>;
   searchConstellations?: Array<{
     id: string;
     label: string;
@@ -163,6 +170,8 @@ export interface HomePageProps {
   onOpenProjectDashboards?: (projectId: string) => void;
   /** Opens a Tool's own workspace ("tools" opens the Tools page). */
   onOpenTool?: (toolId: string) => void;
+  /** The Tools page (the Tools collection's own destination). */
+  onOpenTools?: () => void;
   /** Opens the Luxia AI workspace, on one saved conversation or a new one (null). */
   onOpenLuxiaAi?: (conversationId: string | null) => void;
 }

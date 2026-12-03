@@ -1,3 +1,4 @@
+import { ENABLE_REFINED_HOME_PROJECT_TILES } from "../homeAskLuxiaFlags";
 import type { HomeTileSize } from "./types";
 
 /**
@@ -30,9 +31,13 @@ export const HOME_TILE_SIZE_PRESETS: Record<HomeTileSize, HomeTileSizePreset> = 
   small: { id: "small", label: "Small", w: 3, h: 2 },
   medium: { id: "medium", label: "Medium", w: 4, h: 4 },
   large: { id: "large", label: "Large", w: 6, h: 4 },
+  // Pairs with Medium (4 + 8 = 12). Offered only where ENABLE_HOME_TWO_THIRDS_SIZE allows (registry.ts).
+  "two-thirds": { id: "two-thirds", label: "Two-thirds", w: 8, h: 4 },
   wide: { id: "wide", label: "Full width", w: 12, h: 4 },
   // List tiles grow with their content; h only reserves a starting row span.
-  "wide-tall": { id: "wide-tall", label: "Full width", w: 12, h: 8, listOnly: true },
+  // The Projects section (12 × 8, grows with its content). Named apart from Full width 12 × 4 once
+  // the refined Project tiles offer both.
+  "wide-tall": { id: "wide-tall", label: ENABLE_REFINED_HOME_PROJECT_TILES ? "Full-tall" : "Full width", w: 12, h: 8, listOnly: true },
 };
 
 export function getHomeTileSizePreset(sizeId: HomeTileSize): HomeTileSizePreset {

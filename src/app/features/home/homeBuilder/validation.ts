@@ -5,6 +5,8 @@ import {
   HOME_LAYOUT_SCHEMA_VERSION,
   isHomeTileSurfaceStyle,
   type HomeLayout,
+  type HomeSections,
+  HOME_SYSTEM_SECTION_TILE_TYPES,
   type HomeTileConfig,
   type HomeTile,
   type HomeTileTarget,
@@ -82,6 +84,9 @@ function parseTile(raw: unknown, index: number): HomeTile | string {
   if (!isPlainObject(raw)) return `${at}: must be an object`;
   if (!isNonEmptyId(raw.id)) return `${at}: id is invalid`;
   if (!isHomeTileType(raw.type)) return `${at}: unknown type "${String(raw.type)}"`;
+  if ((HOME_SYSTEM_SECTION_TILE_TYPES as readonly string[]).includes(raw.type)) {
+    return `${at}: "${raw.type}" is a Home section, not a tile`;
+  }
 
   const { x, y, w, h } = raw;
   if (!isGridInt(x) || !isGridInt(y) || !isGridInt(w) || !isGridInt(h)) {
@@ -121,6 +126,15 @@ function parseTile(raw: unknown, index: number): HomeTile | string {
   };
 }
 
+/** System section visibility; unknown values fall back to the Luxia default for that section. */
+function parseSections(raw: unknown): HomeSections | undefined {
+  if (!isPlainObject(raw)) return undefined;
+  return {
+    getStarted: raw.getStarted === "shown" || raw.getStarted === "hidden" ? raw.getStarted : "auto",
+    discover: raw.discover === "hidden" ? "hidden" : "shown",
+  };
+}
+
 function overlaps(a: HomeTile, b: HomeTile): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
@@ -153,7 +167,8 @@ export function parseHomeLayout(raw: unknown): HomeLayoutParseResult {
     tiles.push(tile);
   }
 
-  return { ok: true, layout: { schemaVersion: HOME_LAYOUT_SCHEMA_VERSION, tiles } };
+  const sections = parseSections(raw.sections);
+  return { ok: true, layout: { schemaVersion: HOME_LAYOUT_SCHEMA_VERSION, tiles, ...(sections ? { sections } : {}) } };
 }
 
 /** JSON for storage. Returns null when the layout does not validate. */
@@ -169,4 +184,98 @@ export function deserializeHomeLayout(text: string): HomeLayoutParseResult {
   } catch {
     return { ok: false, error: "stored layout is not valid JSON" };
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Saved-layout recovery (read side only). The strict parser above stays the rule for anything
+// that is written. When a saved layout fails it (for example a tile size this build does not
+// offer, such as Two-thirds saved by a newer build or with its flag on), the layout is recovered
+// tile by tile instead of being replaced by the default Home:
+// - a tile whose only problem is its size takes the nearest allowed size of its type, at the
+//   same position, and only when that touches no other tile (other tiles never move);
+// - any other unreadable tile, or a tile that collides, is set aside: not shown, but kept so the
+//   next save can put it back unchanged (storage.ts). Nothing else is dropped.
+// The caller keeps the raw text in a backup before anything is written (storage.ts).
+// ---------------------------------------------------------------------------------------------
+
+export interface HomeLayoutRecovery {
+  layout: HomeLayout;
+  /** Tiles shown at a different size than saved: id → the saved (original) w and h. */
+  resized: Map<string, { w: number; h: number }>;
+  /** Raw tiles that could not be shown at all (kept verbatim for the next save). */
+  setAside: Record<string, unknown>[];
+  warnings: string[];
+}
+
+/** Recovers what it can from a layout the strict parser rejects. Null when there is no tile list at all. */
+export function recoverHomeLayout(raw: unknown): HomeLayoutRecovery | null {
+  if (!isPlainObject(raw) || raw.schemaVersion !== HOME_LAYOUT_SCHEMA_VERSION || !Array.isArray(raw.tiles)) return null;
+  const rawTiles = raw.tiles.slice(0, HOME_LAYOUT_LIMITS.maxTiles);
+  const warnings: string[] = [];
+  const setAside: Record<string, unknown>[] = [];
+  const resized = new Map<string, { w: number; h: number }>();
+  const ids = new Set<string>();
+  // Pass 1: every tile that is valid as saved keeps its exact place (first come wins a collision).
+  const accepted: (HomeTile | null)[] = rawTiles.map(() => null);
+  const pending: number[] = [];
+  const placed: HomeTile[] = [];
+  rawTiles.forEach((rawTile, index) => {
+    const tile = parseTile(rawTile, index);
+    if (typeof tile === "string") {
+      pending.push(index);
+      return;
+    }
+    if (ids.has(tile.id) || placed.some((other) => overlaps(other, tile))) {
+      warnings.push(`tile "${tile.id}" collides or repeats an id: set aside`);
+      if (isPlainObject(rawTile)) setAside.push(rawTile);
+      return;
+    }
+    ids.add(tile.id);
+    placed.push(tile);
+    accepted[index] = tile;
+  });
+  // Pass 2: tiles whose only problem is their size get the nearest size that fits where they are.
+  for (const index of pending) {
+    const rawTile = rawTiles[index];
+    const repaired = isPlainObject(rawTile) ? resizeToAllowed(rawTile, index, placed, ids) : null;
+    if (repaired) {
+      ids.add(repaired.tile.id);
+      placed.push(repaired.tile);
+      accepted[index] = repaired.tile;
+      resized.set(repaired.tile.id, repaired.original);
+      warnings.push(`tile "${repaired.tile.id}" shown at ${repaired.tile.w}x${repaired.tile.h} instead of ${repaired.original.w}x${repaired.original.h}`);
+    } else {
+      warnings.push(`tile ${index} could not be shown: set aside`);
+      if (isPlainObject(rawTile)) setAside.push(rawTile);
+    }
+  }
+  const tiles = accepted.filter((tile): tile is HomeTile => tile !== null);
+  const sections = parseSections(raw.sections);
+  return { layout: { schemaVersion: HOME_LAYOUT_SCHEMA_VERSION, tiles, ...(sections ? { sections } : {}) }, resized, setAside, warnings };
+}
+
+function resizeToAllowed(
+  rawTile: Record<string, unknown>,
+  index: number,
+  placed: readonly HomeTile[],
+  ids: ReadonlySet<string>,
+): { tile: HomeTile; original: { w: number; h: number } } | null {
+  const { type, x, y, w, h } = rawTile;
+  if (!isHomeTileType(type) || !isGridInt(x) || !isGridInt(y) || !isGridInt(w) || !isGridInt(h)) return null;
+  if (!isNonEmptyId(rawTile.id) || ids.has(rawTile.id)) return null;
+  const definition = getHomeTileDefinition(type);
+  // Prefer sizes inside the saved footprint (they can never touch another tile), then the
+  // closest size overall.
+  const candidates = definition.allowedSizes
+    .map((sizeId) => HOME_TILE_SIZE_PRESETS[sizeId])
+    .map((preset) => ({ w: preset.w, h: preset.h, inside: preset.w <= w && preset.h <= h, distance: Math.abs(preset.w - w) + Math.abs(preset.h - h) }))
+    .sort((a, b) => Number(b.inside) - Number(a.inside) || a.distance - b.distance || b.w * b.h - a.w * a.h);
+  for (const size of candidates) {
+    if (x + size.w > HOME_TILE_GRID.columns) continue;
+    const tile = parseTile({ ...rawTile, w: size.w, h: size.h }, index);
+    if (typeof tile === "string") return null; // another problem than the size: not repairable
+    if (placed.some((other) => overlaps(other, tile))) continue;
+    return { tile, original: { w, h } };
+  }
+  return null;
 }

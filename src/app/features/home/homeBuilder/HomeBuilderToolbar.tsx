@@ -8,9 +8,12 @@ import {
   LayoutGrid,
   LayoutTemplate,
   ListChecks,
+  Megaphone,
   Plus,
   RotateCcw,
   ShieldCheck,
+  Sparkles,
+  Undo2,
 } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import {
@@ -24,8 +27,10 @@ import {
 } from "@/app/components/ui/alert-dialog";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/app/components/ui/dropdown-menu";
@@ -43,9 +48,24 @@ interface HomeBuilderToolbarProps {
   isDefaultLayout: boolean;
   /** The current Home already matches the saved layout. */
   isMyDefaultLayout: boolean;
-  onShowGuidance?: () => void;
-  guidanceShown?: boolean;
+  /**
+   * System sections (not tiles): each can be hidden and shown again here. Updates is the
+   * What's New notice ("Show updates on Home"); Get started and Discover sit above the tiles.
+   */
+  sections?: Record<"updates" | "getStarted" | "discover", { shown: boolean; onChange: (shown: boolean) => void }>;
+  /**
+   * Recommended layouts (ENABLE_HOME_RECOMMENDED_LAYOUTS): opens the gallery; `current` names the
+   * preset the Home matches (or was customized from); `onReturnToPrevious` is set while the layout
+   * from before presets is kept.
+   */
+  recommendedLayouts?: { onOpen: () => void; current: string | null; onReturnToPrevious?: () => void };
 }
+
+const SECTION_ROWS = [
+  { key: "updates", label: "Updates", icon: Megaphone, detail: "Notices about new Luxia updates" },
+  { key: "getStarted", label: "Get started", icon: ListChecks, detail: "Short steps to your first Chat" },
+  { key: "discover", label: "Discover", icon: Sparkles, detail: "What Luxia can do, illustrated" },
+] as const;
 
 type LayoutConfirm = "restore" | "reset" | "replace";
 
@@ -63,7 +83,8 @@ export function formatMyDefaultSavedAt(savedAt: number): string {
  * Customize mode toolbar, shown below the Home header (whose Customize Home
  * action opens it). Sticky within the Home scroll area, compacting once stuck.
  * Add Tile is the primary action, Done the exit, and the Layout menu holds
- * Save current layout, Restore saved layout and Reset to Luxia default.
+ * Start from (Recommended layouts, Reset to Luxia default), My layout (Save as my layout, Restore my
+ * layout, Return to previous layout) and Home sections.
  * Renders nothing outside Customize mode.
  */
 export function HomeBuilderToolbar({
@@ -76,8 +97,8 @@ export function HomeBuilderToolbar({
   myDefaultSavedAt,
   isDefaultLayout,
   isMyDefaultLayout,
-  onShowGuidance,
-  guidanceShown = false,
+  sections,
+  recommendedLayouts,
 }: HomeBuilderToolbarProps) {
   const addTileRef = useRef<HTMLButtonElement>(null);
   const layoutMenuRef = useRef<HTMLButtonElement>(null);
@@ -172,9 +193,39 @@ export function HomeBuilderToolbar({
               collisionPadding={16}
               className="luxia-home-layout-menu w-[19rem] max-w-[calc(100vw-32px)]"
             >
+              {/* Start from: the curated layouts and the official Luxia Default. */}
+              <DropdownMenuLabel className="px-2 pt-1.5 pb-1 luxia-type-caption uppercase tracking-wide" style={{ color: "var(--luxia-text-secondary)" }}>
+                Start from
+              </DropdownMenuLabel>
+              {recommendedLayouts ? (
+                <LayoutMenuItem
+                  icon={LayoutGrid}
+                  label="Recommended layouts…"
+                  detail={recommendedLayouts.current ?? "Starting layouts for different ways of working"}
+                  onSelect={recommendedLayouts.onOpen}
+                />
+              ) : null}
+              <LayoutMenuItem
+                icon={RotateCcw}
+                label="Reset to Luxia default"
+                detail={
+                  isDefaultLayout
+                    ? "Already the Luxia default"
+                    : hasMyDefault
+                      ? "The official Home · your saved layout stays"
+                      : "The official Home"
+                }
+                disabled={isDefaultLayout}
+                onSelect={() => setConfirm("reset")}
+              />
+              <DropdownMenuSeparator />
+              {/* My layout: the user's own saved layout and the Home from before recommended layouts. */}
+              <DropdownMenuLabel className="px-2 pt-1.5 pb-1 luxia-type-caption uppercase tracking-wide" style={{ color: "var(--luxia-text-secondary)" }}>
+                My layout
+              </DropdownMenuLabel>
               <LayoutMenuItem
                 icon={isMyDefaultLayout ? BookmarkCheck : BookmarkPlus}
-                label="Save current layout"
+                label="Save as my layout"
                 detail={
                   isMyDefaultLayout
                     ? "Already saved"
@@ -187,7 +238,7 @@ export function HomeBuilderToolbar({
               />
               <LayoutMenuItem
                 icon={History}
-                label="Restore saved layout"
+                label="Restore my layout"
                 detail={
                   !hasMyDefault
                     ? "No saved layout yet"
@@ -198,30 +249,55 @@ export function HomeBuilderToolbar({
                 disabled={!hasMyDefault || isMyDefaultLayout}
                 onSelect={() => setConfirm("restore")}
               />
-              <DropdownMenuSeparator />
-              <LayoutMenuItem
-                icon={RotateCcw}
-                label="Reset to Luxia default"
-                detail={
-                  isDefaultLayout
-                    ? "Already the Luxia default"
-                    : hasMyDefault
-                      ? "Original Home layout · your saved layout stays"
-                      : "Original Home layout"
-                }
-                disabled={isDefaultLayout}
-                onSelect={() => setConfirm("reset")}
-              />
-              {onShowGuidance ? (
+              {recommendedLayouts?.onReturnToPrevious ? (
+                <LayoutMenuItem
+                  icon={Undo2}
+                  label="Return to previous layout"
+                  detail="Your Home from before you applied recommended layouts"
+                  onSelect={recommendedLayouts.onReturnToPrevious}
+                />
+              ) : null}
+              {sections ? (
                 <>
                   <DropdownMenuSeparator />
-                  <LayoutMenuItem
-                    icon={ListChecks}
-                    label="Show getting started"
-                    detail={guidanceShown ? "Already on your Home" : "Brings back the short getting-started steps"}
-                    disabled={guidanceShown}
-                    onSelect={onShowGuidance}
-                  />
+                  <DropdownMenuLabel className="px-2 pt-1.5 pb-1 luxia-type-caption uppercase tracking-wide" style={{ color: "var(--luxia-text-secondary)" }}>
+                    Home sections
+                  </DropdownMenuLabel>
+                  {SECTION_ROWS.map((row) => {
+                    const state = sections[row.key];
+                    const Icon = row.icon;
+                    return (
+                      <DropdownMenuCheckboxItem
+                        key={row.key}
+                        checked={state.shown}
+                        // Keep the menu open so several sections can be switched in one go.
+                        onSelect={(event) => event.preventDefault()}
+                        onCheckedChange={(checked) => state.onChange(checked === true)}
+                        // The row says Shown / Hidden; the menu's own check mark is not needed here.
+                        className="luxia-home-layout-menu-item pl-2 [&>span:first-child]:hidden"
+                        data-home-section-toggle={row.key}
+                      >
+                        <span aria-hidden className="luxia-home-layout-menu-chip">
+                          <Icon size={16} strokeWidth={2} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="luxia-home-layout-menu-label block luxia-type-body-dense-strong">{row.label}</span>
+                          <span className="luxia-home-layout-menu-detail block luxia-type-caption">{row.detail}</span>
+                        </span>
+                        {/* On / off switch (visual; the menu item itself is the checkbox and announces its state). */}
+                        <span
+                          aria-hidden
+                          className="relative ml-3 inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-150"
+                          style={{ background: state.shown ? "var(--luxia-purple-60)" : "var(--luxia-border-default)" }}
+                          data-home-section-switch={state.shown ? "on" : "off"}
+                        >
+                          <span
+                            className={`absolute left-0.5 size-5 rounded-full bg-white shadow-[0_1px_2px_rgba(16,5,32,0.24)] transition-transform duration-150 motion-reduce:transition-none ${state.shown ? "translate-x-5" : "translate-x-0"}`}
+                          />
+                        </span>
+                      </DropdownMenuCheckboxItem>
+                    );
+                  })}
                 </>
               ) : null}
             </DropdownMenuContent>
@@ -315,7 +391,7 @@ function HomeLayoutConfirmDialog({
       action: "Reset Home",
     },
     restore: {
-      title: "Restore saved layout?",
+      title: "Restore my layout?",
       body: `Your current layout will be replaced with the layout you saved ${savedLabel}.`,
       reassurance: "Your saved layout stays available.",
       action: "Restore layout",

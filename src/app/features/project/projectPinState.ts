@@ -6,6 +6,12 @@ import {
 /** Base key; each user's pins are saved under their own key (see homePreferenceScope). */
 const PINNED_PROJECTS_KEY = "luxia-home-pinned-projects";
 
+/**
+ * Prototype seed only: the pin a user sees before they have saved any pin choice, so the demo's
+ * Pinned projects view isn't empty. It is never written to storage by itself, never overrides a
+ * saved list (including a saved empty list, i.e. "nothing pinned"), and only shows for Projects
+ * the user is a member of. Production would start with no pins.
+ */
 export const DEFAULT_PINNED_PROJECT_IDS: string[] = [
   "project-02",
 ];

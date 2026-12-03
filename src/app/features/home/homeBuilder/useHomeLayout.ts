@@ -3,7 +3,6 @@ import { Undo2 } from "lucide-react";
 import { luxiaToast } from "@/app/features/shared/luxiaToast";
 import { createDefaultHomeLayout, type HomeDefaultFacts, type HomeDefaultStage } from "./defaultLayout";
 import { addHomeTile, configureHomeTile, removeHomeTile, setHomeTileConfig } from "./layoutOps";
-import { isHomeGuideTile, isHomeTileCollapsed } from "./registry";
 import {
   clearHomeLayout,
   readHomeLayout,
@@ -12,8 +11,19 @@ import {
   writeHomeMyDefault,
   type HomeMyDefault,
 } from "./storage";
+import {
+  getHomeLayoutPreset,
+  readHomeBeforePresetLayout,
+  readHomePresetMarker,
+  writeHomeBeforePresetLayout,
+  writeHomePresetMarker,
+  type HomeLayoutPresetId,
+  type HomePresetMarker,
+} from "./layoutPresets";
+import { DEFAULT_HOME_SECTIONS } from "./types";
 import type {
   HomeLayout,
+  HomeSections,
   HomeTile,
   HomeTileConfig,
   HomeTileConfigValue,
@@ -56,18 +66,31 @@ function nextUndoToastId(): string {
 export function useHomeLayout(userId: string, stage: HomeDefaultStage = "returning", facts: HomeDefaultFacts = {}) {
   const hasProjects = Boolean(facts.hasProjects);
   const canRunVerifai = Boolean(facts.canRunVerifai);
+  const hasDashboards = Boolean(facts.hasDashboards);
   const [state, setState] = useState(() => ({ userId, layout: readSavedLayout(userId) }));
   const storedLayout = useMemo(() => readSavedLayout(userId), [userId]);
   const savedLayout = state.userId === userId ? state.layout : storedLayout;
   const defaultLayout = useMemo(
-    () => createDefaultHomeLayout(stage, { hasProjects, canRunVerifai }),
-    [stage, hasProjects, canRunVerifai],
+    () => createDefaultHomeLayout(stage, { hasProjects, canRunVerifai, hasDashboards }),
+    [stage, hasProjects, canRunVerifai, hasDashboards],
   );
   const layout = savedLayout ?? defaultLayout;
 
   const [myDefaultState, setMyDefaultState] = useState(() => ({ userId, value: readHomeMyDefault(userId) }));
   const storedMyDefault = useMemo(() => readHomeMyDefault(userId), [userId]);
   const myDefault: HomeMyDefault | null = myDefaultState.userId === userId ? myDefaultState.value : storedMyDefault;
+
+  // Recommended layouts: which preset was applied last, and the layout from before presets.
+  const [presetState, setPresetState] = useState(() => ({
+    userId,
+    marker: readHomePresetMarker(userId),
+    hasBefore: readHomeBeforePresetLayout(userId) !== null,
+  }));
+  const storedPresetState = useMemo(
+    () => ({ userId, marker: readHomePresetMarker(userId), hasBefore: readHomeBeforePresetLayout(userId) !== null }),
+    [userId],
+  );
+  const presets = presetState.userId === userId ? presetState : storedPresetState;
 
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const editing = editingUserId === userId;
@@ -180,35 +203,21 @@ export function useHomeLayout(userId: string, stage: HomeDefaultStage = "returni
   }
 
   /**
-   * Hides or shows a Guide tile in place. Unlike Remove, the tile stays in the
-   * layout (its slot, size and order are unchanged), so other tiles never move.
+   * Shows or hides a system section (Get started, Discover). Saved with the layout, so My
+   * Default, Undo and Reset carry it; other tiles never move.
    */
-  function setGuideHidden(tile: HomeTile, hidden: boolean, label: string) {
-    if (!isHomeGuideTile(tile) || isHomeTileCollapsed(tile) === hidden) return;
+  function setSectionVisibility<K extends keyof HomeSections>(key: K, value: HomeSections[K], label: string) {
+    const current = layout.sections ?? DEFAULT_HOME_SECTIONS;
+    if (current[key] === value) return;
     const previous = layout;
-    const next = setHomeTileConfig(layout, tile.id, { hidden });
-    if (next === layout || !commit(next)) return;
+    const next: HomeLayout = { ...layout, sections: { ...current, [key]: value } };
+    if (!commit(next)) return;
+    const hidden = value === "hidden";
     offerUndo(
       hidden ? `${label} hidden` : `${label} shown`,
-      hidden
-        ? "Show it again from the bar in its place, or from Layout in Customize Home."
-        : "It's back in the same place on your Home.",
+      hidden ? "Show it again from Customize Home › Layout › Home sections." : "It's back on your Home.",
       previous,
     );
-  }
-
-  /** Shows every hidden Guide tile; adds Get started back if it was removed. */
-  function showGuidance() {
-    const previous = layout;
-    const hiddenGuides = layout.tiles.filter((tile) => isHomeTileCollapsed(tile));
-    let next = layout;
-    if (hiddenGuides.length > 0) {
-      next = hiddenGuides.reduce((current, tile) => setHomeTileConfig(current, tile.id, { hidden: false }), layout);
-    } else if (!layout.tiles.some((tile) => tile.type === "get-started")) {
-      next = addHomeTile(layout, "get-started").layout;
-    }
-    if (next === layout || !commit(next)) return;
-    offerUndo("Getting started is shown", "You can hide it again any time.", previous);
   }
 
   /** Replaces the current Home with the original Luxia default. The saved layout is kept. */
@@ -251,6 +260,37 @@ export function useHomeLayout(userId: string, stage: HomeDefaultStage = "returni
     );
   }
 
+  /**
+   * Replaces the current Home with a recommended layout (already resolved for this user). The first
+   * time after a layout of the user's own, that layout is kept as "before presets", so switching
+   * between presets always returns to it. My Default is never touched. Undo restores the previous one.
+   */
+  function applyPreset(presetId: HomeLayoutPresetId, next: HomeLayout) {
+    const previous = layout;
+    const previousJson = JSON.stringify(previous);
+    const marker = presets.marker;
+    const previousIsPreset = marker !== null && marker.applied === previousJson;
+    const hasBefore = presets.hasBefore && previousIsPreset ? true : writeHomeBeforePresetLayout(userId, previous) || presets.hasBefore;
+    if (!commit(next)) return;
+    const nextMarker: HomePresetMarker = { presetId, applied: JSON.stringify(next), appliedAt: Date.now() };
+    writeHomePresetMarker(userId, nextMarker);
+    setPresetState({ userId, marker: nextMarker, hasBefore });
+    const name = getHomeLayoutPreset(presetId)?.name ?? "Recommended layout";
+    offerUndo(`${name} applied`, "Your previous layout is kept in Layout › Return to previous layout.", previous);
+  }
+
+  /** Back to the layout the user had before applying recommended layouts. */
+  function restoreBeforePresets() {
+    const before = readHomeBeforePresetLayout(userId);
+    if (!before) return;
+    const previous = layout;
+    if (!commit(before)) return;
+    writeHomeBeforePresetLayout(userId, null);
+    writeHomePresetMarker(userId, null);
+    setPresetState({ userId, marker: null, hasBefore: false });
+    offerUndo("Previous layout restored", "Recommended layouts stay available in Layout.", previous);
+  }
+
   const layoutJson = JSON.stringify(layout);
 
   return {
@@ -261,11 +301,9 @@ export function useHomeLayout(userId: string, stage: HomeDefaultStage = "returni
     addTile,
     removeTile,
     configureTile,
-    setGuideHidden,
-    showGuidance,
-    /** Every Guide tile is visible already (nothing for Show getting started to do). */
-    guidanceShown: layout.tiles.some((tile) => tile.type === "get-started")
-      && !layout.tiles.some((tile) => isHomeTileCollapsed(tile)),
+    /** System section visibility (Get started, Discover); the Luxia default when never set. */
+    sections: layout.sections ?? DEFAULT_HOME_SECTIONS,
+    setSectionVisibility,
     resetToDefault,
     myDefault,
     saveAsMyDefault,
@@ -288,6 +326,16 @@ export function useHomeLayout(userId: string, stage: HomeDefaultStage = "returni
       if (commit(next) && undo) offerUndo(undo.title, undo.description, previous);
     },
     isDefaultLayout: layoutJson === JSON.stringify(defaultLayout),
+    /** The Luxia Default for this user (Reset to Luxia default and the gallery's Luxia Default card). */
+    defaultLayout,
+    applyPreset,
+    restoreBeforePresets,
+    /** The preset the current Home exactly matches, if any. */
+    currentPresetId: presets.marker && presets.marker.applied === layoutJson ? presets.marker.presetId : null,
+    /** The preset applied last, when the Home has been customized since. */
+    customizedFromPresetId: presets.marker && presets.marker.applied !== layoutJson ? presets.marker.presetId : null,
+    /** A layout from before presets is kept (Layout › Return to previous layout). */
+    hasLayoutBeforePresets: presets.hasBefore,
     /** True when the current Home matches the saved layout. */
     isMyDefaultLayout: myDefault !== null && layoutJson === JSON.stringify(myDefault.layout),
   };

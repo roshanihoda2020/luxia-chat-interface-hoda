@@ -10,7 +10,8 @@ import {
 } from "@/app/components/ui/dialog";
 import { HOME_PROJECTS_VIEW_COPY, getHomeProjectsView } from "./collections";
 import { isHomeTileTargetOnLayout } from "./layoutOps";
-import { getHomeTileDefinition, getHomeTileStartingSurface, getHomeTileSurfaceStyle, homeTileUsesContentHeight } from "./registry";
+import { getHomeTileDefinition, getHomeTileStartingSurface, getHomeTileSurfaceStyle, homeTileHasQuickAppearance, homeTileUsesContentHeight } from "./registry";
+import { ENABLE_SIMPLIFIED_TILE_CONTROLS } from "../homeAskLuxiaFlags";
 import { sameHomeTileTarget, TargetPicker, type HomeTileTargetOption } from "./HomeTileLibrary";
 import "./homeTileSurfaces.css";
 import {
@@ -64,6 +65,8 @@ export function HomeTileConfigureDialog({
   onSave: (tile: HomeTile, changes: HomeTileConfigureChanges) => void;
 }) {
   const initialSurface = tile ? getHomeTileSurfaceStyle(tile) : "default";
+  // Tiles with the appearance swatches choose their style there only (one direct appearance control).
+  const styleInSwatches = Boolean(tile && ENABLE_SIMPLIFIED_TILE_CONTROLS && homeTileHasQuickAppearance(tile));
   const [surface, setSurface] = useState<HomeTileSurfaceStyle>(initialSurface);
   const [target, setTarget] = useState<HomeTileTarget | null>(tile?.target ?? null);
   const initialView = tile?.type === "projects-collection" ? getHomeProjectsView(tile) : null;
@@ -107,7 +110,11 @@ export function HomeTileConfigureDialog({
         <DialogHeader>
           <DialogTitle>{`Edit ${definition.label} tile`}</DialogTitle>
           <DialogDescription>
-            {definition.requiresTarget
+            {styleInSwatches
+              ? definition.requiresTarget
+                ? `Choose which item ${tileLabel} shows. Its place, size and appearance on your Home stay the same.`
+                : `Choose which Projects ${tileLabel} lists. Its place, size and appearance on your Home stay the same.`
+              : definition.requiresTarget
               ? `Choose how ${tileLabel} looks and which item it shows. Its place and size on your Home stay the same.`
               : view
                 ? `Choose which Projects ${tileLabel} lists and how it looks. Its place and size on your Home stay the same.`
@@ -123,6 +130,7 @@ export function HomeTileConfigureDialog({
               <ProjectsViewOptions value={view} onChange={setView} />
             </section>
           ) : null}
+          {styleInSwatches ? null : (
           <section aria-labelledby="home-tile-configure-style">
             <h3 id="home-tile-configure-style" className="mb-2 luxia-type-overline-data" style={{ color: "var(--luxia-text-muted)" }}>
               Style
@@ -134,6 +142,7 @@ export function HomeTileConfigureDialog({
               </p>
             ) : null}
           </section>
+          )}
           {definition.requiresTarget ? (
             <section aria-labelledby="home-tile-configure-item">
               <h3 id="home-tile-configure-item" className="mb-2 luxia-type-overline-data" style={{ color: "var(--luxia-text-muted)" }}>

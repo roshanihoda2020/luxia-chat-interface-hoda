@@ -24,4 +24,5 @@ export interface HomeProjectCard {
   viewerProjectRole?: ProjectRole | null;
 }
 
-export type ProjectDestination = "galaxy" | "constellations" | "openProject";
+/** Project pages a Home tile can open (existing routes only). */
+export type ProjectDestination = "galaxy" | "constellations" | "openProject" | "chats" | "dashboards" | "vidgets";
