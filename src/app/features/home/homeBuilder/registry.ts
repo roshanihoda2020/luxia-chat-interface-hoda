@@ -287,11 +287,11 @@ export const HOME_TILE_DEFINITIONS: Record<HomeTileType, HomeTileDefinition> = {
   "tools-collection": collectionTile(
     "tools-collection",
     "Tools",
-    "Every Luxia tool you can use, side by side.",
+    "The Luxia tools you open directly.",
     "tools",
-    // Compact access (Small), both tools stacked (Medium) and the rich side-by-side Tools page cards
-    // (Two-thirds). Large is no longer offered: two tool cards don't fill it without stretching; a
-    // saved Large tile is shown at the nearest offered size and keeps its saved size (recovery).
+    // Compact rows (Small), a stacked list (Medium) and the Tools page cards or a two-column list
+    // (Two-thirds), whatever the number of tools (see toolsCollectionComposition). Large is not
+    // offered; a saved Large tile is shown at the nearest offered size and keeps its saved size.
     { allowedSizes: ["small", "medium", ...TWO_THIRDS], layeredSurface: true, quickAppearance: true },
   ),
   "whats-new": collectionTile(

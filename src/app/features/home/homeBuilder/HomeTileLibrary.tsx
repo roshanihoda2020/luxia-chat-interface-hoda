@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { LUXIA_TOOLS } from "@/app/features/tools/data";
+import { HOME_LAUNCHABLE_TOOLS, LUXIA_TOOLS } from "@/app/features/tools/data";
 import { ArrowRight, ChevronLeft, ChevronRight, LayoutList, MousePointerClick } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import {
@@ -11,7 +11,7 @@ import {
 } from "@/app/components/ui/dialog";
 import { SearchField } from "@/app/features/shared/SearchField";
 import { HOME_TILE_SECTIONS } from "./homeTileSections";
-import { ENABLE_REFINED_HOME_TOOL_TILES, ENABLE_REFINED_HOME_VIDGET_TILES } from "../homeAskLuxiaFlags";
+import { ENABLE_HOME_TOOL_AVAILABILITY, ENABLE_REFINED_HOME_TOOL_TILES, ENABLE_REFINED_HOME_VIDGET_TILES } from "../homeAskLuxiaFlags";
 import { canAddHomeTileType, isHomeTileTargetOnLayout } from "./layoutOps";
 import {
   HOME_TILE_DEFINITIONS,
@@ -69,6 +69,9 @@ interface LibraryCategory {
  * Customize Home › Layout › Home sections, not tiles. Constellations and Data sources are no longer
  * offered here (HOME_TILE_TYPES_NOT_ADDABLE); their tiles still render on layouts that have them.
  */
+/** The same tools Home offers (HomePage `homeTools`), so the Library never lists a tool Home won't show. */
+const LIBRARY_TOOLS = ENABLE_HOME_TOOL_AVAILABILITY ? HOME_LAUNCHABLE_TOOLS : LUXIA_TOOLS;
+
 const CATEGORIES: LibraryCategory[] = [
   { id: "projects", allHint: "All your Projects, A–Z. Switch to Pinned or Recently updated anytime.", label: "Projects", one: "project", many: "projects", collection: "projects-collection", item: "project" },
   { id: "chats", allHint: "Your recent Chats, most recently opened first.", label: "Chats", one: "chat", many: "chats", collection: "chats-collection", item: "chat" },
@@ -82,8 +85,8 @@ const CATEGORIES: LibraryCategory[] = [
     item: "dashboard",
   },
   ENABLE_REFINED_HOME_TOOL_TILES
-    ? { id: "tools", allHint: "Every Luxia tool side by side, ready to start.", label: "Tools", one: "tool", many: "tools", collection: "tools-collection", item: "tool", blurb: LUXIA_TOOLS.map((tool) => tool.name).join(", ") }
-    : { id: "tools", label: "Tools", one: "tool", many: "tools", item: "tool", blurb: LUXIA_TOOLS.map((tool) => tool.name).join(", ") },
+    ? { id: "tools", allHint: "The Luxia tools you open directly.", label: "Tools", one: "tool", many: "tools", collection: "tools-collection", item: "tool", blurb: LIBRARY_TOOLS.map((tool) => tool.name).join(", ") }
+    : { id: "tools", label: "Tools", one: "tool", many: "tools", item: "tool", blurb: LIBRARY_TOOLS.map((tool) => tool.name).join(", ") },
   {
     id: "vidgets",
     label: "Vidgets",
@@ -100,10 +103,11 @@ function addsDirectly(category: LibraryCategory): boolean {
   return !category.collection && Boolean(category.item) && !HOME_TILE_DEFINITIONS[category.item!].requiresTarget;
 }
 
-/** Things in Luxia that can't be a Home Tile yet. */
-const COMING_LATER = ENABLE_REFINED_HOME_VIDGET_TILES
-  ? "Coming later: single saved outputs."
-  : "Coming later: single saved outputs and single Vidgets.";
+/**
+ * Things in Luxia that can't be a Home Tile yet. Saved outputs are never listed: they belong to
+ * Dashboards, which have their own tiles.
+ */
+const COMING_LATER = ENABLE_REFINED_HOME_VIDGET_TILES ? null : "Coming later: single Vidgets.";
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -158,8 +162,9 @@ export function HomeTileLibrary({
     ? `Choose a ${category.one}`
     : category ? category.label : "Add to your Home";
   // One line per step; the cards below carry the details.
+  // Tools list every Home-eligible tool, including one the user can see but not run yet.
   const description = pickDefinition && category
-    ? `Only ${category.many} you can open are listed.`
+    ? category.id === "tools" ? "Browse tools available to you." : `Only ${category.many} you can open are listed.`
     : category
       ? "Show all of them, or just one?"
       : "Pick what you'd like to see. Only your Home changes — nothing else in Luxia.";
@@ -292,7 +297,7 @@ function CategoryGrid({
           );
         })}
       </ul>
-      <p className="luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{COMING_LATER}</p>
+      {COMING_LATER ? <p className="luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{COMING_LATER}</p> : null}
     </div>
   );
 }

@@ -47,8 +47,10 @@ export interface HomePresetContext {
   chatCount: number;
   dashboardCount: number;
   vidgetCount: number;
-  /** At least one Luxia tool can be opened from Home. */
+  /** At least one Luxia tool can be offered on Home (Home eligible, opened directly). */
   hasTools: boolean;
+  /** The tools Home may offer as shortcuts (ids). */
+  homeToolIds: readonly string[];
   /** The user can run a VerifAI review (a Project role and a usable Constellation). */
   canRunVerifai: boolean;
   /** The user's current Home sections; specialist layouts keep them (Discover is the user's choice). */
@@ -96,6 +98,13 @@ export interface HomeLayoutPreset {
   official?: boolean;
   /** Why the preset can't be used by this user (shown instead of Apply), or null. */
   unavailableReason?: (ctx: HomePresetContext) => string | null;
+  /**
+   * The lead tile's appearance when the user's Discover section is shown at the moment the layout is
+   * applied (Featured otherwise). Chosen per layout from rendered comparisons: under the dark Discover
+   * band a Featured lead stacks two dark masses, and a Soft lead reads as secondary. Applied once, at
+   * apply time; showing or hiding Discover later never changes the user's tile appearances.
+   */
+  leadWithDiscover?: HomeTileSurface;
   /** Rows of alternative slot lists. */
   rows: Slot[][][];
 }
@@ -112,7 +121,7 @@ const c = {
   dashboards: (surface: HomeTileSurface, when?: (ctx: HomePresetContext) => boolean): TileChoice => ({ type: "dashboards-collection", surface, when: (ctx) => hasDashboards(ctx) && (when ? when(ctx) : true) }),
   tools: (surface: HomeTileSurface): TileChoice => ({ type: "tools-collection", surface, when: hasTools }),
   vidgets: (surface: HomeTileSurface, when?: (ctx: HomePresetContext) => boolean): TileChoice => ({ type: "vidgets-collection", surface, when: (ctx) => ctx.vidgetCount > 0 && (when ? when(ctx) : true) }),
-  writing: (surface: HomeTileSurface): TileChoice => ({ type: "tool", surface, target: WRITING_ASSISTANT, when: hasTools }),
+  writing: (surface: HomeTileSurface): TileChoice => ({ type: "tool", surface, target: WRITING_ASSISTANT, when: (ctx) => hasTools(ctx) && ctx.homeToolIds.includes(WRITING_ASSISTANT.entityId) }),
   project: (surface: HomeTileSurface, select: "leadProject" | "vidgetProject" = "leadProject"): TileChoice => ({ type: "project", surface, select }),
   dashboard: (surface: HomeTileSurface): TileChoice => ({ type: "dashboard", surface, select: "richDashboard" }),
   vidget: (surface: HomeTileSurface): TileChoice => ({ type: "vidget", surface, select: "focusVidget" }),
@@ -137,8 +146,9 @@ export const HOME_LAYOUT_PRESETS: readonly HomeLayoutPreset[] = [
   },
   {
     id: "ai-productivity",
+    leadWithDiscover: "default",
     name: "AI Productivity",
-    summary: "Your Luxia tools and recent Chats first.",
+    summary: "Quick access to your AI tools, recent Chats and Projects.",
     benefits: ["Open the Luxia tools you use directly", "Continue recent Chats", "Return to the Projects you work in"],
     rows: [
       [
@@ -151,6 +161,7 @@ export const HOME_LAYOUT_PRESETS: readonly HomeLayoutPreset[] = [
   },
   {
     id: "data-insights",
+    leadWithDiscover: "default",
     name: "Data & Insights",
     summary: "Your key Dashboard and its saved results first.",
     benefits: ["Open the Dashboard with your latest saved results", "Browse your other Dashboards", "Report findings with Writing Assistant", "Continue the related Chats and Projects"],
@@ -170,6 +181,7 @@ export const HOME_LAYOUT_PRESETS: readonly HomeLayoutPreset[] = [
   },
   {
     id: "project-management",
+    leadWithDiscover: "default",
     name: "Project Management",
     summary: "The Project you lead, with Quick access, and your other Projects.",
     benefits: ["Open the Project you lead and its Constellations, Chats, Dashboards and Vidgets", "Keep pinned Projects close", "Follow recent activity across Projects", "Review Dashboards and Chats"],
@@ -191,6 +203,7 @@ export const HOME_LAYOUT_PRESETS: readonly HomeLayoutPreset[] = [
   },
   {
     id: "customer-experience",
+    leadWithDiscover: "default",
     name: "Customer Experience",
     summary: "The Vidgets you manage or review, with their Projects.",
     benefits: ["Open your main Vidget (settings when you manage it)", "See every Vidget you can open", "Open the Vidget's Project", "Review related Dashboards and Chats"],
@@ -233,12 +246,11 @@ export function resolveHomeLayoutPreset(preset: HomeLayoutPreset, ctx: HomePrese
   const tiles: HomeTile[] = [];
   const used = new Set<string>();
   let y = 0;
-  // Visual weight: the dark Discover band already sits above the tiles (beside the dark sidebar), so
-  // while Discover is shown the lead tile uses the Default surface instead of Featured; it keeps its
-  // position and size. Users can still switch any tile's appearance afterwards.
+  // Visual weight: while Discover is shown, the lead tile takes the layout's leadWithDiscover
+  // appearance instead of Featured (same position and size). Decided here, once, when applying.
   const discoverShown = ctx.sections.discover === "shown";
   const surfaceFor = (surface: TileChoice["surface"]): TileChoice["surface"] =>
-    surface === "featured" && discoverShown ? "default" : surface;
+    surface === "featured" && discoverShown && preset.leadWithDiscover ? preset.leadWithDiscover : surface;
   preset.rows.forEach((alternatives, rowIndex) => {
     for (const alternative of alternatives) {
       const picked: { choice: TileChoice; target?: HomeTileTarget; size: HomeTileSize }[] = [];

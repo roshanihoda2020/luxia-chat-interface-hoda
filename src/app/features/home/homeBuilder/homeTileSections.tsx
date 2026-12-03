@@ -149,8 +149,9 @@ export const HOME_TILE_SECTIONS: Record<HomeTileType, HomeTileSection> = {
   },
   "try-example": {
     title: "Discover what Luxia can do",
-    subtitle: "Real starting points. Each one opens the feature it describes.",
-    shortSubtitle: "Real starting points.",
+    // Used only when the full title doesn't fit beside the section's ⋯ menu (phones).
+    shortTitle: "Discover",
+    subtitle: "Explore what you can do with Luxia.",
     icon: <Sparkles size={ICON_SIZE} strokeWidth={1.75} />,
   },
 };

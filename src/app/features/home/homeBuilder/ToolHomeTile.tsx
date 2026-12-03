@@ -491,7 +491,8 @@ function ToolProductCard({ tool, onOpen, unavailable }: { tool: LuxiaToolDefinit
             <span className="min-w-0 flex-1"><ToolName name={tool.name} size="lg" /></span>
           </span>
           <p className="lx-home-tool__description">{tool.description}</p>
-          <div className={`mt-auto flex min-w-0 pt-1 ${HOME_TILE_CTA_FOOTER}`}><ToolUnavailableNote reason={unavailable} /></div>
+          {/* Same height as the Open action, so both cards' names and stages stay aligned. */}
+          <div className={`mt-auto flex min-h-[58px] min-w-0 items-center pt-1 ${HOME_TILE_CTA_FOOTER}`}><ToolUnavailableNote reason={unavailable} /></div>
         </div>
       </div>
     );
@@ -782,7 +783,9 @@ function RefinedVidgetHomeTile({ item, density, twoThirds = false }: { item: Hom
     <HomeTileSurface density="large" label={label} className={`@container group/entity ${STRETCH} ${ENTITY_TILE_CLASS}`}>
       <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 gap-4 @min-[33rem]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] @min-[33rem]:gap-6" data-home-vidget-layout="two-thirds" data-home-vidget-variant="refined">
         <div className="flex min-w-0 flex-col justify-between gap-3">
-          <div className="min-w-0">
+          {/* Two columns: the identity group (character, label, name, Project, updated) sits as one block
+              toward the centre of the left column; its contents stay left-aligned. */}
+          <div className="min-w-0 @min-[33rem]:mx-auto @min-[33rem]:w-fit @min-[33rem]:max-w-full" data-home-vidget-identity="">
             <VidgetArt className="-ml-1 w-[112px]" />
             <div className="mt-2"><Overline>Vidget</Overline></div>
             <div className="mt-0.5"><NameLink name={item.name} onOpen={item.onOpen} ariaLabel={item.openLabel} size="hero" lines={2} /></div>

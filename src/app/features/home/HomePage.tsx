@@ -15,6 +15,7 @@ import { workItemEntityKey } from "./homeEntityKeys";
 import { Bot } from "lucide-react";
 import { ContinueWorkingBrowser } from "./ContinueWorkingBrowser";
 import { LuxiaCharacter } from "./LuxiaCharacter";
+import { DiscoverProjectChooser, type DiscoverProjectChoice } from "./DiscoverProjectChooser";
 import { LuxiaVignette } from "./LuxiaVignette";
 import {
   canManageVidgets,
@@ -89,6 +90,7 @@ import {
 } from "./homeBuilder";
 import { HS } from "./homeSurfaces";
 import { parseHomeRecentPreviewCount } from "./homeRecentPreviewCount";
+import { canCreateConstellation } from "@/app/features/permissions/accessGuards";
 import {
   canCreateOrganizationalDataSource,
   canCreateProject,
@@ -102,6 +104,7 @@ import { sortContinueWorkItems } from "./browserUtils";
 import { getHomeLayoutStorageKey, type HomeDefaultStage } from "./homeBuilder";
 import type { HomeTileViewAll } from "./homeBuilder/homeTileVisuals";
 import {
+  DiscoverSectionControls,
   GetStartedHomeTile,
   TryExampleHomeTile,
   type HomeGuideExample,
@@ -136,7 +139,7 @@ import {
   withResolvedDashboardTarget,
   type HomeDashboardResolution,
 } from "./homeBuilder/dashboardTargets";
-import { isHomeLaunchableTool, LUXIA_TOOLS } from "@/app/features/tools/data";
+import { HOME_LAUNCHABLE_TOOLS, LUXIA_TOOLS } from "@/app/features/tools/data";
 import {
   LuxiaChatIcon,
   LuxiaConstellationIcon,
@@ -219,6 +222,8 @@ export function HomePage({
   onOpenLuxiaAi,
 }: HomePageProps) {
   const [homeVisit, setHomeVisit] = useState(() => ({ userId: homeLayoutUserId, first: isFirstHomeVisit(homeLayoutUserId) }));
+  /** Discover: the Project choice shown when an action fits more than one Project. */
+  const [discoverProjectChoice, setDiscoverProjectChoice] = useState<DiscoverProjectChoice | null>(null);
   let firstHomeVisit = homeVisit.first;
   if (homeVisit.userId !== homeLayoutUserId) {
     firstHomeVisit = isFirstHomeVisit(homeLayoutUserId);
@@ -449,10 +454,10 @@ export function HomePage({
    */
   // Tools on Home: only tools opened directly (workspace kind, Home eligible). A tool the user can see
   // but not run yet keeps its place with the reason (visibility is not execution access).
-  const homeTools = ENABLE_HOME_TOOL_AVAILABILITY ? LUXIA_TOOLS.filter(isHomeLaunchableTool) : LUXIA_TOOLS;
+  const homeTools = ENABLE_HOME_TOOL_AVAILABILITY ? HOME_LAUNCHABLE_TOOLS : LUXIA_TOOLS;
   const toolUnavailableReason = (toolId: string): string | undefined => {
     if (!ENABLE_HOME_TOOL_AVAILABILITY) return undefined;
-    if (toolId === "verifai" && !canRunVerifaiReview) return "Needs a Project role and a Constellation.";
+    if (toolId === "verifai" && !canRunVerifaiReview) return "Requires access to a Project with a Constellation.";
     return undefined;
   };
 
@@ -787,7 +792,7 @@ export function HomePage({
               body: "Chats you open appear here, most recent first.",
               action: { label: "New Chat", onClick: onNewChat },
             }}
-            viewAll={{ label: "View all chats", shortLabel: "View all", ariaLabel: "View all chats on the All conversations page", onClick: () => onBrowseModeChange("your-work") }}
+            viewAll={{ label: "View all conversations", shortLabel: "View all", ariaLabel: "View all conversations: Ask Luxia, Project Chats and Galaxy conversations", onClick: () => onBrowseModeChange("your-work") }}
             onNewChat={onNewChat}
           />
         );
@@ -1454,57 +1459,150 @@ export function HomePage({
     },
   ];
 
-  /** The first Project where this user manages or reviews Vidgets, if any (a real Project role). */
-  const vidgetProject = onOpenProjectVidgets
-    ? activeProjects.find((project) =>
-      canManageVidgets(project.viewerProjectRole) || canReviewVidgetInbox(project.viewerProjectRole))
-    : undefined;
+  /**
+   * Discover never picks a Project for the user. Each Project-scoped card lists the Projects that
+   * qualify under the existing access rules: with one, it opens directly; with several, the user
+   * chooses in DiscoverProjectChooser; with none, the card is hidden or says what it needs.
+   */
+  const discoverProjects = {
+    // Chats (one Constellation, or the Galaxy) need a Project with at least one Constellation.
+    knowledge: galaxyProjects.filter((project) => project.constellationCount > 0),
+    // Dashboards: any Project role can view them.
+    dashboards: onNavigateProjectDestination ? galaxyProjects : [],
+    // Creating Constellations: Project Owner / Manager (Org Admin does not bypass).
+    builder: onNavigateProjectDestination ? galaxyProjects.filter((project) => canCreateConstellation(project.viewerProjectRole)) : [],
+    // Vidgets: Owners / Managers manage them, Analysts review their conversations.
+    vidgets: onOpenProjectVidgets
+      ? galaxyProjects.filter((project) => canManageVidgets(project.viewerProjectRole) || canReviewVidgetInbox(project.viewerProjectRole))
+      : [],
+  };
+  const withProject = (
+    projects: HomeProjectCard[],
+    choice: { title: string; description: string },
+    open: (projectId: string) => void,
+  ): (() => void) | undefined => {
+    if (projects.length === 0) return undefined;
+    if (projects.length === 1) return () => open(projects[0].id);
+    return () => setDiscoverProjectChoice({ ...choice, projects, onChoose: open });
+  };
+  const opensIn = (projects: HomeProjectCard[], what: string) =>
+    projects.length === 1 ? `${what} in ${projects[0].name}` : `Choose a Project, then ${what.charAt(0).toLowerCase()}${what.slice(1)}`;
+  const managesAllVidgets = discoverProjects.vidgets.length > 0 && discoverProjects.vidgets.every((project) => canManageVidgets(project.viewerProjectRole));
+  const managesSomeVidgets = discoverProjects.vidgets.some((project) => canManageVidgets(project.viewerProjectRole));
+  const verifai = LUXIA_TOOLS.find((tool) => tool.id === "verifai");
 
-  /** Discover: capabilities that work today, each opening the real feature. */
+  /**
+   * Discover: capabilities that work today, each opening the real feature. The first four are the core
+   * everyday benefits (ask, write, verify, save); the rest are more advanced (the whole Project, data,
+   * building knowledge, customer assistants). Cards appear only where the user has a real path, so the
+   * sequence closes up without gaps; a visible but unavailable capability says what it needs instead.
+   */
   const guideExamples: HomeGuideExample[] = [
+    // A Chat with one Constellation: answers from one focused area of the Project's knowledge.
     {
       id: "documents",
       title: "Ask your Project",
       chipLabel: "Ask your Project",
-      outcome: "Get answers from the knowledge in your Project's Constellations.",
-      actionLabel: "Try it",
-      opens: "Opens New Chat",
+      outcome: "Chat with one area of your Project's specialized knowledge.",
+      actionLabel: "Start a Project chat",
+      opens: opensIn(discoverProjects.knowledge, "Opens a new Chat"),
       art: "ask",
-      onTry: projectWithKnowledge ? () => startChatInProject(projectWithKnowledge.id) : undefined,
-      unavailable: projectWithKnowledge ? undefined : "Needs a Project with a Constellation",
+      onTry: withProject(discoverProjects.knowledge, { title: "Start a Project chat", description: "Choose the Project to ask. Projects with a Constellation you can use are listed." }, (id) => startChatInProject(id)),
+      unavailable: discoverProjects.knowledge.length > 0 ? undefined : "Needs a Project with a Constellation",
     },
     {
       id: "writing",
       title: "Write with AI",
       chipLabel: "Write with AI",
-      outcome: "Create, improve and refine content with AI assistance.",
-      actionLabel: "Try it",
+      // The Writing Assistant's own highlights: rewrite, summarize, translate.
+      outcome: "Create, rewrite, summarize and refine your content.",
+      actionLabel: "Open Writing Assistant",
       opens: "Opens Writing Assistant",
       art: "write",
       onTry: openWritingAssistant,
       unavailable: openWritingAssistant ? undefined : "Not available here",
     },
+    // VerifAI: visible to everyone, runnable only with a Project role and a usable Constellation.
+    ...(verifai && onOpenTool
+      ? [{
+        id: "verify",
+        title: "Verify documents",
+        chipLabel: "Verify documents",
+        outcome: "Check a document against a checklist and review the findings.",
+        actionLabel: "Open VerifAI",
+        opens: "Opens VerifAI",
+        art: "verify" as const,
+        onTry: canRunVerifaiReview ? () => onOpenTool(verifai.id) : undefined,
+        unavailable: canRunVerifaiReview ? undefined : "Requires access to a Project with a Constellation",
+      }]
+      : []),
+    // Saved outputs (from Chats and the Writing Assistant) are added to a Project's Dashboards.
+    ...(discoverProjects.dashboards.length > 0
+      ? [{
+        id: "dashboards",
+        title: "Save your insights",
+        chipLabel: "Save your insights",
+        outcome: "Keep the results that matter on your Project's Dashboards.",
+        actionLabel: "Open Dashboards",
+        opens: opensIn(discoverProjects.dashboards, "Opens Dashboards"),
+        art: "dashboards" as const,
+        onTry: withProject(discoverProjects.dashboards, { title: "Open Dashboards", description: "Dashboards belong to a Project. Choose one of your Projects." }, (id) => handleNavigate("dashboards", id)),
+      }]
+      : []),
+    // Galaxy: one chat for the whole Project; for each question it chooses the Constellation to answer
+    // from (routing). No multi-Constellation synthesis is claimed.
+    ...(discoverProjects.knowledge.length > 0 && onNavigateProjectDestination
+      ? [{
+        id: "galaxy",
+        title: "Ask across your Project",
+        chipLabel: "Ask across your Project",
+        outcome: "Ask the whole Project; Luxia picks the right Constellation for each question.",
+        actionLabel: "Open Galaxy",
+        opens: opensIn(discoverProjects.knowledge, "Opens its Galaxy"),
+        art: "galaxy" as const,
+        onTry: withProject(discoverProjects.knowledge, { title: "Open a Galaxy", description: "Each Project has one Galaxy. Choose the Project you want to ask." }, (id) => handleNavigate("galaxy", id)),
+      }]
+      : []),
     {
       id: "spreadsheet",
-      title: "See your data",
-      chipLabel: "See your data",
-      outcome: "Browse the Data Sources your Projects' knowledge is built on.",
-      actionLabel: "Try it",
+      title: "Browse your data",
+      chipLabel: "Browse your data",
+      outcome: "Explore the Data Sources you have access to.",
+      actionLabel: "Browse Data Sources",
       opens: "Opens Data Sources",
       art: "data",
       onTry: onOpenDataSources,
       unavailable: onOpenDataSources ? undefined : "Not available here",
     },
-    ...(vidgetProject && onOpenProjectVidgets
+    // Creating Constellations: Project Owner / Manager only.
+    ...(discoverProjects.builder.length > 0
+      ? [{
+        id: "knowledge",
+        title: "Build specialized knowledge",
+        chipLabel: "Build specialized knowledge",
+        outcome: "Combine your data and instructions into a focused Constellation.",
+        actionLabel: "Open Constellations",
+        opens: opensIn(discoverProjects.builder, "Opens Constellations"),
+        art: "knowledge" as const,
+        onTry: withProject(discoverProjects.builder, { title: "Open Constellations", description: "Projects where you are an Owner or Manager are listed: you can create Constellations there." }, (id) => handleNavigate("constellations", id)),
+      }]
+      : []),
+    ...(discoverProjects.vidgets.length > 0 && onOpenProjectVidgets
       ? [{
         id: "vidgets",
         title: "Customer assistants",
         chipLabel: "Customer assistants",
-        outcome: "Build AI chat experiences for your customers.",
-        actionLabel: "See Vidgets",
-        opens: `Opens Vidgets in ${vidgetProject.name}`,
+        // Owners and Managers create and configure Vidgets; Analysts review their conversations (Inbox).
+        // Role-aware across the qualifying Projects: manage everywhere, review only, or both.
+        outcome: managesAllVidgets
+          ? "Create and manage AI assistants for your customers."
+          : managesSomeVidgets
+            ? "Manage your customer assistants, or review their conversations."
+            : "Review your customers' conversations with your AI assistants.",
+        actionLabel: managesAllVidgets ? "Manage Vidgets" : managesSomeVidgets ? "Open Vidgets" : "Review Vidgets",
+        opens: opensIn(discoverProjects.vidgets, "Opens Vidgets"),
         art: "vidget" as const,
-        onTry: () => onOpenProjectVidgets(vidgetProject.id),
+        onTry: withProject(discoverProjects.vidgets, { title: "Open Vidgets", description: "Projects where you manage or review Vidgets are listed." }, (id) => onOpenProjectVidgets(id)),
       }]
       : []),
   ];
@@ -1567,14 +1665,13 @@ export function HomePage({
     const sectionTile = (type: "get-started" | "try-example"): HomeTile => ({
       id: `section-${type}`, type, x: 0, y: 0, w: 12, h: 4, config: {},
     });
-    const setupDone = guideSteps.length > 0 && guideSteps.every((step) => step.done);
-    const section = (type: "get-started" | "try-example", surface: HomeTileSurfaceStyle, content: ReactNode) => {
+    const section = (type: "get-started" | "try-example", surface: HomeTileSurfaceStyle, content: ReactNode, actions?: ReactNode) => {
       const tile = sectionTile(type);
       const headingId = `home-section-heading-${type}`;
       return (
         <SectionSurface value={surface}>
           <section aria-labelledby={headingId} className="mb-8 min-w-0" data-home-section={type === "get-started" ? "get-started" : "discover"}>
-            <HomeTileSectionHeader section={getHomeTileHeading(tile)} id={headingId} />
+            <HomeTileSectionHeader section={getHomeTileHeading(tile)} id={headingId} actions={actions} />
             {content}
           </section>
         </SectionSurface>
@@ -1597,10 +1694,12 @@ export function HomePage({
               density={densityOf(sectionTile("try-example"))}
               examples={guideExamples}
               onHide={() => homeBuilder.setSectionVisibility("discover", "hidden", "Discover")}
-              layout={setupDone ? "compact" : "cards"}
+              // One compact row for every user: a slow carousel when there are more cards than fit.
+              layout="marquee"
             />
-          ))
+          ), <DiscoverSectionControls onHide={() => homeBuilder.setSectionVisibility("discover", "hidden", "Discover")} />)
           : null}
+        <DiscoverProjectChooser choice={discoverProjectChoice} onClose={() => setDiscoverProjectChoice(null)} />
       </>
     );
   }
@@ -1637,7 +1736,8 @@ export function HomePage({
       chatCount: recentChats.length,
       dashboardCount: accessibleDashboards.length,
       vidgetCount: vidgets.length,
-      hasTools: Boolean(onOpenTool) && ENABLE_REFINED_HOME_TOOL_TILES,
+      hasTools: Boolean(onOpenTool) && ENABLE_REFINED_HOME_TOOL_TILES && homeTools.length > 0,
+      homeToolIds: homeTools.map((tool) => tool.id),
       sections: homeBuilder.sections,
       canRunVerifai: canRunVerifaiReview,
       recentChat: chat ? { scope: "chat", entityId: chat.chatId, projectId: chat.projectId } : undefined,
@@ -1701,7 +1801,8 @@ export function HomePage({
             "chat-history": () => onBrowseModeChange("your-work"),
             "customize-home": homeBuilder.startEditing,
             explore: onOpenExplore ? () => onOpenExplore("whats-new") : undefined,
-            verifai: onOpenTool ? () => onOpenTool("verifai") : undefined,
+            // Execution access, as on the Tool tiles and the "+" menu: no Open VerifAI without it.
+            verifai: onOpenTool && (!ENABLE_HOME_TOOL_AVAILABILITY || canRunVerifaiReview) ? () => onOpenTool("verifai") : undefined,
             tools: onOpenTool ? () => onOpenTool("tools") : undefined,
             "luxia-ai-workspace": LUXIA_AI_WORKSPACE_AVAILABLE && onOpenLuxiaAi ? () => onOpenLuxiaAi(null) : undefined,
           },

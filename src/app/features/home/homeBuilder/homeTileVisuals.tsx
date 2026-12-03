@@ -233,7 +233,7 @@ export function OpenCue({
 }
 
 /**
- * A collection's own action (never an item's): "View all chats", "View all projects", … or, where the
+ * A collection's own action (never an item's): "View all conversations", "View all projects", … or, where the
  * items live in several Projects and no cross-Project page exists, an honest "Browse Projects".
  * Shown whenever the collection has items, whatever their number (a one-item collection is still a
  * collection). `shortLabel` for Small tiles.

@@ -191,10 +191,12 @@ export const ENABLE_REFINED_LUXIA_DEFAULT = true;
 
 /**
  * ENABLE_HOME_TOOL_AVAILABILITY
- *   Tools on Home follow the tool model: only tools the user opens directly (workspace kind, Home
- *   eligible) appear; a tool the user can see but not run yet (VerifAI without a Project role and a
- *   Constellation) stays visible with the reason instead of an Open action; the Tools collection keeps
- *   at most two product cards or three rows and leaves the rest to View all tools (the Tools page).
- *   Writing on Home stays generic, never assuming exactly two tools. false → every tool, always openable.
+ *   Tools on Home follow the tool model (features/tools): only tools explicitly Home eligible that
+ *   have a workspace appear (a tool never reaches Home just by existing in the catalog). Visibility
+ *   and execution are separate: a tool the user may see but can't run yet (VerifAI without a Project
+ *   role and a Constellation) shows that prerequisite instead of an Open action, in Tool tiles, Tools
+ *   collections and Recommended Layouts. The Tools collection is a set of shortcuts, not the catalog:
+ *   it shows a fitting subset (two product cards, three rows or a two-by-two list) and leaves the rest
+ *   to View all tools. false → every tool, always openable, all shown.
  */
 export const ENABLE_HOME_TOOL_AVAILABILITY = true;

@@ -334,7 +334,7 @@ function realAction(entry: ExploreEntry): ExploreAction | null {
   return entry.action;
 }
 
-// Identities (conceptual marks, not Margherita's approved artwork)
+// Identities (conceptual marks, not approved artwork)
 
 type LuxiaIconComponent = (props: LuxiaIconProps) => ReactNode;
 

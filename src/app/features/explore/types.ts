@@ -49,7 +49,7 @@ export type ExploreBlock =
   | { type: "compare"; title: string; label?: string; columns: Array<{ title: string; items: string[] }> }
   | { type: "proposal"; title: string; label: string; prompts: string[] };
 
-/** Conceptual visual identity (not Margherita's approved artwork). */
+/** Conceptual visual identity (placeholder marks, not approved artwork). */
 export interface ExploreIdentity {
   icon:
     | "credit" | "data" | "document" | "gpt" | "humanoid" | "verify" | "writing" | "code" | "registry"
@@ -94,7 +94,7 @@ export interface ExploreProduct extends ExploreEntryBase {
   role?: string;
   /** Overview's single featured slot. */
   featured?: boolean;
-  /** One of Margherita's seven agent concepts (shown in the Agent Gallery). */
+  /** A Concept Demo agent concept (shown in the Agent Gallery). */
   agent?: boolean;
   identity?: ExploreIdentity;
   benefit?: string;
