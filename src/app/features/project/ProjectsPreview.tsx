@@ -11,6 +11,7 @@ import {
 import { EntityIdentityRow } from "@/app/features/home/entityIdentity";
 import { HS, HI } from "@/app/features/home/homeSurfaces";
 import { useHomeTileSurface } from "@/app/features/home/homeBuilder/HomeTileSurface";
+import { HOME_TILE_TITLE_SCALE } from "@/app/features/home/homeBuilder/homeTileVisuals";
 import { HomeRecentPreviewCountControl } from "@/app/features/home/HomeRecentPreviewCountControl";
 import {
   readHomeRecentPreviewCount,
@@ -18,7 +19,7 @@ import {
   writeHomeRecentPreviewCount,
   type HomeRecentPreviewCount,
 } from "@/app/features/home/homeRecentPreviewCount";
-import { PinButton } from "@/app/features/home/PinButton";
+import { COMPACT_CONTROL_HIT, PinButton } from "@/app/features/home/PinButton";
 import { SectionHeader } from "@/app/features/home/SectionHeader";
 import { ViewAllAction } from "@/app/features/home/ViewAllAction";
 import { NO_PROJECT_ROLE_LABEL } from "@/app/features/permissions/currentUser";
@@ -396,7 +397,9 @@ function ProjectCardShell({
             controlSize="project"
             onToggle={() => handlers.onToggleProjectPin(project.id)}
           />
-        ) : null}
+        ) : (
+          <span aria-hidden className={`${COMPACT_CONTROL_HIT} invisible`} />
+        )}
         <LuxiaEntityOptionsMenu
           entityType="Project"
           entityLabel={project.name}
@@ -504,15 +507,16 @@ function ProjectListRow({
               handlers.onOpenProject(project.id);
             }}
             className="block max-w-full truncate rounded-[4px] outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]"
-            style={{ color: "var(--home-tile-text)", fontSize: 15, lineHeight: "21px", fontWeight: 700 }}
+            style={{ ...HOME_TILE_TITLE_SCALE.md, color: "var(--home-tile-text)", fontWeight: 700 }}
             aria-label={`Open Project ${project.name}`}
           >
             {project.name}
           </a>
           {description ? (
-            <p className="mt-0.5 line-clamp-1 luxia-type-caption" style={{ color: "var(--home-tile-text-secondary)" }}>{description}</p>
+            <p className="mt-0.5 line-clamp-1 luxia-type-body-dense" style={{ color: "var(--home-tile-text-secondary)" }}>{description}</p>
           ) : null}
-          <p className="mt-1 flex min-w-0 flex-wrap gap-x-3 luxia-type-caption" style={{ color: "var(--home-tile-text-muted)" }}>
+          {/* Description and metadata use the Home tile steps (13/18 description, 12/16 regular metadata), as in the grid view. */}
+          <p className="mt-1 flex min-w-0 flex-wrap gap-x-3" style={{ fontSize: 12, lineHeight: "16px", color: "var(--home-tile-text-muted)" }}>
             <span className="truncate">{context}</span>
             <span className="truncate">{facts}</span>
           </p>
@@ -534,7 +538,10 @@ function ProjectListRow({
               controlSize="project"
               onToggle={() => handlers.onToggleProjectPin(project.id)}
             />
-          ) : null}
+          ) : (
+            // Archived Projects can't be pinned; keep the slot so the action column stays aligned.
+            <span aria-hidden className={`${COMPACT_CONTROL_HIT} invisible`} />
+          )}
           <LuxiaEntityOptionsMenu
             entityType="Project"
             entityLabel={project.name}
@@ -589,7 +596,9 @@ function ProjectListRow({
             controlSize="project"
             onToggle={() => handlers.onToggleProjectPin(project.id)}
           />
-        ) : null}
+        ) : (
+          <span aria-hidden className={`${COMPACT_CONTROL_HIT} invisible`} />
+        )}
         <LuxiaEntityOptionsMenu
           entityType="Project"
           entityLabel={project.name}

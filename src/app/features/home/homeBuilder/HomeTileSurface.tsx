@@ -23,6 +23,11 @@ export function useHomeTileSurface(): HomeTileSurfaceStyle {
   return useContext(HomeTileSurfaceContext);
 }
 
+/** Luxia's on-dark button modifier on Featured cards (add it to any Button inside a tile). */
+export function useHomeTileButtonClass(): string | undefined {
+  return useHomeTileSurface() === "featured" ? "luxia-button--on-dark" : undefined;
+}
+
 /** Tile colour tokens (set per surface in homeTileSurfaces.css). */
 export const HT = {
   title: "var(--home-tile-title)",
@@ -143,9 +148,9 @@ export function HomeTileStatus({ children }: { children: ReactNode }) {
 }
 
 /**
- * The one tile eyebrow ("PROJECT" on a collection lead card, "QUICK ACCESS", "ABOUT THIS VIDGET"),
- * optionally followed by a status ("Beta", "Archived") or other quiet marks (`after`). Individual
- * tiles don't use it: their outer header names the family. Inline element, so it nests anywhere.
+ * The one uppercase label on Home tiles ("QUICK ACCESS", "ABOUT THIS VIDGET", a group name), on
+ * Luxia's data overline type, optionally followed by a status ("Beta", "Archived") or other quiet
+ * marks (`after`). Not used as an entity eyebrow: the tile header already names the family.
  */
 export function HomeTileOverline({ children, status, after, id, className = "" }: {
   children: ReactNode;
@@ -156,7 +161,7 @@ export function HomeTileOverline({ children, status, after, id, className = "" }
 }) {
   return (
     <span className={`flex min-w-0 items-center gap-2 ${className}`}>
-      <span id={id} className="min-w-0 truncate uppercase" style={{ fontSize: 11, lineHeight: "14px", letterSpacing: "0.08em", fontWeight: 600, color: HT.secondary }}>
+      <span id={id} className="min-w-0 truncate luxia-type-overline-data" style={{ color: HT.secondary }}>
         {children}
       </span>
       {status ? <HomeTileStatus>{status}</HomeTileStatus> : null}

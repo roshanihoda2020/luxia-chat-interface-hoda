@@ -9,9 +9,7 @@ import {
   type HomeCollectionEmptyState,
 } from "./CollectionHomeTile";
 import {
-  HOME_TILE_CORNER_CLEARANCE,
   HT,
-  HomeTileOverline,
   HomeTileSurface,
   type HomeTileDensity,
 } from "./HomeTileSurface";
@@ -61,7 +59,6 @@ export interface HomeGalaxyTileItem {
 }
 
 const galaxyIcon = (size: number) => <LuxiaGalaxyIcon size={size} color="currentColor" />;
-const CORNER = { icon: galaxyIcon };
 const META = { fontSize: 12, lineHeight: "16px" } as const;
 
 function plural(count: number, singular: string) {
@@ -308,7 +305,7 @@ export function GalaxyHomeTile({ density, galaxy, openProject }: GalaxyHomeTileP
         </div>
 
         <div className={`flex min-w-0 ${HOME_TILE_CTA_FOOTER}`} data-home-galaxy-actions="">
-          <HomeTilePrimaryAction label="Open Galaxy" onClick={galaxy.onOpen} ariaLabel={galaxy.openLabel} data="data-home-galaxy-open" />
+          <HomeTilePrimaryAction label="Open Galaxy" onClick={galaxy.onOpen} ariaLabel={galaxy.openLabel} emphasis="primary" data="data-home-galaxy-open" />
         </div>
       </div>
     </HomeTileSurface>
@@ -353,7 +350,7 @@ function GalaxyRow({ galaxy, variant }: { galaxy: HomeGalaxyTileItem; variant: "
     >
       <GalaxyMark size={compact ? 20 : narrow ? 30 : 34} />
       <span className="min-w-0 flex-1">
-        <GalaxyTitleLink galaxy={galaxy} size={compact ? "xs" : "sm"} textClass={compact ? "" : NARROW_WRAP} />
+        <GalaxyTitleLink galaxy={galaxy} size="sm" textClass={compact ? "" : NARROW_WRAP} />
         {!compact ? (
           <span className={`mt-0.5 block truncate ${NARROW_WRAP}`} style={{ ...META, color: HT.secondary }} title={galaxyCountsLabel(galaxy)}>
             {narrow ? `${constellationsText(galaxy)} · ${galaxy.projectUpdatedAt}` : constellationsText(galaxy)}
@@ -383,7 +380,7 @@ function GalaxyStackCard({ galaxy }: { galaxy: HomeGalaxyTileItem }) {
     <div className={`${PANEL} ${STRETCH} items-center gap-3 px-3.5 py-2.5`} data-home-galaxy-card="stack">
       <GalaxyMark size={36} />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <GalaxyTitleLink galaxy={galaxy} size="sm" />
+        <GalaxyTitleLink galaxy={galaxy} size="md" />
         <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
           <GalaxyProject galaxy={galaxy} />
           <GalaxyCounts galaxy={galaxy} size={18} />
@@ -401,7 +398,7 @@ function GalaxyCard({ galaxy, tall = false }: { galaxy: HomeGalaxyTileItem; tall
       <span className="flex min-w-0 flex-col gap-1">
         <span className="flex min-w-0 items-start gap-2.5">
           <GalaxyMark size={tall ? 38 : 28} />
-          <span className="min-w-0 flex-1 pt-0.5"><GalaxyTitleLink galaxy={galaxy} size={tall ? "md" : "sm"} lines={tall ? 2 : 1} /></span>
+          <span className="min-w-0 flex-1 pt-0.5"><GalaxyTitleLink galaxy={galaxy} size="md" lines={tall ? 2 : 1} /></span>
         </span>
         <GalaxyProject galaxy={galaxy} />
       </span>
@@ -414,39 +411,48 @@ function GalaxyCard({ galaxy, tall = false }: { galaxy: HomeGalaxyTileItem; tall
   );
 }
 
-/** The latest Galaxy, vertical (Medium alone, or beside the rows in Large): a collection lead card. */
+/**
+ * The latest Galaxy, vertical (Medium alone, or beside the rows in Large): a collection lead card
+ * with Open Galaxy as a secondary action. The name keeps the lead-card step at every width (two
+ * lines when needed); a narrow card sets the mark above the name so "<Project> Galaxy" keeps the
+ * card's full width.
+ */
 function FeaturedGalaxy({ galaxy, roomy = true }: { galaxy: HomeGalaxyTileItem; roomy?: boolean }) {
+  const box = useBoxWidth();
+  const narrow = box.w > 0 && box.w < 280;
   return (
-    <div className={`${PANEL} ${STRETCH} flex-col gap-2.5 px-3.5 py-3.5`} data-home-galaxy-lead="">
+    <div ref={box.ref} className={`${PANEL} ${STRETCH} flex-col gap-2.5 px-3.5 pt-3.5 ${HOME_TILE_CTA_FOOTER}`} data-home-galaxy-lead="">
+      {narrow ? <GalaxyMark size={32} strong /> : null}
       <span className="flex min-w-0 items-start gap-2">
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <HomeTileOverline>Galaxy</HomeTileOverline>
-          <GalaxyTitleLink galaxy={galaxy} size={roomy ? "lg" : "md"} lines={2} />
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <GalaxyTitleLink galaxy={galaxy} size="lg" lines={2} />
           <GalaxyActivity galaxy={galaxy} />
         </span>
-        <GalaxyMark size={roomy ? 40 : 32} strong />
+        {narrow ? null : <GalaxyMark size={roomy ? 40 : 32} strong />}
       </span>
       <span className="flex min-w-0 flex-col gap-1.5 border-t pt-2" style={{ borderColor: HT.divider }}>
         <GalaxyProject galaxy={galaxy} />
         <GalaxyCounts galaxy={galaxy} />
       </span>
-      <span className="mt-auto flex shrink-0"><HomeTilePrimaryAction label="Open Galaxy" ariaLabel={galaxy.openLabel} proxy variant="secondary" data="data-home-galaxy-open" /></span>
+      <span className="mt-auto flex shrink-0"><HomeTilePrimaryAction label="Open Galaxy" ariaLabel={galaxy.openLabel} proxy emphasis="secondary" data="data-home-galaxy-open" /></span>
     </div>
   );
 }
 
-/** One Galaxy in a wide tile: the Galaxy mark beside a lead composition, centred. */
+/**
+ * The only Galaxy in a Large / Full width collection: the Galaxy mark beside a top-aligned summary,
+ * with Open Galaxy on the footer line. The card is the destination, so the action is primary.
+ */
 function GalaxySpotlight({ galaxy, wide }: { galaxy: HomeGalaxyTileItem; wide: boolean }) {
   return (
-    <div className={`${PANEL} ${STRETCH} items-center justify-center px-6 pt-5 ${HOME_TILE_CTA_FOOTER}`} data-home-galaxy-lead="" data-home-galaxy-card="spotlight">
-      <div className={`flex w-full min-w-0 items-center ${wide ? "max-w-[48rem] gap-10" : "gap-6"}`}>
-        <GalaxyMark size={wide ? 112 : 80} strong />
+    <div className={`${PANEL} ${STRETCH} items-stretch px-6 pt-5 ${HOME_TILE_CTA_FOOTER}`} data-home-galaxy-lead="" data-home-galaxy-card="spotlight">
+      <div className={`flex w-full min-w-0 items-stretch ${wide ? "max-w-[48rem] gap-10" : "gap-6"}`}>
+        <span className="mt-1 shrink-0 self-start"><GalaxyMark size={wide ? 104 : 80} strong /></span>
         <div className="flex min-w-0 flex-1 flex-col">
-          <HomeTileOverline>Galaxy</HomeTileOverline>
-          <span className="mt-1 block"><GalaxyTitleLink galaxy={galaxy} size={wide ? "hero" : "lg"} lines={2} /></span>
+          <span className="block"><GalaxyTitleLink galaxy={galaxy} size={wide ? "hero" : "lg"} lines={2} /></span>
           <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"><GalaxyProject galaxy={galaxy} /><GalaxyActivity galaxy={galaxy} /></span>
           <span className="mt-2.5 block border-t pt-2.5" style={{ borderColor: HT.divider }}><GalaxyCounts galaxy={galaxy} /></span>
-          <span className={`mt-3 flex ${wide ? "max-w-[22rem]" : ""}`}><HomeTilePrimaryAction label="Open Galaxy" ariaLabel={galaxy.openLabel} proxy variant="secondary" data="data-home-galaxy-open" /></span>
+          <span className={`mt-auto flex pt-3 ${wide ? "max-w-[22rem]" : ""}`}><HomeTilePrimaryAction label="Open Galaxy" ariaLabel={galaxy.openLabel} proxy emphasis="primary" data="data-home-galaxy-open" /></span>
         </div>
       </div>
     </div>
@@ -515,7 +521,7 @@ export function GalaxiesCollectionHomeTile({ density: sizeDensity, galaxies, lab
   const readyLine = `${withConstellations.length} with Constellations`;
   // Small: the count and the collection's action only, so nothing collides.
   const header = (
-    <div className={`flex min-w-0 items-center justify-between gap-3 ${HOME_TILE_CORNER_CLEARANCE[surfaceDensity]}`}>
+    <div className={`flex min-w-0 items-center justify-between gap-3`}>
       <p className="min-w-0 truncate" style={{ ...META, color: HT.secondary }} title={`${summary} · ${readyLine}`}>
         {density === "small" || density === "medium" ? count : `${count} · ${readyLine}`}
       </p>
@@ -547,7 +553,7 @@ export function GalaxiesCollectionHomeTile({ density: sizeDensity, galaxies, lab
       content = (
         <div className={`group/galaxy ${STRETCH} flex min-w-0 flex-1 items-center gap-3 rounded-[10px] bg-[var(--home-tile-panel)] px-3 transition-colors hover:bg-[var(--home-tile-panel-hover)]`} data-home-galaxy-lead="">
           <GalaxyMark size={34} strong />
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5"><GalaxyTitleLink galaxy={galaxies[0]} size="sm" /><span className="truncate" style={{ ...META, color: HT.secondary }}>{constellationsText(galaxies[0])}</span></span>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5"><GalaxyTitleLink galaxy={galaxies[0]} size="md" lines={2} /><span className="truncate" style={{ ...META, color: HT.secondary }}>{constellationsText(galaxies[0])}</span></span>
           <GalaxyChevron size={16} />
         </div>
       );
@@ -612,7 +618,7 @@ export function GalaxiesCollectionHomeTile({ density: sizeDensity, galaxies, lab
   }
 
   return (
-    <HomeTileSurface density={surfaceDensity} label={label} corner={CORNER} className={`@container ${GALAXY_TILE_CLASS}`}>
+    <HomeTileSurface density={surfaceDensity} label={label} className={`@container ${GALAXY_TILE_CLASS}`}>
       {header}
       <div
         ref={box.ref}

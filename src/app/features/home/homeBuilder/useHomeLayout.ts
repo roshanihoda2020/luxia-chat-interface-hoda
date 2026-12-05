@@ -60,6 +60,8 @@ function nextUndoToastId(): string {
 export interface HomeLayoutUndoOffer {
   title: string;
   description: string;
+  /** Confirmation once undone (e.g. "Dashboards is back where it was."); defaults to "Undone: <title>". */
+  undone?: string;
   /**
    * Changes with the same key in quick succession (e.g. several arrow-key moves of one tile) share
    * one Undo: the toast updates in place and Undo returns to the layout from before the first one.
@@ -77,6 +79,23 @@ export interface HomeTileAddedDetail {
   tile: HomeTile;
   offerUndo: (label: string) => void;
 }
+
+/**
+ * Fired on window whenever the Undo available in Customize Home changes: detail is the change it
+ * reverts plus `run`, or null when there is nothing to undo. The Customize toolbar keeps an Undo
+ * button from it, so Undo stays reachable after the toast has closed.
+ */
+export const HOME_BUILDER_UNDO_EVENT = "luxia:home-builder-undo";
+export type HomeBuilderUndoDetail = { title: string; run: () => void } | null;
+
+let publishedUndo: HomeBuilderUndoDetail = null;
+/** The Undo last published, for a toolbar that mounts after it (e.g. re-rendered in a new place). */
+export function readHomeBuilderUndo(): HomeBuilderUndoDetail {
+  return publishedUndo;
+}
+
+/** Home Builder toasts that are not Undo offers (saved, couldn't save): the same Builder style and spot. */
+const BUILDER_TOAST = { position: "bottom-right", className: "luxia-home-undo-toast" } as const;
 
 /**
  * The current user's Home Layout plus Home Builder actions. Every change is
@@ -129,12 +148,32 @@ export function useHomeLayout(userId: string, stage: HomeDefaultStage = "returni
     expiresAt: number;
   } | null>(null);
 
+  /**
+   * The Undo shown in the Customize toolbar during this edit session. It outlives the toast and is
+   * cleared by a newer change, by undoing, or by leaving Customize Home.
+   */
+  const [sessionUndo, setSessionUndo] = useState<{ userId: string; toastId: string; title: string } | null>(null);
+
+  /** The confirmation for the Undo currently offered (read when the toolbar's Undo runs it). */
+  const undoConfirmationRef = useRef("");
+
   /** Closes the current Undo, if any. Only that toast's id is dismissed. */
   function retireUndo() {
     const active = activeUndoRef.current;
     if (!active) return;
     activeUndoRef.current = null;
+    setSessionUndo(null);
     luxiaToast.dismiss(active.toastId);
+  }
+
+  /** Reverts to the layout from before the offered change, if that Undo is still the current one. */
+  function runUndo(toastId: string, owner: string, restore: HomeLayout, confirmation: string) {
+    const active = activeUndoRef.current;
+    // Ignore an Undo that a newer change, or a user switch, has replaced.
+    if (!active || active.toastId !== toastId || active.userId !== owner) return;
+    if (!commit(restore)) return;
+    // Undo has no toast of its own: the Customize toolbar's status line confirms it (and announces it).
+    window.dispatchEvent(new CustomEvent(HOME_BUILDER_STATUS_EVENT, { detail: confirmation }));
   }
 
   // Another user's Undo must never apply to this user's Home.
@@ -149,7 +188,7 @@ export function useHomeLayout(userId: string, stage: HomeDefaultStage = "returni
 
   function commit(next: HomeLayout, keepUndo = false): boolean {
     if (!writeHomeLayout(userId, next)) {
-      luxiaToast.error("Couldn't save your Home layout");
+      luxiaToast.error({ title: "Couldn't save your Home layout", description: "Nothing was changed. Try again.", ...BUILDER_TOAST });
       return false;
     }
     // Any newer change makes an earlier Undo stale (unless it joins that Undo).
@@ -158,7 +197,7 @@ export function useHomeLayout(userId: string, stage: HomeDefaultStage = "returni
     return true;
   }
 
-  function offerUndo(title: string, description: string, previous: HomeLayout, mergeKey?: string) {
+  function offerUndo(title: string, description: string, previous: HomeLayout, mergeKey?: string, undone?: string) {
     // Joining: same toast, updated in place; Undo still returns to before the first change.
     const joined = mergeableUndo(mergeKey);
     if (!joined) retireUndo();
@@ -166,6 +205,10 @@ export function useHomeLayout(userId: string, stage: HomeDefaultStage = "returni
     const restore = joined?.previous ?? previous;
     const owner = userId;
     activeUndoRef.current = { toastId, userId: owner, previous: restore, mergeKey, expiresAt: Date.now() + UNDO_TOAST_DURATION_MS };
+    // What the status line says once this change (or, merged, this series of changes) is undone.
+    const confirmation = undone ?? `Undone: ${title}`;
+    undoConfirmationRef.current = confirmation;
+    setSessionUndo({ userId: owner, toastId, title });
     luxiaToast.info({
       id: toastId,
       title,
@@ -177,17 +220,23 @@ export function useHomeLayout(userId: string, stage: HomeDefaultStage = "returni
       icon: createElement(Undo2, { size: 16, strokeWidth: 2.25, "aria-hidden": true }),
       action: {
         label: "Undo",
-        onClick: () => {
-          // Ignore an Undo that a newer change, or a user switch, has replaced.
-          const active = activeUndoRef.current;
-          if (!active || active.toastId !== toastId || active.userId !== owner) return;
-          commit(restore);
-          // Replace the Customize bar's last status ("… moved") so it never contradicts the Undo.
-          window.dispatchEvent(new CustomEvent(HOME_BUILDER_STATUS_EVENT, { detail: `Undone: ${title}` }));
-        },
+        onClick: () => runUndo(toastId, owner, restore, confirmation),
       },
     });
   }
+
+  // Publish the Undo to the Customize toolbar while customizing (children subscribe before this runs).
+  const toolbarUndo = editing && sessionUndo && sessionUndo.userId === userId ? sessionUndo : null;
+  const runLatestUndo = useRef<() => void>(() => {});
+  runLatestUndo.current = () => {
+    const active = activeUndoRef.current;
+    if (active) runUndo(active.toastId, active.userId, active.previous, undoConfirmationRef.current);
+  };
+  useEffect(() => {
+    const detail: HomeBuilderUndoDetail = toolbarUndo ? { title: toolbarUndo.title, run: () => runLatestUndo.current() } : null;
+    publishedUndo = detail;
+    window.dispatchEvent(new CustomEvent<HomeBuilderUndoDetail>(HOME_BUILDER_UNDO_EVENT, { detail }));
+  }, [toolbarUndo?.toastId, toolbarUndo?.title, editing]);
 
   function addTile(type: HomeTileType, target?: HomeTileTarget, config?: HomeTileConfig): HomeTile | null {
     const previous = layout;
@@ -197,7 +246,7 @@ export function useHomeLayout(userId: string, stage: HomeDefaultStage = "returni
     const offer = (label: string) => {
       if (offered) return;
       offered = true;
-      offerUndo(`${label} added`, "It's on your Home now. Undo removes it again.", previous);
+      offerUndo(`${label} added`, "It's on your Home now. Undo removes it again.", previous, undefined, `Undone: ${label} removed again.`);
     };
     if (typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent<HomeTileAddedDetail>(HOME_TILE_ADDED_EVENT, {
@@ -215,6 +264,8 @@ export function useHomeLayout(userId: string, stage: HomeDefaultStage = "returni
       `${label} removed from Home`,
       "Nothing else in Luxia was changed. You can add it again from Add Tile.",
       previous,
+      undefined,
+      `Undone: ${label} is back on your Home.`,
     );
   }
 
@@ -293,15 +344,15 @@ export function useHomeLayout(userId: string, stage: HomeDefaultStage = "returni
   function saveAsMyDefault() {
     const saved = writeHomeMyDefault(userId, layout);
     if (!saved) {
-      luxiaToast.error("Couldn't save your layout");
+      luxiaToast.error({ title: "Couldn't save your layout", description: "Your Home is unchanged. Try again.", ...BUILDER_TOAST });
       return;
     }
     const replaced = myDefault !== null;
     setMyDefaultState({ userId, value: saved });
     luxiaToast.success({
       title: replaced ? "Saved layout updated" : "Layout saved",
-      description: "Restore it anytime from Layout.",
-      position: "bottom-right",
+      description: "Restore it anytime from Layout › Restore saved layout.",
+      ...BUILDER_TOAST,
     });
   }
 
@@ -354,7 +405,11 @@ export function useHomeLayout(userId: string, stage: HomeDefaultStage = "returni
     layout,
     editing,
     startEditing: () => setEditingUserId(userId),
-    stopEditing: () => setEditingUserId(null),
+    // Leaving Customize Home ends its session Undo (an open toast keeps its own Undo until it closes).
+    stopEditing: () => {
+      setEditingUserId(null);
+      setSessionUndo(null);
+    },
     addTile,
     removeTile,
     configureTile,
@@ -381,7 +436,7 @@ export function useHomeLayout(userId: string, stage: HomeDefaultStage = "returni
     updateLayout: (next: HomeLayout, undo?: HomeLayoutUndoOffer) => {
       const previous = layout;
       const joins = Boolean(undo && mergeableUndo(undo.mergeKey));
-      if (commit(next, joins) && undo) offerUndo(undo.title, undo.description, previous, undo.mergeKey);
+      if (commit(next, joins) && undo) offerUndo(undo.title, undo.description, previous, undo.mergeKey, undo.undone);
     },
     isDefaultLayout: layoutJson === JSON.stringify(defaultLayout),
     /** The Luxia Default for this user (Reset to Luxia default and the gallery's Luxia Default card). */

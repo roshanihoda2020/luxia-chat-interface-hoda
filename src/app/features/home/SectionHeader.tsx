@@ -49,7 +49,8 @@ export function SectionHeader({
         <div className="min-w-0">
           <h2
             id={titleId}
-            className="luxia-type-heading-h3"
+            // Same step as every Home collection and section title (HomeTileSectionHeader).
+            className="luxia-type-heading-h4"
             style={{ color: HS.sectionHeading, letterSpacing: "-0.02em" }}
             aria-label={headingLabel}
           >

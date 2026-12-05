@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { ChevronRight } from "lucide-react";
 import { HOME_TILE_FOCUS_RING, MoreRow, OpenCue } from "./homeTileVisuals";
 import {
-  HOME_TILE_CORNER_CLEARANCE,
   HT,
   HomeTileSurface,
   type HomeTileDensity,
@@ -201,7 +200,6 @@ function ItemCard({ item, showDetail = true }: { item: HomeCollectionItem; showD
 export function CollectionHomeTile({
   density,
   label,
-  icon,
   itemIcon,
   items,
   summary,
@@ -214,7 +212,10 @@ export function CollectionHomeTile({
   density: HomeCollectionDensity;
   /** Accessible name for the card (e.g. "Chats collection"). */
   label: string;
-  /** Category icon for the card's corner. */
+  /**
+   * The family icon. Collections carry no corner badge (the layered backing and the section header
+   * identify them); kept so every collection passes its identity the same way.
+   */
   icon: (size: number) => ReactNode;
   /** Small icon before each row's title. */
   itemIcon?: (size: number) => ReactNode;
@@ -231,7 +232,6 @@ export function CollectionHomeTile({
   emptyArt?: (className: string) => ReactNode;
 }) {
   const surfaceDensity: HomeTileDensity = density === "wide" ? "large" : density;
-  const corner = { icon };
   const cardLayout = layout === "cards" && (density === "large" || density === "wide") ? CARD_LAYOUT[density] : null;
   const candidate = Math.min(items.length, cardLayout ? cardLayout.cards : ROWS[density]);
   // Previews stay compact whenever two rows were offered, so trimming to fit never changes card heights.
@@ -242,7 +242,7 @@ export function CollectionHomeTile({
 
   const summaryText = density === "small" && smallSummary ? smallSummary : summary;
   const summaryLine = (
-    <div className={`flex min-w-0 items-center justify-between gap-2 ${HOME_TILE_CORNER_CLEARANCE[surfaceDensity]}`}>
+    <div className={`flex min-w-0 items-center justify-between gap-2`}>
       <p className="min-w-0 truncate luxia-type-caption" style={{ color: HT.muted }} title={summary}>{summaryText}</p>
       {viewAll ? <OpenCue label={viewAll.label} ariaLabel={viewAll.ariaLabel} onClick={viewAll.onClick} /> : null}
     </div>
@@ -253,8 +253,8 @@ export function CollectionHomeTile({
     // the family's illustration, a neutral title, the body and the existing action (if any).
     if (density === "small") {
       return (
-        <HomeTileSurface density="small" label={label} corner={corner} className="@container">
-          <div className={`flex min-h-0 min-w-0 flex-1 items-center gap-3 ${HOME_TILE_CORNER_CLEARANCE.small}`} data-home-collection-empty="">
+        <HomeTileSurface density="small" label={label} className="@container">
+          <div className={`flex min-h-0 min-w-0 flex-1 items-center gap-3`} data-home-collection-empty="">
             {emptyArt ? <span className="hidden @min-[13.5rem]:block">{emptyArt("w-[52px]")}</span> : null}
             <div className="min-w-0 flex-1">
               <p className="line-clamp-2 font-bold" style={{ fontSize: 14, lineHeight: "19px", color: HT.text }}>{empty.title}</p>
@@ -272,7 +272,7 @@ export function CollectionHomeTile({
     }
     const wide = density === "wide";
     return (
-      <HomeTileSurface density={surfaceDensity} label={label} corner={corner}>
+      <HomeTileSurface density={surfaceDensity} label={label}>
         <div className={`flex min-h-0 min-w-0 flex-1 items-center justify-center ${wide ? "gap-8" : "flex-col gap-3 text-center"}`} data-home-collection-empty="">
           {emptyArt ? emptyArt(wide ? "w-[150px]" : "w-[118px]") : null}
           <div className={`flex min-w-0 flex-col ${wide ? "items-start" : "items-center"} gap-1.5`}>
@@ -298,9 +298,9 @@ export function CollectionHomeTile({
 
   if (density === "small") {
     return (
-      <HomeTileSurface density="small" label={label} corner={corner}>
+      <HomeTileSurface density="small" label={label}>
         {summaryLine}
-        {/* Rows sit below the corner, so they use the full width; no row icon (the corner shows the category). */}
+        {/* Rows use the full width; no row icon (the section header names the family). */}
         <div ref={areaRef} className="mt-1 min-h-0 flex-1 overflow-hidden">
           <ul ref={listRef} className="min-w-0" aria-label={label}>
             {shown.map((item) => (
@@ -317,7 +317,7 @@ export function CollectionHomeTile({
   const columns = cardLayout ? cardLayout.columns : density === "wide" ? "grid-cols-3" : "grid-cols-1";
 
   return (
-    <HomeTileSurface density={surfaceDensity} label={label} corner={corner}>
+    <HomeTileSurface density={surfaceDensity} label={label}>
       {summaryLine}
       {/* The list takes the space between the count line and the footer; rows that wouldn't fit aren't shown. */}
       <div ref={areaRef} className="mt-2 min-h-0 flex-1 overflow-hidden">

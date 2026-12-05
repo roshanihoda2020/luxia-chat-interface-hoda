@@ -4,7 +4,7 @@ import { Button } from "@/app/components/ui/button";
 import { LuxiaArrowRightIcon } from "@/assets/icons";
 import type { ProjectDashboardOutputType } from "@/app/features/project-overview/types";
 import { DashboardOutputPreviewGraphic, outputTypeLabel } from "@/app/features/project-overview/DashboardOutputPreviews";
-import { HT } from "./HomeTileSurface";
+import { HT, HomeTileOverline, useHomeTileSurface } from "./HomeTileSurface";
 import { knowledgeKindOf, monogramOf, type HomeKnowledgeKind } from "./homeTileIdentity";
 
 export { knowledgeKindOf, monogramOf };
@@ -21,16 +21,22 @@ export type { HomeKnowledgeKind };
 export const HOME_TILE_FOCUS_RING = "outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]";
 
 /**
- * The one title scale for every tile family (entity names on tiles, lead cards and rows).
- * hero: Large / Two-thirds / Full width spotlights · lg: Medium individual tiles and lead cards ·
- * md: Small tiles and collection cards · sm: rows and stacked cards · xs: compact rows.
+ * The one title scale for every tile family. Equivalent elements use the same step at the same tile
+ * size, whatever the family (Chat, Project, Dashboard, Vidget, Galaxy, Tool, Constellation, Data Source):
+ * - hero: the entity of a Large / Two-thirds Individual tile, and a one-item spotlight in a Two-thirds
+ *   or Full width collection;
+ * - lg: the entity of a Medium Individual tile, every collection lead card, a Large spotlight;
+ * - md: the entity of a Small Individual tile, a Small collection's single card, and collection cards
+ *   (stacked, tall, grid and compact cards);
+ * - sm: list rows, including the compact rows of a Small collection.
+ * A long name wraps to two lines (line-clamp-2, full text on hover) and the card's composition gives
+ * way (illustration size, spacing) before the name ever steps down.
  */
 export const HOME_TILE_TITLE_SCALE = {
   hero: { fontSize: 28, lineHeight: "34px", letterSpacing: "-0.02em" },
   lg: { fontSize: 20, lineHeight: "26px", letterSpacing: "-0.005em" },
   md: { fontSize: 17, lineHeight: "22px", letterSpacing: "-0.005em" },
   sm: { fontSize: 14, lineHeight: "19px", letterSpacing: "-0.005em" },
-  xs: { fontSize: 13, lineHeight: "18px", letterSpacing: "0" },
 } as const;
 export type HomeTileTitleStep = keyof typeof HOME_TILE_TITLE_SCALE;
 
@@ -283,8 +289,8 @@ export function MoreRow({
 }
 
 /**
- * The one "open" action of a Small tile ("Continue chat", "Open project", "Open Galaxy"): a 13/18
- * semibold link-coloured label and a chevron, at the foot of the card.
+ * The one "open" action of a Small tile ("Continue chat", "Open project", "Open Galaxy"): the
+ * default button type (13/18 semibold), link-coloured, and a chevron, at the foot of the card.
  * - Without `onClick` it is the visible label of the card's stretched title link (decorative).
  * - With `onClick` it is a real button; `stretched` makes it cover the whole card (the card's only
  *   link), with the card's focus ring shown via `data-home-entity-link`.
@@ -301,8 +307,8 @@ export function HomeTileSmallAction({ label, onClick, ariaLabel, stretched = fal
       <ChevronRight size={16} strokeWidth={2} aria-hidden className="shrink-0 transition-transform duration-150 group-hover/tile:translate-x-0.5" />
     </>
   );
-  const className = "flex w-full min-w-0 items-center justify-between gap-2 text-left font-semibold";
-  const style = { fontSize: 13, lineHeight: "18px", color: HT.link };
+  const className = "flex w-full min-w-0 items-center justify-between gap-2 text-left luxia-type-button-default";
+  const style = { color: HT.link };
   if (!onClick) {
     return <span aria-hidden className={`pointer-events-none ${className}`} style={style} data-home-small-action="">{inner}</span>;
   }
@@ -352,12 +358,12 @@ export function TileSummaryRow({
   );
 }
 
-/** Small uppercase label above a group ("DATABASES", "PROJECT NAME 01"). */
+/** Group heading ("DATABASES", "PROJECT NAME 01"): the shared tile overline, with an optional count. */
 export function GroupLabel({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
-    <p className="flex min-w-0 items-center justify-between gap-2 luxia-type-overline-data" style={{ color: HT.muted }}>
-      <span className="min-w-0 truncate">{children}</span>
-      {aside ? <span className="shrink-0 tabular-nums">{aside}</span> : null}
+    <p className="flex min-w-0 items-center justify-between gap-2">
+      <HomeTileOverline className="flex-1">{children}</HomeTileOverline>
+      {aside ? <span className="shrink-0 luxia-type-caption tabular-nums" style={{ color: HT.muted }}>{aside}</span> : null}
     </p>
   );
 }
@@ -369,6 +375,55 @@ export const HOME_TILE_ROW =
 /** Panel-card button shared by card compositions (background as a class so hover can replace it). */
 export const HOME_TILE_PANEL_BUTTON =
   `flex w-full min-w-0 rounded-[10px] bg-[var(--home-tile-panel)] text-left transition-colors hover:bg-[var(--home-tile-panel-hover)] ${HOME_TILE_FOCUS_RING}`;
+
+// Stage
+
+/**
+ * The family illustration on a tinted stage across the top of a Medium Individual card, bleeding to
+ * the card's edges (the Tool tile's stage, for every family). The stage takes the card's free height
+ * (between `min` and `max`), so the card has no dead band: identity, details and the action keep
+ * their natural spacing below it and the action stays on the shared footer line.
+ */
+export function HomeTileStage({ children, min = 96, max = 168, placement = "top", inset = "tile", className = "" }: {
+  children: ReactNode;
+  min?: number;
+  max?: number;
+  /** "top": across the top, taking the free height. "start": a full-height panel at the card's start (Large / Two-thirds). */
+  placement?: "top" | "start";
+  /** "tile": bleeds to a tile's 20px padding. "card": bleeds to a nested lead card's 14px padding. */
+  inset?: "tile" | "card";
+  className?: string;
+}) {
+  const bleed = placement === "start"
+    ? "-my-5 -ml-5 self-stretch border-r"
+    : inset === "card" ? "-mx-3.5 -mt-3.5 border-b" : "-mx-5 -mt-5 border-b";
+  const radius = inset === "card" ? "14px" : "var(--home-tile-radius, 16px)";
+  // Start stages and lead-card stages keep a slim inset so the illustration can fill them.
+  const pad = placement === "start" ? "px-3 py-3" : inset === "card" ? "px-4 py-1.5" : "px-6 py-3";
+  return (
+    <div
+      aria-hidden
+      className={`${bleed} flex min-w-0 items-center justify-center ${pad} ${placement === "top" ? "flex-[1_1_0px]" : "shrink-0"} ${className}`}
+      style={{
+        ...(placement === "top" ? { minHeight: min, maxHeight: max } : {}),
+        borderColor: HT.divider,
+        borderRadius: placement === "start" ? `${radius} 0 0 ${radius}` : `${radius} ${radius} 0 0`,
+        background: "radial-gradient(70% 90% at 50% 55%, var(--luxia-opacity-brand-secondary-12) 0%, transparent 70%), var(--home-tile-panel)",
+        containerType: "size",
+      }}
+      data-home-tile-stage=""
+    >
+      {children}
+    </div>
+  );
+}
+
+/** Class for an illustration inside HomeTileStage: as tall as the stage allows, never wider than it. */
+export const HOME_TILE_STAGE_ART = "h-[min(100cqh,132px)] w-auto max-w-full";
+/** For a full-height stage at a card's start: the illustration scales with the stage's width. */
+export const HOME_TILE_START_STAGE_ART = "h-auto w-[86%] max-w-[240px]";
+/** The same, for the smaller stage of a collection lead card. */
+export const HOME_TILE_LEAD_STAGE_ART = "h-[min(100cqh,104px)] w-auto max-w-full";
 
 // Primary action
 
@@ -394,30 +449,31 @@ export function isNarrowCollection(density: string, contentWidth: number): boole
 }
 
 /**
- * The one primary action of a Home tile card — Continue chat, Open project, Open dashboard — in
- * every family and size: the existing Luxia primary button (luxia-button--primary: the gradient,
- * its hover / focus / disabled states, and the on-dark gradient on Featured cards), full width,
- * 40px, 14px semibold, 12px radius, a 16px chevron.
+ * The one main action of a Home tile card (Continue chat, Open project, Open dashboard) in every
+ * family and size: the existing Luxia button, full width, 40px, 14px semibold, 12px radius and a
+ * 16px chevron, whatever its emphasis.
  *
- * `proxy`: on cards whose stretched title is already the card's one link (collection featured and
- * spotlight cards), the action is that link's visible label — the same button classes on a
+ * `emphasis` is declared by the composition, never derived from interactivity:
+ * - "primary" when the tile represents one item (an Individual tile) or the card is the destination;
+ * - "secondary" on a collection's lead card, whose job is to browse.
+ * On Featured surfaces the same emphasis uses Luxia's on-dark button classes.
+ *
+ * `proxy`: on cards whose stretched title is already the card's one link (collection lead and
+ * spotlight cards), the action is that link's visible label: the same button classes on a
  * non-interactive element, so there is never a control nested in a control. Its hover follows the
  * card (homeTileSurfaces.css). Otherwise it is a real Button.
  */
-export function HomeTilePrimaryAction({ label, onClick, ariaLabel, proxy = false, data, variant = "primary" }: {
+export function HomeTilePrimaryAction({ label, onClick, ariaLabel, proxy = false, data, emphasis }: {
   label: string;
   onClick?: () => void;
   ariaLabel?: string;
   proxy?: boolean;
   /** A data attribute identifying the action for tests, e.g. "data-home-project-open". */
   data?: string;
-  /**
-   * "secondary" for collection lead cards: the existing secondary button (on-dark on Featured), so
-   * the gradient stays reserved for the one primary action of an Individual tile.
-   */
-  variant?: "primary" | "secondary";
+  emphasis: "primary" | "secondary";
 }) {
-  const className = "luxia-home-primary-cta w-full min-w-0 justify-center";
+  const onDark = useHomeTileSurface() === "featured";
+  const className = `luxia-home-primary-cta w-full min-w-0 justify-center${onDark ? " luxia-button--on-dark" : ""}`;
   const content = (
     <>
       {label}
@@ -427,13 +483,13 @@ export function HomeTilePrimaryAction({ label, onClick, ariaLabel, proxy = false
   const dataProps = data ? { [data]: "" } : {};
   if (proxy || !onClick) {
     return (
-      <span aria-hidden className={`luxia-button luxia-button--${variant} pointer-events-none ${className}`} data-home-cta-proxy="" data-home-cta-variant={variant} {...dataProps}>
+      <span aria-hidden className={`luxia-button luxia-button--${emphasis} pointer-events-none ${className}`} data-home-cta-proxy="" data-home-cta-variant={emphasis} {...dataProps}>
         {content}
       </span>
     );
   }
   return (
-    <Button type="button" variant={variant} onClick={onClick} aria-label={ariaLabel} className={`relative z-[1] ${className}`} {...dataProps}>
+    <Button type="button" variant={emphasis} onClick={onClick} aria-label={ariaLabel} className={`relative z-[1] ${className}`} data-home-cta-variant={emphasis} {...dataProps}>
       {content}
     </Button>
   );

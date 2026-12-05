@@ -89,7 +89,8 @@ import {
   type HomeTileType,
 } from "./homeBuilder";
 import { HS } from "./homeSurfaces";
-import { parseHomeRecentPreviewCount } from "./homeRecentPreviewCount";
+import { parseHomeRecentPreviewCount, readHomeRecentPreviewCount, resolveHomeRecentPreviewLimit } from "./homeRecentPreviewCount";
+import { readCollectorViewMode } from "@/app/features/shared/collectorViewMode";
 import { canCreateConstellation } from "@/app/features/permissions/accessGuards";
 import {
   canCreateOrganizationalDataSource,
@@ -129,8 +130,18 @@ import { getProjectDashboardOutputs } from "@/app/features/project-overview/data
 import { useProjectDashboards } from "@/app/features/project-overview/projectDashboardStore";
 import { canViewProjectDashboard } from "@/app/features/project-overview/dashboardAccess";
 import { ENABLE_HOME_RECOMMENDED_LAYOUTS, ENABLE_HOME_TOOL_AVAILABILITY, ENABLE_PROJECT_QUICK_ACCESS, ENABLE_REFINED_HOME_DASHBOARD_TILES, ENABLE_REFINED_HOME_TOOL_TILES, ENABLE_REFINED_HOME_VIDGET_TILES } from "./homeAskLuxiaFlags";
-import { HOME_LAYOUT_PRESETS, getHomeLayoutPreset, resolveHomeLayoutPreset, type HomeLayoutPresetId, type HomePresetContext } from "./homeBuilder/layoutPresets";
-import { HomeLayoutGallery, type HomeLayoutGalleryEntry } from "./homeBuilder/HomeLayoutGallery";
+import {
+  HOME_LAYOUT_PRESETS,
+  getHomeLayoutPreset,
+  pickFocusDashboard,
+  pickFocusVidget,
+  pickLeadProject,
+  pickRecentChat,
+  resolveHomeLayoutPreset,
+  type HomeLayoutPresetId,
+  type HomePresetContext,
+} from "./homeBuilder/layoutPresets";
+import { HomeLayoutGallery, type HomeLayoutGalleryEntry, type HomeLayoutPreviewContent } from "./homeBuilder/HomeLayoutGallery";
 import type { ProjectQuickAccess } from "./homeBuilder/ProjectHomeTile";
 import { formatDashboardUpdated, resolveDashboardOutputs } from "@/app/features/project-overview/ProjectDashboardsPage";
 import type { ProjectDashboard } from "@/app/features/project-overview/types";
@@ -1503,8 +1514,10 @@ export function HomePage({
    * everyday benefits (ask, write, verify, save); the rest are more advanced (the whole Project, data,
    * building knowledge, customer assistants). Cards appear only where the user has a real path, so the
    * sequence closes up without gaps; a visible but unavailable capability says what it needs instead.
+   * Capabilities the user can open come first; unavailable ones follow, in the same order, so Discover
+   * never opens on a locked card.
    */
-  const guideExamples: HomeGuideExample[] = [
+  const discoverCapabilities: HomeGuideExample[] = [
     // A Chat with one Constellation: answers from one focused area of the Project's knowledge.
     {
       id: "documents",
@@ -1612,6 +1625,11 @@ export function HomePage({
         onTry: withProject(discoverProjects.vidgets, { title: "Open Vidgets", description: "Projects where you manage or review Vidgets are listed." }, (id) => onOpenProjectVidgets(id)),
       }]
       : []),
+  ];
+  const isDiscoverCapabilityOpen = (example: HomeGuideExample) => Boolean(example.onTry) && !example.unavailable;
+  const guideExamples: HomeGuideExample[] = [
+    ...discoverCapabilities.filter(isDiscoverCapabilityOpen),
+    ...discoverCapabilities.filter((example) => !isDiscoverCapabilityOpen(example)),
   ];
 
   /** Home notices: only updates about something this user can use from Home, never Home announcing itself. */
@@ -1737,13 +1755,14 @@ export function HomePage({
    */
   function recommendedLayoutEntries(): HomeLayoutGalleryEntry[] {
     const rankedProjects = rankProjectsByRecency(activeProjects).filter((project) => project.status !== "archived");
-    const lead = rankedProjects.find((project) => project.viewerProjectRole === "Project Owner" || project.viewerProjectRole === "Project Manager") ?? rankedProjects[0];
-    const chat = recentChats[0];
-    const dashboard = accessibleDashboards.find((entry) => entry.outputIds.length > 0) ?? accessibleDashboards[0];
-    const vidgets = ENABLE_REFINED_HOME_VIDGET_TILES
-      ? visibleVidgets().slice().sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || a.name.localeCompare(b.name))
-      : [];
-    const vidget = vidgets.find((entry) => canManageVidgets(projectById.get(entry.projectId)?.viewerProjectRole)) ?? vidgets[0];
+    // One documented rule per family (layoutPresets.ts), from signals the data already has.
+    const lead = pickLeadProject(rankedProjects);
+    const chat = pickRecentChat(recentChats);
+    const dashboard = pickFocusDashboard(accessibleDashboards);
+    const vidgets = ENABLE_REFINED_HOME_VIDGET_TILES ? visibleVidgets() : [];
+    const managesVidget = (entry: (typeof vidgets)[number]) => canManageVidgets(projectById.get(entry.projectId)?.viewerProjectRole);
+    const vidget = pickFocusVidget(vidgets, managesVidget);
+    const otherVidget = vidget ? pickFocusVidget(vidgets, managesVidget, vidget) : undefined;
     const ctx: HomePresetContext = {
       hasProjects: rankedProjects.length > 0,
       projectCount: rankedProjects.length,
@@ -1761,20 +1780,76 @@ export function HomePage({
       richDashboard: dashboard ? { scope: "dashboard", entityId: dashboard.id, projectId: dashboard.projectId } : undefined,
       focusVidget: vidget ? { scope: "vidget", entityId: vidget.id, projectId: vidget.projectId } : undefined,
       vidgetProject: vidget && projectById.has(vidget.projectId) ? { scope: "project", entityId: vidget.projectId } : undefined,
+      otherVidget: otherVidget ? { scope: "vidget", entityId: otherVidget.id, projectId: otherVidget.projectId } : undefined,
       constellationCount: onOpenConstellation ? usableConstellations.length : 0,
       pinnedProjectIds: rankedProjects.filter((project) => project.isPinned).map((project) => project.id),
     };
-    return HOME_LAYOUT_PRESETS.map((preset) => ({
-      preset,
+    return HOME_LAYOUT_PRESETS.map((preset) => {
       // The official Default is exactly what Reset to Luxia default gives this user.
-      layout: preset.official ? homeBuilder.defaultLayout : resolveHomeLayoutPreset(preset, ctx),
-      unavailable: preset.unavailableReason?.(ctx) ?? null,
-      // Previews follow the Home's section order (Discover after the tiles for returning users).
-      discoverAfterTiles,
-    }));
+      const layout = preset.official ? homeBuilder.defaultLayout : resolveHomeLayoutPreset(preset, ctx);
+      const getStarted = layout.sections?.getStarted ?? "auto";
+      return {
+        preset,
+        layout,
+        unavailable: preset.unavailableReason?.(ctx) ?? null,
+        // Previews follow the Home's section order (Discover after the tiles for returning users).
+        discoverAfterTiles,
+        getStartedShown: getStarted === "shown" || (getStarted === "auto" && setupUnfinished),
+      };
+    });
   }
   const galleryEntries = ENABLE_HOME_RECOMMENDED_LAYOUTS && (galleryOpen || editing) ? recommendedLayoutEntries() : [];
   const presetLabel = (id: HomeLayoutPresetId | null) => (id ? getHomeLayoutPreset(id)?.name ?? null : null);
+  /**
+   * What a tile shows in the layout preview, from data this user can access: an Individual tile's
+   * entity name, or the first items of a collection in the collection's own order.
+   */
+  function presetTileContent(tile: HomeTile): HomeLayoutPreviewContent | undefined {
+    const id = tile.target?.entityId;
+    switch (tile.type) {
+      case "project": return id ? { title: projectById.get(id)?.name } : undefined;
+      case "dashboard": return id ? { title: accessibleDashboards.find((entry) => entry.id === id)?.name } : undefined;
+      case "vidget": return id ? { title: homeVidgets.find((entry) => entry.id === id)?.name } : undefined;
+      case "chat": return id ? { title: recentChats.find((entry) => entry.chatId === id)?.title } : undefined;
+      case "tool": return id ? { title: homeTools.find((entry) => entry.id === id)?.name } : undefined;
+      case "chats-collection": return { items: recentChats.map((entry) => entry.title) };
+      case "dashboards-collection": return { items: accessibleDashboards.map((entry) => entry.name) };
+      case "tools-collection": return { items: homeTools.map((entry) => entry.name) };
+      case "vidgets-collection": return { items: visibleVidgets().map((entry) => entry.name) };
+      case "projects-collection": {
+        const view = tile.config.view;
+        const ranked = rankProjectsByRecency(activeProjects).filter((project) => project.status !== "archived");
+        const listed = view === "pinned"
+          ? pinnedProjectIds.map((pinnedId) => projectById.get(pinnedId)).filter((project) => project !== undefined)
+          : view === "name" ? sortByName(ranked, (project) => project.name) : ranked;
+        const names = listed.map((project) => project.name);
+        if (getHomeTileSizeId(tile) !== "wide-tall") return { items: names };
+        // Full-tall renders the Projects section: Pinned always as cards; the other views follow the
+        // tile's Grid / List and Show choices, else the shared saved ones (as ProjectsPreview does).
+        const display = view === "pinned" ? "grid" : getHomeTileListDisplay(tile) ?? readCollectorViewMode("home-projects");
+        const limit = resolveHomeRecentPreviewLimit(parseHomeRecentPreviewCount(tile.config.limit) ?? readHomeRecentPreviewCount());
+        return { items: limit === null ? names : names.slice(0, limit), display };
+      }
+      default: return undefined;
+    }
+  }
+  /**
+   * Which recommended layout the Home is (Current) or was changed from (Customized), shared by the
+   * Layout menu and the chooser. A Home that matches the Luxia Default is Current for it; a Home with
+   * no applied layout started from the Luxia Default, unless it is the user's saved layout.
+   */
+  const layoutCurrentId: HomeLayoutPresetId | null = homeBuilder.isDefaultLayout ? "essential" : homeBuilder.currentPresetId;
+  const layoutCustomizedId: HomeLayoutPresetId | null = layoutCurrentId
+    ? null
+    : homeBuilder.customizedFromPresetId ?? (homeBuilder.isMyDefaultLayout ? null : "essential");
+  /** The Home's layout and its state, for the Layout menu ("AI Productivity · Current"). */
+  function currentLayoutStatus(): { name: string; status: string | null } {
+    const current = presetLabel(layoutCurrentId);
+    if (current) return { name: current, status: "Current" };
+    const customized = presetLabel(layoutCustomizedId);
+    if (customized) return { name: customized, status: "Customized" };
+    return { name: "Your saved layout", status: null };
+  }
 
   return (
     <>
@@ -1805,11 +1880,7 @@ export function HomePage({
             }}
             recommendedLayouts={ENABLE_HOME_RECOMMENDED_LAYOUTS ? {
               onOpen: () => setGalleryOpen(true),
-              current: homeBuilder.currentPresetId
-                ? `Current: ${presetLabel(homeBuilder.currentPresetId)}`
-                : homeBuilder.customizedFromPresetId
-                  ? `Customized from ${presetLabel(homeBuilder.customizedFromPresetId)}`
-                  : null,
+              current: currentLayoutStatus(),
               onReturnToPrevious: homeBuilder.hasLayoutBeforePresets ? homeBuilder.restoreBeforePresets : undefined,
             } : undefined}
             footprint={placement.footprint}
@@ -1914,7 +1985,7 @@ export function HomePage({
             </Button>
             {homeBuilder.myDefault ? (
               <Button type="button" variant="secondary" size="compact" onClick={homeBuilder.restoreMyDefault}>
-                Restore my layout
+                Restore saved layout
               </Button>
             ) : null}
             <Button type="button" variant="secondary" size="compact" onClick={homeBuilder.resetToDefault}>
@@ -1964,8 +2035,9 @@ export function HomePage({
           open={galleryOpen}
           onOpenChange={setGalleryOpen}
           entries={galleryEntries}
-          currentPresetId={homeBuilder.currentPresetId}
-          customizedFromPresetId={homeBuilder.customizedFromPresetId}
+          currentPresetId={layoutCurrentId}
+          customizedFromPresetId={layoutCustomizedId}
+          content={presetTileContent}
           onApply={(presetId) => {
             const entry = galleryEntries.find((candidate) => candidate.preset.id === presetId);
             if (!entry || entry.unavailable) return;

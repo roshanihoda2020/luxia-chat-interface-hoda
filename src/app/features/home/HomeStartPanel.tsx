@@ -25,7 +25,7 @@ import {
 import { ChatSendButton } from "@/app/features/shared/ChatSendButton";
 import { LuxiaAiIcon, LuxiaProjectsIcon } from "@/assets/icons";
 import { canCreateConstellation } from "@/app/features/permissions";
-import { HomeAssistantConversation, type HomeAssistantCompactState, type HomeAssistantView } from "./HomeAssistantConversation";
+import { HomeAssistantConversation, LuxiaDemoBadge, type HomeAssistantCompactState, type HomeAssistantView } from "./HomeAssistantConversation";
 import {
   LUXIA_ASSISTANT_CONFIG,
   type LuxiaAssistantAbilities,
@@ -34,14 +34,16 @@ import {
 } from "./luxiaAssistant";
 import {
   askLuxiaAi,
-  canCompactLuxiaAiConversation,
   compactLuxiaAiConversation,
   deleteLuxiaAiConversation,
   deleteLuxiaAiConversations,
+  getLuxiaAiCompactAvailability,
+  getLuxiaAiSummary,
   LUXIA_AI_ANSWER_DELAY_MS,
   matchesLuxiaAiConversation,
-  removeLuxiaAiCompaction,
+  removeLuxiaAiSummary,
   renameLuxiaAiConversation,
+  restoreLuxiaAiSummary,
   setHomeLuxiaAiConversation,
   useLuxiaAiConversations,
 } from "@/app/features/luxia-ai/conversationStore";
@@ -174,12 +176,18 @@ const COMPOSER_BOX_BG = "linear-gradient(var(--luxia-opacity-brand-secondary-04)
 const SOFT_BORDER = "var(--luxia-opacity-brand-secondary-24)";
 /** Composer focus motion: calm deceleration, no overshoot. */
 const COMPOSER_EASE = "ease-[cubic-bezier(0.2,0,0,1)]";
-/**
- * History hidden: the Ask Luxia content (name, heading, chat card, starters) is centred at this
- * maximum width inside the full-width gradient, for a focused reading width. One value to adjust
- * or remove; with History shown the two-column layout already sets the width.
+/*
+ * Wide layouts (hero area 900px and up): the Ask Luxia content column (identity row, conversation and
+ * composer) is centred in the Ask Luxia card and takes the room available, up to the shared chat
+ * maximum (--luxia-chat-content-max).
+ * - History open: History takes 30% of the hero (280–420px), so the column keeps the composer's one-row
+ *   width (520px and up) and fills the card beside it.
+ * - History closed: the card spans the hero; the column widens up to the maximum, keeping 64px clear on
+ *   each side for the History toggle in the card's corner, and the free space is shared evenly.
+ * The column's width eases with the card (instant with reduced motion).
  */
-const HOME_ASK_LUXIA_MAX_WIDTH = 1000;
+const HOME_ASK_CONTENT_WIDTH = "@[900px]/homehero:mx-auto @[900px]/homehero:max-w-[min(var(--luxia-chat-content-max),100%)]";
+const HOME_ASK_CONTENT_WIDTH_HISTORY_HIDDEN = "@[900px]/homehero:mx-auto @[900px]/homehero:max-w-[min(var(--luxia-chat-content-max),calc(100%-128px))]";
 /*
  * Shared header geometry for the two Home columns (Ask Luxia hero, Conversations panel), so their headings
  * share one baseline: the same top inset on wide layouts and the same 40px row (the icon tile's height),
@@ -196,9 +204,13 @@ const RECENT_GROUP_MIN_PROJECTS = 6;
 /** How long an Ask Luxia Undo stays available. */
 const UNDO_TOAST_MS = 6000;
 
-/** Home Ask Luxia feedback in the Home Builder's toast style (bottom right, Luxia-styled, Undo as the action). */
+/** Phones: the composer and Send sit at the bottom of the screen, so Home Ask Luxia toasts show at the top. */
+const TOAST_TOP_QUERY = "(max-width: 520px)";
+
+/** Home Ask Luxia feedback in the Home Builder's toast style (Luxia-styled, Undo as the action). */
 function homeAskToast({ id, title, description, undo }: { id: string; title: string; description?: string; undo?: () => void }) {
-  const common = { id, title, description, position: "bottom-right" as const, className: "luxia-home-undo-toast" };
+  const position = window.matchMedia(TOAST_TOP_QUERY).matches ? "top-center" as const : "bottom-right" as const;
+  const common = { id, title, description, position, className: "luxia-home-undo-toast" };
   if (!undo) {
     luxiaToast.success(common);
     return;
@@ -515,13 +527,18 @@ export function HomeStartPanel({
       : null;
 
   /*
-   * Compact conversation (simulated, non-destructive): after the usual answer delay the store adds a
-   * summary of the older messages; every message stays. A failed save changes nothing and offers Retry.
+   * Compact conversation (simulated, non-destructive): after the usual answer delay the store replaces
+   * the conversation's summary with one cumulative summary; every message stays. A failed save changes
+   * nothing and offers Retry. Undo (compact) and Undo (remove) put back exactly the previous summary.
    */
   const [compactState, setCompactState] = useState<HomeAssistantCompactState>("idle");
   const [compactAnnouncement, setCompactAnnouncement] = useState("");
+  /** Increases after each successful compaction (drives the brief inline status in the chat). */
+  const [compactedKey, setCompactedKey] = useState(0);
   const compactTimer = useRef<number | null>(null);
   const homeConversationId = homeConversation?.id ?? null;
+  const homeSummary = homeConversation ? getLuxiaAiSummary(homeConversation) : null;
+  const compactAvailability = homeConversation ? getLuxiaAiCompactAvailability(homeConversation) : { ready: false, exchangesNeeded: 0 };
   useEffect(() => {
     // Another conversation in the box: any running compaction and its message belong to the old one.
     setCompactState("idle");
@@ -531,37 +548,53 @@ export function HomeStartPanel({
       compactTimer.current = null;
     };
   }, [homeConversationId]);
-  function compactConversation() {
+  function compactConversation(retry = false) {
     const conversationId = homeConversationId;
     if (!conversationId || compactTimer.current !== null) return;
     const owner = assistant.sessionKey;
-    setCompactState("compacting");
+    setCompactState(retry ? "retrying" : "compacting");
     setCompactAnnouncement("");
     compactTimer.current = window.setTimeout(() => {
       compactTimer.current = null;
       const result = compactLuxiaAiConversation(owner, conversationId);
       if (result.ok) {
         setCompactState("idle");
-        setCompactAnnouncement("Conversation compacted. All messages are kept.");
+        setCompactedKey((key) => key + 1);
+        setCompactAnnouncement("Conversation compacted. Earlier messages are summarized; all messages are kept.");
         homeAskToast({
           id: "luxia-ai-compacted",
           title: "Conversation compacted",
           description: "Earlier messages are summarized. Nothing was deleted.",
           undo: () => {
-            removeLuxiaAiCompaction(owner, conversationId, result.compactionId);
-            setCompactAnnouncement("Summary removed. All messages are shown.");
+            if (!restoreLuxiaAiSummary(owner, conversationId, result.previous)) return;
+            setCompactAnnouncement(result.previous ? "Previous summary restored." : "Summary removed. All messages are shown.");
           },
         });
         return;
       }
-      setCompactState(result.reason === "save-failed" ? "error" : "idle");
+      if (result.reason === "save-failed") {
+        setCompactState(retry ? "error-again" : "error");
+        setCompactAnnouncement("");
+        return;
+      }
+      setCompactState("idle");
     }, LUXIA_AI_ANSWER_DELAY_MS);
   }
   function removeSummary() {
-    const compactions = homeConversation?.compactions;
-    if (!homeConversationId || !compactions?.length) return;
-    if (!removeLuxiaAiCompaction(assistant.sessionKey, homeConversationId, compactions.map((entry) => entry.id))) return;
+    const conversationId = homeConversationId;
+    if (!conversationId) return;
+    const owner = assistant.sessionKey;
+    const removed = removeLuxiaAiSummary(owner, conversationId);
+    if (!removed) return;
     setCompactAnnouncement("Summary removed. All messages are shown.");
+    homeAskToast({
+      id: "luxia-ai-summary-removed",
+      title: "Summary removed",
+      description: "All messages are shown. Nothing was deleted.",
+      undo: () => {
+        if (restoreLuxiaAiSummary(owner, conversationId, removed)) setCompactAnnouncement("Summary restored.");
+      },
+    });
     // The button is gone: continue in the composer.
     window.requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
   }
@@ -569,6 +602,8 @@ export function HomeStartPanel({
   function askAssistant(text: string) {
     const trimmed = text.trim();
     if (!trimmed || pending) return;
+    // A new question (typed or a follow-up) moves on from a failed compaction: its message no longer applies.
+    setCompactState((state) => (state === "error" || state === "error-again" ? "idle" : state));
     // Continues the Home box's conversation (a fresh box starts a new one).
     askLuxiaAi(assistant.sessionKey, luxiaAi.homeConversationId, trimmed, assistant.abilities, { forHome: true });
     setQuestion("");
@@ -629,23 +664,9 @@ export function HomeStartPanel({
   const historyHidden = historyPref ? historyPref === "hidden" : conversationCount === 0;
   /** Stacked layouts (below 900px): History is a "History (n)" disclosure, closed by default. */
   const [stackedHistoryOpen, setStackedHistoryOpen] = useState(false);
-  const heroRef = useRef<HTMLDivElement>(null);
-  /*
-   * Toggling history changes only the hero's width. A wider hero can re-wrap its own text (starter
-   * pills, description) and get shorter, so on Hide its current height is kept as a minimum; Show
-   * removes it again (back to the original width, so the original height). Any change of what the
-   * hero shows (messages, mode) drops the lock and the natural height applies.
-   */
-  // The chat card is held the same way: its controls re-flow at 520px of width (Send beside or below).
-  const composerCardRef = useRef<HTMLDivElement>(null);
-  const [heroLockHeight, setHeroLockHeight] = useState<{ hero: number; card: number } | null>(null);
-  // Released by ANY change in what the chat shows (messages, mode, collapse/resize), so a hold never
-  // outlives the toggle it was for: the height is then content-driven again.
-  useEffect(() => { setHeroLockHeight(null); }, [messages.length, mode, pc?.messageCount, view, inlineConversation]);
+  // Toggling History eases the hero card's and the content column's widths together (instant with reduced
+  // motion). Nothing remounts: focus and draft are kept; the conversation keeps the reader's place.
   function setHistoryVisibility(hidden: boolean) {
-    setHeroLockHeight(hidden && heroRef.current && composerCardRef.current
-      ? { hero: heroRef.current.getBoundingClientRect().height, card: composerCardRef.current.getBoundingClientRect().height }
-      : null);
     setHistoryPref(hidden ? "hidden" : "shown");
     try {
       window.localStorage.setItem(historyKey, hidden ? "1" : "0");
@@ -704,6 +725,8 @@ export function HomeStartPanel({
   })();
   // Unified history: one list of every saved conversation (newest activity first, the store's order).
   const showAll = ENABLE_UNIFIED_HOME_HISTORY || historyAll;
+  /** One or two saved conversations, no search or selection: the panel shows a quiet note below them. */
+  const fewHistoryItems = luxiaAi.conversations.length > 0 && luxiaAi.conversations.length <= 2 && !historyQuery.trim() && !selecting;
   const panelItems = showAll
     ? allConversationItems.items
     : continueItems.map((item) => ({ conversationId: item.conversationId ?? item.id, title: item.title, when: item.when }));
@@ -835,8 +858,6 @@ export function HomeStartPanel({
 
   function ask() {
     if (aiMode) {
-      // A new question moves on from a failed compaction; its error message no longer applies.
-      if (compactState === "error") setCompactState("idle");
       askAssistant(question);
       return;
     }
@@ -873,17 +894,18 @@ export function HomeStartPanel({
       data-home-hero="composer"
       className="@container/homehero relative mb-8 min-w-0"
     >
-      {/* Two columns on wide panels (Ask Luxia ≈ 2/3, Recent conversations ≈ 1/3), stacked below 900px. */}
-      {/* History hidden (wide only): the right track eases to zero and Ask Luxia takes the full width. */}
+      {/* Two columns on wide panels (Ask Luxia, History at 30% within 280–420px), stacked below 900px. */}
+      {/* History hidden (wide only): the right track eases to zero and the hero card takes the full width;
+          its content column widens up to the shared chat maximum, centred (HOME_ASK_CONTENT_WIDTH). */}
       <div
         className={`grid min-w-0 items-stretch gap-5 transition-[grid-template-columns,column-gap] duration-300 ${COMPOSER_EASE} motion-reduce:transition-none ${historyHidden
-          ? "@[900px]/homehero:grid-cols-[minmax(0,1fr)_minmax(0,0fr)] @[900px]/homehero:gap-x-0"
-          : "@[900px]/homehero:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] @[900px]/homehero:gap-x-6"}`}
+          ? "@[900px]/homehero:grid-cols-[minmax(0,1fr)_minmax(0,0px)] @[900px]/homehero:gap-x-0"
+          : "@[900px]/homehero:grid-cols-[minmax(0,1fr)_minmax(0,clamp(280px,30%,420px))] @[900px]/homehero:gap-x-6"}`}
         data-home-hero-grid=""
         data-history-hidden={historyHidden ? "" : undefined}
       >
       <div
-        className={`relative isolate min-w-0 rounded-[24px] border px-4 pb-6 pt-5 sm:px-8 sm:pb-8 sm:pt-7 @[900px]/homehero:px-10 ${HOME_HEADER_INSET} ${historyHidden ? "@[900px]/homehero:px-[112px]" : ""}`}
+        className={`relative isolate min-w-0 rounded-[24px] border px-4 pb-6 pt-5 sm:px-8 sm:pb-8 sm:pt-7 @[900px]/homehero:px-10 ${HOME_HEADER_INSET}`}
         style={{
           borderColor: SOFT_BORDER,
           background: [
@@ -893,15 +915,12 @@ export function HomeStartPanel({
             "var(--luxia-surface)",
           ].join(", "),
           boxShadow: "var(--luxia-shadow-sm)",
-          ...(heroLockHeight && historyHidden ? { minHeight: heroLockHeight.hero } : {}),
         }}
-        ref={heroRef}
         data-home-hero-main=""
       >
       <HeroBackdrop />
       <div
-        className={`@container relative min-w-0 ${historyHidden ? "mx-auto w-full" : ""}`}
-        style={historyHidden ? { maxWidth: HOME_ASK_LUXIA_MAX_WIDTH } : undefined}
+        className={`@container relative min-w-0 transition-[max-width] duration-300 ${COMPOSER_EASE} motion-reduce:transition-none ${historyHidden ? HOME_ASK_CONTENT_WIDTH_HISTORY_HIDDEN : HOME_ASK_CONTENT_WIDTH}`}
         data-home-hero-column=""
       >
         {/* Empty state: name, heading and one line of guidance lead. Once a conversation shows, its own
@@ -921,14 +940,7 @@ export function HomeStartPanel({
             <div className="contents">
               <div className={`${HOME_HEADER_ROW} gap-x-2`} data-home-header-row="hero">
                 <h2 id="home-start-title" className={HOME_HEADER_TITLE} style={{ color: INK }} data-home-header-title="">{LUXIA_ASSISTANT_CONFIG.displayName}</h2>
-                <span
-                  className="inline-flex h-6 items-center rounded-full px-2.5 luxia-type-label-small"
-                  style={{ background: "var(--luxia-opacity-brand-secondary-12)", color: "var(--luxia-purple-70)" }}
-                  title={LUXIA_ASSISTANT_CONFIG.disclosure}
-                  data-home-hero-demo=""
-                >
-                  Demo
-                </span>
+                <LuxiaDemoBadge disclosure={LUXIA_ASSISTANT_CONFIG.disclosure} data-home-hero-demo="" />
               </div>
               <p className="col-start-2 luxia-type-body-dense" style={{ color: "var(--luxia-text-secondary)" }} data-home-hero-description="">
                 Your guide to exploring and using Luxia.
@@ -946,16 +958,7 @@ export function HomeStartPanel({
               <LuxiaAiIcon size={20} color="currentColor" />
             </span>
             <span className={HOME_HEADER_TITLE} style={{ color: INK }} data-home-header-title="">{LUXIA_ASSISTANT_CONFIG.displayName}</span>
-            {aiMode ? (
-              <span
-                className="inline-flex h-6 items-center rounded-full px-2.5 luxia-type-label-small"
-                style={{ background: "var(--luxia-opacity-brand-secondary-12)", color: "var(--luxia-purple-70)" }}
-                title={LUXIA_ASSISTANT_CONFIG.disclosure}
-                data-home-hero-demo=""
-              >
-                Demo
-              </span>
-            ) : null}
+            {aiMode ? <LuxiaDemoBadge disclosure={LUXIA_ASSISTANT_CONFIG.disclosure} data-home-hero-demo="" /> : null}
           </div>
         ) : null}
         {persistentHeading ? null : <h2
@@ -986,9 +989,7 @@ export function HomeStartPanel({
             boxShadow: composerHighlighted && !cardRegions
               ? "0 0 0 3px var(--luxia-opacity-brand-secondary-12), var(--luxia-shadow-md)"
               : "var(--luxia-shadow-md)",
-            ...(heroLockHeight && historyHidden ? { minHeight: heroLockHeight.card } : {}),
-          }}
-          ref={composerCardRef}
+            }}
           onFocus={onComposerFocus}
           onBlur={onComposerBlur}
           data-home-ask-composer=""
@@ -1003,10 +1004,13 @@ export function HomeStartPanel({
               view={view}
               onViewChange={setView}
               onClear={requestNewConversation}
-              onCompact={compactConversation}
-              canCompact={homeConversation ? canCompactLuxiaAiConversation(homeConversation) : false}
+              onCompact={() => compactConversation()}
+              onRetryCompact={() => compactConversation(true)}
+              canCompact={compactAvailability.ready}
+              compactExchangesNeeded={compactAvailability.exchangesNeeded}
               compactState={compactState}
-              compactions={homeConversation?.compactions}
+              summary={homeSummary}
+              compactedKey={compactedKey}
               onRemoveSummary={removeSummary}
               announcement={compactAnnouncement}
               onFollowUp={askAssistant}
@@ -1376,11 +1380,11 @@ export function HomeStartPanel({
                 Your questions to {LUXIA_ASSISTANT_CONFIG.displayName} are saved automatically and will appear here.
               </p>
             </div>
-          ) : (
-            // Only this list scrolls: inside the panel on wide layouts, capped on stacked ones (All).
+          ) : (<>
+            {/* Only this list scrolls: inside the panel on wide layouts, capped on stacked ones (All). */}
             <ul
               id="home-luxia-recents-list"
-              className={`luxia-scrollbar luxia-scrollbar-light luxia-scrollbar-vertical -m-1 flex min-h-0 min-w-0 flex-col gap-2.5 overflow-y-auto p-1 @[900px]/homehero:flex-1 ${showAll ? "max-h-[360px] @[900px]/homehero:max-h-none" : ""}`}
+              className={`luxia-scrollbar luxia-scrollbar-light luxia-scrollbar-vertical -m-1 flex min-h-0 min-w-0 flex-col gap-2.5 overflow-y-auto p-1 ${fewHistoryItems ? "" : "@[900px]/homehero:flex-1"} ${showAll ? "max-h-[360px] @[900px]/homehero:max-h-none" : ""}`}
               data-home-history-list={showAll ? "all" : "recent"}
             >
               {panelItems.map((item) => {
@@ -1505,7 +1509,20 @@ export function HomeStartPanel({
                 );
               })}
             </ul>
-          )}
+            {fewHistoryItems ? (
+              // Wide layouts with one or two conversations: the panel matches the hero's height, so the
+              // free space below the list explains what collects here instead of staying empty.
+              <div
+                className="hidden min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5 px-2 py-4 text-center @[900px]/homehero:flex"
+                data-home-history-few=""
+              >
+                <RecentsEmptyIllustration />
+                <p className="mt-1 max-w-[260px] luxia-type-body-dense" style={{ color: "var(--luxia-text-secondary)" }}>
+                  Every {LUXIA_ASSISTANT_CONFIG.displayName} conversation is saved here automatically. Open one to continue it.
+                </p>
+              </div>
+            ) : null}
+          </>)}
         </nav>
         </div>
       </div>

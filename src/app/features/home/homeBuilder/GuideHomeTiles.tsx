@@ -236,11 +236,11 @@ export function focusDiscoverTrigger(): boolean {
 function ActionLabel({ example }: { example: HomeGuideExample }) {
   const disabled = !example.onTry || Boolean(example.unavailable);
   return (
-    <span className="inline-flex items-center gap-1 luxia-type-label-small" style={{ color: disabled ? HT.secondary : HT.link }}>
-      {disabled ? <Lock size={12} strokeWidth={2.25} aria-hidden /> : null}
+    <span className="inline-flex items-center gap-1 luxia-type-label-form" style={{ color: disabled ? HT.secondary : HT.link }} data-home-guide-action="">
+      {disabled ? <Lock size={13} strokeWidth={2.25} aria-hidden /> : null}
       {disabled ? example.unavailable ?? "Not available yet" : example.actionLabel}
       {disabled ? null : (
-        <LuxiaArrowRightIcon size={12} color="currentColor" aria-hidden className="transition-transform duration-150 group-hover:translate-x-0.5" />
+        <LuxiaArrowRightIcon size={13} color="currentColor" aria-hidden className="transition-transform duration-150 group-hover:translate-x-0.5" />
       )}
     </span>
   );
@@ -289,22 +289,24 @@ function DiscoverCard({
       <span
         className={`flex min-w-0 flex-col ${
           shape.kind === "stacked"
-            ? `gap-0.5 px-1.5 pb-1 ${shape.artFills ? "shrink-0" : "flex-1"} ${shape.narrowSide ? "py-1 pl-0 @lg:py-0 @lg:pl-1.5" : ""}`
+            ? `gap-1 px-1.5 pb-1 ${shape.artFills ? "shrink-0" : "flex-1"} ${shape.narrowSide ? "py-1 pl-0 @lg:py-0 @lg:pl-1.5" : ""}`
             : `flex-1 justify-center gap-1.5 py-1 pr-1 ${shape.textClass ?? ""}`
         }`}
       >
-        <span className="line-clamp-2 luxia-type-body-dense-strong" style={{ color: HT.title }}>{title}</span>
+        {/* Hierarchy: the title leads (14px bold, title ink), the outcome reads as body text (13px regular,
+            secondary ink), and the action closes the card in the link colour with its arrow. */}
+        <span className="line-clamp-2 luxia-type-body-small-strong" style={{ color: HT.title }} data-home-guide-title="">{title}</span>
         {/* Shown for unavailable capabilities too, so users learn what it does as well as what it needs. */}
         {shape.kind === "side" || shape.showOutcome ? (
           <span
-            className={`luxia-type-caption ${shape.kind === "side" ? (shape.short ? "hidden @[210px]:block" : "hidden @[460px]:block") : ""}`}
-            style={{ color: HT.muted }}
+            className={`luxia-type-body-dense ${shape.kind === "side" ? (shape.short ? "hidden @[210px]:block" : "hidden @[460px]:block") : ""}`}
+            style={{ color: HT.secondary }}
             data-home-guide-description=""
           >
             {example.outcome}
           </span>
         ) : null}
-        <span className={shape.kind === "stacked" ? "mt-auto pt-1" : ""}><ActionLabel example={example} /></span>
+        <span className={shape.kind === "stacked" ? "mt-auto pt-2" : ""}><ActionLabel example={example} /></span>
       </span>
     </button>
   );
@@ -388,58 +390,75 @@ export function usePrefersReducedMotion(): boolean {
   );
 }
 
-/** A compact icon-only ghost button for the Discover heading: no border or fill until hover/focus. */
+/**
+ * One Discover section control: the shared ghost Button at compact size (32px), a 16px icon and a short
+ * visible label. Below 640px the label collapses and the button becomes a 32px icon button with a
+ * tooltip; the accessible name (which starts with the visible label) is the same at every width.
+ */
 function DiscoverHeadingButton({
   label,
+  name,
+  icon,
   onClick,
-  children,
   ...data
 }: {
+  /** Visible label ("Pause"). */
   label: string;
+  /** Accessible name and tooltip ("Pause animations"). */
+  name: string;
+  icon: ReactNode;
   onClick: () => void;
-  children: ReactNode;
 } & Record<`data-${string}`, string>) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="compact"
           onClick={onClick}
-          aria-label={label}
+          aria-label={name}
           {...data}
-          className="inline-flex size-8 items-center justify-center rounded-[var(--luxia-radius-8,8px)] transition-colors duration-150 hover:bg-[var(--luxia-opacity-brand-secondary-12)] hover:text-[var(--luxia-purple-70)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-purple-50)] focus-visible:ring-offset-2"
-          style={{ color: "var(--luxia-text-secondary)" }}
+          className="max-sm:w-8 max-sm:px-0!"
         >
-          {children}
-        </button>
+          {icon}
+          <span className="max-sm:hidden">{label}</span>
+        </Button>
       </TooltipTrigger>
-      <TooltipContent side="bottom">{label}</TooltipContent>
+      {/* The tooltip names icon-only buttons; with the label visible it would only repeat it. */}
+      <TooltipContent side="bottom" className="sm:hidden">{name}</TooltipContent>
     </Tooltip>
   );
 }
 
 /**
- * Discover's controls, at the far right of the section heading (outside the dark container): pause or
- * resume the illustrations' motion, and hide Discover (Customize Home › Layout › Home sections shows it
- * again). Pause is not offered when the system asks for reduced motion (nothing moves then).
+ * Discover's section controls, one group at the far right of the section heading (outside the dark
+ * container and before the cards in the Tab order): pause or resume all of Discover's motion (the
+ * carousel drift and the looping illustrations), and hide Discover (Customize Home › Layout › Home
+ * sections shows it again). Pause is not offered when the system asks for reduced motion (nothing
+ * moves then); Hide keeps its place at the end of the group.
  */
 export function DiscoverSectionControls({ onHide }: { onHide: () => void }) {
   const paused = useDiscoverMotionPaused();
   const reducedMotion = usePrefersReducedMotion();
   return (
-    <div className="flex items-center gap-0.5" data-home-discover-controls="">
+    <div className="flex items-center gap-1" role="group" aria-label="Discover controls" data-home-discover-controls="">
       {reducedMotion ? null : (
         <DiscoverHeadingButton
-          label={paused ? "Resume animations" : "Pause animations"}
+          label={paused ? "Resume" : "Pause"}
+          name={paused ? "Resume animations" : "Pause animations"}
+          icon={paused ? <Play size={16} strokeWidth={2} aria-hidden /> : <Pause size={16} strokeWidth={2} aria-hidden />}
           onClick={() => setDiscoverMotionPaused(!paused)}
           data-discover-motion-toggle=""
-        >
-          {paused ? <Play size={16} strokeWidth={2} aria-hidden /> : <Pause size={16} strokeWidth={2} aria-hidden />}
-        </DiscoverHeadingButton>
+        />
       )}
-      <DiscoverHeadingButton label="Hide Discover" onClick={onHide} data-home-guide-hide="">
-        <EyeOff size={16} strokeWidth={2} aria-hidden />
-      </DiscoverHeadingButton>
+      <DiscoverHeadingButton
+        label="Hide"
+        name="Hide Discover"
+        icon={<EyeOff size={16} strokeWidth={2} aria-hidden />}
+        onClick={onHide}
+        data-home-guide-hide=""
+      />
     </div>
   );
 }
@@ -572,8 +591,14 @@ function marqueeVisibleCount(width: number): number {
 const MARQUEE_GAP = 10;
 /** Seconds each card takes to pass by one position: 8 cards ≈ 60 s per full loop. */
 const MARQUEE_SECONDS_PER_CARD = 7.5;
-/** A first reading pause, so the first cards are seen in their intended order before the drift starts. */
-const MARQUEE_FIRST_PAUSE_MS = 3500;
+/**
+ * A first reading pause, so the first cards are read at rest, in their intended order, before the drift
+ * starts. It starts when the cards are actually in view (not on mount: for returning users Discover sits
+ * below their tiles), and it starts over if they leave the view before it has run out.
+ */
+const MARQUEE_FIRST_PAUSE_MS = 5000;
+/** Share of the card row that must be in view for the first reading pause to start. */
+const MARQUEE_SEEN_RATIO = 0.6;
 /** Reading time after keyboard focus leaves the cards, before the drift resumes. */
 const MARQUEE_AFTER_FOCUS_MS = 3000;
 const MARQUEE_NAV_MS = 450;
@@ -615,7 +640,8 @@ function DiscoverMarquee({ examples, paused, reducedMotion }: { examples: HomeGu
   const drifting = loops && !paused && !reducedMotion;
 
   // Mutable motion state, read inside the frame loop without re-rendering.
-  const motion = useRef({ position: 0, velocity: 0, hover: false, focus: false, dragging: false, resumeAt: 0, tween: null as null | { from: number; to: number; start: number; duration: number } });
+  // resumeAt starts unbounded: nothing drifts until the first reading pause has run in view.
+  const motion = useRef({ position: 0, velocity: 0, hover: false, focus: false, dragging: false, resumeAt: Number.POSITIVE_INFINITY, firstRead: "waiting" as "waiting" | "reading" | "done", tween: null as null | { from: number; to: number; start: number; duration: number } });
   // The latest geometry and settings, so a frame never works from an earlier layout.
   const geometry = useRef({ loops, count, cardWidth, step, setWidthPx, rtl, drifting, reducedMotion });
   const frame = useRef(0);
@@ -626,10 +652,7 @@ function DiscoverMarquee({ examples, paused, reducedMotion }: { examples: HomeGu
     geometry.current = { loops, count, cardWidth, step, setWidthPx, rtl, drifting, reducedMotion };
   });
 
-  useEffect(() => {
-    motion.current.resumeAt = performance.now() + MARQUEE_FIRST_PAUSE_MS;
-    return () => cancelAnimationFrame(frame.current);
-  }, []);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
   useLayoutEffect(() => {
     const element = viewportRef.current;
@@ -729,6 +752,36 @@ function DiscoverMarquee({ examples, paused, reducedMotion }: { examples: HomeGu
     kick();
   }, [drifting, reducedMotion, kick]);
 
+  // The first reading pause runs only while the cards are in view (see MARQUEE_FIRST_PAUSE_MS).
+  useEffect(() => {
+    const element = viewportRef.current;
+    const state = motion.current;
+    const startReading = () => {
+      state.firstRead = "reading";
+      state.resumeAt = performance.now() + MARQUEE_FIRST_PAUSE_MS;
+      kick();
+    };
+    if (!element || typeof IntersectionObserver === "undefined") {
+      if (state.firstRead === "waiting") startReading();
+      return undefined;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (state.firstRead === "reading" && performance.now() >= state.resumeAt) state.firstRead = "done";
+      if (state.firstRead === "done") {
+        observer.disconnect();
+        return;
+      }
+      const seen = Boolean(entry?.isIntersecting) && entry.intersectionRatio >= MARQUEE_SEEN_RATIO;
+      if (seen && state.firstRead === "waiting") startReading();
+      else if (!seen && state.firstRead === "reading") {
+        state.firstRead = "waiting";
+        state.resumeAt = Number.POSITIVE_INFINITY;
+      }
+    }, { threshold: [0, MARQUEE_SEEN_RATIO] });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [kick]);
+
   const moveTo = (target: number) => {
     const state = motion.current;
     state.velocity = 0;
@@ -805,7 +858,8 @@ function DiscoverMarquee({ examples, paused, reducedMotion }: { examples: HomeGu
   const onBlur = (event: ReactFocusEvent<HTMLDivElement>) => {
     if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
     motion.current.focus = false;
-    motion.current.resumeAt = performance.now() + MARQUEE_AFTER_FOCUS_MS;
+    // Never shortens a first reading pause that is still waiting or running.
+    motion.current.resumeAt = Math.max(motion.current.resumeAt, performance.now() + MARQUEE_AFTER_FOCUS_MS);
     kick();
   };
 

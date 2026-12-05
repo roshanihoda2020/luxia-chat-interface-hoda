@@ -184,12 +184,16 @@ export const HOME_TILE_DEFINITIONS: Record<HomeTileType, HomeTileDefinition> = {
     "Constellations",
     "Constellations you can use, grouped by Project.",
     "constellations",
+    // Not offered in the Tile Library (HOME_TILE_TYPES_NOT_ADDABLE); saved tiles still render and
+    // share the collection identity and appearance switcher of the other collections.
+    { allowedSizes: ["small", "medium", "large", "wide"], layeredSurface: true, quickAppearance: true },
   ),
   "data-sources-collection": collectionTile(
     "data-sources-collection",
     "Data Sources",
     "Data Sources you can access.",
     "data-sources",
+    { allowedSizes: ["small", "medium", "large", "wide"], layeredSurface: true, quickAppearance: true },
   ),
   "dashboards-collection": collectionTile(
     "dashboards-collection",
@@ -251,22 +255,29 @@ export const HOME_TILE_DEFINITIONS: Record<HomeTileType, HomeTileDefinition> = {
     // Galaxy gets the appearance switcher but not the layers.
     quickAppearance: true,
   },
-  constellation: itemTile(
-    "constellation",
-    "Constellation",
-    "Open one Constellation you can use.",
-    "constellations",
-    "constellation",
-    "small",
-  ),
-  "data-source": itemTile(
-    "data-source",
-    "Data Source",
-    "Open one Data Source's settings.",
-    "data-sources",
-    "data-source",
-    "small",
-  ),
+  // Not offered in the Tile Library; saved tiles still render in the refined pattern.
+  constellation: {
+    ...itemTile(
+      "constellation",
+      "Constellation",
+      "Open one Constellation you can use.",
+      "constellations",
+      "constellation",
+      "small",
+    ),
+    quickAppearance: true,
+  },
+  "data-source": {
+    ...itemTile(
+      "data-source",
+      "Data Source",
+      "Open one Data Source's settings.",
+      "data-sources",
+      "data-source",
+      "small",
+    ),
+    quickAppearance: true,
+  },
   dashboard: {
     ...itemTile(
     "dashboard",

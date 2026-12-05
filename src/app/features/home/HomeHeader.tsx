@@ -98,7 +98,7 @@ export function HomeHeader({ userName, onNewProject, onCustomize, customizing, f
             <span className="luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{`${getStarted.done}/${getStarted.total}`}</span>
           </Button>
         ) : null}
-        {/* Where the actions share a narrow row, this one shows its icon and a tooltip. */}
+        {/* Labelled wherever it fits; beside Get started on narrower rows it shows its icon and a tooltip. */}
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -111,10 +111,10 @@ export function HomeHeader({ userName, onNewProject, onCustomize, customizing, f
               className="luxia-home-customize-entry luxia-home-touch-target"
             >
               <LayoutGrid size={16} strokeWidth={2} aria-hidden />
-              <span className={getStarted ? "max-lg:sr-only" : "sm:max-lg:sr-only"}>Customize Home</span>
+              <span className={getStarted ? "max-lg:sr-only" : undefined}>Customize Home</span>
             </Button>
           </TooltipTrigger>
-          <TooltipContent side="bottom" className={getStarted ? "lg:hidden" : "hidden sm:max-lg:block"}>Customize Home</TooltipContent>
+          <TooltipContent side="bottom" className={getStarted ? "lg:hidden" : "hidden"}>Customize Home</TooltipContent>
         </Tooltip>
         </>
       }

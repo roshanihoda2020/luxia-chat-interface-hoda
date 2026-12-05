@@ -157,7 +157,7 @@ const TOPICS: readonly Topic[] = [
     id: "chats",
     keywords: ["chat history", "my chats", "previous", "recent chats", "conversations", "where are my chats", "continue", "chats"],
     answer: () =>
-      "Your Ask Luxia conversations are saved automatically. On Home, open History beside this chat to see, search, rename and delete them. Project Chats and Galaxy conversations stay in their Projects.",
+      "Your Ask Luxia conversations are saved automatically. On Home, open History in the Ask Luxia area to see, search, rename and delete them. Project Chats and Galaxy conversations stay in their Projects.",
     actions: () => ["luxia-ai-workspace", "chat-history"],
     followUps: ["What is a Galaxy?", "How do I customize Home?"],
   },

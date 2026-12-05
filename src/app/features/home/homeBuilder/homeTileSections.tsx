@@ -21,11 +21,13 @@ import { homeTileUsesContentHeight } from "./registry";
 import type { HomeProjectsView, HomeTile, HomeTileType } from "./types";
 
 const ICON_SIZE = 22;
+/** Individual tiles: the family icon beside the family label (title-section). */
+const ITEM_ICON_SIZE = 18;
 
 /**
  * Outer section heading per Home Tile type: label, icon and short helper text.
  * Collections use the plural category ("Chats") with a subtitle; Individual tiles
- * only their family name ("Chat"), since the card itself names the item.
+ * a family label with their family name ("Chat"), since the card itself names the item.
  * Your focus reuses the exact title, icon and colour of its Home section.
  */
 export const HOME_TILE_SECTIONS: Record<HomeTileType, HomeTileSection> = {
@@ -83,7 +85,8 @@ export const HOME_TILE_SECTIONS: Record<HomeTileType, HomeTileSection> = {
   },
   vidget: {
     title: "Vidget",
-    icon: <LuxiaVirtualAssistantIcon size={ICON_SIZE} color="currentColor" />,
+    icon: <LuxiaVirtualAssistantIcon size={ITEM_ICON_SIZE} color="currentColor" />,
+    individual: true,
   },
   "whats-new": {
     title: "What's New",
@@ -99,27 +102,33 @@ export const HOME_TILE_SECTIONS: Record<HomeTileType, HomeTileSection> = {
   },
   project: {
     title: "Project",
-    icon: <LuxiaProjectsIcon size={ICON_SIZE} color="currentColor" />,
+    icon: <LuxiaProjectsIcon size={ITEM_ICON_SIZE} color="currentColor" />,
+    individual: true,
   },
   galaxy: {
     title: "Galaxy",
-    icon: <LuxiaGalaxyIcon size={ICON_SIZE} color="currentColor" />,
+    icon: <LuxiaGalaxyIcon size={ITEM_ICON_SIZE} color="currentColor" />,
+    individual: true,
   },
   chat: {
     title: "Chat",
-    icon: <LuxiaChatIcon size={ICON_SIZE} color="currentColor" />,
+    icon: <LuxiaChatIcon size={ITEM_ICON_SIZE} color="currentColor" />,
+    individual: true,
   },
   constellation: {
     title: "Constellation",
-    icon: <LuxiaConstellationIcon size={ICON_SIZE} color="currentColor" />,
+    icon: <LuxiaConstellationIcon size={ITEM_ICON_SIZE} color="currentColor" />,
+    individual: true,
   },
   "data-source": {
     title: "Data source",
-    icon: <LuxiaDatasourceIcon size={ICON_SIZE} color="currentColor" />,
+    icon: <LuxiaDatasourceIcon size={ITEM_ICON_SIZE} color="currentColor" />,
+    individual: true,
   },
   dashboard: {
     title: "Dashboard",
-    icon: <LuxiaDashboardIcon size={ICON_SIZE} color="currentColor" />,
+    icon: <LuxiaDashboardIcon size={ITEM_ICON_SIZE} color="currentColor" />,
+    individual: true,
   },
   tool: {
     title: "Tools",
@@ -155,10 +164,10 @@ const PROJECTS_VIEW_ICONS: Record<HomeProjectsView, ReactNode> = {
   name: <LuxiaProjectsIcon size={ICON_SIZE} color="currentColor" />,
 };
 
-/** Per-tool heading icon (an Individual Tool tile's heading is the tool's own name). */
+/** Per-tool caption icon for Individual Tool tiles. */
 const TOOL_SECTIONS: Record<string, Pick<HomeTileSection, "icon">> = {
-  "writing-assistant": { icon: <LuxiaWritingAssistantIcon size={ICON_SIZE} color="currentColor" /> },
-  verifai: { icon: <LuxiaToolIcon toolId="verifai" size={ICON_SIZE} /> },
+  "writing-assistant": { icon: <LuxiaWritingAssistantIcon size={ITEM_ICON_SIZE} color="currentColor" /> },
+  verifai: { icon: <LuxiaToolIcon toolId="verifai" size={ITEM_ICON_SIZE} /> },
 };
 
 /**
@@ -187,8 +196,8 @@ export function getHomeTileHeading(tile: HomeTile): HomeTileSection {
   if (tile.type === "tool" && tile.target) {
     const tool = LUXIA_TOOLS.find((entry) => entry.id === tile.target?.entityId);
     const override = tool ? TOOL_SECTIONS[tool.id] : undefined;
-    // An Individual tile names its item only (like Chat, Project, Dashboard): the tool's name.
-    if (tool && override) return { title: tool.name, icon: override.icon };
+    // Like every Individual tile, the caption names the family; the card itself names the tool.
+    if (tool && override) return { title: "Tool", icon: override.icon, individual: true };
   }
   return HOME_TILE_SECTIONS[tile.type];
 }

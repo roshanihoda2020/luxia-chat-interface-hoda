@@ -22,10 +22,10 @@ export function GalaxyEmptyState({
         <LuxiaStarLogo size={30} />
       </div>
       <h2 className="mb-2 text-center luxia-type-heading-h4" style={{ color: LX.primary }}>
-        Ask across your project
+        Ask across your Project
       </h2>
       <p className="mb-8 max-w-[440px] text-center luxia-type-body-small" style={{ color: LX.muted }}>
-        Galaxy searches {projectName} and finds the most relevant constellation for each question.
+        Galaxy searches {projectName} and uses the best-matching Constellation for each question.
       </p>
       <div className="grid w-full max-w-[520px] grid-cols-1 gap-2.5">
         {GALAXY_EMPTY_PROMPTS.map((prompt) => (

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { HS } from "../homeSurfaces";
 import { HOME_TILE_SECTION_HEADER } from "./grid";
 
@@ -12,6 +12,12 @@ export interface HomeTileSection {
   icon: ReactNode;
   /** Defaults to the Home Projects section icon colour. */
   iconColor?: string;
+  /**
+   * An Individual tile's heading: its family label (20px icon, title-section, secondary ink) on the
+   * same line as a neighbouring collection's title, one step below it. Collections and sections keep
+   * the full heading.
+   */
+  individual?: boolean;
 }
 
 /** True when an element's text is wider than the element (single-line truncation). */
@@ -20,14 +26,14 @@ function overflows(element: HTMLElement | null): boolean {
 }
 
 /**
- * Outer section heading above a Home Tile: icon box, heading-h4 title, optional
- * caption subtitle (Collections and sections have one; Individual tiles show only
- * their family name, since the card names the item). Fixed height and top
- * alignment, so cards in a row stay aligned whether or not a subtitle is shown. When the full
- * title or subtitle doesn't fit the tile's width, its short version is shown
- * instead (measured, so it works at any width and font); on very narrow
- * headings the icon gives its room to the name (the card's purple corner
- * already shows the category). Full texts stay as accessible name and tooltip.
+ * Outer section heading above a Home Tile, in a fixed-height band (so card tops in a row align):
+ * - Collections and sections: icon box, heading-h4 title and an optional caption subtitle, at the top.
+ * - Individual tiles: the family label (icon at 20px, title-section 16/22 semibold, secondary ink),
+ *   centred on the collection title's line. A row of tiles then reads as one row of labels, and the
+ *   label stays one step below a collection title and below the card's own entity title.
+ * When the full title or subtitle doesn't fit the tile's width, its short version is shown instead
+ * (measured, so it works at any width and font); on very narrow headings the icon gives its room
+ * to the name. Full texts stay as accessible name and tooltip.
  */
 export function HomeTileSectionHeader({
   section,
@@ -74,14 +80,20 @@ export function HomeTileSectionHeader({
 
   const shownTitle = (compact || short.title) && section.shortTitle ? section.shortTitle : section.title;
   const shownSubtitle = short.subtitle && section.shortSubtitle ? section.shortSubtitle : section.subtitle;
+  const individual = Boolean(section.individual);
   return (
     <div
       ref={rowRef}
-      className="luxia-home-tile-heading flex min-w-0 shrink-0 items-start gap-3"
-      style={{ height: HOME_TILE_SECTION_HEADER.heightPx, marginBottom: HOME_TILE_SECTION_HEADER.gapPx }}
+      className={`luxia-home-tile-heading flex min-w-0 shrink-0 ${individual ? "items-start gap-2.5 pt-[3px]" : "items-start gap-3"}`}
+      data-home-heading-kind={individual ? "individual" : undefined}
+      style={{
+        // Individual labels read the band height from CSS, so a single-column Home can let them hug their card.
+        ...(individual ? { "--home-tile-heading-h": `${HOME_TILE_SECTION_HEADER.heightPx}px` } : { height: HOME_TILE_SECTION_HEADER.heightPx }),
+        marginBottom: HOME_TILE_SECTION_HEADER.gapPx,
+      } as CSSProperties}
     >
       <span
-        className="luxia-home-tile-heading-icon mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center"
+        className={`luxia-home-tile-heading-icon flex shrink-0 items-center justify-center ${individual ? "mt-px h-5 w-5" : "mt-0.5 h-7 w-7"}`}
         style={{ color: section.iconColor ?? HS.sectionIconProjects }}
         aria-hidden
       >
@@ -91,14 +103,14 @@ export function HomeTileSectionHeader({
         <h2
           ref={titleRef}
           id={id}
-          className="truncate luxia-type-heading-h4"
-          style={{ color: HS.sectionHeading, letterSpacing: "-0.02em" }}
+          className={individual ? "truncate luxia-type-title-section" : "truncate luxia-type-heading-h4"}
+          style={individual ? { color: "var(--luxia-text-secondary)" } : { color: HS.sectionHeading, letterSpacing: "-0.02em" }}
           title={section.title}
           aria-label={shownTitle !== section.title ? section.title : undefined}
         >
           {shownTitle}
         </h2>
-        {shownSubtitle ? (
+        {shownSubtitle && !individual ? (
           <p
             ref={subtitleRef}
             className="mt-0.5 truncate luxia-type-caption"
