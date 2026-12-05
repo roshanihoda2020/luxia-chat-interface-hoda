@@ -351,6 +351,23 @@ export function moveHomeTileByKeyboard(
   return placeHomeTileAt(layout, tileId, { ...rect, y: below.end });
 }
 
+/**
+ * Why a keyboard move (or More › Move) can't go this way, in plain words; null when it can.
+ * Mirrors moveHomeTileByKeyboard.
+ */
+export function homeTileMoveBlockedReason(
+  layout: HomeLayout,
+  tileId: string,
+  direction: HomeTileMoveDirection,
+): string | null {
+  const tile = layout.tiles.find((entry) => entry.id === tileId);
+  if (!tile) return "Not on your Home";
+  if (moveHomeTileByKeyboard(layout, tileId, direction)) return null;
+  if (direction === "left") return tile.x === 0 ? "Already at the left edge" : "No free space to the left";
+  if (direction === "right") return tile.x + tile.w >= HOME_TILE_GRID.columns ? "Already at the right edge" : "No free space to the right";
+  return direction === "up" ? "Already in the top row" : "Already in the last row";
+}
+
 /** Applies a size preset, keeping the tile inside the grid. */
 export function resizeHomeTile(layout: HomeLayout, tileId: string, sizeId: HomeTileSize): HomeLayout {
   const tile = layout.tiles.find((entry) => entry.id === tileId);

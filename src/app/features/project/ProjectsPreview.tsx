@@ -476,7 +476,7 @@ function ProjectListRow({
       : null;
   const metaLine = [
     `${project.constellationCount} ${project.constellationCount === 1 ? "Constellation" : "Constellations"}`,
-    `${project.sourceCount ?? 0} ${(project.sourceCount ?? 0) === 1 ? "Source" : "Sources"}`,
+    `${project.sourceCount ?? 0} ${(project.sourceCount ?? 0) === 1 ? "Data source" : "Data sources"}`,
     `${project.memberCount} ${project.memberCount === 1 ? "member" : "members"}`,
   ].join(" · ");
   const secondaryMeta = [

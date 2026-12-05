@@ -142,20 +142,26 @@ export function HomeTileStatus({ children }: { children: ReactNode }) {
   );
 }
 
-/** Kind of item ("Project", "Tool"), optionally followed by a status such as "Beta". */
-export function HomeTileOverline({ children, status }: { children: ReactNode; status?: string }) {
+/**
+ * The one tile eyebrow ("PROJECT" on a collection lead card, "QUICK ACCESS", "ABOUT THIS VIDGET"),
+ * optionally followed by a status ("Beta", "Archived") or other quiet marks (`after`). Individual
+ * tiles don't use it: their outer header names the family. Inline element, so it nests anywhere.
+ */
+export function HomeTileOverline({ children, status, after, id, className = "" }: {
+  children: ReactNode;
+  status?: string;
+  after?: ReactNode;
+  id?: string;
+  className?: string;
+}) {
   return (
-    <p className="flex min-w-0 items-center gap-1.5 luxia-type-overline-data" style={{ color: HT.muted }}>
-      <span className="truncate">{children}</span>
-      {status ? (
-        <span
-          className="shrink-0 rounded-[6px] border px-1.5 py-px luxia-type-caption normal-case tracking-normal"
-          style={{ borderColor: HT.chipBorder, color: HT.secondary }}
-        >
-          {status}
-        </span>
-      ) : null}
-    </p>
+    <span className={`flex min-w-0 items-center gap-2 ${className}`}>
+      <span id={id} className="min-w-0 truncate uppercase" style={{ fontSize: 11, lineHeight: "14px", letterSpacing: "0.08em", fontWeight: 600, color: HT.secondary }}>
+        {children}
+      </span>
+      {status ? <HomeTileStatus>{status}</HomeTileStatus> : null}
+      {after}
+    </span>
   );
 }
 

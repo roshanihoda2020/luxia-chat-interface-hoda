@@ -37,11 +37,12 @@
 }
 
 [data-home-tile-surface="soft"] {
-  /* Opaque so it reads lavender (not grey) on the Home canvas. */
+  /* Opaque so it reads lavender (not grey) on the Home canvas; a touch deeper than 8% so Soft is
+     clearly distinct from Default beside it. */
   --home-tile-bg:
-    linear-gradient(var(--luxia-opacity-brand-secondary-08), var(--luxia-opacity-brand-secondary-08)),
+    linear-gradient(var(--luxia-opacity-brand-secondary-12), var(--luxia-opacity-brand-secondary-12)),
     var(--luxia-surface);
-  --home-tile-border: var(--luxia-opacity-brand-secondary-24);
+  --home-tile-border: var(--luxia-opacity-brand-secondary-32);
   --home-tile-hover-border: var(--luxia-opacity-brand-secondary-48);
   /* Panels and chips sit on white so they stay distinct from the tinted card. */
   --home-tile-panel: var(--luxia-surface);
@@ -906,45 +907,63 @@
  * bottom stay hidden behind the front card. Grid gaps, tile sizes and positions are unchanged.
  * Solid fill, no border, no shadow. A pseudo-element: no pointer events, no focus, nothing announced.
  */
+/*
+ * Refined (chosen by side-by-side review against the rotated card, a no-overflow variant and two
+ * opposite-rotated cards): an inset, parallel stack of two cards behind the front card. The near card
+ * is inset 12px each side and shows 7px above the front card; the far card is inset 26px and shows
+ * 13px, lighter. Nothing reaches past the tile's own column or into the 16px column gap, so
+ * neighbouring tiles keep clean edges, and the same stack reads at every size and appearance (a
+ * collection of one item still reads as a collection). Grid gaps, tile sizes and positions are
+ * unchanged; the 13px it rises stays inside the gap under the tile heading.
+ */
 [data-home-tile-layered] {
-  --home-layer-a: 2.2deg;
-  --home-layer-up: 13px;
-  --home-layer-right: 8px;
-  --home-layer-shrink-w: 24px;
-  --home-layer-shrink-h: 22px;
+  --home-layer-near-inset: 12px;
+  --home-layer-near-up: 7px;
+  --home-layer-far-inset: 26px;
+  --home-layer-far-up: 13px;
   --home-layer-radius: 14px;
   --home-layer-bg: color-mix(in srgb, var(--luxia-purple-30) 75%, var(--luxia-purple-60));
+  --home-layer-near: color-mix(in srgb, var(--home-layer-bg) 70%, var(--luxia-surface));
+  --home-layer-far: color-mix(in srgb, var(--home-layer-bg) 38%, var(--luxia-surface));
   position: relative;
   isolation: isolate;
+  /* Kept from the original treatment: tile content resolves its container queries against it. */
   container-type: size;
 }
+/* Full-tall is content-height, so it can't be a size container. */
+[data-home-tile-layered][data-home-layer-size="wide-tall"] { container-type: normal; }
 
-[data-home-tile-layered]::before {
+[data-home-tile-layered]::before,
+[data-home-tile-layered]::after {
   content: "";
   position: absolute;
-  z-index: -1;
-  --w: calc(100cqw - var(--home-layer-shrink-w));
-  --h: calc(100cqh - var(--home-layer-shrink-h));
-  width: var(--w);
-  height: var(--h);
-  left: calc(100cqw + var(--home-layer-right) - (var(--w) * cos(var(--home-layer-a)) + var(--h) * sin(var(--home-layer-a))) / 2 - var(--w) / 2);
-  top: calc(-1 * var(--home-layer-up) + (var(--w) * sin(var(--home-layer-a)) + var(--h) * cos(var(--home-layer-a))) / 2 - var(--h) / 2);
   border-radius: var(--home-layer-radius);
-  background: var(--home-layer-bg);
-  transform-origin: center;
-  transform: rotate(var(--home-layer-a));
   pointer-events: none;
 }
+[data-home-tile-layered]::before {
+  z-index: -1;
+  left: var(--home-layer-near-inset);
+  right: var(--home-layer-near-inset);
+  top: calc(-1 * var(--home-layer-near-up));
+  bottom: var(--home-layer-near-up);
+  background: var(--home-layer-near);
+  box-shadow: 0 1px 2px rgba(30, 23, 58, 0.06);
+}
+[data-home-tile-layered]::after {
+  z-index: -2;
+  left: var(--home-layer-far-inset);
+  right: var(--home-layer-far-inset);
+  top: calc(-1 * var(--home-layer-far-up));
+  bottom: var(--home-layer-far-up);
+  background: var(--home-layer-far);
+}
 
-/* Size: the angle shrinks as the card gets wider, so the top edge still shows across the card and
-   stays inside the 13px it may use (Medium 2.2° and Two-thirds 1° as reviewed). */
-[data-home-tile-layered][data-home-layer-size="small"] { --home-layer-a: 3deg; --home-layer-radius: 12px; }
-[data-home-tile-layered][data-home-layer-size="medium"] { --home-layer-a: 2.2deg; }
-[data-home-tile-layered][data-home-layer-size="large"] { --home-layer-a: 1.4deg; }
-[data-home-tile-layered][data-home-layer-size="two-thirds"] { --home-layer-a: 1deg; }
-[data-home-tile-layered][data-home-layer-size="wide"] { --home-layer-a: 0.7deg; }
-/* Stacked (narrow) Home: every tile is full width. */
-.luxia-home-tile-grid[data-stacked] [data-home-tile-layered] { --home-layer-a: 0.7deg; }
+/* Small tiles: a slightly tighter stack and radius for their narrower card. */
+[data-home-tile-layered][data-home-layer-size="small"] {
+  --home-layer-near-inset: 10px;
+  --home-layer-far-inset: 20px;
+  --home-layer-radius: 12px;
+}
 
 /* Appearance. */
 [data-home-tile-layered][data-home-layer-surface="soft"] {
@@ -952,34 +971,43 @@
 }
 [data-home-tile-layered][data-home-layer-surface="featured"] {
   --home-layer-bg: color-mix(in srgb, var(--luxia-purple-60) 72%, var(--luxia-purple-30));
+  --home-layer-near: color-mix(in srgb, var(--home-layer-bg) 85%, var(--luxia-surface));
+  --home-layer-far: color-mix(in srgb, var(--home-layer-bg) 45%, var(--luxia-surface));
 }
 
-/* Full-tall: content-height and its heading/controls sit above the card panel, so the same card goes
-   behind the panel only, with a very small angle for the wide panel. */
-[data-home-tile-layered][data-home-layer-size="wide-tall"] {
-  container-type: normal;
-  --home-layer-a: 0.35deg;
-}
-.luxia-home-tile-grid[data-stacked] [data-home-tile-layered][data-home-layer-size="wide-tall"] { --home-layer-a: 0.1deg; }
-[data-home-tile-layered][data-home-layer-size="wide-tall"]::before {
+/* Full-tall: its heading and controls sit above the card panel, so the stack goes behind the panel. */
+[data-home-tile-layered][data-home-layer-size="wide-tall"]::before,
+[data-home-tile-layered][data-home-layer-size="wide-tall"]::after {
   content: none;
 }
+/* No stacking context of its own on the panel: the stack (z-index -1/-2) must paint behind the
+   panel's background, inside the layered wrapper's isolated context. */
 [data-home-tile-layered][data-home-layer-size="wide-tall"] .luxia-home-tile-panel {
   position: relative;
 }
-[data-home-tile-layered][data-home-layer-size="wide-tall"] .luxia-home-tile-panel::before {
+[data-home-tile-layered][data-home-layer-size="wide-tall"] .luxia-home-tile-panel::before,
+[data-home-tile-layered][data-home-layer-size="wide-tall"] .luxia-home-tile-panel::after {
   content: "";
   position: absolute;
-  z-index: -1;
-  top: calc(-1 * var(--home-layer-up) + 6px);
-  left: 24px;
-  right: calc(-1 * var(--home-layer-right) + 3px);
-  bottom: 22px;
   border-radius: var(--luxia-radius-16);
-  background: var(--home-layer-bg);
-  transform-origin: center;
-  transform: rotate(var(--home-layer-a));
   pointer-events: none;
+}
+[data-home-tile-layered][data-home-layer-size="wide-tall"] .luxia-home-tile-panel::before {
+  z-index: -1;
+  left: var(--home-layer-near-inset);
+  right: var(--home-layer-near-inset);
+  top: calc(-1 * var(--home-layer-near-up));
+  bottom: var(--home-layer-near-up);
+  background: var(--home-layer-near);
+  box-shadow: 0 1px 2px rgba(30, 23, 58, 0.06);
+}
+[data-home-tile-layered][data-home-layer-size="wide-tall"] .luxia-home-tile-panel::after {
+  z-index: -2;
+  left: var(--home-layer-far-inset);
+  right: var(--home-layer-far-inset);
+  top: calc(-1 * var(--home-layer-far-up));
+  bottom: var(--home-layer-far-up);
+  background: var(--home-layer-far);
 }
 
 /*
@@ -1003,10 +1031,10 @@
   transform: translateX(2px);
 }
 /* The label of a card-wide link follows the card's hover, like the real button's own hover. */
-:is(.group\/chat, .group\/project, .group\/dash):hover .luxia-home-primary-cta[data-home-cta-proxy] {
+:is(.group\/chat, .group\/project, .group\/dash, .group\/entity, .group\/galaxy):hover .luxia-home-primary-cta[data-home-cta-proxy] {
   opacity: 0.94;
 }
-:is(.group\/chat, .group\/project, .group\/dash):hover .luxia-home-primary-cta[data-home-cta-proxy] svg {
+:is(.group\/chat, .group\/project, .group\/dash, .group\/entity, .group\/galaxy):hover .luxia-home-primary-cta[data-home-cta-proxy] svg {
   transform: translateX(2px);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1014,10 +1042,10 @@
 }
 
 /*
- * Quick appearance switcher (Customize Home, ENABLE_HOME_QUICK_APPEARANCE_SWITCHER): three 13px
- * swatches at the right end of the tile's outer heading (outside the card), 8px apart, no
- * background. Each target is 21 × 24px. The selected swatch carries a refined outline ring (not
- * colour alone). In Customize Home the heading row reserves their width so titles never run under
+ * Quick appearance switcher (Customize Home, ENABLE_HOME_QUICK_APPEARANCE_SWITCHER): three 14px
+ * swatches at the right end of the tile's outer heading (outside the card), no background. Each
+ * target is 24 × 24px (WCAG 2.5.8) with 2px between targets. The selected swatch carries a 2px
+ * purple ring (not colour alone). In Customize Home the heading row reserves their width so titles never run under
  * them. Positioned: no layout space in the grid, no shift of any card.
  */
 .luxia-home-appearance-switcher {
@@ -1025,6 +1053,7 @@
   z-index: 4;
   display: flex;
   align-items: center;
+  gap: 2px;
   height: 24px;
 }
 /* The space is reserved on the heading's text column, not the heading row: the row is a size
@@ -1035,7 +1064,8 @@
 .luxia-home-appearance-swatch {
   position: relative;
   display: inline-flex;
-  width: 21px;
+  flex: none;
+  width: 24px;
   height: 24px;
   align-items: center;
   justify-content: center;
@@ -1044,15 +1074,15 @@
   outline: none;
 }
 .luxia-home-appearance-dot {
-  width: 13px;
-  height: 13px;
+  width: 14px;
+  height: 14px;
   border-radius: 9999px;
   border: 1px solid var(--home-swatch-border);
   background: var(--home-swatch-fill);
   box-shadow: 0 1px 2px rgba(48, 33, 78, 0.12);
   transition: transform 140ms ease, outline-color 140ms ease;
-  outline: 1.5px solid transparent;
-  outline-offset: 1.5px;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
 }
 .luxia-home-appearance-swatch[data-appearance="default"] { --home-swatch-fill: var(--luxia-surface); --home-swatch-border: var(--luxia-neutral-300); }
 .luxia-home-appearance-swatch[data-appearance="soft"] { --home-swatch-fill: color-mix(in srgb, var(--luxia-purple-10) 70%, var(--luxia-surface)); --home-swatch-border: var(--luxia-opacity-brand-secondary-48); }
@@ -1153,12 +1183,13 @@
 .luxia-home-edit-cluster[data-compact] {
   gap: 4px;
 }
+/* Small tiles keep full 24 × 24px swatch targets (WCAG 2.5.8); only the dot is a little smaller. */
 .luxia-home-edit-cluster[data-compact] .luxia-home-appearance-swatch {
-  width: 18px;
+  width: 24px;
 }
 .luxia-home-edit-cluster[data-compact] .luxia-home-appearance-dot {
-  width: 12px;
-  height: 12px;
+  width: 13px;
+  height: 13px;
 }
 .luxia-home-edit-cluster[data-compact] .luxia-home-tile-controls button {
   width: 24px;
@@ -1355,3 +1386,113 @@
 .lx-home-tool--large .lx-home-tool__body > :first-child { margin-block: auto; }
 .lx-home-tool--large .lx-home-tool__description { font-size: 16px; line-height: 24px; -webkit-line-clamp: 3; }
 .lx-home-tool__thumb--row { height: 58px; padding: 5px; }
+
+/* ---------------------------------------------------------------------------------------------
+ * Customize refinements: edit-mode frames, the added-tile highlight, the toolbar in the header's
+ * place (status line, narrow screens).
+ * ------------------------------------------------------------------------------------------- */
+/* Edit mode reads as edit mode: a dashed brand outline on every tile, solid on hover. */
+.luxia-home-tile-edit-frame {
+  outline: 1.5px dashed var(--luxia-opacity-brand-secondary-32);
+}
+.luxia-home-tile-edit-frame:hover {
+  outline-style: solid;
+  outline-color: var(--luxia-opacity-brand-secondary-48);
+}
+/* A tile just added from the Tile Library: a soft brand ring and glow for a moment. */
+.luxia-home-tile-edit-frame[data-home-tile-added] {
+  outline: 2px solid var(--luxia-purple-60);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 7px var(--luxia-opacity-brand-secondary-16);
+  animation: luxia-home-tile-added 1600ms ease-out both;
+}
+@keyframes luxia-home-tile-added {
+  0% { box-shadow: 0 0 0 3px var(--luxia-opacity-brand-secondary-32); }
+  25% { box-shadow: 0 0 0 9px var(--luxia-opacity-brand-secondary-16); }
+  100% { box-shadow: 0 0 0 9px transparent; }
+}
+
+/* Toolbar status line: the latest move / resize message (mirrors the live region). */
+.luxia-home-builder-status {
+  color: var(--luxia-purple-70);
+  font-weight: 600;
+  animation: luxia-home-status-in 160ms ease-out both;
+}
+@keyframes luxia-home-status-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Layout: icon only with a tooltip on the narrowest phones; the label wherever it fits. */
+.luxia-home-toolbar-layout-tip { display: none; }
+@media (max-width: 359px) {
+  .luxia-home-toolbar-layout-label { display: none; }
+  .luxia-home-toolbar-layout-tip { display: block; }
+}
+@media (min-width: 360px) and (max-width: 639px) {
+  .luxia-button.luxia-home-toolbar-reset {
+    width: auto;
+    min-width: 0;
+    padding-inline: 10px;
+  }
+}
+
+/* The toolbar adapts to its own width (it sits in the Home header's place, beside or without the
+   sidebar): title and caption beside the actions, wrapping above them when narrow. */
+.luxia-home-builder-toolbar {
+  container-type: inline-size;
+}
+.luxia-home-builder-toolbar-title {
+  flex: 1 1 220px;
+}
+.luxia-home-builder-toolbar-actions {
+  margin-left: auto;
+}
+.luxia-home-builder-toolbar-chip { display: flex; }
+.luxia-home-tb-short,
+.luxia-home-tb-mid,
+.luxia-home-tb-cap-short { display: none; }
+.luxia-home-tb-wide,
+.luxia-home-tb-long { display: inline; }
+/* Below the width where tiles can be moved, the caption says changes save instead of how to move. */
+@container (max-width: 899px) {
+  .luxia-home-tb-wide { display: none; }
+  .luxia-home-tb-mid { display: inline; }
+}
+@container (max-width: 759px) {
+  .luxia-home-tb-mid { display: none; }
+  .luxia-home-tb-cap-short { display: inline; }
+}
+@container (max-width: 379px) {
+  .luxia-home-builder-toolbar-chip,
+  .luxia-home-tb-long { display: none; }
+  .luxia-home-tb-short { display: inline; }
+}
+/* Once stuck on a narrow toolbar, only the actions stay: a slim bar. */
+@container (max-width: 559px) {
+  .luxia-home-builder-toolbar[data-stuck] > .luxia-home-builder-toolbar-title { display: none; }
+}
+/* The narrowest phones: Add Tile and Done drop their icons so all three actions fit. */
+@container (max-width: 300px) {
+  .luxia-home-builder-toolbar-actions [data-home-toolbar-action] svg { display: none; }
+}
+/* Small tiles: the three swatches stay visible at full size; the decorative grip gives its room to
+   the title (the whole tile is the drag surface, and More › Move and the arrow keys move it too). */
+.luxia-home-edit-cluster[data-compact] [data-home-tile-grip] {
+  display: none;
+}
+.luxia-home-tile-edit-frame[data-home-edit-in-header][data-home-edit-compact] .luxia-home-tile-heading h2 {
+  padding-right: calc(var(--home-edit-cluster-w, 136px) + 4px);
+}
+
+/* Phones and small tablets: when stuck, keep clear of the floating navigation button (top left). */
+@media (max-width: 767px) {
+  .luxia-home-builder-toolbar[data-stuck] { margin-left: 40px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .luxia-home-tile-edit-frame[data-home-tile-added],
+  .luxia-home-builder-status {
+    animation: none;
+  }
+}

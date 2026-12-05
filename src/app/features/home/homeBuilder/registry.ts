@@ -177,6 +177,7 @@ export const HOME_TILE_DEFINITIONS: Record<HomeTileType, HomeTileDefinition> = {
     "Galaxies",
     "The Galaxy of each Project you can access.",
     "galaxies",
+    { allowedSizes: ["small", "medium", "large", "wide"], layeredSurface: true, quickAppearance: true },
   ),
   "constellations-collection": collectionTile(
     "constellations-collection",
@@ -237,14 +238,19 @@ export const HOME_TILE_DEFINITIONS: Record<HomeTileType, HomeTileDefinition> = {
     ),
     quickAppearance: true,
   },
-  galaxy: itemTile(
+  galaxy: {
+    ...itemTile(
     "galaxy",
     "Galaxy",
     "Open one Project's Galaxy directly.",
     "galaxies",
     "galaxy",
     "small",
-  ),
+    ),
+    // The layered backing is collection identity (applied to collections only), so an individual
+    // Galaxy gets the appearance switcher but not the layers.
+    quickAppearance: true,
+  },
   constellation: itemTile(
     "constellation",
     "Constellation",

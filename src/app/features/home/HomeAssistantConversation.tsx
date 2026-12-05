@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, type ReactElement, type ReactNode } from "react";
-import { ArrowUpRight, ChevronDown, ChevronUp, FoldVertical, RotateCcw, SquarePen, UnfoldVertical } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { ArrowUpRight, ChevronDown, ChevronUp, ChevronsDownUp, ChevronsUpDown, CircleAlert, FoldVertical, Loader2, SquarePen } from "lucide-react";
 import { LuxiaStarLogo } from "@/app/components/LuxiaStarLogo";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/components/ui/tooltip";
 import { LuxiaAiIcon, LuxiaArrowRightIcon } from "@/assets/icons";
@@ -9,8 +9,11 @@ import {
   type LuxiaAssistantActionId,
   type LuxiaAssistantMessage,
 } from "./luxiaAssistant";
+import type { LuxiaAiCompaction } from "@/app/features/luxia-ai/conversationStore";
 
 export type HomeAssistantView = "open" | "expanded" | "collapsed";
+/** Compact conversation: idle (enabled or not, see `canCompact`), compacting, or the last try failed. */
+export type HomeAssistantCompactState = "idle" | "compacting" | "error";
 
 const FOCUS_RING = "outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]";
 /** Shared with the Home Project Chat header so both conversations use identical controls. */
@@ -51,8 +54,17 @@ interface HomeAssistantConversationProps {
   view: HomeAssistantView;
   onViewChange: (view: HomeAssistantView) => void;
   onClear: () => void;
-  /** Reset chat: asks for confirmation, then clears this conversation's messages in place. */
-  onReset: () => void;
+  /** Compact conversation (simulated): summarizes earlier messages. Nothing is deleted. */
+  onCompact: () => void;
+  /** Enough messages that no summary covers yet (three exchanges). */
+  canCompact: boolean;
+  compactState: HomeAssistantCompactState;
+  /** This conversation's summaries (oldest first). */
+  compactions?: readonly LuxiaAiCompaction[];
+  /** Remove summary: drops the summaries, every message shows in full again. */
+  onRemoveSummary?: () => void;
+  /** Polite screen-reader announcement (e.g. after compacting). */
+  announcement?: string;
   onFollowUp: (question: string) => void;
   canRun: (action: LuxiaAssistantActionId) => boolean;
   onRun: (action: LuxiaAssistantActionId) => void;
@@ -89,7 +101,12 @@ export function HomeAssistantConversation({
   view,
   onViewChange,
   onClear,
-  onReset,
+  onCompact,
+  canCompact,
+  compactState,
+  compactions,
+  onRemoveSummary,
+  announcement = "",
   onFollowUp,
   canRun,
   onRun,
@@ -118,6 +135,16 @@ export function HomeAssistantConversation({
   }, [view]);
 
   const last = messages[messages.length - 1];
+  const compacting = compactState === "compacting";
+  // Unavailable while an answer is pending or with too few new messages: aria-disabled, still focusable.
+  const compactUnavailable = pending || !canCompact;
+  const compactTip = compacting
+    ? "Compacting conversation…"
+    : pending
+      ? "Compact conversation · available once the answer arrives"
+      : !canCompact
+        ? "Compact conversation · available after a few more messages"
+        : "Compact conversation";
 
   return (
     <div className={refined ? "min-w-0" : "mb-2 min-w-0 border-b pb-2"} style={refined ? undefined : { borderColor: "var(--luxia-border-default)" }} data-home-ai-conversation={view} data-refined={refined ? "" : undefined}>
@@ -165,17 +192,20 @@ export function HomeAssistantConversation({
               <span className="@max-[440px]/askluxia:hidden" data-home-ai-clear-label="">New chat</span>
             </button>
           </ToolbarTip>
-          {/* Reset: clears this conversation's messages (after a confirmation). Not a new chat, not a delete. */}
-          <ToolbarTip label="Reset chat: clear these messages">
+          {/* Compact conversation: summarizes earlier messages in place. Non-destructive: nothing is deleted. */}
+          <ToolbarTip label={compactTip}>
             <button
               type="button"
-              onClick={onReset}
-              disabled={count === 0}
-              aria-label="Reset chat: clear the messages of this conversation"
-              className={TOOLBAR_ICON_BUTTON}
-              data-home-ai-reset=""
+              onClick={() => { if (!compactUnavailable && !compacting) onCompact(); }}
+              aria-disabled={compactUnavailable || compacting ? true : undefined}
+              aria-busy={compacting ? true : undefined}
+              aria-label="Compact conversation: summarize earlier messages. Nothing is deleted."
+              className={`${TOOLBAR_ICON_BUTTON} aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-busy:cursor-progress aria-busy:opacity-100`}
+              data-home-ai-compact={compacting ? "compacting" : compactUnavailable ? "unavailable" : "ready"}
             >
-              <RotateCcw size={TOOLBAR_ICON} aria-hidden />
+              {compacting
+                ? <Loader2 size={TOOLBAR_ICON} aria-hidden className="animate-spin motion-reduce:animate-none" />
+                : <FoldVertical size={TOOLBAR_ICON} aria-hidden />}
             </button>
           </ToolbarTip>
           {view !== "collapsed" ? (
@@ -187,8 +217,9 @@ export function HomeAssistantConversation({
                 className={TOOLBAR_ICON_BUTTON}
                 data-home-ai-expand=""
               >
-                {/* Height only, in place: vertical fold arrows, distinct from "open elsewhere" (arrow up-right). */}
-                {view === "expanded" ? <FoldVertical size={TOOLBAR_ICON} aria-hidden /> : <UnfoldVertical size={TOOLBAR_ICON} aria-hidden />}
+                {/* Height only, in place: vertical chevrons, distinct from "open elsewhere" (arrow up-right)
+                    and from Compact (the fold icon beside it). */}
+                {view === "expanded" ? <ChevronsDownUp size={TOOLBAR_ICON} aria-hidden /> : <ChevronsUpDown size={TOOLBAR_ICON} aria-hidden />}
               </button>
             </ToolbarTip>
           ) : null}
@@ -220,6 +251,27 @@ export function HomeAssistantConversation({
           </ToolbarTip>
         </span>
       </div>
+      <span role="status" aria-live="polite" className="sr-only" data-home-ai-announce="">{announcement}</span>
+      {compactState === "error" && view !== "collapsed" ? (
+        <div
+          role="alert"
+          className={`flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 luxia-type-caption ${refined ? "mx-4 mt-3 sm:mx-5" : "mx-1 mt-2"} rounded-[10px] border px-3 py-2`}
+          style={{ borderColor: "var(--luxia-border-default)", background: "var(--luxia-surface)", color: "var(--luxia-text-secondary)" }}
+          data-home-ai-compact-error=""
+        >
+          <CircleAlert size={14} strokeWidth={2.25} aria-hidden className="shrink-0" style={{ color: "var(--luxia-error-70)" }} />
+          <span className="min-w-0 flex-1">Couldn&rsquo;t compact this conversation. Nothing was changed.</span>
+          <button
+            type="button"
+            onClick={onCompact}
+            className={`inline-flex min-h-7 shrink-0 items-center rounded-[6px] px-1.5 font-bold hover:underline [@media(pointer:coarse)]:min-h-10 ${FOCUS_RING}`}
+            style={{ color: "var(--luxia-purple-60)" }}
+            data-home-ai-compact-retry=""
+          >
+            Retry
+          </button>
+        </div>
+      ) : null}
 
       {view === "collapsed" ? (
         <button
@@ -248,13 +300,14 @@ export function HomeAssistantConversation({
           const log = event.currentTarget;
           stickToBottom.current = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
         }}
+        // Phones (hero column below 520px): a taller chat, since the composer box there has no frame of its own.
         // Its own region below the header: 16px margin + the list's 4px top padding + the header's 4px
         // bottom padding = 24px from the header controls to the first message; the scrollbar starts here.
-        className={`luxia-scrollbar luxia-scrollbar-light luxia-scrollbar-vertical min-w-0 overflow-y-auto overscroll-contain ${refined ? "px-4 py-4 sm:px-5" : "mt-4 px-1"} ${view === "expanded" ? "max-h-[min(560px,62vh)]" : "max-h-[min(280px,42vh)]"}`}
+        className={`luxia-scrollbar luxia-scrollbar-light luxia-scrollbar-vertical min-w-0 overflow-y-auto overscroll-contain ${refined ? "px-4 py-4 sm:px-5" : "mt-4 px-1"} ${view === "expanded" ? "max-h-[min(560px,62vh)]" : "max-h-[min(280px,42vh)] @max-[519px]:max-h-[min(400px,50vh)]"}`}
         data-home-ai-log=""
       >
         {/* Follow-ups belong to the conversation: right under the latest answer, aligned with it. */}
-        <LuxiaAiMessageList messages={messages} pending={pending} onFollowUp={onFollowUp} canRun={canRun} onRun={onRun} showAvatar={refined} avatar={refined ? ANSWER_AVATAR : undefined} />
+        <LuxiaAiMessageList messages={messages} pending={pending} onFollowUp={onFollowUp} canRun={canRun} onRun={onRun} showAvatar={refined} avatar={refined ? ANSWER_AVATAR : undefined} compactions={compactions} onRemoveSummary={onRemoveSummary} />
       </div>
     </div>
   );
@@ -274,6 +327,8 @@ export function LuxiaAiMessageList({
   showFollowUps = true,
   renderAnswerFooter,
   avatar,
+  compactions,
+  onRemoveSummary,
 }: {
   messages: readonly LuxiaAssistantMessage[];
   pending: boolean;
@@ -291,6 +346,10 @@ export function LuxiaAiMessageList({
   renderAnswerFooter?: (message: LuxiaAssistantMessage) => ReactNode;
   /** Replaces the default star avatar (the refined Home card uses the Ask Luxia icon tile). */
   avatar?: ReactNode;
+  /** Compact conversation summaries: the covered messages fold behind one summary card. */
+  compactions?: readonly LuxiaAiCompaction[];
+  /** "Remove summary" on that card (omitted = no remove action). */
+  onRemoveSummary?: () => void;
 }) {
   const avatarNode = avatar ?? (
     <span aria-hidden className="mt-0.5 flex size-7 shrink-0 items-center justify-center" data-home-ai-avatar="">
@@ -299,14 +358,37 @@ export function LuxiaAiMessageList({
   );
   const last = messages[messages.length - 1];
   const lastAnswer = last?.role === "assistant" ? last : null;
+  // Every summary folds the messages up to its last one; together they cover messages[0..folded).
+  const latestSummary = compactions?.[compactions.length - 1];
+  const folded = latestSummary ? messages.findIndex((message) => message.id === latestSummary.upToMessageId) + 1 : 0;
+  // Expanded for one summary only: a new summary (or another conversation) starts folded again.
+  const [expandedFor, setExpandedFor] = useState<string | null>(null);
+  const showEarlier = Boolean(latestSummary && expandedFor === latestSummary.id);
+  const earlierId = useId();
+  const visible = folded > 0 && !showEarlier ? messages.slice(folded) : messages;
   return (
     <>
       <ol className="flex min-w-0 flex-col gap-3 py-1">
-        {messages.map((message) => (
+        {folded > 0 && compactions ? (
+          <li className="min-w-0" data-home-ai-summary="">
+            <CompactionSummaryCard
+              compactions={compactions}
+              count={folded}
+              expanded={showEarlier}
+              controlsId={earlierId}
+              onToggle={() => setExpandedFor(showEarlier ? null : latestSummary?.id ?? null)}
+              onRemove={onRemoveSummary}
+            />
+          </li>
+        ) : null}
+        {visible.map((message, index) => (
           <li
             key={message.id}
+            // The first earlier message carries the id the "Show earlier messages" toggle controls.
+            id={folded > 0 && showEarlier && index === 0 ? earlierId : undefined}
             className={`flex min-w-0 ${message.role === "user" ? "justify-end" : "justify-start gap-2"}`}
             data-home-ai-message={message.role}
+            data-home-ai-earlier={folded > 0 && showEarlier && index < folded ? "" : undefined}
           >
             {message.role === "assistant" && showAvatar ? avatarNode : null}
             <div
@@ -364,5 +446,88 @@ export function LuxiaAiMessageList({
         </div>
       ) : null}
     </>
+  );
+}
+
+/**
+ * Compact conversation summary: sits where the summarized messages were. One card for every summary
+ * of this conversation (oldest group first); the originals stay saved and expand in place.
+ */
+function CompactionSummaryCard({
+  compactions,
+  count,
+  expanded,
+  controlsId,
+  onToggle,
+  onRemove,
+}: {
+  compactions: readonly LuxiaAiCompaction[];
+  count: number;
+  expanded: boolean;
+  controlsId: string;
+  onToggle: () => void;
+  onRemove?: () => void;
+}) {
+  return (
+    <section
+      aria-label="Summary of earlier messages"
+      className="min-w-0 rounded-[14px] border px-3.5 py-3"
+      style={{ borderColor: "var(--luxia-opacity-brand-secondary-16)", background: "var(--luxia-opacity-brand-secondary-04)" }}
+      data-home-ai-summary-card=""
+    >
+      <div className="flex min-w-0 items-center gap-1.5">
+        <FoldVertical size={14} aria-hidden className="shrink-0" style={{ color: "var(--luxia-purple-60)" }} />
+        <h4 className="min-w-0 luxia-type-label-small" style={{ color: "var(--luxia-purple-70)" }}>Earlier messages summarized</h4>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span
+              tabIndex={0}
+              className={`inline-flex h-5 shrink-0 items-center rounded-full px-1.5 text-[11px] font-bold leading-none ${FOCUS_RING}`}
+              style={{ background: "var(--luxia-opacity-brand-secondary-08)", color: "var(--luxia-text-secondary)" }}
+              data-home-ai-summary-demo=""
+            >
+              Demo
+              <span className="sr-only">: Prototype summary. Ask Luxia answers each question on its own.</span>
+            </span>
+          </TooltipTrigger>
+          <TooltipContent side="top">Prototype summary. Ask Luxia answers each question on its own.</TooltipContent>
+        </Tooltip>
+      </div>
+      {compactions.map((compaction, index) => (
+        <ul
+          key={compaction.id}
+          className={`mt-2 flex min-w-0 list-disc flex-col gap-0.5 pl-5 luxia-type-body-dense marker:text-[var(--luxia-purple-50,#8E63EB)] ${index > 0 ? "border-t pt-2" : ""}`}
+          style={{ color: "var(--luxia-text-secondary)", borderColor: "var(--luxia-border-default)" }}
+          data-home-ai-summary-group=""
+        >
+          {compaction.summary.map((line) => <li key={line} className="break-words">{line}</li>)}
+        </ul>
+      ))}
+      <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={expanded}
+          aria-controls={expanded ? controlsId : undefined}
+          className={`-ml-1 inline-flex min-h-7 items-center gap-1 rounded-[6px] px-1 luxia-type-label-small hover:underline [@media(pointer:coarse)]:min-h-10 ${FOCUS_RING}`}
+          style={{ color: "var(--luxia-purple-60)" }}
+          data-home-ai-summary-toggle=""
+        >
+          {expanded ? "Hide earlier messages" : `Show ${count} earlier ${count === 1 ? "message" : "messages"}`}
+          {expanded ? <ChevronUp size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}
+        </button>
+        {onRemove ? (
+          <button
+            type="button"
+            onClick={onRemove}
+            className={`inline-flex min-h-7 items-center rounded-[6px] px-1 luxia-type-label-small hover:underline [@media(pointer:coarse)]:min-h-10 ${FOCUS_RING}`}
+            style={{ color: "var(--luxia-text-secondary)" }}
+            data-home-ai-summary-remove=""
+          >
+            Remove summary
+          </button>
+        ) : null}
+      </div>
+    </section>
   );
 }

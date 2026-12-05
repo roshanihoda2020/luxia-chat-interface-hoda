@@ -20,9 +20,10 @@ function overflows(element: HTMLElement | null): boolean {
 }
 
 /**
- * Outer section heading above a Home Tile, matching the existing Home
- * SectionHeader ("Your focus", "Pinned projects"): icon box, heading-h3 title,
- * caption subtitle. Fixed height so cards in a row stay aligned. When the full
+ * Outer section heading above a Home Tile: icon box, heading-h4 title, optional
+ * caption subtitle (Collections and sections have one; Individual tiles show only
+ * their family name, since the card names the item). Fixed height and top
+ * alignment, so cards in a row stay aligned whether or not a subtitle is shown. When the full
  * title or subtitle doesn't fit the tile's width, its short version is shown
  * instead (measured, so it works at any width and font); on very narrow
  * headings the icon gives its room to the name (the card's purple corner
@@ -90,7 +91,7 @@ export function HomeTileSectionHeader({
         <h2
           ref={titleRef}
           id={id}
-          className="truncate luxia-type-heading-h3"
+          className="truncate luxia-type-heading-h4"
           style={{ color: HS.sectionHeading, letterSpacing: "-0.02em" }}
           title={section.title}
           aria-label={shownTitle !== section.title ? section.title : undefined}

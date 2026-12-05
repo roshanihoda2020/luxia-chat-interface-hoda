@@ -10,6 +10,7 @@ import { PinButton } from "../PinButton";
 import {
   HOME_TILE_CORNER_CLEARANCE,
   HT,
+  HomeTileOverline,
   HomeTileStatus,
   HomeTileSurface,
   HomeTileText,
@@ -17,7 +18,19 @@ import {
   useHomeTileSurface,
   type HomeTileDensity,
 } from "./HomeTileSurface";
-import { CardArrow, HOME_TILE_CTA_FOOTER, HOME_TILE_FOCUS_RING, HomeTilePrimaryAction, KnowledgeGlyph, KnowledgeStack, Monogram, knowledgeKindOf } from "./homeTileVisuals";
+import {
+  CardArrow,
+  HOME_TILE_CTA_FOOTER,
+  HOME_TILE_FOCUS_RING,
+  HomeTilePrimaryAction,
+  HomeTileSmallAction,
+  KnowledgeGlyph,
+  KnowledgeStack,
+  Monogram,
+  homeTileTitleStyle,
+  knowledgeKindOf,
+  type HomeTileTitleStep,
+} from "./homeTileVisuals";
 
 /** A Constellation of this Project the user already has access to (from their recent work). */
 export interface ProjectHomeTileConstellation {
@@ -86,7 +99,7 @@ export function LegacyProjectHomeTile({
   onOpenConstellation,
 }: ProjectHomeTileProps) {
   const description = project.description?.trim();
-  const counts = `${plural(project.constellationCount, "Constellation")} · ${plural(project.sourceCount ?? 0, "Source")}`;
+  const counts = `${plural(project.constellationCount, "Constellation")} · ${plural(project.sourceCount ?? 0, "Data source")}`;
   const open = () => onOpenProject(project.id);
   const archived = project.status === "archived";
   const featured = useHomeTileSurface() === "featured";
@@ -211,7 +224,7 @@ export function LegacyProjectHomeTile({
               type="button"
               onClick={() => onOpenConstellation(project.id, constellation.id)}
               aria-label={`Open Constellation ${constellation.label}`}
-              className="relative z-[1] flex w-full min-w-0 items-center gap-2 rounded-[6px] px-1 py-1.5 text-left outline-none hover:bg-[var(--home-tile-row-hover)] focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]"
+              className={`relative z-[1] flex w-full min-w-0 items-center gap-2 rounded-[6px] px-1 py-1.5 text-left hover:bg-[var(--home-tile-row-hover)] ${HOME_TILE_FOCUS_RING}`}
             >
               <KnowledgeGlyph kind={knowledgeKindOf(constellation.typeLabel)} size={24} />
               <span className="min-w-0 flex-1 truncate luxia-type-body-dense-strong" style={{ color: HT.title }} title={constellation.label}>
@@ -234,7 +247,7 @@ export function LegacyProjectHomeTile({
           type="button"
           onClick={() => onNavigate("constellations", project.id)}
           aria-label={`View all ${project.constellationCount} Constellations in ${project.name}`}
-          className="relative z-[1] mt-1 inline-flex items-center gap-1 rounded-[6px] px-1 luxia-type-caption outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]"
+          className={`relative z-[1] mt-1 inline-flex items-center gap-1 rounded-[6px] px-1 luxia-type-caption hover:underline ${HOME_TILE_FOCUS_RING}`}
           style={{ color: HT.link }}
         >
           {`View all ${project.constellationCount} Constellations`}
@@ -273,7 +286,7 @@ export function LegacyProjectHomeTile({
 function ProjectFacts({ project, role, layout = "grid" }: { project: HomeProjectCard; role: string | null; layout?: "grid" | "rows" }) {
   const facts = [
     { label: project.constellationCount === 1 ? "Constellation" : "Constellations", value: String(project.constellationCount) },
-    { label: (project.sourceCount ?? 0) === 1 ? "Source" : "Sources", value: String(project.sourceCount ?? 0) },
+    { label: (project.sourceCount ?? 0) === 1 ? "Data source" : "Data sources", value: String(project.sourceCount ?? 0) },
     { label: project.memberCount === 1 ? "Member" : "Members", value: String(project.memberCount) },
     ...(role ? [{ label: "Your role", value: role }] : []),
   ];
@@ -395,28 +408,21 @@ export const PROJECT_STRETCH_CONTAINER = "relative has-[[data-project-link]:focu
 const PROJECT_STRETCH_LINK = "outline-none after:absolute after:inset-0 after:rounded-[inherit] after:content-['']";
 export const PROJECT_PANEL_CARD = "group/project relative flex h-full w-full min-w-0 rounded-[14px] bg-[var(--home-tile-panel)] transition-colors hover:bg-[var(--home-tile-panel-hover)]";
 
-export const PROJECT_TITLE_SIZE = {
-  hero: { fontSize: 28, lineHeight: "34px" },
-  lg: { fontSize: 20, lineHeight: "26px" },
-  md: { fontSize: 17, lineHeight: "22px" },
-  sm: { fontSize: 14, lineHeight: "19px" },
-  xs: { fontSize: 13, lineHeight: "18px" },
-} as const;
-type ProjectTitleSize = keyof typeof PROJECT_TITLE_SIZE;
-const projectTitleStyle = (size: ProjectTitleSize) => ({ ...PROJECT_TITLE_SIZE[size], color: HT.text, letterSpacing: size === "hero" ? "-0.02em" : "-0.005em", overflowWrap: "anywhere" as const });
+type ProjectTitleSize = HomeTileTitleStep;
+const projectTitleStyle = homeTileTitleStyle;
 
-/** Subtle entity identifier above a stand-alone or featured Project name. */
-export function ProjectOverline({ project }: { project?: HomeProjectCard }) {
-  return (
-    <span className="flex min-w-0 items-center gap-2">
-      <span className="uppercase" style={{ fontSize: 11, lineHeight: "14px", letterSpacing: "0.08em", fontWeight: 600, color: HT.secondary }}>Project</span>
-      {project?.status === "archived" ? <HomeTileStatus>Archived</HomeTileStatus> : null}
-    </span>
-  );
+/** "PROJECT" eyebrow on a collection's lead card (the shared tile eyebrow), with the archived status. */
+export function ProjectOverline({ project, after }: { project?: HomeProjectCard; after?: ReactNode }) {
+  return <HomeTileOverline status={project?.status === "archived" ? "Archived" : undefined} after={after}>Project</HomeTileOverline>;
+}
+
+/** Individual tiles have no eyebrow (the outer header names the family); an archived Project still says so. */
+function ProjectArchivedStatus({ project }: { project: HomeProjectCard }) {
+  return project.status === "archived" ? <span className="mb-1 inline-flex"><HomeTileStatus>Archived</HomeTileStatus></span> : null;
 }
 
 /** The Project name as the card's one Project link, stretched over the whole card / row. */
-export function ProjectTitleLink({ project, onOpen, size, lines = 1 }: { project: HomeProjectCard; onOpen: () => void; size: ProjectTitleSize; lines?: 1 | 2 }) {
+export function ProjectTitleLink({ project, onOpen, size, lines = 1, textClass = "" }: { project: HomeProjectCard; onOpen: () => void; size: ProjectTitleSize; lines?: 1 | 2; textClass?: string }) {
   return (
     <button
       type="button"
@@ -427,7 +433,7 @@ export function ProjectTitleLink({ project, onOpen, size, lines = 1 }: { project
       data-project-link=""
     >
       {/* The clamp sits on the text, not the link, so the link's stretched area stays clickable. */}
-      <span className={lines === 2 ? "line-clamp-2" : "block truncate"} onPointerEnter={projectTooltipIfCut(project.name)}>
+      <span className={`${lines === 2 ? "line-clamp-2" : "block truncate"} ${textClass}`} onPointerEnter={projectTooltipIfCut(project.name)}>
         {project.name}
       </span>
     </button>
@@ -463,7 +469,7 @@ export function ProjectUpdated({ project, form = "long", size = "sm", showPin = 
   return (
     <span className="flex min-w-0 items-center gap-2" style={{ ...text, color: HT.secondary }}>
       <span className="inline-flex min-w-0 items-center gap-1.5">
-        <Clock3 size={size === "md" ? 14 : 12} strokeWidth={2} aria-hidden style={{ color: HT.muted }} className="shrink-0" />
+        <Clock3 size={size === "md" ? 14 : 12} strokeWidth={1.75} aria-hidden style={{ color: HT.muted }} className="shrink-0" />
         <span className="truncate">{form === "long" ? `Updated ${project.updatedAt}` : project.updatedAt}</span>
       </span>
       {showPin ? <ProjectPinMark project={project} /> : null}
@@ -471,15 +477,15 @@ export function ProjectUpdated({ project, form = "long", size = "sm", showPin = 
   );
 }
 
-/** The viewer's role as quiet context ("Your role: Project Owner"). Not interactive. */
+/** The viewer's role as quiet context, in the one wording used on every Project surface ("Your role: Project Owner"). */
 export function ProjectRole({ project, size = "sm" }: { project: HomeProjectCard; size?: "sm" | "md" }) {
   const role = projectRoleOf(project);
   if (!role) return null;
   const text = size === "md" ? { fontSize: 14, lineHeight: "20px" } : { fontSize: 12, lineHeight: "16px" };
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5" style={{ ...text, color: HT.secondary }}>
-      <UserRound size={size === "md" ? 14 : 12} strokeWidth={2} aria-hidden style={{ color: HT.muted }} className="shrink-0" />
-      <span className="truncate"><span className="sr-only">Your role: </span>{role}</span>
+    <span className="inline-flex min-w-0 items-center gap-1.5" style={{ ...text, color: HT.secondary }} data-home-project-role="">
+      <UserRound size={size === "md" ? 14 : 12} strokeWidth={1.75} aria-hidden style={{ color: HT.muted }} className="shrink-0" />
+      <span className="truncate">{`Your role: ${role}`}</span>
     </span>
   );
 }
@@ -595,13 +601,14 @@ const ACTION_SIZE = {
  * Project control and this is its visible label (one Project destination per card).
  */
 export function OpenProjectAction({ project, onOpen, asButton = false }: { project: HomeProjectCard; onOpen: () => void; size?: keyof typeof ACTION_SIZE; asButton?: boolean }) {
-  // The shared Home primary action (same button, size and states on every tile family).
+  // The shared Home tile action: primary on the Individual tile, secondary on a collection's lead card.
   return (
     <HomeTilePrimaryAction
       label="Open project"
       onClick={asButton ? onOpen : undefined}
       ariaLabel={`Open Project ${project.name}`}
       proxy={!asButton}
+      variant={asButton ? "primary" : "secondary"}
       data="data-home-project-open"
     />
   );
@@ -670,34 +677,42 @@ export function ProjectQuickLink({ kind, count, project, onNavigate }: {
     : count == null
       ? `Open ${label} in ${project.name}`
       : `Open ${label} in ${project.name} (${count})`;
+  const box = "-mx-1.5 flex h-8 w-[calc(100%+0.75rem)] min-w-0 items-center gap-2 rounded-[10px] px-1.5 text-left";
+  const data = { "data-home-project-quick": kind, "data-home-project-quick-count": count == null ? "unavailable" : String(count) };
+  if (count === 0) {
+    // Nothing to open yet: plain information, no link and no chevron.
+    return (
+      <span className={box} {...data} data-home-project-quick-empty="">
+        <span aria-hidden className="inline-flex shrink-0" style={{ color: HT.muted }}>{meta!.icon(15)}</span>
+        <span className="min-w-0 flex-1 truncate" style={{ fontSize: 13, lineHeight: "18px", color: HT.secondary }}>{label}</span>
+        <span className="shrink-0 tabular-nums" style={{ fontSize: 13, lineHeight: "18px", color: HT.secondary }}><span className="sr-only">{`${label}: `}</span>0</span>
+        <span aria-hidden className="w-3.5 shrink-0" />
+      </span>
+    );
+  }
   return (
     <button
       type="button"
       onClick={() => onNavigate(kind, project.id)}
       aria-label={ariaLabel}
-      className={`relative z-[1] -mx-1.5 flex h-8 w-[calc(100%+0.75rem)] min-w-0 items-center gap-2 rounded-[10px] px-1.5 text-left transition-colors hover:bg-[var(--home-tile-row-hover)] ${HOME_TILE_FOCUS_RING}`}
-      data-home-project-quick={kind}
-      data-home-project-quick-count={count == null ? "unavailable" : String(count)}
+      className={`relative z-[1] ${box} transition-colors hover:bg-[var(--home-tile-row-hover)] ${HOME_TILE_FOCUS_RING}`}
+      {...data}
     >
       <span aria-hidden className="inline-flex shrink-0" style={{ color: HT.link }}>
         {galaxy ? <LuxiaGalaxyIcon size={15} color="currentColor" /> : meta!.icon(15)}
       </span>
       <span className="min-w-0 flex-1 truncate" style={{ fontSize: 13, lineHeight: "18px", color: HT.text, fontWeight: 600 }}>{label}</span>
       {count != null ? (
-        <span aria-hidden className="shrink-0 tabular-nums" style={{ fontSize: 13, lineHeight: "18px", color: count === 0 ? HT.muted : HT.secondary }}>{count}</span>
+        <span aria-hidden className="shrink-0 tabular-nums" style={{ fontSize: 13, lineHeight: "18px", color: HT.secondary }}>{count}</span>
       ) : null}
-      <ChevronRight size={14} strokeWidth={2.2} aria-hidden className="shrink-0" style={{ color: HT.muted }} />
+      <ChevronRight size={14} strokeWidth={2} aria-hidden className="shrink-0" style={{ color: HT.muted }} />
     </button>
   );
 }
 
-/** "Quick access" heading (quiet, small caps-like), the label of the Quick access group. */
+/** "Quick access" heading: the shared tile eyebrow, labelling the Quick access group. */
 function QuickAccessHeading({ id, className = "" }: { id: string; className?: string }) {
-  return (
-    <p id={id} className={className} style={{ fontSize: 11, lineHeight: "14px", letterSpacing: "0.06em", fontWeight: 600, color: HT.secondary, textTransform: "uppercase" }}>
-      Quick access
-    </p>
-  );
+  return <HomeTileOverline id={id} className={className}>Quick access</HomeTileOverline>;
 }
 
 /**
@@ -778,24 +793,21 @@ function RefinedProjectHomeTile({
   const pin = onTogglePin && !archived ? () => onTogglePin(project.id) : undefined;
 
   if (density === "small") {
-    // A shortcut to one Project: PROJECT, the name (two lines when needed) and when it changed
-    // beside a compact illustration, then "Open project" and its chevron. The whole card opens
-    // the Project Overview; its focus shows once, on the tile itself.
+    // A shortcut to one Project: the name (two lines when needed) and when it changed beside a
+    // compact illustration, then the shared small action. The whole card opens the Project
+    // Overview; its focus shows once, on the tile itself. No eyebrow: the outer header names it.
     return (
       <HomeTileSurface density="small" label={label} className={PROJECT_TILE_CLASS}>
         <div className="group/project relative -m-1 flex min-h-0 min-w-0 flex-1 flex-col justify-between rounded-[10px] p-1" data-home-project-layout="small" data-home-project-variant="refined">
           <div className="flex min-w-0 items-start gap-2">
             <div className="min-w-0 flex-1">
-              <ProjectOverline project={project} />
-              <div className="mt-0.5"><ProjectTitleLink project={project} onOpen={open} size="md" lines={2} /></div>
+              <ProjectArchivedStatus project={project} />
+              <ProjectTitleLink project={project} onOpen={open} size="md" lines={2} />
               <div className="mt-0.5"><ProjectUpdated project={project} /></div>
             </div>
             <ProjectTrayArt className="-mr-1 -mt-0.5 w-[54px]" />
           </div>
-          <div className="flex min-w-0 items-center justify-between gap-2">
-            <span className="font-semibold" style={{ fontSize: 13, lineHeight: "18px", color: HT.link }}>Open project</span>
-            <ProjectChevron size={16} />
-          </div>
+          <HomeTileSmallAction label="Open project" />
         </div>
       </HomeTileSurface>
     );
@@ -842,8 +854,8 @@ function RefinedProjectHomeTile({
           <div className="min-w-0">
           <div className="flex min-w-0 items-start gap-2">
             <div className="min-w-0 flex-1 space-y-1.5">
-              <ProjectOverline project={project} />
-              <ProjectTitleText project={project} size="hero" />
+              <ProjectArchivedStatus project={project} />
+              <ProjectTitleText project={project} size="lg" />
               {meta("sm")}
             </div>
             <ProjectTrayArt className="-mr-2 w-[104px]" />
@@ -865,8 +877,8 @@ function RefinedProjectHomeTile({
     <div className="flex min-w-0 items-start gap-4">
       <ProjectTrayArt className={`-ml-1 ${artClass}`} />
       <div className="min-w-0 flex-1">
-        <ProjectOverline project={project} />
-        <div className="mt-1"><ProjectTitleText project={project} size={titleSize} /></div>
+        <ProjectArchivedStatus project={project} />
+        <ProjectTitleText project={project} size={titleSize} />
         <div className="mt-1.5">{meta("sm")}</div>
         {hasDescription ? <div className="mt-2"><ProjectDescription project={project} lines={lines} /></div> : null}
       </div>
@@ -974,16 +986,16 @@ function QuickAccessProjectTile({ project, density, twoThirds, quick, onOpen, on
         <div ref={box.ref} className="flex min-h-0 min-w-0 flex-1 flex-col justify-between gap-3" data-home-project-layout="medium" data-home-project-variant="quick-access">
           <div className="min-w-0">
             <div className="flex min-w-0 items-start gap-2 pr-8">
-              <div className="min-w-0 flex-1 space-y-1.5">
-                <ProjectOverline project={project} />
-                <ProjectTitleText project={project} size={narrow ? "lg" : "hero"} />
+              <div className="min-w-0 flex-1 space-y-1.5 pt-0.5">
+                <ProjectArchivedStatus project={project} />
+                <ProjectTitleText project={project} size={narrow ? "md" : "lg"} />
                 {meta}
               </div>
-              <ProjectTrayArt className={`-mr-1 mt-1 ${narrow ? "w-[60px]" : "w-[84px]"}`} />
+              <ProjectTrayArt className={`-mr-1 ${narrow ? "w-[60px]" : "w-[80px]"}`} />
             </div>
             {/* One line here, so a two-line name still leaves room for Quick access and the action
                 footer (full text on hover when cut). */}
-            {hasDescription ? <div className="mt-2.5"><ProjectDescription project={project} lines={1} /></div> : null}
+            {hasDescription ? <div className="mt-2.5"><ProjectDescription project={project} lines={2} /></div> : null}
           </div>
           <div className="border-t pt-2" style={{ borderColor: HT.divider }}>
             <ProjectQuickAccessGroup project={project} quick={quick} kinds={["constellations", "chats"]} onNavigate={onNavigate} />
@@ -1003,8 +1015,8 @@ function QuickAccessProjectTile({ project, density, twoThirds, quick, onOpen, on
           <div className="flex min-w-0 items-start gap-3 pr-8">
             <ProjectTrayArt className="-ml-1 w-[68px] @min-[28rem]:w-[88px]" />
             <div className="min-w-0 flex-1">
-              <ProjectOverline project={project} />
-              <div className="mt-0.5"><ProjectTitleText project={project} size="hero" lines={1} /></div>
+              <ProjectArchivedStatus project={project} />
+              <ProjectTitleText project={project} size="hero" lines={2} />
               <div className="mt-1">{meta}</div>
               {hasDescription ? <div className="mt-1.5"><ProjectDescription project={project} lines={2} /></div> : null}
             </div>
@@ -1018,25 +1030,25 @@ function QuickAccessProjectTile({ project, density, twoThirds, quick, onOpen, on
     );
   }
 
-  // Two-thirds: the Project on the left (illustration, header, description, Open project) and
-  // Quick access as one list on the right.
+  // Two-thirds: the same two-column anatomy as the Dashboard and Vidget Two-thirds tiles. Left: the
+  // Project (illustration above the name, update and role, description, Open project on the shared
+  // footer line). Right: a panel with the Quick access destinations and their real counts.
   return (
     <HomeTileSurface density="large" label={label} className={`@container ${PROJECT_TILE_CLASS}`}>
-      {cornerPin}
-      <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 gap-4 @min-[33rem]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] @min-[33rem]:gap-6" data-home-project-layout="two-thirds" data-home-project-variant="quick-access">
-        <div className="flex min-w-0 flex-col justify-between gap-3">
-          <div className="flex min-w-0 items-start gap-3">
-            <ProjectTrayArt className="-ml-1 w-[80px]" />
-            <div className="min-w-0 flex-1">
-              <ProjectOverline project={project} />
-              <div className="mt-1"><ProjectTitleText project={project} size="hero" /></div>
-              <div className="mt-1.5">{meta}</div>
-              {hasDescription ? <div className="mt-2.5"><ProjectDescription project={project} lines={3} /></div> : null}
-            </div>
+      <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 gap-4 @min-[33rem]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] @min-[33rem]:gap-6" data-home-project-layout="two-thirds" data-home-project-variant="quick-access">
+        <div className="flex min-w-0 flex-col justify-between gap-4">
+          {/* The identity sits centred in the space above the shared CTA line (no dead band). */}
+          <div className="flex min-w-0 flex-1 flex-col justify-center">
+            <ProjectTrayArt className="-ml-1 w-[112px]" />
+            <div className="mt-2"><ProjectArchivedStatus project={project} /></div>
+            <ProjectTitleText project={project} size="hero" />
+            <div className="mt-1.5">{meta}</div>
+            {hasDescription ? <div className="mt-2"><ProjectDescription project={project} lines={2} /></div> : null}
           </div>
           <div className={`flex min-w-0 ${HOME_TILE_CTA_FOOTER}`} data-home-project-actions="">{openAction}</div>
         </div>
-        <div className="flex min-w-0 flex-col justify-center border-t pt-2 @min-[33rem]:border-l @min-[33rem]:border-t-0 @min-[33rem]:pl-5 @min-[33rem]:pr-8 @min-[33rem]:pt-0" style={{ borderColor: HT.divider }}>
+        <div className="relative flex min-w-0 flex-col self-center rounded-[14px] px-4 py-3.5" style={{ background: HT.panel }} data-home-project-quick-panel="">
+          {pin ? <ProjectCornerPin project={project} onToggle={pin} className="absolute right-2 top-2" /> : null}
           <ProjectQuickAccessGroup project={project} quick={quick} kinds={kinds} onNavigate={onNavigate} galaxy />
         </div>
       </div>

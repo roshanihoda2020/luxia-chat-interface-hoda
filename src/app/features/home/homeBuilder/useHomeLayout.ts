@@ -3,6 +3,7 @@ import { Undo2 } from "lucide-react";
 import { luxiaToast } from "@/app/features/shared/luxiaToast";
 import { createDefaultHomeLayout, type HomeDefaultFacts, type HomeDefaultStage } from "./defaultLayout";
 import { addHomeTile, configureHomeTile, removeHomeTile, setHomeTileConfig } from "./layoutOps";
+import { getHomeTileDefinition } from "./registry";
 import {
   clearHomeLayout,
   readHomeLayout,
@@ -54,6 +55,28 @@ function nextUndoToastId(): string {
   return `home-builder-undo-${undoToastSequence}`;
 }
 
+/** What a Home Builder change offers to undo (title, description, and an optional merge key). */
+export interface HomeLayoutUndoOffer {
+  title: string;
+  description: string;
+  /**
+   * Changes with the same key in quick succession (e.g. several arrow-key moves of one tile) share
+   * one Undo: the toast updates in place and Undo returns to the layout from before the first one.
+   */
+  mergeKey?: string;
+}
+
+/**
+ * Fired on window right after Add Tile saves a tile, so the Home Tile Grid can bring it into view,
+ * focus and highlight it, and name it in the Undo (`offerUndo(label)`). If nothing handles it, the
+ * Undo names the tile type.
+ */
+export const HOME_TILE_ADDED_EVENT = "luxia:home-tile-added";
+export interface HomeTileAddedDetail {
+  tile: HomeTile;
+  offerUndo: (label: string) => void;
+}
+
 /**
  * The current user's Home Layout plus Home Builder actions. Every change is
  * saved immediately for that user only. State remembers its owner, so the
@@ -96,7 +119,14 @@ export function useHomeLayout(userId: string, stage: HomeDefaultStage = "returni
   const editing = editingUserId === userId;
 
   /** The Undo currently offered (toast id and the user whose layout it restores). */
-  const activeUndoRef = useRef<{ toastId: string; userId: string } | null>(null);
+  const activeUndoRef = useRef<{
+    toastId: string;
+    userId: string;
+    previous: HomeLayout;
+    mergeKey?: string;
+    /** When the toast closes on its own (merging after that would undo something no longer shown). */
+    expiresAt: number;
+  } | null>(null);
 
   /** Closes the current Undo, if any. Only that toast's id is dismissed. */
   function retireUndo() {
@@ -109,22 +139,32 @@ export function useHomeLayout(userId: string, stage: HomeDefaultStage = "returni
   // Another user's Undo must never apply to this user's Home.
   useEffect(() => retireUndo, [userId]);
 
-  function commit(next: HomeLayout): boolean {
+  /** The active Undo this change may join (same merge key, same user, toast still shown). */
+  function mergeableUndo(mergeKey?: string) {
+    const active = activeUndoRef.current;
+    if (!mergeKey || !active || active.mergeKey !== mergeKey || active.userId !== userId) return null;
+    return Date.now() < active.expiresAt - 400 ? active : null;
+  }
+
+  function commit(next: HomeLayout, keepUndo = false): boolean {
     if (!writeHomeLayout(userId, next)) {
       luxiaToast.error("Couldn't save your Home layout");
       return false;
     }
-    // Any newer change makes an earlier Undo stale.
-    retireUndo();
+    // Any newer change makes an earlier Undo stale (unless it joins that Undo).
+    if (!keepUndo) retireUndo();
     setState({ userId, layout: next });
     return true;
   }
 
-  function offerUndo(title: string, description: string, previous: HomeLayout) {
-    retireUndo();
-    const toastId = nextUndoToastId();
+  function offerUndo(title: string, description: string, previous: HomeLayout, mergeKey?: string) {
+    // Joining: same toast, updated in place; Undo still returns to before the first change.
+    const joined = mergeableUndo(mergeKey);
+    if (!joined) retireUndo();
+    const toastId = joined?.toastId ?? nextUndoToastId();
+    const restore = joined?.previous ?? previous;
     const owner = userId;
-    activeUndoRef.current = { toastId, userId: owner };
+    activeUndoRef.current = { toastId, userId: owner, previous: restore, mergeKey, expiresAt: Date.now() + UNDO_TOAST_DURATION_MS };
     luxiaToast.info({
       id: toastId,
       title,
@@ -140,15 +180,29 @@ export function useHomeLayout(userId: string, stage: HomeDefaultStage = "returni
           // Ignore an Undo that a newer change, or a user switch, has replaced.
           const active = activeUndoRef.current;
           if (!active || active.toastId !== toastId || active.userId !== owner) return;
-          commit(previous);
+          commit(restore);
         },
       },
     });
   }
 
   function addTile(type: HomeTileType, target?: HomeTileTarget, config?: HomeTileConfig): HomeTile | null {
+    const previous = layout;
     const result = addHomeTile(layout, type, target, config);
-    return commit(result.layout) ? result.tile : null;
+    if (!commit(result.layout)) return null;
+    let offered = false;
+    const offer = (label: string) => {
+      if (offered) return;
+      offered = true;
+      offerUndo(`${label} added`, "It's on your Home now. Undo removes it again.", previous);
+    };
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent<HomeTileAddedDetail>(HOME_TILE_ADDED_EVENT, {
+        detail: { tile: result.tile, offerUndo: offer },
+      }));
+    }
+    offer(`${getHomeTileDefinition(type).label} tile`);
+    return result.tile;
   }
 
   function removeTile(tile: HomeTile, label: string) {
@@ -276,7 +330,7 @@ export function useHomeLayout(userId: string, stage: HomeDefaultStage = "returni
     writeHomePresetMarker(userId, nextMarker);
     setPresetState({ userId, marker: nextMarker, hasBefore });
     const name = getHomeLayoutPreset(presetId)?.name ?? "Recommended layout";
-    offerUndo(`${name} applied`, "Your previous layout is kept in Layout › Return to previous layout.", previous);
+    offerUndo(`${name} applied`, "Your earlier Home is kept in Layout › Back to Home before recommended layouts.", previous);
   }
 
   /** Back to the layout the user had before applying recommended layouts. */
@@ -288,7 +342,7 @@ export function useHomeLayout(userId: string, stage: HomeDefaultStage = "returni
     writeHomeBeforePresetLayout(userId, null);
     writeHomePresetMarker(userId, null);
     setPresetState({ userId, marker: null, hasBefore: false });
-    offerUndo("Previous layout restored", "Recommended layouts stay available in Layout.", previous);
+    offerUndo("Home before recommended layouts restored", "Recommended layouts stay available in Layout.", previous);
   }
 
   const layoutJson = JSON.stringify(layout);
@@ -309,10 +363,6 @@ export function useHomeLayout(userId: string, stage: HomeDefaultStage = "returni
     saveAsMyDefault,
     restoreMyDefault,
     /**
-     * Saves a rearranged or resized layout (drag, keyboard move, size change).
-     * With `undo`, also offers Undo (e.g. a tile shrunk to fit while dragging).
-     */
-    /**
      * Saves a tile's own display settings changed in place on Home (e.g. a
      * Full-width list's Show 3 / 6 / 9 / All or Grid / List). Like those
      * controls before, this offers no Undo.
@@ -321,9 +371,14 @@ export function useHomeLayout(userId: string, stage: HomeDefaultStage = "returni
       const next = setHomeTileConfig(layout, tile.id, patch);
       if (next !== layout) commit(next);
     },
-    updateLayout: (next: HomeLayout, undo?: { title: string; description: string }) => {
+    /**
+     * Saves a rearranged or resized layout (drag, keyboard move, size change) and, with `undo`,
+     * offers Undo. One Undo is active at a time; a matching `mergeKey` updates it in place.
+     */
+    updateLayout: (next: HomeLayout, undo?: HomeLayoutUndoOffer) => {
       const previous = layout;
-      if (commit(next) && undo) offerUndo(undo.title, undo.description, previous);
+      const joins = Boolean(undo && mergeableUndo(undo.mergeKey));
+      if (commit(next, joins) && undo) offerUndo(undo.title, undo.description, previous, undo.mergeKey);
     },
     isDefaultLayout: layoutJson === JSON.stringify(defaultLayout),
     /** The Luxia Default for this user (Reset to Luxia default and the gallery's Luxia Default card). */
@@ -334,7 +389,7 @@ export function useHomeLayout(userId: string, stage: HomeDefaultStage = "returni
     currentPresetId: presets.marker && presets.marker.applied === layoutJson ? presets.marker.presetId : null,
     /** The preset applied last, when the Home has been customized since. */
     customizedFromPresetId: presets.marker && presets.marker.applied !== layoutJson ? presets.marker.presetId : null,
-    /** A layout from before presets is kept (Layout › Return to previous layout). */
+    /** A layout from before presets is kept (Layout › Back to Home before recommended layouts). */
     hasLayoutBeforePresets: presets.hasBefore,
     /** True when the current Home matches the saved layout. */
     isMyDefaultLayout: myDefault !== null && layoutJson === JSON.stringify(myDefault.layout),

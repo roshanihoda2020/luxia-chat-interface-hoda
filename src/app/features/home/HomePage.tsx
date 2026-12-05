@@ -457,7 +457,7 @@ export function HomePage({
   const homeTools = ENABLE_HOME_TOOL_AVAILABILITY ? HOME_LAUNCHABLE_TOOLS : LUXIA_TOOLS;
   const toolUnavailableReason = (toolId: string): string | undefined => {
     if (!ENABLE_HOME_TOOL_AVAILABILITY) return undefined;
-    if (toolId === "verifai" && !canRunVerifaiReview) return "Requires access to a Project with a Constellation.";
+    if (toolId === "verifai" && !canRunVerifaiReview) return "Needs a Project with a Constellation";
     return undefined;
   };
 
@@ -787,13 +787,19 @@ export function HomePage({
             chats={chats}
             summary={`${plural(chats.length, "Chat")} · most recently opened first`}
             count={plural(chats.length, "Chat")}
-            empty={{
+            empty={discoverProjects.knowledge.length > 0 ? {
               title: "No recent Chats",
               body: "Chats you open appear here, most recent first.",
               action: { label: "New Chat", onClick: onNewChat },
+            } : {
+              // A Chat needs a Project with a Constellation: say so (as Get started does) instead of
+              // offering a New Chat that has no Project to start in.
+              title: "No Chats yet",
+              body: "Available once you have a Project with a Constellation.",
+              action: { label: "Open Projects", onClick: () => onBrowseModeChange("projects") },
             }}
             viewAll={{ label: "View all conversations", shortLabel: "View all", ariaLabel: "View all conversations: Ask Luxia, Project Chats and Galaxy conversations", onClick: () => onBrowseModeChange("your-work") }}
-            onNewChat={onNewChat}
+            onNewChat={discoverProjects.knowledge.length > 0 ? onNewChat : undefined}
           />
         );
       }
@@ -1277,8 +1283,9 @@ export function HomePage({
       updatedAt: (Number.isFinite(Date.parse(vidget.updatedAt))
         ? formatHomeChatActivity(Date.parse(vidget.updatedAt), undefined)?.short
         : formatHomeChatActivity(undefined, vidget.updatedAt)?.short) ?? "",
-      actionLabel: manage ? "Open Vidget" : "Open Vidgets",
-      openLabel: manage ? `Open Vidget ${vidget.name} in ${projectName}` : `Open Vidgets in ${projectName}`,
+      // One Vidget: managers open its settings; reviewers review its conversations on the Vidgets page.
+      actionLabel: manage ? "Open Vidget" : "Review Vidget",
+      openLabel: manage ? `Open Vidget ${vidget.name} in ${projectName}` : `Review Vidget ${vidget.name} in ${projectName}`,
       onOpen: () => (manage ? onOpenVidgetSettings?.(vidget.projectId, vidget.id) : onOpenProjectVidgets?.(vidget.projectId)),
       onOpenProject: project ? () => onOpenProject(project.id) : undefined,
     };
@@ -1501,9 +1508,9 @@ export function HomePage({
     // A Chat with one Constellation: answers from one focused area of the Project's knowledge.
     {
       id: "documents",
-      title: "Ask your Project",
-      chipLabel: "Ask your Project",
-      outcome: "Chat with one area of your Project's specialized knowledge.",
+      title: "Chat with a Constellation",
+      chipLabel: "Chat with a Constellation",
+      outcome: "Focused answers from one area of your Project's knowledge.",
       actionLabel: "Start a Project chat",
       opens: opensIn(discoverProjects.knowledge, "Opens a new Chat"),
       art: "ask",
@@ -1533,7 +1540,7 @@ export function HomePage({
         opens: "Opens VerifAI",
         art: "verify" as const,
         onTry: canRunVerifaiReview ? () => onOpenTool(verifai.id) : undefined,
-        unavailable: canRunVerifaiReview ? undefined : "Requires access to a Project with a Constellation",
+        unavailable: canRunVerifaiReview ? undefined : "Needs a Project with a Constellation",
       }]
       : []),
     // Saved outputs (from Chats and the Writing Assistant) are added to a Project's Dashboards.
@@ -1554,9 +1561,9 @@ export function HomePage({
     ...(discoverProjects.knowledge.length > 0 && onNavigateProjectDestination
       ? [{
         id: "galaxy",
-        title: "Ask across your Project",
-        chipLabel: "Ask across your Project",
-        outcome: "Ask the whole Project; Luxia picks the right Constellation for each question.",
+        title: "Ask your whole Project",
+        chipLabel: "Ask your whole Project",
+        outcome: "One conversation across your Project's Constellations; Luxia picks the best-matching one for each question.",
         actionLabel: "Open Galaxy",
         opens: opensIn(discoverProjects.knowledge, "Opens its Galaxy"),
         art: "galaxy" as const,
@@ -1657,11 +1664,19 @@ export function HomePage({
   const hasWhatsNewTile = false;
 
   /**
-   * System sections above the tiles (not customizable tiles): Get started and Discover, in their
-   * existing designs at Full width, with their own fixed appearance. Hide sets the section's
-   * visibility (Undo offered); Customize Home › Layout › Home sections shows them again.
+   * Discover's place (chosen by comparing the full Home in the browser): first-time users and anyone
+   * still setting up see it above their tiles; returning users with set-up work see their own tiles
+   * first and Discover right after them, unchanged and still easy to reach.
    */
-  function renderSystemSections() {
+  const discoverAfterTiles = !firstHomeVisit && !setupUnfinished;
+
+  /**
+   * System sections (not customizable tiles): Get started and Discover, in their existing designs at
+   * Full width, with their own fixed appearance. Hide sets the section's visibility (Undo offered);
+   * Customize Home › Layout › Home sections shows them again. `placement` renders the sections that
+   * belong above the tiles ("before") or below them ("after").
+   */
+  function renderSystemSections(placement: "before" | "after" = "before") {
     const sectionTile = (type: "get-started" | "try-example"): HomeTile => ({
       id: `section-${type}`, type, x: 0, y: 0, w: 12, h: 4, config: {},
     });
@@ -1679,7 +1694,7 @@ export function HomePage({
     };
     return (
       <>
-        {showGetStarted
+        {placement === "before" && showGetStarted
           ? section("get-started", "soft", (
             <GetStartedHomeTile
               density={densityOf(sectionTile("get-started"))}
@@ -1688,7 +1703,7 @@ export function HomePage({
             />
           ))
           : null}
-        {showDiscover
+        {showDiscover && (placement === "after") === discoverAfterTiles
           ? section("try-example", "featured", (
             <TryExampleHomeTile
               density={densityOf(sectionTile("try-example"))}
@@ -1699,7 +1714,7 @@ export function HomePage({
             />
           ), <DiscoverSectionControls onHide={() => homeBuilder.setSectionVisibility("discover", "hidden", "Discover")} />)
           : null}
-        <DiscoverProjectChooser choice={discoverProjectChoice} onClose={() => setDiscoverProjectChoice(null)} />
+        {placement === "before" ? <DiscoverProjectChooser choice={discoverProjectChoice} onClose={() => setDiscoverProjectChoice(null)} /> : null}
       </>
     );
   }
@@ -1739,18 +1754,23 @@ export function HomePage({
       hasTools: Boolean(onOpenTool) && ENABLE_REFINED_HOME_TOOL_TILES && homeTools.length > 0,
       homeToolIds: homeTools.map((tool) => tool.id),
       sections: homeBuilder.sections,
+      discoverAfterTiles,
       canRunVerifai: canRunVerifaiReview,
       recentChat: chat ? { scope: "chat", entityId: chat.chatId, projectId: chat.projectId } : undefined,
       leadProject: lead ? { scope: "project", entityId: lead.id } : undefined,
       richDashboard: dashboard ? { scope: "dashboard", entityId: dashboard.id, projectId: dashboard.projectId } : undefined,
       focusVidget: vidget ? { scope: "vidget", entityId: vidget.id, projectId: vidget.projectId } : undefined,
       vidgetProject: vidget && projectById.has(vidget.projectId) ? { scope: "project", entityId: vidget.projectId } : undefined,
+      constellationCount: onOpenConstellation ? usableConstellations.length : 0,
+      pinnedProjectIds: rankedProjects.filter((project) => project.isPinned).map((project) => project.id),
     };
     return HOME_LAYOUT_PRESETS.map((preset) => ({
       preset,
       // The official Default is exactly what Reset to Luxia default gives this user.
       layout: preset.official ? homeBuilder.defaultLayout : resolveHomeLayoutPreset(preset, ctx),
       unavailable: preset.unavailableReason?.(ctx) ?? null,
+      // Previews follow the Home's section order (Discover after the tiles for returning users).
+      discoverAfterTiles,
     }));
   }
   const galleryEntries = ENABLE_HOME_RECOMMENDED_LAYOUTS && (galleryOpen || editing) ? recommendedLayoutEntries() : [];
@@ -1766,6 +1786,36 @@ export function HomePage({
           else homeBuilder.startEditing();
         }}
         customizing={editing}
+        // Customize Home: the toolbar takes the header's place (where Customize Home was chosen).
+        customizeBar={(placement) => (
+          <HomeBuilderToolbar
+            editing={editing}
+            onAddTile={() => setLibraryOpen(true)}
+            onDone={homeBuilder.stopEditing}
+            onResetToDefault={homeBuilder.resetToDefault}
+            onSaveAsMyDefault={homeBuilder.saveAsMyDefault}
+            onRestoreMyDefault={homeBuilder.restoreMyDefault}
+            myDefaultSavedAt={homeBuilder.myDefault?.savedAt ?? null}
+            isDefaultLayout={homeBuilder.isDefaultLayout}
+            isMyDefaultLayout={homeBuilder.isMyDefaultLayout}
+            sections={{
+              updates: { shown: !exploreUser.hideHomeNotices, onChange: (shown) => setExplorePreference(homeLayoutUserId, "hideHomeNotices", !shown) },
+              getStarted: { shown: showGetStarted, onChange: (shown) => homeBuilder.setSectionVisibility("getStarted", shown ? "shown" : "hidden", "Get started") },
+              discover: { shown: showDiscover, onChange: (shown) => homeBuilder.setSectionVisibility("discover", shown ? "shown" : "hidden", "Discover") },
+            }}
+            recommendedLayouts={ENABLE_HOME_RECOMMENDED_LAYOUTS ? {
+              onOpen: () => setGalleryOpen(true),
+              current: homeBuilder.currentPresetId
+                ? `Current: ${presetLabel(homeBuilder.currentPresetId)}`
+                : homeBuilder.customizedFromPresetId
+                  ? `Customized from ${presetLabel(homeBuilder.customizedFromPresetId)}`
+                  : null,
+              onReturnToPrevious: homeBuilder.hasLayoutBeforePresets ? homeBuilder.restoreBeforePresets : undefined,
+            } : undefined}
+            footprint={placement.footprint}
+            topGap={placement.topGap}
+          />
+        )}
         firstVisit={firstHomeVisit}
         getStarted={getStartedTile && !editing
           ? {
@@ -1837,33 +1887,7 @@ export function HomePage({
         />
       ) : null}
 
-      <HomeBuilderToolbar
-        editing={editing}
-        onAddTile={() => setLibraryOpen(true)}
-        onDone={homeBuilder.stopEditing}
-        onResetToDefault={homeBuilder.resetToDefault}
-        onSaveAsMyDefault={homeBuilder.saveAsMyDefault}
-        onRestoreMyDefault={homeBuilder.restoreMyDefault}
-        myDefaultSavedAt={homeBuilder.myDefault?.savedAt ?? null}
-        isDefaultLayout={homeBuilder.isDefaultLayout}
-        isMyDefaultLayout={homeBuilder.isMyDefaultLayout}
-        sections={{
-          updates: { shown: !exploreUser.hideHomeNotices, onChange: (shown) => setExplorePreference(homeLayoutUserId, "hideHomeNotices", !shown) },
-          getStarted: { shown: showGetStarted, onChange: (shown) => homeBuilder.setSectionVisibility("getStarted", shown ? "shown" : "hidden", "Get started") },
-          discover: { shown: showDiscover, onChange: (shown) => homeBuilder.setSectionVisibility("discover", shown ? "shown" : "hidden", "Discover") },
-        }}
-        recommendedLayouts={ENABLE_HOME_RECOMMENDED_LAYOUTS ? {
-          onOpen: () => setGalleryOpen(true),
-          current: homeBuilder.currentPresetId
-            ? `Current: ${presetLabel(homeBuilder.currentPresetId)}`
-            : homeBuilder.customizedFromPresetId
-              ? `Customized from ${presetLabel(homeBuilder.customizedFromPresetId)}`
-              : null,
-          onReturnToPrevious: homeBuilder.hasLayoutBeforePresets ? homeBuilder.restoreBeforePresets : undefined,
-        } : undefined}
-      />
-
-      {renderSystemSections()}
+      {renderSystemSections("before")}
 
       {layoutIsEmpty ? (
         <div
@@ -1915,6 +1939,8 @@ export function HomePage({
           })}
         />
       )}
+
+      {discoverAfterTiles ? <div className="mt-12">{renderSystemSections("after")}</div> : null}
 
       <HomeTileConfigureDialog
         key={configureTile?.id ?? "none"}
@@ -2000,10 +2026,14 @@ export function HomePageShell({
   return (
     <div
       ref={scrollRef}
+      // The page's main content (the app shell has no <main>); one per Home view.
+      role="main"
       className={cn(
         /* relative: contain abspos descendants (e.g. .sr-only) inside the
            page scrollport so they cannot inflate document height. */
         "luxia-home-shell relative min-h-0 min-w-0 flex-1",
+        /* Phones: keep focused content clear of the fixed "Open navigation" button. */
+        "max-md:scroll-pt-16",
         "luxia-scrollbar luxia-scrollbar-light luxia-scrollbar-vertical",
         containLayout
           ? "max-lg:overflow-x-hidden max-lg:overflow-y-auto max-lg:[scrollbar-gutter:stable] lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:overflow-hidden"

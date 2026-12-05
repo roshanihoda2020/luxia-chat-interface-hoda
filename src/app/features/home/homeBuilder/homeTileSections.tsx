@@ -24,8 +24,8 @@ const ICON_SIZE = 22;
 
 /**
  * Outer section heading per Home Tile type: label, icon and short helper text.
- * Collections use the plural category ("Chats"); specific items the singular
- * ("Chat"), so the two models read differently before the card is read.
+ * Collections use the plural category ("Chats") with a subtitle; Individual tiles
+ * only their family name ("Chat"), since the card itself names the item.
  * Your focus reuses the exact title, icon and colour of its Home section.
  */
 export const HOME_TILE_SECTIONS: Record<HomeTileType, HomeTileSection> = {
@@ -83,8 +83,6 @@ export const HOME_TILE_SECTIONS: Record<HomeTileType, HomeTileSection> = {
   },
   vidget: {
     title: "Vidget",
-    subtitle: "A customer-facing assistant from your Project.",
-    shortSubtitle: "Customer assistant.",
     icon: <LuxiaVirtualAssistantIcon size={ICON_SIZE} color="currentColor" />,
   },
   "whats-new": {
@@ -101,38 +99,26 @@ export const HOME_TILE_SECTIONS: Record<HomeTileType, HomeTileSection> = {
   },
   project: {
     title: "Project",
-    subtitle: "Quick access to a Project.",
-    shortSubtitle: "Quick access.",
     icon: <LuxiaProjectsIcon size={ICON_SIZE} color="currentColor" />,
   },
   galaxy: {
     title: "Galaxy",
-    subtitle: "Ask across a Project's Constellations.",
-    shortSubtitle: "Ask across Constellations.",
     icon: <LuxiaGalaxyIcon size={ICON_SIZE} color="currentColor" />,
   },
   chat: {
     title: "Chat",
-    subtitle: "Continue a Constellation Chat.",
-    shortSubtitle: "Continue a Chat.",
     icon: <LuxiaChatIcon size={ICON_SIZE} color="currentColor" />,
   },
   constellation: {
     title: "Constellation",
-    subtitle: "Knowledge your Chats use.",
-    shortSubtitle: "Knowledge for Chats.",
     icon: <LuxiaConstellationIcon size={ICON_SIZE} color="currentColor" />,
   },
   "data-source": {
     title: "Data source",
-    subtitle: "Data you can access in Luxia.",
-    shortSubtitle: "Data you can access.",
     icon: <LuxiaDatasourceIcon size={ICON_SIZE} color="currentColor" />,
   },
   dashboard: {
     title: "Dashboard",
-    subtitle: "Saved outputs chosen for this Dashboard.",
-    shortSubtitle: "Chosen outputs.",
     icon: <LuxiaDashboardIcon size={ICON_SIZE} color="currentColor" />,
   },
   tool: {
@@ -169,20 +155,10 @@ const PROJECTS_VIEW_ICONS: Record<HomeProjectsView, ReactNode> = {
   name: <LuxiaProjectsIcon size={ICON_SIZE} color="currentColor" />,
 };
 
-/** Per-tool heading overrides (the tile's own tool is the clearest label). */
-// With the refined Tool tiles the card shows the tool's description, so the heading names its role
-// instead of repeating it (Tools page: "specialized AI workspaces").
-const TOOL_SECTIONS: Record<string, Omit<HomeTileSection, "title">> = {
-  "writing-assistant": {
-    subtitle: ENABLE_REFINED_HOME_TOOL_TILES ? "AI writing workspace." : "Write and edit documents with AI.",
-    shortSubtitle: ENABLE_REFINED_HOME_TOOL_TILES ? "Writing workspace." : "Write with AI.",
-    icon: <LuxiaWritingAssistantIcon size={ICON_SIZE} color="currentColor" />,
-  },
-  verifai: {
-    subtitle: ENABLE_REFINED_HOME_TOOL_TILES ? "AI verification workspace." : "Verify documents against a checklist.",
-    shortSubtitle: ENABLE_REFINED_HOME_TOOL_TILES ? "Verification workspace." : "Verify documents.",
-    icon: <LuxiaToolIcon toolId="verifai" size={ICON_SIZE} />,
-  },
+/** Per-tool heading icon (an Individual Tool tile's heading is the tool's own name). */
+const TOOL_SECTIONS: Record<string, Pick<HomeTileSection, "icon">> = {
+  "writing-assistant": { icon: <LuxiaWritingAssistantIcon size={ICON_SIZE} color="currentColor" /> },
+  verifai: { icon: <LuxiaToolIcon toolId="verifai" size={ICON_SIZE} /> },
 };
 
 /**
@@ -211,7 +187,8 @@ export function getHomeTileHeading(tile: HomeTile): HomeTileSection {
   if (tile.type === "tool" && tile.target) {
     const tool = LUXIA_TOOLS.find((entry) => entry.id === tile.target?.entityId);
     const override = tool ? TOOL_SECTIONS[tool.id] : undefined;
-    if (tool && override) return { ...HOME_TILE_SECTIONS.tool, ...override, title: tool.name };
+    // An Individual tile names its item only (like Chat, Project, Dashboard): the tool's name.
+    if (tool && override) return { title: tool.name, icon: override.icon };
   }
   return HOME_TILE_SECTIONS[tile.type];
 }

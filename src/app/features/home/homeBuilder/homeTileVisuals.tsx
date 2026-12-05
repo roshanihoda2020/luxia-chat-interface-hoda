@@ -20,6 +20,25 @@ export type { HomeKnowledgeKind };
 
 export const HOME_TILE_FOCUS_RING = "outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]";
 
+/**
+ * The one title scale for every tile family (entity names on tiles, lead cards and rows).
+ * hero: Large / Two-thirds / Full width spotlights · lg: Medium individual tiles and lead cards ·
+ * md: Small tiles and collection cards · sm: rows and stacked cards · xs: compact rows.
+ */
+export const HOME_TILE_TITLE_SCALE = {
+  hero: { fontSize: 28, lineHeight: "34px", letterSpacing: "-0.02em" },
+  lg: { fontSize: 20, lineHeight: "26px", letterSpacing: "-0.005em" },
+  md: { fontSize: 17, lineHeight: "22px", letterSpacing: "-0.005em" },
+  sm: { fontSize: 14, lineHeight: "19px", letterSpacing: "-0.005em" },
+  xs: { fontSize: 13, lineHeight: "18px", letterSpacing: "0" },
+} as const;
+export type HomeTileTitleStep = keyof typeof HOME_TILE_TITLE_SCALE;
+
+/** Inline style for a tile title at a scale step (primary text colour; long words wrap). */
+export function homeTileTitleStyle(step: HomeTileTitleStep) {
+  return { ...HOME_TILE_TITLE_SCALE[step], color: HT.text, overflowWrap: "anywhere" as const };
+}
+
 export function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
   return `${count} ${count === 1 ? singular : pluralForm}`;
 }
@@ -263,6 +282,45 @@ export function MoreRow({
   );
 }
 
+/**
+ * The one "open" action of a Small tile ("Continue chat", "Open project", "Open Galaxy"): a 13/18
+ * semibold link-coloured label and a chevron, at the foot of the card.
+ * - Without `onClick` it is the visible label of the card's stretched title link (decorative).
+ * - With `onClick` it is a real button; `stretched` makes it cover the whole card (the card's only
+ *   link), with the card's focus ring shown via `data-home-entity-link`.
+ */
+export function HomeTileSmallAction({ label, onClick, ariaLabel, stretched = false }: {
+  label: string;
+  onClick?: () => void;
+  ariaLabel?: string;
+  stretched?: boolean;
+}) {
+  const inner = (
+    <>
+      <span className="min-w-0 truncate">{label}</span>
+      <ChevronRight size={16} strokeWidth={2} aria-hidden className="shrink-0 transition-transform duration-150 group-hover/tile:translate-x-0.5" />
+    </>
+  );
+  const className = "flex w-full min-w-0 items-center justify-between gap-2 text-left font-semibold";
+  const style = { fontSize: 13, lineHeight: "18px", color: HT.link };
+  if (!onClick) {
+    return <span aria-hidden className={`pointer-events-none ${className}`} style={style} data-home-small-action="">{inner}</span>;
+  }
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={ariaLabel}
+      className={`${className} rounded-[6px] ${stretched ? "outline-none after:absolute after:inset-0 after:rounded-[inherit] after:content-['']" : HOME_TILE_FOCUS_RING}`}
+      style={style}
+      data-home-small-action=""
+      data-home-entity-link={stretched ? "" : undefined}
+    >
+      {inner}
+    </button>
+  );
+}
+
 /** Decorative arrow for whole-card links (Small item tiles). */
 export function CardArrow() {
   return (
@@ -346,13 +404,18 @@ export function isNarrowCollection(density: string, contentWidth: number): boole
  * non-interactive element, so there is never a control nested in a control. Its hover follows the
  * card (homeTileSurfaces.css). Otherwise it is a real Button.
  */
-export function HomeTilePrimaryAction({ label, onClick, ariaLabel, proxy = false, data }: {
+export function HomeTilePrimaryAction({ label, onClick, ariaLabel, proxy = false, data, variant = "primary" }: {
   label: string;
   onClick?: () => void;
   ariaLabel?: string;
   proxy?: boolean;
   /** A data attribute identifying the action for tests, e.g. "data-home-project-open". */
   data?: string;
+  /**
+   * "secondary" for collection lead cards: the existing secondary button (on-dark on Featured), so
+   * the gradient stays reserved for the one primary action of an Individual tile.
+   */
+  variant?: "primary" | "secondary";
 }) {
   const className = "luxia-home-primary-cta w-full min-w-0 justify-center";
   const content = (
@@ -364,13 +427,13 @@ export function HomeTilePrimaryAction({ label, onClick, ariaLabel, proxy = false
   const dataProps = data ? { [data]: "" } : {};
   if (proxy || !onClick) {
     return (
-      <span aria-hidden className={`luxia-button luxia-button--primary pointer-events-none ${className}`} data-home-cta-proxy="" {...dataProps}>
+      <span aria-hidden className={`luxia-button luxia-button--${variant} pointer-events-none ${className}`} data-home-cta-proxy="" data-home-cta-variant={variant} {...dataProps}>
         {content}
       </span>
     );
   }
   return (
-    <Button type="button" variant="primary" onClick={onClick} aria-label={ariaLabel} className={`relative z-[1] ${className}`} {...dataProps}>
+    <Button type="button" variant={variant} onClick={onClick} aria-label={ariaLabel} className={`relative z-[1] ${className}`} {...dataProps}>
       {content}
     </Button>
   );

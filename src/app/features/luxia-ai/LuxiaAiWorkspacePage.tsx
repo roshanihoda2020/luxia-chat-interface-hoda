@@ -34,6 +34,7 @@ import {
   deleteLuxiaAiConversation,
   lastLuxiaAiMessagePreview,
   matchesLuxiaAiConversation,
+  removeLuxiaAiCompaction,
   renameLuxiaAiConversation,
   useLuxiaAiConversations,
   type LuxiaAiConversation,
@@ -398,6 +399,13 @@ export function LuxiaAiWorkspacePage({
             onFollowUp={ask}
             canRun={canRun}
             onRun={run}
+            // Same summary card as Home (Compact conversation); Remove summary shows every message again.
+            compactions={active.compactions}
+            onRemoveSummary={() => {
+              if (!active.compactions?.length) return;
+              removeLuxiaAiCompaction(userId, active.id, active.compactions.map((entry) => entry.id));
+              window.requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+            }}
             // Project Chat's answer action (same button, icon, label and eligibility rule); only this answer's text.
             renderAnswerFooter={onOpenInWritingAssistant ? (message) => (isEligibleWritingAssistantContent(message.text) ? (
               <span className="-ml-2 mt-1.5 flex" data-luxia-ai-open-wa={message.id}>

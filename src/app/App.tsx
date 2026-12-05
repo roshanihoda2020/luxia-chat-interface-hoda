@@ -737,7 +737,11 @@ const GALAXY_NARROW_BREAKPOINT = 1280;
 
 function readLeftNavCollapsedPreference(): boolean {
   try {
-    return localStorage.getItem(LEFT_NAV_COLLAPSED_STORAGE_KEY) === "true";
+    const stored = localStorage.getItem(LEFT_NAV_COLLAPSED_STORAGE_KEY);
+    // No choice stored yet: on tablet widths (below 1024px; phones use the drawer) start with the
+    // collapsed rail, so the page keeps its width. A stored choice is always respected.
+    if (stored === null) return typeof window !== "undefined" && window.innerWidth < 1024;
+    return stored === "true";
   } catch {
     return false;
   }

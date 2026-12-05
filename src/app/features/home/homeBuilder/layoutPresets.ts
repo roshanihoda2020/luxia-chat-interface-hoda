@@ -55,6 +55,8 @@ export interface HomePresetContext {
   canRunVerifai: boolean;
   /** The user's current Home sections; specialist layouts keep them (Discover is the user's choice). */
   sections: HomeSections;
+  /** Home shows Discover after the tiles (returning users), so it never sits directly above the lead. */
+  discoverAfterTiles?: boolean;
   /** Most recently opened accessible Chat. */
   recentChat?: HomeTileTarget;
   /** Most recently updated Project where the user is Owner or Manager, else the most recent one. */
@@ -65,6 +67,10 @@ export interface HomePresetContext {
   focusVidget?: HomeTileTarget;
   /** The Project of `focusVidget`. */
   vidgetProject?: HomeTileTarget;
+  /** Constellations the user can chat with (Projects they can access). */
+  constellationCount?: number;
+  /** Pinned Project ids, in the user's order (the Pinned projects view). */
+  pinnedProjectIds?: readonly string[];
 }
 
 type Selector = "recentChat" | "leadProject" | "richDashboard" | "focusVidget" | "vidgetProject";
@@ -87,20 +93,31 @@ interface Slot {
   choices: TileChoice[];
 }
 
+export interface HomeLayoutBenefit {
+  text: string;
+  /** The tile type (and Projects view) that delivers it, or the Discover section. */
+  shows: HomeTileType | "discover";
+  view?: string;
+}
+
 export interface HomeLayoutPreset {
   id: HomeLayoutPresetId;
   name: string;
   /** One line for the gallery card. */
   summary: string;
-  /** Workflow benefits for the gallery detail panel. */
-  benefits: string[];
+  /** Workflow benefits for the gallery detail panel; each listed only when its tile is in the result. */
+  benefits: HomeLayoutBenefit[];
+  /** What the layout leads with, for the gallery ("Leads with …"). */
+  leads: string;
+  /** Next step when unavailable, shown under "What unlocks this". */
+  unlockHint?: string;
   /** The official Luxia Default: its layout comes from createDefaultHomeLayout, not from rows. */
   official?: boolean;
   /** Why the preset can't be used by this user (shown instead of Apply), or null. */
   unavailableReason?: (ctx: HomePresetContext) => string | null;
   /**
-   * The lead tile's appearance when the user's Discover section is shown at the moment the layout is
-   * applied (Featured otherwise). Chosen per layout from rendered comparisons: under the dark Discover
+   * The lead tile's appearance when the user's Discover section is shown above the tiles at the moment
+   * the layout is applied (Featured otherwise). Chosen per layout from rendered comparisons: under the dark Discover
    * band a Featured lead stacks two dark masses, and a Soft lead reads as secondary. Applied once, at
    * apply time; showing or hiding Discover later never changes the user's tile appearances.
    */
@@ -125,36 +142,59 @@ const c = {
   project: (surface: HomeTileSurface, select: "leadProject" | "vidgetProject" = "leadProject"): TileChoice => ({ type: "project", surface, select }),
   dashboard: (surface: HomeTileSurface): TileChoice => ({ type: "dashboard", surface, select: "richDashboard" }),
   vidget: (surface: HomeTileSurface): TileChoice => ({ type: "vidget", surface, select: "focusVidget" }),
+  chat: (surface: HomeTileSurface): TileChoice => ({ type: "chat", surface, select: "recentChat" }),
+  constellations: (surface: HomeTileSurface): TileChoice => ({ type: "constellations-collection", surface, when: (ctx) => (ctx.constellationCount ?? 0) > 0 }),
 };
 const slot = (size: HomeTileSize, ...choices: TileChoice[]): Slot => ({ size, choices });
 
 /**
- * Five layouts. An Individual tile and a Collection of the same family appear together only when the
- * collection holds at least one more item than the Individual shows (it then adds other items and its
- * own collection action); otherwise the row alternative without the collection is used. A collection
- * (type + view) and an individual entity appear at most once per layout. Rows that can't be filled
- * meaningfully are dropped rather than filled with unrelated or duplicate tiles.
+ * Five layouts, each led by a different family (Tools, a Dashboard, a Project, a Vidget). A collection
+ * (type + view) and an individual entity appear at most once per layout, and an individual tile never
+ * sits beside or directly above/below a collection of its own family that lists it (see
+ * `resolveHomeLayoutPreset`): the collection's row falls back to its next alternative, so a family's
+ * collection may appear further down the page instead. Rows that can't be filled meaningfully are
+ * dropped rather than filled with unrelated or duplicate tiles.
  */
 export const HOME_LAYOUT_PRESETS: readonly HomeLayoutPreset[] = [
   {
     id: "essential",
     name: "Luxia Default",
     summary: "The official starting Home for everyone.",
-    benefits: ["Discover what Luxia can do", "Open recently updated Projects", "Continue recent Chats", "Review Dashboards and open the tools"],
+    benefits: [
+      { text: "Discover what Luxia can do", shows: "discover" },
+      { text: "Open recently updated Projects", shows: "projects-collection" },
+      { text: "Continue recent Chats", shows: "chats-collection" },
+      { text: "Review Dashboards", shows: "dashboards-collection" },
+      { text: "Open the Luxia tools", shows: "tools-collection" },
+      { text: "Open a Luxia tool directly", shows: "tool" },
+    ],
+    leads: "Your recent work",
     official: true,
     rows: [],
   },
   {
+    // Distinct from the Default: led by the tools and the single latest Chat, then the Projects and
+    // the Constellations you can chat with. No Chats collection: it would repeat the latest Chat.
     id: "ai-productivity",
     leadWithDiscover: "default",
     name: "AI Productivity",
-    summary: "Quick access to your AI tools, recent Chats and Projects.",
-    benefits: ["Open the Luxia tools you use directly", "Continue recent Chats", "Return to the Projects you work in"],
+    summary: "Your Luxia tools and latest Chat first, then Projects and Constellations.",
+    benefits: [
+      { text: "Open the Luxia tools you use directly", shows: "tools-collection" },
+      { text: "Continue your latest Chat", shows: "chat" },
+      { text: "Return to recently updated Projects", shows: "projects-collection" },
+      { text: "Chat with a Constellation", shows: "constellations-collection" },
+    ],
+    leads: "Your Luxia tools",
+    unlockHint: "Ask a Project Owner to add you to their Project. Your Projects and the Constellations you can chat with then appear beside your tools.",
+    unavailableReason: (ctx) => (ctx.hasTools && (ctx.hasProjects || ctx.recentChat) ? null : ctx.hasTools ? "Available once you are a member of a Project or have a recent Chat." : "Available once a Luxia tool can be opened from Home."),
     rows: [
       [
-        [slot("two-thirds", c.tools("featured")), slot("medium", c.chats("soft"))],
+        [slot("two-thirds", c.tools("featured")), slot("medium", c.chat("default"))],
+        [slot("two-thirds", c.tools("featured")), slot("medium", c.projects("updated", "default"))],
       ],
       [
+        [slot("two-thirds", c.projects("updated", "default")), slot("medium", c.constellations("soft"))],
         [slot("wide", c.projects("updated", "default"))],
       ],
     ],
@@ -164,18 +204,27 @@ export const HOME_LAYOUT_PRESETS: readonly HomeLayoutPreset[] = [
     leadWithDiscover: "default",
     name: "Data & Insights",
     summary: "Your key Dashboard and its saved results first.",
-    benefits: ["Open the Dashboard with your latest saved results", "Browse your other Dashboards", "Report findings with Writing Assistant", "Continue the related Chats and Projects"],
-    unavailableReason: (ctx) => (ctx.dashboardCount > 0 ? null : "Available once you can open a Dashboard in one of your Projects."),
+    benefits: [
+      { text: "Open the Dashboard with your latest saved results", shows: "dashboard" },
+      { text: "Report findings with Writing Assistant", shows: "tool" },
+      { text: "Continue recent Chats", shows: "chats-collection" },
+      { text: "Return to recently updated Projects", shows: "projects-collection" },
+      { text: "Browse your other Dashboards", shows: "dashboards-collection" },
+    ],
+    leads: "Your main Dashboard",
+    unlockHint: "Dashboards live in Projects. When a Project you are a member of has a Dashboard you can open, this layout leads with it.",
+    unavailableReason: (ctx) => (ctx.dashboardCount > 0 ? null : ctx.hasProjects ? "Available once one of your Projects has a Dashboard you can open." : "Available once you are a member of a Project with a Dashboard."),
     rows: [
       [
-        [slot("two-thirds", c.dashboard("featured")), slot("medium", c.writing("soft"))],
-      ],
-      [
-        // Only when it adds several other Dashboards to the one featured above.
-        [slot("wide", c.dashboards("default", (ctx) => ctx.dashboardCount >= 4))],
+        [slot("two-thirds", c.dashboard("featured")), slot("medium", c.writing("soft"), c.chats("soft"))],
       ],
       [
         [slot("two-thirds", c.chats("default")), slot("medium", c.projects("updated", "default"))],
+        [slot("wide", c.projects("updated", "default"))],
+      ],
+      [
+        // Only when it adds several other Dashboards; never directly under the featured one.
+        [slot("wide", c.dashboards("default", (ctx) => ctx.dashboardCount >= 4))],
       ],
     ],
   },
@@ -184,20 +233,30 @@ export const HOME_LAYOUT_PRESETS: readonly HomeLayoutPreset[] = [
     leadWithDiscover: "default",
     name: "Project Management",
     summary: "The Project you lead, with Quick access, and your other Projects.",
-    benefits: ["Open the Project you lead and its Constellations, Chats, Dashboards and Vidgets", "Keep pinned Projects close", "Follow recent activity across Projects", "Review Dashboards and Chats"],
+    benefits: [
+      { text: "Open the Project you lead, with Quick access to what's inside it", shows: "project" },
+      { text: "Keep pinned Projects close", shows: "projects-collection", view: "pinned" },
+      { text: "Review Dashboards", shows: "dashboards-collection" },
+      { text: "Continue recent Chats", shows: "chats-collection" },
+      { text: "Write with Writing Assistant", shows: "tool" },
+      { text: "Follow recent activity across Projects", shows: "projects-collection", view: "updated" },
+    ],
+    leads: "The Project you lead",
+    unlockHint: "Ask a Project Owner to add you to their Project. This layout then leads with the Project where you have the most responsibility.",
     unavailableReason: (ctx) => (ctx.hasProjects ? null : "Available once you are a member of a Project."),
     rows: [
       [
         [slot("two-thirds", c.project("featured")), slot("medium", c.projects("pinned", "default", (ctx) => ctx.pinnedOthers > 0), c.chats("soft"))],
       ],
       [
-        [slot("wide", c.projects("updated", "default", (ctx) => ctx.projectCount >= 5))],
-        [slot("two-thirds", c.projects("updated", "default", (ctx) => ctx.projectCount >= 3)), slot("medium", c.dashboards("default"))],
+        [slot("large", c.dashboards("default")), slot("large", c.chats("soft"))],
+        [slot("wide", c.dashboards("default"))],
+        [slot("two-thirds", c.chats("default")), slot("medium", c.writing("soft"))],
       ],
       [
-        [slot("large", c.dashboards("default")), slot("large", c.chats("soft"))],
-        // Chats already shown above: Dashboards across the row.
-        [slot("wide", c.dashboards("default"))],
+        // Below a row of other tiles, so the lead Project in this list is never right next to it.
+        [slot("wide", c.projects("updated", "default", (ctx) => ctx.projectCount >= 5))],
+        [slot("two-thirds", c.projects("updated", "default", (ctx) => ctx.projectCount >= 3)), slot("medium", c.writing("soft"))],
       ],
     ],
   },
@@ -206,20 +265,30 @@ export const HOME_LAYOUT_PRESETS: readonly HomeLayoutPreset[] = [
     leadWithDiscover: "default",
     name: "Customer Experience",
     summary: "The Vidgets you manage or review, with their Projects.",
-    benefits: ["Open your main Vidget (settings when you manage it)", "See every Vidget you can open", "Open the Vidget's Project", "Review related Dashboards and Chats"],
+    benefits: [
+      { text: "Open your main Vidget (settings when you manage it)", shows: "vidget" },
+      { text: "Open the Vidget's Project", shows: "project" },
+      { text: "Review Dashboards", shows: "dashboards-collection" },
+      { text: "Continue recent Chats", shows: "chats-collection" },
+      { text: "Write with Writing Assistant", shows: "tool" },
+      { text: "See every Vidget you can open", shows: "vidgets-collection" },
+    ],
+    leads: "Your main Vidget",
+    unlockHint: "Vidgets are managed in Projects. When you have a Project role that manages or reviews Vidgets, this layout leads with your main Vidget.",
     unavailableReason: (ctx) => (ctx.vidgetCount > 0 ? null : "Needs a Project role that manages or reviews Vidgets."),
     rows: [
       [
-        // Several Vidgets: the main one and the collection of all of them. One Vidget: it and its Project.
-        [slot("two-thirds", c.vidget("featured")), slot("medium", c.vidgets("default", (ctx) => ctx.vidgetCount >= 2))],
-        [slot("two-thirds", c.vidget("featured")), slot("medium", c.project("default", "vidgetProject"))],
+        [slot("two-thirds", c.vidget("featured")), slot("medium", c.project("default", "vidgetProject"), c.chats("soft"))],
       ],
       [
-        [slot("large", c.project("default", "vidgetProject")), slot("large", c.dashboards("soft"))],
         [slot("large", c.dashboards("soft")), slot("large", c.chats("default"))],
+        [slot("wide", c.dashboards("soft"))],
+        [slot("two-thirds", c.chats("default")), slot("medium", c.writing("soft"))],
       ],
       [
-        [slot("two-thirds", c.chats("default")), slot("medium", c.writing("default"))],
+        // Every Vidget, below a row of other tiles so the main Vidget isn't repeated right beside it.
+        [slot("two-thirds", c.vidgets("default", (ctx) => ctx.vidgetCount >= 2)), slot("medium", c.writing("default"))],
+        [slot("wide", c.vidgets("default", (ctx) => ctx.vidgetCount >= 2))],
       ],
     ],
   },
@@ -238,60 +307,105 @@ function resolveChoice(choice: TileChoice, ctx: HomePresetContext): { target?: H
   return { target: choice.target };
 }
 
+/** The family a tile type belongs to (an Individual tile and its Collection share one). */
+function familyOf(type: HomeTileType): string {
+  return type.replace(/-collection$/, "").replace(/ies$/, "y").replace(/s$/, "");
+}
+
+interface PlacedTile {
+  choice: TileChoice;
+  target?: HomeTileTarget;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** The tiles share an edge (side by side, or one directly above the other). */
+function touches(a: PlacedTile, b: PlacedTile): boolean {
+  const overlapX = a.x < b.x + b.w && b.x < a.x + a.w;
+  const overlapY = a.y < b.y + b.h && b.y < a.y + a.h;
+  return (overlapY && (a.x + a.w === b.x || b.x + b.w === a.x)) || (overlapX && (a.y + a.h === b.y || b.y + b.h === a.y));
+}
+
+/**
+ * An Individual tile next to a Collection of its family that lists the same entity would show it
+ * twice side by side. Pinned projects lists only pinned Projects; every other collection lists all.
+ */
+function repeatsNeighbour(a: PlacedTile, b: PlacedTile, ctx: HomePresetContext): boolean {
+  if (familyOf(a.choice.type) !== familyOf(b.choice.type)) return false;
+  const individual = a.target ? a : b.target ? b : null;
+  const collection = individual === a ? b : a;
+  if (!individual || collection.target || !individual.target) return false;
+  if (collection.choice.type === "projects-collection" && collection.choice.config?.view === "pinned" && ctx.pinnedProjectIds) {
+    return ctx.pinnedProjectIds.includes(individual.target.entityId);
+  }
+  return true;
+}
+
+const usedKey = (choice: TileChoice, target?: HomeTileTarget) =>
+  target ? `${choice.type}:${target.entityId}` : `coll:${choice.type}:${choice.config?.view ?? ""}`;
+
 /**
  * The preset as this user's Home: rows in order, each the first fully resolvable alternative,
  * stacked without gaps. Tile ids are stable per preset and position (so re-applying is identical).
  */
 export function resolveHomeLayoutPreset(preset: HomeLayoutPreset, ctx: HomePresetContext): HomeLayout {
   const tiles: HomeTile[] = [];
+  const placed: PlacedTile[] = [];
   const used = new Set<string>();
   let y = 0;
-  // Visual weight: while Discover is shown, the lead tile takes the layout's leadWithDiscover
-  // appearance instead of Featured (same position and size). Decided here, once, when applying.
-  const discoverShown = ctx.sections.discover === "shown";
+  // Visual weight: while Discover is shown directly above the tiles, the lead tile takes the layout's
+  // leadWithDiscover appearance instead of Featured (same position and size). With Discover after the
+  // tiles the lead stays Featured: the page's one focal tile. Decided here, once, when applying.
+  const discoverShown = ctx.sections.discover === "shown" && !ctx.discoverAfterTiles;
   const surfaceFor = (surface: TileChoice["surface"]): TileChoice["surface"] =>
     surface === "featured" && discoverShown && preset.leadWithDiscover ? preset.leadWithDiscover : surface;
   preset.rows.forEach((alternatives, rowIndex) => {
     for (const alternative of alternatives) {
-      const picked: { choice: TileChoice; target?: HomeTileTarget; size: HomeTileSize }[] = [];
+      const picked: (PlacedTile & { size: HomeTileSize })[] = [];
       let complete = true;
+      let x = 0;
       for (const s of alternative) {
+        const { w, h } = getHomeTileSizePreset(s.size);
         let found = false;
         for (const choice of s.choices) {
           const resolved = resolveChoice(choice, ctx);
           if (!resolved) continue;
           // An individual entity, and a collection (type + view), appear once per preset.
-          const key = resolved.target ? `${choice.type}:${resolved.target.entityId}` : `coll:${choice.type}:${choice.config?.view ?? ""}`;
-          if (key && used.has(key)) continue;
-          picked.push({ choice, target: resolved.target, size: s.size });
+          const key = usedKey(choice, resolved.target);
+          if (used.has(key)) continue;
+          const candidate: PlacedTile = { choice, target: resolved.target, x, y, w, h };
+          // Never the same entity twice in neighbouring tiles.
+          if ([...placed, ...picked].some((other) => touches(other, candidate) && repeatsNeighbour(other, candidate, ctx))) continue;
+          picked.push({ ...candidate, size: s.size });
           used.add(key);
           found = true;
           break;
         }
         if (!found) { complete = false; break; }
+        x += w;
       }
       if (!complete) {
         // Release entities claimed by this incomplete alternative.
-        for (const p of picked) used.delete(p.target ? `${p.choice.type}:${p.target.entityId}` : `coll:${p.choice.type}:${p.choice.config?.view ?? ""}`);
+        for (const p of picked) used.delete(usedKey(p.choice, p.target));
         continue;
       }
-      let x = 0;
       let rowHeight = 0;
       picked.forEach((p, index) => {
-        const preset_ = getHomeTileSizePreset(p.size);
         const definition = getHomeTileDefinition(p.choice.type);
+        placed.push(p);
         tiles.push({
           id: `preset-${preset.id}-${rowIndex}-${index}`,
           type: p.choice.type,
           ...(p.target ? { target: p.target } : {}),
-          x,
+          x: p.x,
           y,
-          w: preset_.w,
-          h: preset_.h,
+          w: p.w,
+          h: p.h,
           config: { ...definition.defaultConfig, ...p.choice.config, surface: surfaceFor(p.choice.surface) },
         });
-        x += preset_.w;
-        rowHeight = Math.max(rowHeight, preset_.h);
+        rowHeight = Math.max(rowHeight, p.h);
       });
       y += rowHeight;
       return;

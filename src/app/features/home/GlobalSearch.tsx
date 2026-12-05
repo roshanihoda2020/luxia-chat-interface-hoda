@@ -190,11 +190,10 @@ export function GlobalSearch({
           aria-expanded={open && Boolean(query.trim())}
           aria-controls="luxia-home-search-results"
           role="combobox"
-          className="h-11 rounded-[12px] pl-10 luxia-type-body-default"
-          style={{
-            background: HS.searchBg,
-            borderColor: HS.searchBorder,
-          }}
+          // Border via classes (an inline borderColor would cancel the focus state): keyboard focus
+          // shows the Luxia focus border plus a soft ring, like the Ask Luxia composer.
+          className="h-11 rounded-[12px] border-[var(--luxia-border-default)] pl-10 luxia-type-body-default focus-visible:border-[var(--luxia-border-focus)] focus-visible:shadow-[0_0_0_3px_var(--luxia-opacity-brand-secondary-16)]"
+          style={{ background: HS.searchBg }}
         />
       </div>
 

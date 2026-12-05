@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { LayoutGrid, ListChecks } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/components/ui/tooltip";
@@ -13,8 +14,14 @@ interface HomeHeaderProps {
   /** Omitted when the user may not create Projects. */
   onNewProject?: () => void;
   onCustomize: () => void;
-  /** Customize mode is on (its toolbar shows below the header). */
+  /** Customize mode is on: the Customize toolbar takes the header's place (`customizeBar`). */
   customizing: boolean;
+  /**
+   * The Customize toolbar, rendered in the header's place while customizing. Gets the normal header's
+   * footprint (px from its top to the next section) and the header's top padding, so the toolbar
+   * sits where the header was and nothing below moves.
+   */
+  customizeBar?: (placement: { footprint: number | null; topGap: number }) => ReactNode;
   /** First time this user opens Home: welcome them and say what Luxia is for. */
   firstVisit?: boolean;
   /** While setup is unfinished: jumps to the Get started checklist. */
@@ -22,9 +29,36 @@ interface HomeHeaderProps {
 }
 
 /** Home header. Starting a Chat lives in the Start panel below it, so the header keeps New Project and Customize Home. */
-export function HomeHeader({ userName, onNewProject, onCustomize, customizing, firstVisit = false, getStarted }: HomeHeaderProps) {
+export function HomeHeader({ userName, onNewProject, onCustomize, customizing, firstVisit = false, getStarted, customizeBar }: HomeHeaderProps) {
   const greeting = firstVisit ? "Welcome to Luxia" : "Welcome back";
+  // The normal header's footprint, kept for the Customize toolbar that replaces it.
+  const footprintRef = useRef<number | null>(null);
+  const topGapRef = useRef(0);
+  const anchorRef = useRef<HTMLSpanElement>(null);
+  const replaced = customizing && Boolean(customizeBar);
+  useLayoutEffect(() => {
+    if (replaced) return;
+    const header = anchorRef.current?.nextElementSibling;
+    if (!(header instanceof HTMLElement)) return;
+    const measure = () => {
+      const next = header.nextElementSibling;
+      if (next) footprintRef.current = Math.round(next.getBoundingClientRect().top - header.getBoundingClientRect().top);
+      topGapRef.current = parseFloat(getComputedStyle(header).paddingTop) || 0;
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [replaced]);
+
+  if (replaced && customizeBar) {
+    return <>{customizeBar({ footprint: footprintRef.current, topGap: topGapRef.current })}</>;
+  }
+
   return (
+    <>
+    {/* Measuring anchor only (no box): the header is its next sibling. */}
+    <span ref={anchorRef} hidden />
     <LuxiaPageHeader
       contentGap="page"
       className="luxia-home-header"
@@ -33,6 +67,8 @@ export function HomeHeader({ userName, onNewProject, onCustomize, customizing, f
       // (Chats & Galaxies, Projects) keep Back.
       back={false}
       title={userName ? `${greeting}, ${userName}` : greeting}
+      // One step below the page-title size, so the Ask Luxia question is the single starting point.
+      titleClassName="luxia-type-heading-h3"
       titleStyle={{ color: "var(--luxia-purple-70)", letterSpacing: "-0.025em" }}
       context={
         firstVisit ? (
@@ -83,5 +119,6 @@ export function HomeHeader({ userName, onNewProject, onCustomize, customizing, f
         </>
       }
     />
+    </>
   );
 }
