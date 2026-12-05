@@ -1458,7 +1458,14 @@ export default function App() {
     ? GALAXY_COLLAPSED_WIDTH + GALAXY_OUTER_CHROME
     : clampedGalaxyWidth + GALAXY_OUTER_CHROME;
 
+  // Save only the user's own toggles: the first value can be the width-based default (no choice yet),
+  // which must not become a stored choice.
+  const leftNavPreferenceInitialRef = useRef(true);
   useEffect(() => {
+    if (leftNavPreferenceInitialRef.current) {
+      leftNavPreferenceInitialRef.current = false;
+      return;
+    }
     try {
       localStorage.setItem(LEFT_NAV_COLLAPSED_STORAGE_KEY, String(leftNavCollapsedPreference));
     } catch {

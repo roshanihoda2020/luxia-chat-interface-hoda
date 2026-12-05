@@ -835,6 +835,8 @@ export function HomeStartPanel({
 
   function ask() {
     if (aiMode) {
+      // A new question moves on from a failed compaction; its error message no longer applies.
+      if (compactState === "error") setCompactState("idle");
       askAssistant(question);
       return;
     }

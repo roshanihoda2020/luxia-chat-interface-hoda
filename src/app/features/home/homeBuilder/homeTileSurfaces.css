@@ -1037,6 +1037,16 @@
 :is(.group\/chat, .group\/project, .group\/dash, .group\/entity, .group\/galaxy):hover .luxia-home-primary-cta[data-home-cta-proxy] svg {
   transform: translateX(2px);
 }
+/* Secondary (collection lead card) proxies take the real secondary button's hover, not a fade. */
+:is(.group\/chat, .group\/project, .group\/dash, .group\/entity, .group\/galaxy):hover .luxia-home-primary-cta[data-home-cta-proxy][data-home-cta-variant="secondary"] {
+  opacity: 1;
+  background: var(--luxia-opacity-brand-secondary-08);
+  border-color: color-mix(in srgb, var(--luxia-brand-primary) 35%, var(--luxia-border-default));
+}
+[data-home-tile-surface="featured"] :is(.group\/chat, .group\/project, .group\/dash, .group\/entity, .group\/galaxy):hover .luxia-home-primary-cta[data-home-cta-proxy][data-home-cta-variant="secondary"] {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(198, 177, 245, 0.56);
+}
 @media (prefers-reduced-motion: reduce) {
   .luxia-home-primary-cta svg { transition: none; transform: none !important; }
 }

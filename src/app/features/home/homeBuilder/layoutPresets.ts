@@ -143,7 +143,6 @@ const c = {
   dashboard: (surface: HomeTileSurface): TileChoice => ({ type: "dashboard", surface, select: "richDashboard" }),
   vidget: (surface: HomeTileSurface): TileChoice => ({ type: "vidget", surface, select: "focusVidget" }),
   chat: (surface: HomeTileSurface): TileChoice => ({ type: "chat", surface, select: "recentChat" }),
-  constellations: (surface: HomeTileSurface): TileChoice => ({ type: "constellations-collection", surface, when: (ctx) => (ctx.constellationCount ?? 0) > 0 }),
 };
 const slot = (size: HomeTileSize, ...choices: TileChoice[]): Slot => ({ size, choices });
 
@@ -178,15 +177,15 @@ export const HOME_LAYOUT_PRESETS: readonly HomeLayoutPreset[] = [
     id: "ai-productivity",
     leadWithDiscover: "default",
     name: "AI Productivity",
-    summary: "Your Luxia tools and latest Chat first, then Projects and Constellations.",
+    summary: "Your Luxia tools and latest Chat first, then your Projects and Dashboards.",
     benefits: [
       { text: "Open the Luxia tools you use directly", shows: "tools-collection" },
       { text: "Continue your latest Chat", shows: "chat" },
       { text: "Return to recently updated Projects", shows: "projects-collection" },
-      { text: "Chat with a Constellation", shows: "constellations-collection" },
+      { text: "Review your Dashboards", shows: "dashboards-collection" },
     ],
     leads: "Your Luxia tools",
-    unlockHint: "Ask a Project Owner to add you to their Project. Your Projects and the Constellations you can chat with then appear beside your tools.",
+    unlockHint: "Ask a Project Owner to add you to their Project. Your Projects and Dashboards then appear beside your tools.",
     unavailableReason: (ctx) => (ctx.hasTools && (ctx.hasProjects || ctx.recentChat) ? null : ctx.hasTools ? "Available once you are a member of a Project or have a recent Chat." : "Available once a Luxia tool can be opened from Home."),
     rows: [
       [
@@ -194,7 +193,7 @@ export const HOME_LAYOUT_PRESETS: readonly HomeLayoutPreset[] = [
         [slot("two-thirds", c.tools("featured")), slot("medium", c.projects("updated", "default"))],
       ],
       [
-        [slot("two-thirds", c.projects("updated", "default")), slot("medium", c.constellations("soft"))],
+        [slot("two-thirds", c.projects("updated", "default")), slot("medium", c.dashboards("soft"))],
         [slot("wide", c.projects("updated", "default"))],
       ],
     ],

@@ -2032,8 +2032,9 @@ export function HomePageShell({
         /* relative: contain abspos descendants (e.g. .sr-only) inside the
            page scrollport so they cannot inflate document height. */
         "luxia-home-shell relative min-h-0 min-w-0 flex-1",
-        /* Phones: keep focused content clear of the fixed "Open navigation" button. */
-        "max-md:scroll-pt-16",
+        /* Keep focused content clear of what sits over the page: the fixed "Open navigation" button on
+           phones, and the sticky Customize bar (WCAG 2.4.11). */
+        "max-md:scroll-pt-16 md:scroll-pt-24",
         "luxia-scrollbar luxia-scrollbar-light luxia-scrollbar-vertical",
         containLayout
           ? "max-lg:overflow-x-hidden max-lg:overflow-y-auto max-lg:[scrollbar-gutter:stable] lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:overflow-hidden"

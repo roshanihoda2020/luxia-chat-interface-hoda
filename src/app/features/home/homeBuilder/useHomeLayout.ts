@@ -1,6 +1,7 @@
 import { createElement, useEffect, useMemo, useRef, useState } from "react";
 import { Undo2 } from "lucide-react";
 import { luxiaToast } from "@/app/features/shared/luxiaToast";
+import { HOME_BUILDER_STATUS_EVENT } from "./HomeBuilderToolbar";
 import { createDefaultHomeLayout, type HomeDefaultFacts, type HomeDefaultStage } from "./defaultLayout";
 import { addHomeTile, configureHomeTile, removeHomeTile, setHomeTileConfig } from "./layoutOps";
 import { getHomeTileDefinition } from "./registry";
@@ -181,6 +182,8 @@ export function useHomeLayout(userId: string, stage: HomeDefaultStage = "returni
           const active = activeUndoRef.current;
           if (!active || active.toastId !== toastId || active.userId !== owner) return;
           commit(restore);
+          // Replace the Customize bar's last status ("… moved") so it never contradicts the Undo.
+          window.dispatchEvent(new CustomEvent(HOME_BUILDER_STATUS_EVENT, { detail: `Undone: ${title}` }));
         },
       },
     });

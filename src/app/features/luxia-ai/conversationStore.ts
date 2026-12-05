@@ -5,6 +5,7 @@ import {
   type LuxiaAssistantAbilities,
   type LuxiaAssistantMessage,
 } from "@/app/features/home/luxiaAssistant";
+import { LUXIA_AI_WORKSPACE_AVAILABLE } from "./availability";
 
 /**
  * Luxia AI conversations: the standalone assistant's own history, per prototype user.
@@ -357,6 +358,8 @@ function summarize(messages: readonly LuxiaAssistantMessage[], all: readonly Lux
       if (!asked.has(followUp.trim().toLowerCase()) && !suggested.includes(followUp)) suggested.push(followUp);
     }
     for (const action of message.actions ?? []) {
+      // Only actions the user can actually open (the workspace may be switched off).
+      if (action === "luxia-ai-workspace" && !LUXIA_AI_WORKSPACE_AVAILABLE) continue;
       const label = LUXIA_ASSISTANT_ACTION_LABELS[action];
       if (label && !actions.includes(label)) actions.push(label);
     }

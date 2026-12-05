@@ -168,7 +168,9 @@ export function GlobalSearch({
 
   return (
     <div className="relative mb-7 w-full">
-      <div className="relative">
+      {/* The focus ring lives on this wrapper: the app's global input:focus-visible rule (theme.css,
+          !important) would cancel a ring on the input itself, and must stay as is for other pages. */}
+      <div className="relative rounded-[12px] has-[input:focus-visible]:shadow-[0_0_0_2px_var(--luxia-border-focus),0_0_0_5px_var(--luxia-opacity-brand-secondary-16)]">
         <Search
           size={18}
           className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2"
@@ -190,9 +192,8 @@ export function GlobalSearch({
           aria-expanded={open && Boolean(query.trim())}
           aria-controls="luxia-home-search-results"
           role="combobox"
-          // Border via classes (an inline borderColor would cancel the focus state): keyboard focus
-          // shows the Luxia focus border plus a soft ring, like the Ask Luxia composer.
-          className="h-11 rounded-[12px] border-[var(--luxia-border-default)] pl-10 luxia-type-body-default focus-visible:border-[var(--luxia-border-focus)] focus-visible:shadow-[0_0_0_3px_var(--luxia-opacity-brand-secondary-16)]"
+          // Border via classes; the visible keyboard-focus ring is drawn by the wrapper above.
+          className="h-11 rounded-[12px] border-[var(--luxia-border-default)] pl-10 luxia-type-body-default"
           style={{ background: HS.searchBg }}
         />
       </div>
