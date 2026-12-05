@@ -923,8 +923,8 @@
   --home-layer-far-up: 13px;
   --home-layer-radius: 14px;
   --home-layer-bg: color-mix(in srgb, var(--luxia-purple-30) 75%, var(--luxia-purple-60));
-  --home-layer-near: color-mix(in srgb, var(--home-layer-bg) 70%, var(--luxia-surface));
-  --home-layer-far: color-mix(in srgb, var(--home-layer-bg) 38%, var(--luxia-surface));
+  --home-layer-near: color-mix(in srgb, var(--home-layer-bg) 58%, var(--luxia-surface));
+  --home-layer-far: color-mix(in srgb, var(--home-layer-bg) 32%, var(--luxia-surface));
   position: relative;
   isolation: isolate;
   /* Kept from the original treatment: tile content resolves its container queries against it. */
