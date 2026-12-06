@@ -108,7 +108,8 @@ export function HomeTileConfigureDialog({
         }}
       >
         <DialogHeader>
-          <DialogTitle>{`Edit ${definition.label} tile`}</DialogTitle>
+          {/* Matches the tile's "Change" control when the dialog is about choosing the item. */}
+          <DialogTitle>{definition.requiresTarget && styleInSwatches ? `Change ${definition.label}` : `Edit ${definition.label} tile`}</DialogTitle>
           <DialogDescription>
             {styleInSwatches
               ? definition.requiresTarget

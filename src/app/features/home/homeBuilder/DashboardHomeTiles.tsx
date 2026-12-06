@@ -846,16 +846,16 @@ function RefinedDashboardHomeTile({ density, item, twoThirds = false }: Dashboar
       </HomeTileSurface>
     );
   }
-  // Large and Two-thirds: the board on an inset full-height stage at the card's start. The name and
-  // Project sit on the stage's top line; the saved outputs sit directly above the action, which keeps
-  // the shared footer line.
+  // Large and Two-thirds: the board on an inset full-height stage at the card's start; the name,
+  // Project and saved outputs as one block centred on the stage's middle (short content leaves no dead
+  // band), and the action on the shared footer line.
   return (
     <HomeTileSurface density="large" label={label} className={`@container group/dash ${DASH_STRETCH_CONTAINER} ${DASH_TILE_CLASS}`}>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 @min-[20rem]:flex-row @min-[20rem]:gap-6" data-home-dashboard-layout={twoThirds ? "two-thirds" : "large"} data-home-dashboard-variant="refined">
         <div className="hidden w-[36%] shrink-0 @min-[20rem]:flex"><HomeTileStage placement="start" className="w-full"><DashboardBoardArt empty={n === 0} className={HOME_TILE_START_STAGE_ART} /></HomeTileStage></div>
         <div className="flex flex-col @min-[20rem]:hidden"><HomeTileStage min={120}><DashboardBoardArt empty={n === 0} className={HOME_TILE_STAGE_ART} /></HomeTileStage></div>
         <div className="flex min-w-0 flex-1 flex-col gap-4">
-          <div className="flex min-w-0 flex-1 flex-col justify-between gap-3 pt-1">
+          <div className="flex min-w-0 flex-1 flex-col justify-center gap-3 pt-1">
             <div className="min-w-0">
               <DashTitleLink item={item} size="hero" lines={2} />
               <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"><DashProject item={item} /><DashUpdated item={item} /></div>

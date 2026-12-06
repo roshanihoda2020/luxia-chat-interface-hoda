@@ -4,7 +4,7 @@ import { Button } from "@/app/components/ui/button";
 import { LuxiaArrowRightIcon } from "@/assets/icons";
 import type { ProjectDashboardOutputType } from "@/app/features/project-overview/types";
 import { DashboardOutputPreviewGraphic, outputTypeLabel } from "@/app/features/project-overview/DashboardOutputPreviews";
-import { HT, HomeTileOverline, useHomeTileSurface } from "./HomeTileSurface";
+import { HT, useHomeTileSurface } from "./HomeTileSurface";
 import { knowledgeKindOf, monogramOf, type HomeKnowledgeKind } from "./homeTileIdentity";
 
 export { knowledgeKindOf, monogramOf };
@@ -358,11 +358,11 @@ export function TileSummaryRow({
   );
 }
 
-/** Group heading ("DATABASES", "PROJECT NAME 01"): the shared tile overline, with an optional count. */
+/** Group heading ("Databases", "Project name 01") in sentence case, the same step as the panel headings, with an optional count. */
 export function GroupLabel({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
     <p className="flex min-w-0 items-center justify-between gap-2">
-      <HomeTileOverline className="flex-1">{children}</HomeTileOverline>
+      <span className="min-w-0 flex-1 truncate luxia-type-body-dense-strong" style={{ color: HT.text }}>{children}</span>
       {aside ? <span className="shrink-0 luxia-type-meta tabular-nums" style={{ color: HT.secondary }}>{aside}</span> : null}
     </p>
   );

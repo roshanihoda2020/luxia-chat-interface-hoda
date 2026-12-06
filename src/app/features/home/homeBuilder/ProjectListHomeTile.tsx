@@ -463,7 +463,8 @@ function RefinedProjectRow({ project, onOpen, variant }: { project: HomeProjectC
   const compact = variant === "compact";
   const narrow = variant === "narrow";
   const role = projectContext(project);
-  const meta = (text: string) => <span className={`block min-w-0 truncate ${compact ? "" : "mt-0.5"} luxia-type-meta`} style={{ color: HT.secondary }}>{text}</span>;
+  // Compact rows keep one line; regular rows let a long role · update wrap to a second line.
+  const meta = (text: string) => <span className={`block min-w-0 ${compact ? "truncate" : "mt-0.5 line-clamp-2"} luxia-type-meta`} style={{ color: HT.secondary }}>{text}</span>;
   return (
     <div
       className={`group/project ${PROJECT_STRETCH_CONTAINER} flex w-full min-w-0 items-center transition-colors hover:bg-[var(--home-tile-row-hover)] ${
@@ -572,7 +573,7 @@ function ProjectCardFooter({ project }: { project: HomeProjectCard }) {
   const role = projectRoleOf(project);
   return (
     <span className="flex min-w-0 items-center justify-between gap-3 border-t pt-2" style={{ borderColor: HT.divider }}>
-      <span className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }}>
+      <span className="line-clamp-2 min-w-0 luxia-type-meta" style={{ color: HT.secondary }}>
         {[role ? `Your role: ${role}` : null, `Updated ${project.updatedAt}`].filter(Boolean).join(" · ")}
       </span>
       <ProjectChevron size={16} />

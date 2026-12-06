@@ -294,6 +294,8 @@ export function useHomeLayout(userId: string, stage: HomeDefaultStage = "returni
         `Tile changed to ${labels.after}${labels.surface ? ` · ${labels.surface} style` : ""}`,
         `It was ${labels.before}. Its place and size on your Home stay the same.`,
         previous,
+        undefined,
+        `Undone: back to ${labels.before}.`,
       );
     } else if (settingsChanged) {
       offerUndo(

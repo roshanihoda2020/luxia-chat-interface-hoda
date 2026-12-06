@@ -227,9 +227,8 @@ export function HomeAssistantConversation({
     const log = logRef.current;
     const card = log?.querySelector<HTMLElement>("[data-home-ai-summary-card]");
     if (!log || !card) return;
-    const cardTop = card.getBoundingClientRect().top;
-    const logTop = log.getBoundingClientRect().top;
-    if (cardTop >= logTop - 1) return;
+    // Only when the card is entirely above the visible part of the log; otherwise it is already in view.
+    if (card.getBoundingClientRect().bottom > log.getBoundingClientRect().top + 4) return;
     setSummaryNotice(true);
     const timer = window.setTimeout(() => setSummaryNotice(false), 6000);
     return () => window.clearTimeout(timer);
@@ -241,16 +240,19 @@ export function HomeAssistantConversation({
     logRef.current?.querySelector<HTMLElement>("[data-home-ai-summary-toggle]")?.focus({ preventScroll: true });
   }
 
+  const previousView = useRef(view);
   useEffect(() => {
     stickToBottom.current = true;
-    if (view !== "expanded") return;
-    // Expanded: keep the input reachable so the user can continue chatting right away. The input itself is
-    // brought into view: on short screens the whole card is taller than the viewport.
+    const from = previousView.current;
+    previousView.current = view;
+    // Expand or Restore: keep the composer's input and Send row reachable so the user can continue
+    // right away. Short screens can't fit the whole card, so the row itself is brought into view.
+    if (view === "collapsed" || from === view || (view === "open" && from !== "expanded")) return;
     const frame = window.requestAnimationFrame(() => {
       const composer = logRef.current?.closest<HTMLElement>("[data-home-ask-composer]");
-      const input = composer?.querySelector<HTMLElement>("[data-home-ask-input]") ?? composer;
+      const target = composer?.querySelector<HTMLElement>("[data-home-ask-send]") ?? composer?.querySelector<HTMLElement>("[data-home-ask-input]") ?? composer;
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      input?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+      target?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
     });
     return () => window.cancelAnimationFrame(frame);
   }, [view]);
@@ -445,7 +447,10 @@ export function HomeAssistantConversation({
           fromBottom.current = distance;
           stickToBottom.current = distance < 48;
           recordReadingAnchor(log);
-          if (summaryNotice && log.scrollTop < 8) setSummaryNotice(false);
+          if (summaryNotice) {
+            const card = log.querySelector<HTMLElement>("[data-home-ai-summary-card]");
+            if (!card || card.getBoundingClientRect().bottom > log.getBoundingClientRect().top + 4) setSummaryNotice(false);
+          }
         }}
         // Phones (hero column below 520px): a taller chat, since the composer box there has no frame of its own.
         // Its own region below the header: 16px margin + the list's 4px top padding + the header's 4px

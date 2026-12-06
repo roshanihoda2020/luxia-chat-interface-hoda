@@ -543,13 +543,18 @@ function ProjectListRow({
             // Archived Projects can't be pinned; keep the slot so the action column stays aligned.
             <span aria-hidden className={`${COMPACT_CONTROL_HIT} invisible`} />
           )}
-          <LuxiaEntityOptionsMenu
-            entityType="Project"
-            entityLabel={project.name}
-            ariaLabel={`Project options for ${project.name}`}
-            tone={onDark ? "onDark" : "default"}
-            items={optionsItems}
-          />
+          {optionsItems.length > 0 ? (
+            <LuxiaEntityOptionsMenu
+              entityType="Project"
+              entityLabel={project.name}
+              ariaLabel={`Project options for ${project.name}`}
+              tone={onDark ? "onDark" : "default"}
+              items={optionsItems}
+            />
+          ) : (
+            // No options for this Project: keep the slot so Open project lines up on every row.
+            <span aria-hidden className={`${COMPACT_CONTROL_HIT} invisible`} />
+          )}
         </div>
       </div>
     );

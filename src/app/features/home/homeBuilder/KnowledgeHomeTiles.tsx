@@ -90,7 +90,7 @@ function ConstellationRow({ item, showProject, dense = false }: { item: HomeCons
   return (
     <button type="button" onClick={item.onOpen} aria-label={item.openLabel} className={`${HOME_TILE_ROW} ${dense ? "py-1" : ""}`}>
       <KnowledgeGlyph kind={item.kind} size={dense ? 20 : 24} />
-      <span className="min-w-0 flex-1 truncate font-bold" style={homeTileTitleStyle("sm")} title={item.title}>{item.title}</span>
+      <span className="line-clamp-2 min-w-0 flex-1 font-bold" style={{ ...homeTileTitleStyle("sm"), overflowWrap: "normal" }} title={item.title}>{item.title}</span>
       <span className="shrink-0 truncate luxia-type-meta" style={{ color: HT.secondary, maxWidth: "45%" }} title={showProject ? item.projectName : item.typeLabel}>
         {showProject ? item.projectName : item.typeLabel}
       </span>
@@ -823,9 +823,9 @@ export function DataSourceHomeTile({ density, item }: { density: "small" | "medi
               </p>
               <ul className="mt-1 min-w-0" aria-label={`What ${item.name} contains`}>
                 {contents.slice(0, capacity).map((entry) => (
-                  <li key={`${entry.label}-${entry.value}`} className="flex min-w-0 items-baseline justify-between gap-3 py-1">
-                    <span className="min-w-0 truncate luxia-type-body-dense" style={{ color: HT.text }} title={entry.value}>{entry.value}</span>
-                    <span className="shrink-0 luxia-type-meta" style={{ color: HT.secondary }}>{entry.label}</span>
+                  <li key={`${entry.label}-${entry.value}`} className="flex min-w-0 items-baseline justify-between gap-3 py-1 luxia-type-body-dense">
+                    <span className="shrink-0" style={{ color: HT.secondary }}>{entry.label}</span>
+                    <span className="min-w-0 truncate text-right font-semibold" style={{ color: HT.text }} title={entry.value}>{entry.value}</span>
                   </li>
                 ))}
               </ul>

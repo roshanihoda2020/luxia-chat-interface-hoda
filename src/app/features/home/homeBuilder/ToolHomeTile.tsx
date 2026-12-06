@@ -709,8 +709,8 @@ function VidgetFacts({ item, columns = 1, withStatus = true }: { item: HomeVidge
  * One Vidget. Small — the name, Project · channel, the character, the action.
  * Medium — the character on a stage across the top (it takes the card's free height), then the
  * name, Project, update and status, its channel and source, and the action on the footer line.
- * Large and Two-thirds — the character on an inset full-height stage at the start; the name and
- * Project on the stage's top line, the facts directly above the action on the footer line.
+ * Large and Two-thirds — the character on an inset full-height stage at the start; the name, Project
+ * and facts as one block centred beside it, and the action on the footer line.
  */
 function RefinedVidgetHomeTile({ item, density, twoThirds = false }: { item: HomeVidgetTileItem; density: "small" | "medium" | "large"; twoThirds?: boolean }) {
   const label = `Vidget ${item.name}`;
@@ -759,16 +759,16 @@ function RefinedVidgetHomeTile({ item, density, twoThirds = false }: { item: Hom
       </HomeTileSurface>
     );
   }
-  // Large and Two-thirds: the character on an inset full-height stage at the card's start. The name
-  // and Project sit on the stage's top line; the facts sit directly above the action, which keeps the
-  // shared footer line.
+  // Large and Two-thirds: the character on an inset full-height stage at the card's start; the name,
+  // Project and facts as one block centred on the stage's middle (short content leaves no dead band),
+  // and the action on the shared footer line.
   return (
     <HomeTileSurface density="large" label={label} className={`@container group/entity ${STRETCH} ${ENTITY_TILE_CLASS}`}>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 @min-[20rem]:flex-row @min-[20rem]:gap-6" data-home-vidget-layout={twoThirds ? "two-thirds" : "large"} data-home-vidget-variant="refined">
         <div className="hidden w-[36%] shrink-0 @min-[20rem]:flex"><HomeTileStage placement="start" className="w-full"><VidgetArt className={HOME_TILE_START_STAGE_ART} /></HomeTileStage></div>
         <div className="flex flex-col @min-[20rem]:hidden"><HomeTileStage min={120}><VidgetArt className={HOME_TILE_STAGE_ART} /></HomeTileStage></div>
         <div className="flex min-w-0 flex-1 flex-col gap-4">
-          <div className="flex min-w-0 flex-1 flex-col justify-between gap-3 pt-1">
+          <div className="flex min-w-0 flex-1 flex-col justify-center gap-3 pt-1">
             <div className="min-w-0">
               <NameLink name={item.name} onOpen={item.onOpen} ariaLabel={item.openLabel} size="hero" lines={2} />
               <div className="mt-1.5">{identity}</div>
@@ -902,7 +902,7 @@ function FeaturedVidget({ item, roomy }: { item: HomeVidgetTileItem; roomy: bool
       </span>
       <span className="flex min-w-0 flex-col gap-1.5 border-t pt-2" style={{ borderColor: HT.divider }}>
         <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"><VidgetProject item={item} /><span className="luxia-type-meta" style={{ color: HT.secondary }}>{item.channel}</span></span>
-        {roomy ? <span className="truncate luxia-type-meta" style={{ color: HT.secondary }}>{item.source}</span> : null}
+        {roomy ? <span className="line-clamp-2 luxia-type-meta" style={{ color: HT.secondary }}>{item.source}</span> : null}
       </span>
       <span className="mt-auto flex shrink-0"><HomeTilePrimaryAction label={item.actionLabel} ariaLabel={item.openLabel} proxy emphasis="secondary" data="data-home-vidget-open" /></span>
     </div>

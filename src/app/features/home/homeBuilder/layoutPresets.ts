@@ -230,7 +230,7 @@ export const HOME_LAYOUT_PRESETS: readonly HomeLayoutPreset[] = [
     id: "customer-experience",
     leadWithDiscover: "default",
     name: "Customer Experience",
-    summary: "Your Vidgets and their Project first, then Dashboards from all your Projects.",
+    summary: "Your Vidgets and the main Vidget's Project, then Dashboards from all your Projects.",
     unlockHint: "Vidgets are managed in Projects. When you have a Project role that manages or reviews Vidgets, this layout leads with your main Vidget.",
     unavailableReason: (ctx) => (ctx.vidgetCount > 0 ? null : "Needs a Project role that manages or reviews Vidgets."),
     // A Vidget's real content (identity, channel, source, one action) fits Medium and leaves air at

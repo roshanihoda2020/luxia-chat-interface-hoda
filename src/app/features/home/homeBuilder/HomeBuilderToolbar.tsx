@@ -86,7 +86,7 @@ export const HOME_BUILDER_STATUS_EVENT = "luxia:home-builder-status";
 const STATUS_MS = 5000;
 
 const SECTION_ROWS = [
-  { key: "updates", label: "Updates", icon: Megaphone },
+  { key: "updates", label: "What's New", icon: Megaphone },
   { key: "getStarted", label: "Get started", icon: ListChecks },
   { key: "discover", label: "Discover", icon: Sparkles },
 ] as const;

@@ -1017,10 +1017,15 @@
   background: var(--luxia-opacity-brand-secondary-08);
   border-color: color-mix(in srgb, var(--luxia-brand-primary) 35%, var(--luxia-border-default));
 }
+/* Featured: the secondary button's boundary reaches 3:1 against the dark card (the on-dark 36% border
+   measured 2.3:1); purple-50 is the end stop of the on-dark primary gradient. Text stays at 6.4:1. */
+[data-home-tile-surface="featured"] .luxia-home-primary-cta.luxia-button--on-dark.luxia-button--secondary {
+  border-color: var(--luxia-purple-50);
+}
 [data-home-tile-surface="featured"] :is(.group\/chat, .group\/project, .group\/dash, .group\/entity, .group\/galaxy):hover .luxia-home-primary-cta[data-home-cta-proxy].luxia-button--secondary {
   color: var(--luxia-text-inverse);
   background: var(--luxia-opacity-white-08);
-  border-color: color-mix(in srgb, var(--luxia-purple-20) 36%, transparent);
+  border-color: var(--luxia-purple-40);
 }
 @media (prefers-reduced-motion: reduce) {
   .luxia-home-primary-cta svg { transition: none; transform: none !important; }

@@ -1250,10 +1250,11 @@ export function HomeTileGrid({
   }
 
   function handleRemove(tile: HomeTile) {
-    // Keep keyboard focus on the next tile's Remove button (or the previous one).
+    // Move keyboard focus to the next tile (or the previous one) on a non-destructive control, so a
+    // repeated Enter can't remove a second tile.
     const index = placements.findIndex((entry) => entry.tile.id === tile.id);
     const neighbour = placements[index + 1] ?? placements[index - 1];
-    if (neighbour) pendingFocusRef.current = { tileId: neighbour.tile.id, control: "remove" };
+    if (neighbour) pendingFocusRef.current = { tileId: neighbour.tile.id, control: "more" };
     onRemoveTile?.(tile);
   }
 
