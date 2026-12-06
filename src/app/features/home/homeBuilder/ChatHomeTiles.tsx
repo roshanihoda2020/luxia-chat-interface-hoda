@@ -14,6 +14,7 @@ import {
   HOME_TILE_CORNER_CLEARANCE,
   HT,
   HomeTileSurface,
+  useHomeTileButtonClass,
   HomeTileTitleAction,
 } from "./HomeTileSurface";
 import {
@@ -24,10 +25,16 @@ import {
   HOME_TILE_PANEL_BUTTON,
   HOME_TILE_ROW,
   HOME_TILE_CTA_FOOTER,
+  HOME_TILE_STAGE_ART,
+  HOME_TILE_LEAD_STAGE_ART,
+  HomeTileStage,
   HomeTilePrimaryAction,
+  HomeTileSmallAction,
+  homeTileTitleStyle,
   KnowledgeGlyph,
   OpenCue,
   knowledgeKindOf,
+  type HomeTileTitleStep,
 } from "./homeTileVisuals";
 
 /**
@@ -95,6 +102,7 @@ export interface ChatHomeTileProps {
  */
 function LegacyChatHomeTile({ density, chat, openProject }: ChatHomeTileProps) {
   const label = `Chat ${chat.title}`;
+  const onDarkButton = useHomeTileButtonClass();
 
   if (density === "small") {
     // The Chat's name leads; its Constellation (type, name) and last opened time anchor the foot.
@@ -109,7 +117,7 @@ function LegacyChatHomeTile({ density, chat, openProject }: ChatHomeTileProps) {
         <div className="mt-auto flex min-w-0 items-center gap-2.5 rounded-[10px] py-1.5 pl-1.5 pr-1" style={{ background: HT.panel }}>
           {chat.constellationType ? <KnowledgeGlyph kind={knowledgeKindOf(chat.constellationType)} size={26} tone="strong" /> : null}
           <span className="min-w-0 flex-1">
-            <span className="block truncate luxia-type-body-dense-strong" style={{ color: HT.text, fontSize: 12, lineHeight: "16px" }} title={chat.constellationName}>
+            <span className="block truncate luxia-type-metadata" style={{ color: HT.text }} title={chat.constellationName}>
               {chat.constellationName ?? "Constellation Chat"}
             </span>
             {chat.activity ? (
@@ -189,11 +197,11 @@ function LegacyChatHomeTile({ density, chat, openProject }: ChatHomeTileProps) {
         ) : null}
 
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <Button type="button" variant="primary" size="compact" onClick={chat.onOpen} aria-label={chat.openLabel}>
+          <Button type="button" variant="primary" size="compact" className={onDarkButton} onClick={chat.onOpen} aria-label={chat.openLabel}>
             Continue Chat
           </Button>
           {openProject ? (
-            <Button type="button" variant="secondary" size="compact" onClick={openProject.onClick} aria-label={openProject.ariaLabel}>
+            <Button type="button" variant="secondary" size="compact" className={onDarkButton} onClick={openProject.onClick} aria-label={openProject.ariaLabel}>
               Open Project
             </Button>
           ) : null}
@@ -207,8 +215,6 @@ function LegacyChatHomeTile({ density, chat, openProject }: ChatHomeTileProps) {
 
 /** Most Chats each size offers besides the lead; the tile shows only as many as fit its slot. */
 const OFFER: Record<HomeCollectionDensity, number> = { small: 2, medium: 5, large: 6, wide: 6 };
-
-const FOCUS_RING = "outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]";
 
 function contextLine(chat: HomeChatTileItem) {
   return [chat.constellationName, chat.projectName].filter(Boolean).join(" · ");
@@ -226,7 +232,7 @@ function SmallRow({ chat }: { chat: HomeChatTileItem }) {
       onClick={chat.onOpen}
       aria-label={chat.openLabel}
       title={[chat.title, contextLine(chat)].filter(Boolean).join(" — ")}
-      className={`flex w-full min-w-0 items-center gap-2 rounded-[6px] px-1.5 py-[3px] text-left hover:bg-[var(--home-tile-row-hover)] ${FOCUS_RING}`}
+      className={`flex w-full min-w-0 items-center gap-2 rounded-[6px] px-1.5 py-[3px] text-left hover:bg-[var(--home-tile-row-hover)] ${HOME_TILE_FOCUS_RING}`}
     >
       <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: HT.accent }} />
       <span className="min-w-0 flex-1 truncate luxia-type-body-dense" style={{ color: HT.title }}>{chat.title}</span>
@@ -286,7 +292,7 @@ function LeadChat({ chat, compact = false, detail = false }: { chat: HomeChatTil
           {chat.constellationName ? (
             <>
               <span style={{ color: HT.muted }}>Constellation</span>
-              <span className="min-w-0 truncate text-right luxia-type-body-dense-strong" style={{ color: HT.text, fontSize: 12, lineHeight: "16px" }} title={chat.constellationName}>
+              <span className="min-w-0 truncate text-right luxia-type-metadata" style={{ color: HT.text }} title={chat.constellationName}>
                 {chat.constellationName}
               </span>
             </>
@@ -294,7 +300,7 @@ function LeadChat({ chat, compact = false, detail = false }: { chat: HomeChatTil
           {chat.projectName ? (
             <>
               <span style={{ color: HT.muted }}>Project</span>
-              <span className="min-w-0 truncate text-right luxia-type-body-dense-strong" style={{ color: HT.text, fontSize: 12, lineHeight: "16px" }} title={chat.projectName}>{chat.projectName}</span>
+              <span className="min-w-0 truncate text-right luxia-type-metadata" style={{ color: HT.text }} title={chat.projectName}>{chat.projectName}</span>
             </>
           ) : null}
         </span>
@@ -363,7 +369,7 @@ function NewChatCard({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className={`flex h-full min-h-[72px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-[10px] border border-dashed px-3 py-3 text-center transition-colors hover:bg-[var(--home-tile-row-hover)] ${FOCUS_RING}`}
+      className={`flex h-full min-h-[72px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-[10px] border border-dashed px-3 py-3 text-center transition-colors hover:bg-[var(--home-tile-row-hover)] ${HOME_TILE_FOCUS_RING}`}
       style={{ borderColor: HT.chipBorder, color: HT.link }}
       data-home-chat-new=""
     >
@@ -419,7 +425,7 @@ function LegacyChatsCollectionHomeTile({ density, chats, label, summary, count, 
           onClick={lead.onOpen}
           aria-label={lead.openLabel}
           title={[lead.title, contextLine(lead)].filter(Boolean).join(" — ")}
-          className={`-mx-1 -mt-0.5 flex min-w-0 items-center gap-2.5 rounded-[8px] px-1 py-0.5 text-left hover:bg-[var(--home-tile-row-hover)] ${FOCUS_RING} ${HOME_TILE_CORNER_CLEARANCE.small}`}
+          className={`-mx-1 -mt-0.5 flex min-w-0 items-center gap-2.5 rounded-[8px] px-1 py-0.5 text-left hover:bg-[var(--home-tile-row-hover)] ${HOME_TILE_FOCUS_RING} ${HOME_TILE_CORNER_CLEARANCE.small}`}
         >
           <ChatGlyph chat={lead} size={32} tone="strong" />
           <span className="min-w-0 flex-1">
@@ -443,12 +449,12 @@ function LegacyChatsCollectionHomeTile({ density, chats, label, summary, count, 
   const surfaceDensity = wide ? "large" : density;
   const header = (
     <div className={`flex min-w-0 items-center justify-between gap-3 ${HOME_TILE_CORNER_CLEARANCE[surfaceDensity]}`}>
-      <p className="min-w-0 truncate luxia-type-caption" style={{ color: HT.muted }} title={summary}>{summary}</p>
+      <p className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }} title={summary}>{summary}</p>
       {viewAll ? <OpenCue label="View all" ariaLabel={viewAll.ariaLabel ?? viewAll.label} onClick={viewAll.onClick} /> : null}
     </div>
   );
   const moreLine = hidden > 0 && !viewAll ? (
-    <p className="mt-1 px-1.5 luxia-type-caption" style={{ color: HT.muted }}>{`+${hidden} more`}</p>
+    <p className="mt-1 px-1.5 luxia-type-meta" style={{ color: HT.secondary }}>{`+${hidden} more`}</p>
   ) : null;
 
   if (wide) {
@@ -585,22 +591,16 @@ function ChatMark({ size = 32, tone = "default" }: { size?: number; tone?: "defa
 const constellationIcon = (size = 14) => <LuxiaConstellationIcon size={size} color="currentColor" />;
 const projectIcon = (size = 14) => <LuxiaProjectsIcon size={size} color="currentColor" />;
 
-/** Small "CHAT" overline above a stand-alone card title: the entity type, secondary to the name. */
-function ChatOverline() {
-  return (
-    <span className="block uppercase" style={{ fontSize: 11, lineHeight: "14px", letterSpacing: "0.08em", fontWeight: 600, color: HT.secondary }}>
-      Chat
-    </span>
-  );
-}
-
-type MetaSize = "sm" | "md" | "lg";
-const META_TEXT: Record<MetaSize, { fontSize: number; lineHeight: string }> = {
-  sm: { fontSize: 12, lineHeight: "16px" },
-  md: { fontSize: 13, lineHeight: "18px" },
-  lg: { fontSize: 15, lineHeight: "22px" },
+/**
+ * Type classes. sm: metadata lines (luxia-type-meta, 12/16). md: destination names in labelled rows (13/18 semibold), the same step
+ * as the Project, Dashboard and Galaxy destination rows.
+ */
+type MetaSize = "sm" | "md";
+const META_CLASS: Record<MetaSize, string> = {
+  sm: "luxia-type-meta",
+  md: "luxia-type-body-dense",
 };
-const META_ICON: Record<MetaSize, number> = { sm: 12, md: 14, lg: 18 };
+const META_ICON: Record<MetaSize, number> = { sm: 12, md: 14 };
 
 /**
  * Full text as a tooltip only when it is actually cut off (truncated or line-clamped). A fully
@@ -620,14 +620,14 @@ function tooltipIfCut(full: string) {
  * Icon-led context line (icon first, then text). Information only: muted icon, plain text, no
  * underline, no hover state, so it never reads as a button or link.
  */
-function Meta({ icon, children, size = "sm" }: { icon: ReactNode; children: string; size?: MetaSize }) {
+function Meta({ icon, children, size = "sm", textClass = "" }: { icon: ReactNode; children: string; size?: MetaSize; textClass?: string }) {
   const showFull = tooltipIfCut(children);
   return (
-    <span className={`flex min-w-0 items-center ${size === "lg" ? "gap-2.5" : "gap-1.5"}`}>
+    <span className="flex min-w-0 items-center gap-1.5">
       <span aria-hidden className="inline-flex shrink-0" style={{ color: HT.muted }}>{icon}</span>
       <span
-        className="min-w-0 truncate"
-        style={{ ...META_TEXT[size], color: size === "lg" ? HT.text : HT.secondary }}
+        className={`min-w-0 truncate ${META_CLASS[size]} ${textClass}`}
+        style={{ color: HT.secondary }}
         onPointerEnter={showFull}
       >
         {children}
@@ -637,35 +637,30 @@ function Meta({ icon, children, size = "sm" }: { icon: ReactNode; children: stri
 }
 
 /** Constellation and Project as one metadata group (never interactive). */
-function ChatContext({ chat, size = "sm", project = true }: { chat: HomeChatTileItem; size?: MetaSize; project?: boolean }) {
+function ChatContext({ chat, size = "sm", project = true, textClass }: { chat: HomeChatTileItem; size?: MetaSize; project?: boolean; textClass?: string }) {
   const showProject = project && Boolean(chat.projectName);
   if (!chat.constellationName && !showProject) return null;
   return (
-    <span className={`flex min-w-0 flex-col ${size === "lg" ? "gap-3" : size === "md" ? "gap-1" : "gap-0.5"}`} data-home-chat-context="">
-      {chat.constellationName ? <Meta icon={constellationIcon(META_ICON[size])} size={size}>{chat.constellationName}</Meta> : null}
+    <span className={`flex min-w-0 flex-col ${size === "md" ? "gap-1" : "gap-0.5"}`} data-home-chat-context="">
+      {chat.constellationName ? <Meta icon={constellationIcon(META_ICON[size])} size={size} textClass={textClass}>{chat.constellationName}</Meta> : null}
       {showProject ? <Meta icon={projectIcon(META_ICON[size])} size={size}>{chat.projectName!}</Meta> : null}
     </span>
   );
 }
 
-const ACTION_SIZE = {
-  lg: { height: "h-11", text: "text-[15px] leading-5" },
-  md: { height: "h-10", text: "text-[14px] leading-5" },
-  sm: { height: "h-9", text: "text-[13px] leading-[18px]" },
-} as const;
-
 /**
- * Continue chat: the primary action, full width. `primaryIsButton` false: the card's stretched
- * title link is the Chat control and this is its visible label (one Chat destination per card).
+ * Continue chat, full width, with its emphasis declared by the composition (see
+ * HomeTilePrimaryAction). With `asButton` false the card's stretched title link is the Chat control
+ * and this is its visible label (one Chat destination per card).
  */
-function ContinueChat({ chat, primaryIsButton = false }: { chat: HomeChatTileItem; size?: keyof typeof ACTION_SIZE; primaryIsButton?: boolean }) {
-  // The shared Home primary action (same button, size and states on every tile family).
+function ContinueChat({ chat, emphasis, asButton = false }: { chat: HomeChatTileItem; emphasis: "primary" | "secondary"; asButton?: boolean }) {
   return (
     <HomeTilePrimaryAction
       label="Continue chat"
-      onClick={primaryIsButton ? chat.onOpen : undefined}
+      onClick={asButton ? chat.onOpen : undefined}
       ariaLabel={chat.openLabel}
-      proxy={!primaryIsButton}
+      proxy={!asButton}
+      emphasis={emphasis}
       data="data-home-chat-continue"
     />
   );
@@ -686,26 +681,30 @@ function NavRow({ kind, name, nav, layout, size }: {
   size: MetaSize;
 }) {
   const icon = kind === "Project" ? projectIcon(META_ICON[size]) : constellationIcon(META_ICON[size]);
-  const nameStyle = { ...META_TEXT[size], color: HT.text, fontWeight: 600 };
-  const kindStyle = { fontSize: 11, lineHeight: "14px", letterSpacing: "0.02em", color: HT.secondary };
+  const nameClass = `${META_CLASS[size]} font-semibold`;
+  const nameStyle = { color: HT.text };
+  // Label and name share the detail-row step (13/18): regular label, semibold name, as the Project
+  // Quick access, Dashboard output and Vidget fact rows.
+  const kindClass = META_CLASS.md;
+  const kindStyle = { color: HT.secondary };
   const inner = (
     <>
       <span aria-hidden className="inline-flex shrink-0" style={{ color: HT.muted }}>{icon}</span>
       {layout === "stacked" ? (
         <span className="flex min-w-0 flex-1 flex-col text-left">
-          <span style={kindStyle}>{kind}</span>
-          <span className="truncate" style={nameStyle} onPointerEnter={tooltipIfCut(name)}>{name}</span>
+          <span className={kindClass} style={kindStyle}>{kind}</span>
+          <span className={`truncate ${nameClass}`} style={nameStyle} onPointerEnter={tooltipIfCut(name)}>{name}</span>
         </span>
       ) : (
         <span className="flex min-w-0 flex-1 items-baseline gap-2 text-left">
-          <span className="shrink-0" style={kindStyle}>{kind}</span>
-          <span className="min-w-0 truncate" style={nameStyle} onPointerEnter={tooltipIfCut(name)}>{name}</span>
+          <span className={`shrink-0 ${kindClass}`} style={kindStyle}>{kind}</span>
+          <span className={`min-w-0 truncate ${nameClass}`} style={nameStyle} onPointerEnter={tooltipIfCut(name)}>{name}</span>
         </span>
       )}
-      {nav ? <ChevronRight size={size === "lg" ? 18 : 15} strokeWidth={2.2} aria-hidden className="shrink-0" style={{ color: HT.link }} /> : null}
+      {nav ? <ChevronRight size={15} strokeWidth={2.2} aria-hidden className="shrink-0" style={{ color: HT.link }} /> : null}
     </>
   );
-  const box = `flex w-full min-w-0 items-center ${size === "lg" ? "gap-3 px-2 py-1.5" : "gap-2 px-1.5 py-1"} rounded-[10px]`;
+  const box = "flex w-full min-w-0 items-center gap-2 px-1.5 py-1 rounded-[10px]";
   return nav ? (
     <button
       type="button"
@@ -732,15 +731,14 @@ function ChatNavRows({ chat, layout, size }: { chat: HomeChatTileItem; layout: N
   );
 }
 
-/** Clock + relative time; pin as a status icon (labelled). Not interactive. */
-function When({ chat, form = "short", size = "sm", showPin = true }: { chat: HomeChatTileItem; form?: "short" | "long"; size?: "sm" | "md"; showPin?: boolean }) {
+/** Clock + relative time (metadata, 12/16); pin as a status icon (labelled). Not interactive. */
+function When({ chat, form = "short", showPin = true }: { chat: HomeChatTileItem; form?: "short" | "long"; showPin?: boolean }) {
   if (!chat.activity && !(showPin && chat.pinned)) return null;
-  const text = size === "md" ? { fontSize: 14, lineHeight: "20px" } : { fontSize: 12, lineHeight: "16px" };
   return (
-    <span className="flex min-w-0 items-center gap-2" style={{ ...text, color: HT.secondary }}>
+    <span className={`flex min-w-0 items-center gap-2 ${META_CLASS.sm}`} style={{ color: HT.secondary }}>
       {chat.activity ? (
         <span className="inline-flex min-w-0 items-center gap-1.5" title={chat.activity.exact}>
-          <Clock3 size={size === "md" ? 14 : 12} strokeWidth={2} aria-hidden style={{ color: HT.muted }} />
+          <Clock3 size={12} strokeWidth={2} aria-hidden style={{ color: HT.muted }} />
           <span className="truncate">{chat.activity[form]}</span>
         </span>
       ) : null}
@@ -757,25 +755,17 @@ function PinMark({ size = 13 }: { size?: number }) {
   );
 }
 
-const TITLE_SIZE = {
-  hero: { fontSize: 30, lineHeight: "36px" },
-  lg: { fontSize: 20, lineHeight: "26px" },
-  md: { fontSize: 17, lineHeight: "22px" },
-  sm: { fontSize: 14, lineHeight: "19px" },
-  xs: { fontSize: 13, lineHeight: "18px" },
-} as const;
-
-const titleStyle = (size: keyof typeof TITLE_SIZE) => ({ ...TITLE_SIZE[size], color: CHAT_TITLE, letterSpacing: size === "hero" ? "-0.02em" : "-0.005em", overflowWrap: "anywhere" as const });
+const titleStyle = (size: HomeTileTitleStep) => ({ ...homeTileTitleStyle(size), color: CHAT_TITLE });
 
 /** The conversation title as the card's one Chat link, stretched over the whole card / row. */
-function ChatTitleLink({ chat, size, lines = 1 }: { chat: HomeChatTileItem; size: keyof typeof TITLE_SIZE; lines?: 1 | 2 }) {
+function ChatTitleLink({ chat, size, lines = 1, className = "" }: { chat: HomeChatTileItem; size: HomeTileTitleStep; lines?: 1 | 2; className?: string }) {
   return (
     <button
       type="button"
       onClick={chat.onOpen}
       aria-label={chat.openLabel}
       onPointerEnter={tooltipIfCut(chat.title)}
-      className={`max-w-full min-w-0 text-left font-bold ${lines === 2 ? "line-clamp-2" : "block truncate"} ${STRETCH_LINK}`}
+      className={`max-w-full min-w-0 text-left font-bold ${lines === 2 ? "line-clamp-2" : "block truncate"} ${STRETCH_LINK} ${className}`}
       style={titleStyle(size)}
       data-chat-link=""
     >
@@ -785,7 +775,7 @@ function ChatTitleLink({ chat, size, lines = 1 }: { chat: HomeChatTileItem; size
 }
 
 /** The conversation title as text (when a separate Continue chat button is the Chat action). */
-function ChatTitleText({ chat, size, lines = 2 }: { chat: HomeChatTileItem; size: keyof typeof TITLE_SIZE; lines?: 1 | 2 }) {
+function ChatTitleText({ chat, size, lines = 2 }: { chat: HomeChatTileItem; size: HomeTileTitleStep; lines?: 1 | 2 }) {
   return (
     <h3 className={`min-w-0 font-bold ${lines === 2 ? "line-clamp-2" : "truncate"}`} style={titleStyle(size)} onPointerEnter={tooltipIfCut(chat.title)}>
       {chat.title}
@@ -823,49 +813,43 @@ function RefinedChatHomeTile({ density, chat, openProject }: ChatHomeTileProps) 
   const item: HomeChatTileItem = openProject ? { ...chat, openProject } : chat;
 
   if (density === "small") {
-    // A shortcut to one conversation: CHAT overline, title, time (and pin) beside the
-    // illustration, then "Continue chat" and its chevron. The whole card opens the Chat; nothing
-    // on it describes another destination.
+    // A shortcut to one conversation: the title (two lines when needed) and time (and pin) beside
+    // the illustration, then the shared small action. The whole card opens the Chat; the outer
+    // header names the family, so there is no inner eyebrow.
     return (
       <HomeTileSurface density="small" label={label} className={CHAT_TILE_CLASS}>
-        <div className={`group/chat ${STRETCH_CONTAINER} -m-1 flex min-h-0 min-w-0 flex-1 flex-col justify-center rounded-[10px] p-1`} data-home-chat-layout="small">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div className={`group/chat ${STRETCH_CONTAINER} -m-1 flex min-h-0 min-w-0 flex-1 flex-col justify-between rounded-[10px] p-1`} data-home-chat-layout="small">
+          <div className="flex min-w-0 items-start gap-2">
             <div className="min-w-0 flex-1 space-y-0.5">
-              <ChatOverline />
-              <ChatTitleLink chat={item} size="md" />
+              <ChatTitleLink chat={item} size="md" lines={2} />
               <When chat={item} />
             </div>
-            <ChatBubblesArt className="-mr-1 w-[80px]" />
+            <ChatBubblesArt className="-mr-1 -mt-0.5 w-[64px]" />
           </div>
-          <div className="mt-2 flex min-w-0 items-center justify-between gap-2 border-t pt-2" style={{ borderColor: HT.divider }}>
-            <span className="font-semibold" style={{ fontSize: 13, lineHeight: "18px", color: HT.link }}>Continue chat</span>
-            <Chevron size={16} />
-          </div>
+          <HomeTileSmallAction label="Continue chat" />
         </div>
       </HomeTileSurface>
     );
   }
 
-  // Medium: the approved reference. Header (CHAT overline, large title, time, illustration),
-  // divider, the labelled Constellation and Project destinations, then Continue chat.
+  // Medium: the chat illustration on a stage across the top (it takes the card's free height), the
+  // title and time, the labelled Constellation and Project destinations, then Continue chat on the
+  // shared footer line.
   return (
     <HomeTileSurface density="medium" label={label} className={CHAT_TILE_CLASS}>
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col" data-home-chat-layout="medium">
-        <div className="flex min-w-0 items-center gap-2">
-          <div className="min-w-0 flex-1 space-y-2">
-            <ChatOverline />
-            <ChatTitleText chat={item} size="hero" lines={2} />
-            <When chat={item} form="long" size="md" />
-          </div>
-          <ChatBubblesArt className="-mr-2 w-[128px]" />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3" data-home-chat-layout="medium">
+        <HomeTileStage><ChatBubblesArt className={HOME_TILE_STAGE_ART} /></HomeTileStage>
+        <div className="min-w-0 space-y-1.5 pt-0.5">
+          <ChatTitleText chat={item} size="lg" lines={2} />
+          <When chat={item} form="long" />
         </div>
         {item.constellationName || item.projectName ? (
-          <div className="mt-4 border-t pt-3" style={{ borderColor: HT.divider }}>
-            <ChatNavRows chat={item} layout="stacked" size="lg" />
+          <div className="border-t pt-2" style={{ borderColor: HT.divider }}>
+            <ChatNavRows chat={item} layout="stacked" size="md" />
           </div>
         ) : null}
-        <div className={`mt-auto pt-4 ${HOME_TILE_CTA_FOOTER}`}>
-          <ContinueChat chat={item} size="lg" primaryIsButton />
+        <div className={`mt-auto ${HOME_TILE_CTA_FOOTER}`}>
+          <ContinueChat chat={item} emphasis="primary" asButton />
         </div>
       </div>
     </HomeTileSurface>
@@ -939,32 +923,38 @@ function wideRows(n: number, width: number): number[] {
 
 /**
  * One list-row anatomy for every collection size: chat chip, bold title, one context line
- * (Constellation), aligned timestamp, chevron. The whole row has one destination: the Chat.
- * `highlight` adds only a subtle background (most recent).
- * - compact (Small): no context line.
+ * (Constellation), aligned timestamp, chevron. The whole row has one destination: the Chat. No
+ * row is highlighted (hover only).
+ * - compact (Small): no context line; under 200px of content the time gives way to the name (the
+ *   list is already most recent first).
  * - narrow (beside the featured card in Large): context line is the time; no time column.
+ * - In a tile narrower than 400px (NARROW_WRAP), names and the Constellation wrap to two lines and
+ *   the time moves under them, so no row is reduced to an ellipsis.
  */
-function ChatRow({ chat, variant, highlight = false }: { chat: HomeChatTileItem; variant: "compact" | "regular" | "narrow"; highlight?: boolean }) {
+const NARROW_WRAP = "@max-[25rem]:line-clamp-2 @max-[25rem]:whitespace-normal";
+function ChatRow({ chat, variant }: { chat: HomeChatTileItem; variant: "compact" | "regular" | "narrow" }) {
   const compact = variant === "compact";
   const narrow = variant === "narrow";
   return (
     <div
-      className={`group/chat ${STRETCH_CONTAINER} flex w-full min-w-0 items-center transition-colors ${
-        compact ? "gap-2 rounded-[8px] px-1.5 py-px" : narrow ? "gap-2.5 rounded-[12px] px-2 py-1.5" : "gap-3 rounded-[12px] px-2.5 py-2"
-      } ${highlight ? "bg-[var(--home-tile-panel)] hover:bg-[var(--home-tile-panel-hover)]" : "hover:bg-[var(--home-tile-row-hover)]"}`}
-      data-home-chat-lead={highlight ? "" : undefined}
+      className={`group/chat ${STRETCH_CONTAINER} flex w-full min-w-0 items-center transition-colors hover:bg-[var(--home-tile-row-hover)] ${
+        compact ? "gap-2 rounded-[8px] px-1.5 py-px" : narrow ? "gap-2.5 rounded-[12px] px-2 py-1.5" : "gap-3 rounded-[12px] px-2.5 py-2 @max-[25rem]:py-1.5"
+      }`}
     >
-      <ChatMark size={compact ? 18 : narrow ? 32 : 36} tone={highlight ? "strong" : "default"} />
+      <ChatMark size={compact ? 18 : narrow ? 32 : 36} />
       <span className="min-w-0 flex-1">
-        <ChatTitleLink chat={chat} size={compact ? "xs" : "sm"} />
+        <ChatTitleLink chat={chat} size="sm" className={compact ? "" : NARROW_WRAP} />
         {narrow ? (
           chat.activity ? <span className="mt-0.5 block"><When chat={chat} showPin={false} /></span> : null
         ) : !compact ? (
-          <span className="mt-0.5 block"><ChatContext chat={chat} project={false} /></span>
+          <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2">
+            <ChatContext chat={chat} project={false} textClass={NARROW_WRAP} />
+            {chat.activity ? <span className="hidden shrink-0 @max-[25rem]:inline luxia-type-meta" style={{ color: HT.secondary }}>{chat.activity.short}</span> : null}
+          </span>
         ) : null}
       </span>
       {chat.activity && !narrow ? (
-        <span className={`${compact ? "" : "w-[60px]"} shrink-0 text-right tabular-nums`} style={{ fontSize: 12, lineHeight: "16px", color: HT.secondary }} title={chat.activity.exact}>
+        <span className={`${compact ? "@max-[12.5rem]:hidden" : "w-[60px] @max-[25rem]:hidden"} shrink-0 text-right tabular-nums luxia-type-meta`} style={{ color: HT.secondary }} title={chat.activity.exact}>
           {chat.activity.short}
         </span>
       ) : null}
@@ -976,23 +966,19 @@ function ChatRow({ chat, variant, highlight = false }: { chat: HomeChatTileItem;
 const PANEL_CARD = "group/chat relative flex h-full w-full min-w-0 rounded-[14px] bg-[var(--home-tile-panel)] transition-colors hover:bg-[var(--home-tile-panel-hover)]";
 
 /**
- * Two-row card (Full width with 5+ Chats): chat chip + CHAT overline (+ pin), the title,
- * the metadata group, then time and chevron.
+ * Two-row card (Full width with 5+ Chats): chat chip and title (+ pin), its Constellation and
+ * Project, then time and chevron. No eyebrow: the collection names its family.
  */
-function RefinedChatCard({ chat, highlight }: { chat: HomeChatTileItem; highlight: boolean }) {
+function RefinedChatCard({ chat }: { chat: HomeChatTileItem }) {
   return (
-    <div
-      className={`${PANEL_CARD} ${STRETCH_CONTAINER} flex-col justify-between gap-1.5 px-3.5 py-3`}
-      style={highlight ? { boxShadow: "inset 0 0 0 1px var(--luxia-opacity-brand-secondary-24)" } : undefined}
-    >
-      <span className="flex min-w-0 flex-col gap-1.5">
+    <div className={`${PANEL_CARD} ${STRETCH_CONTAINER} flex-col justify-between gap-1.5 px-3.5 py-3`}>
+      <span className="flex min-w-0 flex-col gap-2">
         <span className="flex min-w-0 items-center gap-2">
-          <ChatMark size={26} tone={highlight ? "strong" : "default"} />
-          <span className="min-w-0 flex-1"><ChatOverline /></span>
+          <ChatMark size={28} />
+          <span className="min-w-0 flex-1"><ChatTitleLink chat={chat} size="md" /></span>
           {chat.pinned ? <PinMark size={12} /> : null}
         </span>
-        <ChatTitleLink chat={chat} size="sm" />
-        <ChatContext chat={chat} project={false} />
+        <ChatContext chat={chat} />
       </span>
       <span className="flex min-w-0 items-center justify-between gap-3 border-t pt-1.5" style={{ borderColor: HT.divider }}>
         {chat.activity ? <When chat={chat} showPin={false} /> : <span />}
@@ -1003,27 +989,22 @@ function RefinedChatCard({ chat, highlight }: { chat: HomeChatTileItem; highligh
 }
 
 /**
- * Tall card (one row of 2–4 Chats): the chat illustration leads, then CHAT, a two-line title and
- * the time; the Constellation and the chevron sit at the foot. The whole card opens the Chat.
+ * Tall card (one row of 2–4 Chats): the chat illustration leads, then a two-line title and the
+ * time; the Constellation and the chevron sit at the foot. The whole card opens the Chat.
  */
-function ChatTallCard({ chat, highlight, width }: { chat: HomeChatTileItem; highlight: boolean; width: number }) {
+function ChatTallCard({ chat, width }: { chat: HomeChatTileItem; width: number }) {
   // The illustration scales with the card so a tall card is composed, not stretched.
   const artWidth = Math.round(Math.max(96, Math.min(156, (width || 260) * 0.46)));
   return (
-    <div
-      className={`${PANEL_CARD} ${STRETCH_CONTAINER} flex-col px-4 py-4`}
-      style={highlight ? { boxShadow: "inset 0 0 0 1px var(--luxia-opacity-brand-secondary-24)" } : undefined}
-      data-home-chat-card="tall"
-    >
+    <div className={`${PANEL_CARD} ${STRETCH_CONTAINER} flex-col px-4 py-4`} data-home-chat-card="tall">
       <span className="flex min-w-0 items-start justify-between gap-2">
         <span className="-ml-1 block" style={{ width: artWidth }}><ChatBubblesArt className="w-full" /></span>
         {chat.pinned ? <PinMark size={13} /> : null}
       </span>
-      <span className="mt-2 block"><ChatOverline /></span>
-      <span className="mt-0.5 block"><ChatTitleLink chat={chat} size="md" lines={2} /></span>
+      <span className="mt-2.5 block"><ChatTitleLink chat={chat} size="md" lines={2} /></span>
       {chat.activity ? <span className="mt-1 block"><When chat={chat} showPin={false} /></span> : null}
       <span className="mt-auto flex min-w-0 items-center justify-between gap-3 border-t pt-2.5" style={{ borderColor: HT.divider }}>
-        <span className="min-w-0 flex-1"><ChatContext chat={chat} project={false} /></span>
+        <span className="min-w-0 flex-1"><ChatContext chat={chat} project={false} textClass="whitespace-normal line-clamp-2" /></span>
         <Chevron size={16} />
       </span>
     </div>
@@ -1031,16 +1012,12 @@ function ChatTallCard({ chat, highlight, width }: { chat: HomeChatTileItem; high
 }
 
 /** Stacked card (2–3 Chats sharing the height): chip, title, context, time, chevron in one row. */
-function ChatStackCard({ chat, highlight, rich }: { chat: HomeChatTileItem; highlight: boolean; rich: boolean }) {
+function ChatStackCard({ chat, rich }: { chat: HomeChatTileItem; rich: boolean }) {
   return (
-    <div
-      className={`${PANEL_CARD} ${STRETCH_CONTAINER} items-center gap-3 px-3.5 py-2.5`}
-      style={highlight ? { boxShadow: "inset 0 0 0 1px var(--luxia-opacity-brand-secondary-24)" } : undefined}
-      data-home-chat-card="stack"
-    >
-      <ChatMark size={rich ? 40 : 34} tone={highlight ? "strong" : "default"} />
+    <div className={`${PANEL_CARD} ${STRETCH_CONTAINER} items-center gap-3 px-3.5 py-2.5`} data-home-chat-card="stack">
+      <ChatMark size={rich ? 40 : 34} />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <ChatTitleLink chat={chat} size={rich ? "md" : "sm"} />
+        <ChatTitleLink chat={chat} size="md" />
         <ChatContext chat={chat} project={false} />
         {chat.activity ? <When chat={chat} /> : null}
       </span>
@@ -1050,48 +1027,53 @@ function ChatStackCard({ chat, highlight, rich }: { chat: HomeChatTileItem; high
 }
 
 /**
- * The latest Chat featured, vertical (Medium alone, or beside the list in Large / Two-thirds):
- * illustration, CHAT, title, time, the metadata group, then the action area.
+ * The latest Chat featured, vertical (Medium alone, or beside the list in Large / Two-thirds): the
+ * chat illustration on a stage across the top (it takes the card's free height), the title and time,
+ * the labelled destinations, then Continue chat as a secondary action (the collection's job is to
+ * browse).
  */
 function FeaturedChat({ chat, roomy = false }: { chat: HomeChatTileItem; roomy?: boolean }) {
   return (
-    <div className={`${PANEL_CARD} ${STRETCH_CONTAINER} @container/featured flex-col px-3.5 py-3.5`} data-home-chat-lead="">
-      <span className="flex min-w-0 items-center gap-2">
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex min-w-0 items-center gap-2"><ChatOverline />{chat.pinned ? <PinMark size={12} /> : null}</span>
-          <ChatTitleLink chat={chat} size="lg" lines={roomy ? 2 : 1} />
-          <When chat={chat} form="long" showPin={false} />
+    <div className={`${PANEL_CARD} ${STRETCH_CONTAINER} @container/featured flex-col gap-2.5 px-3.5 pt-3.5 ${HOME_TILE_CTA_FOOTER}`} data-home-chat-lead="">
+      <HomeTileStage inset="card" min={48} max={140}><ChatBubblesArt className={HOME_TILE_LEAD_STAGE_ART} /></HomeTileStage>
+      <span className="flex min-w-0 flex-col gap-1">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <ChatTitleLink chat={chat} size="lg" lines={2} />
+          {chat.pinned ? <PinMark size={12} /> : null}
         </span>
-        <ChatBubblesArt className={`-mr-1 shrink-0 ${roomy ? "w-[64px] @min-[17.5rem]/featured:w-[104px]" : "w-[60px] @min-[17.5rem]/featured:w-[76px]"}`} />
+        <When chat={chat} form="long" showPin={false} />
       </span>
       {chat.constellationName || chat.projectName ? (
-        <span className={`block border-t ${roomy ? "mt-3 pt-2" : "mt-2 pt-1.5"}`} style={{ borderColor: HT.divider }}>
+        <span className="block border-t pt-1.5" style={{ borderColor: HT.divider }}>
           <ChatNavRows chat={chat} layout={roomy ? "stacked" : "inline"} size="md" />
         </span>
       ) : null}
-      <span className={`mt-auto block shrink-0 ${roomy ? "pt-3" : "pt-2"}`}><ContinueChat chat={chat} size={roomy ? "md" : "sm"} /></span>
+      <span className="mt-auto block shrink-0"><ContinueChat chat={chat} emphasis="secondary" /></span>
     </div>
   );
 }
 
 /**
- * One Chat in a wide tile: the illustration beside a featured composition (CHAT, title, time,
- * metadata group, action area), centred so a wide tile never shows one stretched card.
+ * The only Chat in a Large / Two-thirds / Full width collection: the illustration beside a
+ * top-aligned summary (title, time, labelled destinations), with Continue chat on the footer line.
+ * The card is the destination, so the action is primary. `hero`: Two-thirds and Full width name the
+ * Chat on the hero step, as Individual Two-thirds tiles do.
  */
-function ChatSpotlight({ chat, wide }: { chat: HomeChatTileItem; wide: boolean }) {
+function ChatSpotlight({ chat, wide, hero }: { chat: HomeChatTileItem; wide: boolean; hero: boolean }) {
   return (
-    <div className={`${PANEL_CARD} ${STRETCH_CONTAINER} items-stretch justify-center px-6 pt-5 ${HOME_TILE_CTA_FOOTER}`} data-home-chat-lead="" data-home-chat-card="spotlight">
+    <div className={`${PANEL_CARD} ${STRETCH_CONTAINER} items-stretch px-6 pt-5 ${HOME_TILE_CTA_FOOTER}`} data-home-chat-lead="" data-home-chat-card="spotlight">
       <div className={`flex w-full min-w-0 items-stretch ${wide ? "max-w-[56rem] gap-10" : "gap-6"}`}>
-        <ChatBubblesArt className={`shrink-0 self-center ${wide ? "w-[190px]" : "w-[132px]"}`} />
+        <ChatBubblesArt className={`mt-1 shrink-0 self-start ${wide ? "w-[168px]" : "w-[120px]"}`} />
         <div className="flex min-w-0 flex-1 flex-col">
-          <span aria-hidden className="mt-auto" />
-          <span className="flex min-w-0 items-center gap-2"><ChatOverline />{chat.pinned ? <PinMark size={13} /> : null}</span>
-          <span className="mt-1 block"><ChatTitleLink chat={chat} size={wide ? "hero" : "lg"} lines={2} /></span>
-          <span className="mt-1.5 block"><When chat={chat} form="long" size="md" showPin={false} /></span>
+          <span className="flex min-w-0 items-center gap-2">
+            <ChatTitleLink chat={chat} size={hero ? "hero" : "lg"} lines={2} />
+            {chat.pinned ? <PinMark size={14} /> : null}
+          </span>
+          <span className="mt-1.5 block"><When chat={chat} form="long" showPin={false} /></span>
           {chat.constellationName || chat.projectName ? (
             <span className="mt-3 block border-t pt-2" style={{ borderColor: HT.divider }}><ChatNavRows chat={chat} layout={wide ? "stacked" : "inline"} size="md" /></span>
           ) : null}
-          <span className={`mt-auto block pt-3 ${wide ? "max-w-[24rem]" : ""}`}><ContinueChat chat={chat} size="md" /></span>
+          <span className={`mt-auto block pt-3 ${wide ? "max-w-[22rem]" : ""}`}><ContinueChat chat={chat} emphasis="primary" /></span>
         </div>
       </div>
     </div>
@@ -1111,7 +1093,7 @@ function RefinedChatsCollectionHomeTile({ density: sizeDensity, chats, label, su
   const { areaRef, listRef, count: fitting } = useFittingCount(candidate, `chats-refined|${density}|${composition}|${chats.map((chat) => chat.id).join(",")}`);
 
   if (n === 0) {
-    return <CollectionHomeTile density={density === "two-thirds" ? "large" : density} label={label} icon={chatIcon} items={[]} summary={summary} empty={empty} />;
+    return <CollectionHomeTile density={density === "two-thirds" ? "wide" : density} label={label} icon={chatIcon} items={[]} summary={summary} empty={empty} emptyArt={(className) => <ChatBubblesArt className={className} />} />;
   }
 
   const rows = composition === "grid" ? wideRows(n, box.w || 1200) : [];
@@ -1126,20 +1108,20 @@ function RefinedChatsCollectionHomeTile({ density: sizeDensity, chats, label, su
   const surfaceDensity = density === "wide" || density === "two-thirds" ? "large" : density;
   // The count and the collection's own action (whatever the number of Chats shown).
   const header = (
-    <div className={`flex min-w-0 items-center justify-between gap-3 ${HOME_TILE_CORNER_CLEARANCE[surfaceDensity]}`}>
-      <p className="min-w-0 truncate" style={{ fontSize: 12, lineHeight: "16px", color: HT.secondary }}>{count}</p>
+    <div className={`flex min-w-0 items-center justify-between gap-3`}>
+      <p className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }}>{count}</p>
       {n > 0 ? <ViewAll viewAll={viewAll} compact={density === "small"} /> : null}
     </div>
   );
   const moreLine = hidden > 0 && !viewAll ? (
-    <p className="mt-1 px-1.5" style={{ fontSize: 12, lineHeight: "16px", color: HT.secondary }}>{`+${hidden} more`}</p>
+    <p className="mt-1 px-1.5 luxia-type-meta" style={{ color: HT.secondary }}>{`+${hidden} more`}</p>
   ) : null;
   const listLabel = composition === "featured-list" ? `Earlier ${label.toLowerCase()}` : `${label}, ${count}`;
-  const list = (variant: "compact" | "regular" | "narrow", highlightFirst: boolean) => (
+  const list = (variant: "compact" | "regular" | "narrow") => (
     <div ref={areaRef} className="min-h-0 flex-1 overflow-hidden">
       <ul ref={listRef} className={`flex min-w-0 flex-col ${variant === "compact" ? "-mx-1.5 gap-px" : "-mx-1 gap-1"}`} aria-label={listLabel}>
-        {listItems.slice(0, fitting).map((chat, index) => (
-          <li key={chat.id} className="min-w-0"><ChatRow chat={chat} variant={variant} highlight={highlightFirst && index === 0} /></li>
+        {listItems.slice(0, fitting).map((chat) => (
+          <li key={chat.id} className="min-w-0"><ChatRow chat={chat} variant={variant} /></li>
         ))}
       </ul>
     </div>
@@ -1156,7 +1138,7 @@ function RefinedChatsCollectionHomeTile({ density: sizeDensity, chats, label, su
       content = (
         <div className={`group/chat ${STRETCH_CONTAINER} flex min-w-0 flex-1 items-center gap-3 rounded-[10px] bg-[var(--home-tile-panel)] px-3 transition-colors hover:bg-[var(--home-tile-panel-hover)]`} data-home-chat-lead="">
           <ChatMark size={34} tone="strong" />
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5"><ChatTitleLink chat={chats[0]} size="sm" /><When chat={chats[0]} /></span>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5"><ChatTitleLink chat={chats[0]} size="md" lines={2} /><When chat={chats[0]} /></span>
           <Chevron size={16} />
         </div>
       );
@@ -1165,13 +1147,13 @@ function RefinedChatsCollectionHomeTile({ density: sizeDensity, chats, label, su
       content = <FeaturedChat chat={chats[0]} roomy />;
       break;
     case "spotlight":
-      content = <ChatSpotlight chat={chats[0]} wide={density === "wide"} />;
+      content = <ChatSpotlight chat={chats[0]} wide={density === "wide"} hero={density === "wide" || density === "two-thirds"} />;
       break;
     case "stack":
       content = (
         <ul className="flex min-h-0 flex-1 flex-col gap-2.5" aria-label={listLabel}>
-          {chats.map((chat, index) => (
-            <li key={chat.id} className="flex min-h-0 min-w-0 flex-1"><ChatStackCard chat={chat} highlight={index === 0} rich={n === 2} /></li>
+          {chats.map((chat) => (
+            <li key={chat.id} className="flex min-h-0 min-w-0 flex-1"><ChatStackCard chat={chat} rich={n === 2} /></li>
           ))}
         </ul>
       );
@@ -1180,8 +1162,8 @@ function RefinedChatsCollectionHomeTile({ density: sizeDensity, chats, label, su
       const cardW = box.w ? (box.w - (n - 1) * WIDE_GAP_PX) / n : 0;
       content = (
         <ul className="grid min-h-0 flex-1 gap-3" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }} aria-label={listLabel}>
-          {chats.map((chat, index) => (
-            <li key={chat.id} className="flex min-h-0 min-w-0"><ChatTallCard chat={chat} highlight={index === 0} width={cardW} /></li>
+          {chats.map((chat) => (
+            <li key={chat.id} className="flex min-h-0 min-w-0"><ChatTallCard chat={chat} width={cardW} /></li>
           ))}
         </ul>
       );
@@ -1196,12 +1178,12 @@ function RefinedChatsCollectionHomeTile({ density: sizeDensity, chats, label, su
             {composition === "featured-stack" ? (
               <ul className="flex min-h-0 flex-1 flex-col gap-2.5" aria-label={listLabel}>
                 {chats.slice(1).map((chat) => (
-                  <li key={chat.id} className="flex min-h-0 min-w-0 flex-1"><ChatStackCard chat={chat} highlight={false} rich={n === 3} /></li>
+                  <li key={chat.id} className="flex min-h-0 min-w-0 flex-1"><ChatStackCard chat={chat} rich={n === 3} /></li>
                 ))}
               </ul>
             ) : (
               <>
-                {list(density === "large" ? "narrow" : "regular", false)}
+                {list(density === "large" ? "narrow" : "regular")}
                 {moreLine}
               </>
             )}
@@ -1223,8 +1205,8 @@ function RefinedChatsCollectionHomeTile({ density: sizeDensity, chats, label, su
                 {items.map((chat) => (
                   <div key={chat.id} role="listitem" className="flex min-h-0 min-w-0">
                     {single
-                      ? <ChatTallCard chat={chat} highlight={chat.id === chats[0].id} width={cardW} />
-                      : <RefinedChatCard chat={chat} highlight={chat.id === chats[0].id} />}
+                      ? <ChatTallCard chat={chat} width={cardW} />
+                      : <RefinedChatCard chat={chat} />}
                   </div>
                 ))}
               </div>
@@ -1237,7 +1219,7 @@ function RefinedChatsCollectionHomeTile({ density: sizeDensity, chats, label, su
     case "list":
       content = (
         <>
-          {list(density === "small" ? "compact" : "regular", true)}
+          {list(density === "small" ? "compact" : "regular")}
           {moreLine}
         </>
       );
@@ -1245,7 +1227,7 @@ function RefinedChatsCollectionHomeTile({ density: sizeDensity, chats, label, su
   }
 
   return (
-    <HomeTileSurface density={surfaceDensity} label={label} corner={CORNER} className={`@container ${CHAT_TILE_CLASS}`}>
+    <HomeTileSurface density={surfaceDensity} label={label} className={`@container ${CHAT_TILE_CLASS}`}>
       {header}
       {body(composition, content, density === "small" ? "!mt-1" : "")}
     </HomeTileSurface>

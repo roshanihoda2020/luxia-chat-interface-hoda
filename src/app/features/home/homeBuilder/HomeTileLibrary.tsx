@@ -13,8 +13,10 @@ import { SearchField } from "@/app/features/shared/SearchField";
 import { HOME_TILE_SECTIONS } from "./homeTileSections";
 import { ENABLE_HOME_TOOL_AVAILABILITY, ENABLE_REFINED_HOME_TOOL_TILES, ENABLE_REFINED_HOME_VIDGET_TILES } from "../homeAskLuxiaFlags";
 import { canAddHomeTileType, isHomeTileTargetOnLayout } from "./layoutOps";
+import { HOME_TILE_SIZE_PRESETS } from "./grid";
 import {
   HOME_TILE_DEFINITIONS,
+  getHomeTileStartingSurface,
   type HomeTileCategory,
   type HomeTileDefinition,
 } from "./registry";
@@ -109,6 +111,18 @@ function addsDirectly(category: LibraryCategory): boolean {
  */
 const COMING_LATER = ENABLE_REFINED_HOME_VIDGET_TILES ? null : "Coming later: single Vidgets.";
 
+const SURFACE_NAMES = { default: "Default", soft: "Soft", featured: "Featured" } as const;
+
+/** What choosing this adds, e.g. "Adds a Medium tile · Soft style". */
+function addsText(type: HomeTileType, config?: HomeTileConfig): string {
+  const definition = HOME_TILE_DEFINITIONS[type];
+  const size = HOME_TILE_SIZE_PRESETS[definition.defaultSize].label;
+  const surface = config && typeof config.surface === "string" && config.surface in SURFACE_NAMES
+    ? SURFACE_NAMES[config.surface as keyof typeof SURFACE_NAMES]
+    : SURFACE_NAMES[getHomeTileStartingSurface(type)];
+  return `Adds a ${size} tile · ${surface} style`;
+}
+
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
@@ -151,7 +165,11 @@ export function HomeTileLibrary({
     onOpenChange(next);
   }
 
+  // After adding, focus goes to the new tile on Home (the grid moves it there), not back to Add Tile.
+  const addedRef = useRef(false);
+
   function add(type: HomeTileType, target?: HomeTileTarget, config?: HomeTileConfig) {
+    addedRef.current = true;
     onAdd(type, target, config);
     handleOpenChange(false);
   }
@@ -174,10 +192,15 @@ export function HomeTileLibrary({
       <DialogContent
         className="sm:max-w-2xl"
         onOpenAutoFocus={() => {
+          addedRef.current = false;
           // Runs before focus moves into the dialog.
           returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         }}
         onCloseAutoFocus={(event) => {
+          if (addedRef.current) {
+            event.preventDefault();
+            return;
+          }
           const target = returnFocusRef.current;
           if (target?.isConnected) {
             event.preventDefault();
@@ -328,6 +351,8 @@ function CategoryChoices({
   const itemCount = category.item ? targetOptions[category.item]?.length ?? 0 : 0;
   const itemAtLimit = category.item ? !canAddHomeTileType(layout, category.item) : false;
   const collectionCount = collection?.available ? collection.count : 0;
+  const collectionConfig: HomeTileConfig | undefined = category.collection === "projects-collection" ? { view: "name" } : undefined;
+  const collectionOnHome = category.collection ? !canAddHomeTileType(layout, category.collection) : false;
   return (
     <div className="space-y-4">
       <Button type="button" variant="tertiary" size="compact" onClick={onBack} className="-ml-2">
@@ -346,14 +371,12 @@ function CategoryChoices({
                   ? `No ${category.many} yet — it fills in as you work`
                   : plural(collectionCount, category.one, category.many)
                 : undefined}
-              unavailable={collection?.available ? undefined : "Not available here yet"}
+              adds={addsText(category.collection, collectionConfig)}
+              unavailable={collectionOnHome ? "On your Home" : collection?.available ? undefined : "Not available here yet"}
               action="Add to Home"
               data-home-library-choice="all"
-              onSelect={() => onAddCollection(
-                category.collection!,
-                // Projects start with every Project, A–Z; Pinned and Recently updated are in Edit.
-                category.collection === "projects-collection" ? { view: "name" } : undefined,
-              )}
+              // Projects start with every Project, A–Z; Pinned and Recently updated are in Edit.
+              onSelect={() => onAddCollection(category.collection!, collectionConfig)}
             />
           </li>
         ) : null}
@@ -364,7 +387,8 @@ function CategoryChoices({
               title={`Choose a ${category.one}`}
               text={`Pick one ${category.one} to keep on Home.`}
               fact={itemCount > 0 ? `${itemCount} to choose from` : undefined}
-              unavailable={itemAtLimit ? "Already on your Home" : itemCount === 0 ? `No ${category.many} you can open` : undefined}
+              adds={addsText(category.item)}
+              unavailable={itemAtLimit ? "On your Home" : itemCount === 0 ? `No ${category.many} you can open` : undefined}
               action="Choose"
               data-home-library-choice="one"
               onSelect={() => onChooseItem(category.item!)}
@@ -386,6 +410,7 @@ function ChoiceCard({
   title,
   text,
   fact,
+  adds,
   unavailable,
   action,
   onSelect,
@@ -395,6 +420,8 @@ function ChoiceCard({
   title: string;
   text: string;
   fact?: string;
+  /** What choosing it puts on Home (size and style). */
+  adds?: string;
   unavailable?: string;
   /** Spoken with the title (e.g. "Add to Home", "Choose"). */
   action: string;
@@ -407,7 +434,7 @@ function ChoiceCard({
       type="button"
       disabled={disabled}
       onClick={onSelect}
-      aria-label={disabled ? `${title} — ${unavailable}` : `${title}. ${text}${fact ? ` ${fact}.` : ""} ${action}.`}
+      aria-label={disabled ? `${title} — ${unavailable}` : `${title}. ${text}${fact ? ` ${fact}.` : ""}${adds ? ` ${adds}.` : ""} ${action}.`}
       className="luxia-home-choice-card group flex h-full min-h-[176px] w-full min-w-0 flex-col rounded-[var(--luxia-radius-12)] border p-5 text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)] focus-visible:ring-offset-2 disabled:cursor-default"
       {...rest}
     >
@@ -434,6 +461,11 @@ function ChoiceCard({
       <span className="mt-1 block luxia-type-body-dense" style={{ color: "var(--luxia-text-secondary)" }}>
         {text}
       </span>
+      {adds && !disabled ? (
+        <span className="mt-2 block luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }} data-home-library-adds="">
+          {adds}
+        </span>
+      ) : null}
       <span className="mt-auto pt-4">
         <span
           className="inline-flex rounded-full px-2.5 py-1 luxia-type-caption font-semibold"

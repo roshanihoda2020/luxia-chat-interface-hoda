@@ -25,7 +25,7 @@ export const EXPLORE_ENTRIES: readonly ExploreEntry[] = [
     summary: "Add, move and resize tiles, and save a layout to come back to.",
     body: [
       "Home is now customizable. Choose Customize Home to add tiles for the Projects, Chats, Dashboards, Data Sources and tools you use most, then drag to move them and pick a size and style for each.",
-      "Every change saves automatically. Use Layout › Save as my layout to keep an arrangement you like, restore it later, or reset to the Luxia default at any time.",
+      "Every change saves automatically. Use Layout › Save current layout to keep an arrangement you like, restore it later, or reset to the Luxia default at any time.",
       "Your Projects, Chats and other work are never changed by customizing Home.",
     ],
     action: { label: "Go to Home", kind: "route", route: "home" },

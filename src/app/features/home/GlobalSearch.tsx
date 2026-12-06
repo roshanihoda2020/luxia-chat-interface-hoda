@@ -35,6 +35,13 @@ export function GlobalSearch({
   constellations,
   onSelect,
 }: GlobalSearchProps) {
+  const [compactPlaceholder, setCompactPlaceholder] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 519px)").matches);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 519px)");
+    const update = () => setCompactPlaceholder(query.matches);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [highlightIndex, setHighlightIndex] = useState(0);
@@ -168,7 +175,9 @@ export function GlobalSearch({
 
   return (
     <div className="relative mb-7 w-full">
-      <div className="relative">
+      {/* The focus ring lives on this wrapper: the app's global input:focus-visible rule (theme.css,
+          !important) would cancel a ring on the input itself, and must stay as is for other pages. */}
+      <div className="relative rounded-[12px] has-[input:focus-visible]:shadow-[0_0_0_2px_var(--luxia-border-focus),0_0_0_5px_var(--luxia-opacity-brand-secondary-16)]">
         <Search
           size={18}
           className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2"
@@ -184,17 +193,18 @@ export function GlobalSearch({
           onFocus={() => setOpen(true)}
           onBlur={() => window.setTimeout(() => setOpen(false), 120)}
           onKeyDown={onKeyDown}
-          placeholder="Search Projects, Galaxies, Chats, and Constellations"
+          // Phones get a shorter placeholder so it isn't cut; the accessible name stays complete.
+          placeholder={compactPlaceholder ? "Search Projects, Chats and more" : "Search Projects, Galaxies, Chats, and Constellations"}
           aria-label="Search Projects, Galaxies, Chats, and Constellations"
           aria-autocomplete="list"
           aria-expanded={open && Boolean(query.trim())}
           aria-controls="luxia-home-search-results"
+          // Focus stays in the input; the highlighted option is announced through aria-activedescendant.
+          aria-activedescendant={open && query.trim() && results.length > 0 ? `luxia-home-search-option-${highlightIndex}` : undefined}
           role="combobox"
-          className="h-11 rounded-[12px] pl-10 luxia-type-body-default"
-          style={{
-            background: HS.searchBg,
-            borderColor: HS.searchBorder,
-          }}
+          // Border via classes; the visible keyboard-focus ring is drawn by the wrapper above.
+          className="h-11 rounded-[12px] border-[var(--luxia-border-default)] pl-10 luxia-type-body-default"
+          style={{ background: HS.searchBg }}
         />
       </div>
 
@@ -204,7 +214,7 @@ export function GlobalSearch({
           style={{ background: HS.menuBg, borderColor: HS.menuBorder }}
         >
           {results.length === 0 ? (
-            <p className="px-4 py-3 luxia-type-body-dense" style={{ color: "var(--luxia-text-muted)" }}>
+            <p role="status" className="px-4 py-3 luxia-type-body-dense" style={{ color: "var(--luxia-text-muted)" }}>
               No results for &ldquo;{query.trim()}&rdquo;
             </p>
           ) : (
@@ -212,6 +222,9 @@ export function GlobalSearch({
               id="luxia-home-search-results"
               ref={listRef}
               role="listbox"
+              // Not a Tab stop: browsers make a scrolling list focusable, and Tab would land in a list
+              // that closes as the input loses focus, dropping focus to the page.
+              tabIndex={-1}
               className="max-h-80 overflow-y-auto luxia-scrollbar luxia-scrollbar-light luxia-scrollbar-vertical"
             >
               {results.map((result, index) => {
@@ -226,12 +239,17 @@ export function GlobalSearch({
                   <li key={result.id} role="presentation">
                     <button
                       type="button"
+                      id={`luxia-home-search-option-${index}`}
                       role="option"
                       aria-selected={active}
+                      // Options are reached with the arrow keys from the input, not with Tab.
+                      tabIndex={-1}
                       data-search-index={index}
                       className="flex w-full items-center gap-3 px-4 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--luxia-border-focus)]"
                       style={{
                         background: active ? "var(--luxia-opacity-brand-primary-04)" : undefined,
+                        // The highlighted option carries the focus ring, as keyboard focus stays in the input.
+                        boxShadow: active ? "inset 0 0 0 2px var(--luxia-border-focus)" : undefined,
                       }}
                       onMouseEnter={() => setHighlightIndex(index)}
                       onMouseDown={(e) => e.preventDefault()}

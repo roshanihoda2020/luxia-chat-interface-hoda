@@ -11,8 +11,9 @@ export type DemoUserAvatarSpec = {
 export const DEMO_USER_AVATAR_BY_ID: Record<string, DemoUserAvatarSpec> = {
   "user-01": { initials: "U1", background: "var(--luxia-purple-60)" },
   "user-02": { initials: "U2", background: "var(--luxia-blue-70)" },
-  "user-03": { initials: "U3", background: "var(--luxia-purple-50)" },
-  "user-04": { initials: "U4", background: "var(--luxia-blue-60)" },
+  // Deepened slightly so the white initials reach 4.5:1 (still distinct from U1 and U2).
+  "user-03": { initials: "U3", background: "color-mix(in srgb, var(--luxia-purple-50) 70%, var(--luxia-purple-70))" },
+  "user-04": { initials: "U4", background: "color-mix(in srgb, var(--luxia-blue-60) 70%, var(--luxia-purple-70))" },
   "user-05": { initials: "U5", background: "var(--luxia-brand-primary)" },
   "user-06": { initials: "U6", background: "var(--luxia-neutral-600)" },
 };

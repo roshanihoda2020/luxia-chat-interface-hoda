@@ -271,7 +271,7 @@ function VidgetScene() {
 }
 
 /**
- * Ask across your Project: a question goes to the Project's Galaxy, which holds the Project's
+ * Ask your whole Project: a question goes to the Project's Galaxy, which holds the Project's
  * Constellations; for each question one Constellation is chosen to answer (shown in turn).
  */
 function GalaxyScene() {

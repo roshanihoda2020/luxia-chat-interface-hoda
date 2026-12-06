@@ -96,7 +96,8 @@ export function AccountMenu({
                 </span>
                 <span
                   className="block truncate luxia-type-profile-secondary leading-tight"
-                  style={{ color: "rgba(255,255,255,0.4)" }}
+                  // ≥4.5:1 on the dark sidebar (small text).
+                  style={{ color: "rgba(255,255,255,0.72)" }}
                 >
                   {orgRoleLabel}
                 </span>
@@ -156,9 +157,10 @@ export function AccountMenu({
           </DropdownMenuItem>
           <DropdownMenuItem
             onSelect={() => onLogout?.()}
-            className="text-[var(--luxia-brand-secondary)] focus:bg-[var(--luxia-opacity-brand-secondary-08)] focus:text-[var(--luxia-brand-secondary)]"
+            // purple-60 keeps the brand tint and reaches 4.5:1 on the white menu.
+            className="text-[var(--luxia-purple-60)] focus:bg-[var(--luxia-opacity-brand-secondary-08)] focus:text-[var(--luxia-purple-60)]"
           >
-            <LogOut className="text-[var(--luxia-brand-secondary)]" aria-hidden />
+            <LogOut className="text-[var(--luxia-purple-60)]" aria-hidden />
             Logout
           </DropdownMenuItem>
 

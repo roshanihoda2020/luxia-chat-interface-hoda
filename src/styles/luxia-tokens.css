@@ -307,6 +307,10 @@
   --luxia-radius-pill: 9999px;
   --luxia-radius-button: 10px;
 
+  /* Chat content column: identity row, messages and composer share one width, up to this maximum,
+     narrower when less room is available. Message bubbles keep their own reading width inside it. */
+  --luxia-chat-content-max: 960px;
+
   --luxia-radius-sm: var(--luxia-radius-8);
   --luxia-radius-md: var(--luxia-radius-12);
   --luxia-radius-lg: var(--luxia-radius-16);

@@ -23,6 +23,11 @@ export function useHomeTileSurface(): HomeTileSurfaceStyle {
   return useContext(HomeTileSurfaceContext);
 }
 
+/** Luxia's on-dark button modifier on Featured cards (add it to any Button inside a tile). */
+export function useHomeTileButtonClass(): string | undefined {
+  return useHomeTileSurface() === "featured" ? "luxia-button--on-dark" : undefined;
+}
+
 /** Tile colour tokens (set per surface in homeTileSurfaces.css). */
 export const HT = {
   title: "var(--home-tile-title)",
@@ -142,20 +147,26 @@ export function HomeTileStatus({ children }: { children: ReactNode }) {
   );
 }
 
-/** Kind of item ("Project", "Tool"), optionally followed by a status such as "Beta". */
-export function HomeTileOverline({ children, status }: { children: ReactNode; status?: string }) {
+/**
+ * The one uppercase label on Home tiles ("QUICK ACCESS", "ABOUT THIS VIDGET", a group name), on
+ * Luxia's data overline type, optionally followed by a status ("Beta", "Archived") or other quiet
+ * marks (`after`). Not used as an entity eyebrow: the tile header already names the family.
+ */
+export function HomeTileOverline({ children, status, after, id, className = "" }: {
+  children: ReactNode;
+  status?: string;
+  after?: ReactNode;
+  id?: string;
+  className?: string;
+}) {
   return (
-    <p className="flex min-w-0 items-center gap-1.5 luxia-type-overline-data" style={{ color: HT.muted }}>
-      <span className="truncate">{children}</span>
-      {status ? (
-        <span
-          className="shrink-0 rounded-[6px] border px-1.5 py-px luxia-type-caption normal-case tracking-normal"
-          style={{ borderColor: HT.chipBorder, color: HT.secondary }}
-        >
-          {status}
-        </span>
-      ) : null}
-    </p>
+    <span className={`flex min-w-0 items-center gap-2 ${className}`}>
+      <span id={id} className="min-w-0 truncate luxia-type-overline-data" style={{ color: HT.secondary }}>
+        {children}
+      </span>
+      {status ? <HomeTileStatus>{status}</HomeTileStatus> : null}
+      {after}
+    </span>
   );
 }
 

@@ -14,7 +14,8 @@ import { LuxiaPageHeader } from "@/app/components/LuxiaPageHeader";
 import { LuxiaDialog } from "@/app/app-sections/ChatDialogs";
 import { ChatSendButton } from "@/app/features/shared/ChatSendButton";
 import { HS } from "@/app/features/home/homeSurfaces";
-import { LuxiaAiMessageList } from "@/app/features/home/HomeAssistantConversation";
+import { LuxiaAiMessageList, LuxiaDemoBadge } from "@/app/features/home/HomeAssistantConversation";
+import { luxiaToast } from "@/app/features/shared/luxiaToast";
 import { formatHomeChatActivity } from "@/app/features/home/homeBuilder/chatActivity";
 import {
   LUXIA_ASSISTANT_CONFIG,
@@ -32,9 +33,12 @@ import { isEligibleWritingAssistantContent } from "@/app/features/writing-assist
 import {
   askLuxiaAi,
   deleteLuxiaAiConversation,
+  getLuxiaAiSummary,
   lastLuxiaAiMessagePreview,
   matchesLuxiaAiConversation,
+  removeLuxiaAiSummary,
   renameLuxiaAiConversation,
+  restoreLuxiaAiSummary,
   useLuxiaAiConversations,
   type LuxiaAiConversation,
 } from "./conversationStore";
@@ -357,13 +361,7 @@ export function LuxiaAiWorkspacePage({
         <h2 id="luxia-ai-conversation-title" className="min-w-0 flex-1 truncate luxia-type-body-dense-strong" style={{ color: INK }} title={active?.title}>
           {active ? active.title : missing ? "Conversation not found" : "New conversation"}
         </h2>
-        <span
-          className="shrink-0 rounded-full px-1.5 text-[11px] font-bold leading-4"
-          style={{ background: "var(--luxia-opacity-brand-secondary-08)", color: "var(--luxia-text-secondary)" }}
-          title={LUXIA_ASSISTANT_CONFIG.disclosure}
-        >
-          Demo
-        </span>
+        <LuxiaDemoBadge disclosure={LUXIA_ASSISTANT_CONFIG.disclosure} />
         {active ? (
           <>
             <button type="button" onClick={() => requestRename(active)} aria-label="Rename this conversation" title="Rename" className={ICON_BUTTON} style={{ color: ACCENT }} data-luxia-ai-rename-open="">
@@ -398,6 +396,20 @@ export function LuxiaAiWorkspacePage({
             onFollowUp={ask}
             canRun={canRun}
             onRun={run}
+            // Same summary card as Home (Compact conversation); Remove summary shows every message again, with Undo.
+            summary={getLuxiaAiSummary(active)}
+            onRemoveSummary={() => {
+              const conversationId = active.id;
+              const removed = removeLuxiaAiSummary(userId, conversationId);
+              if (!removed) return;
+              luxiaToast.info({
+                id: "luxia-ai-summary-removed",
+                title: "Summary removed",
+                description: "All messages are shown. Nothing was deleted.",
+                action: { label: "Undo", onClick: () => { restoreLuxiaAiSummary(userId, conversationId, removed); } },
+              });
+              window.requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+            }}
             // Project Chat's answer action (same button, icon, label and eligibility rule); only this answer's text.
             renderAnswerFooter={onOpenInWritingAssistant ? (message) => (isEligibleWritingAssistantContent(message.text) ? (
               <span className="-ml-2 mt-1.5 flex" data-luxia-ai-open-wa={message.id}>

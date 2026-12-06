@@ -737,7 +737,11 @@ const GALAXY_NARROW_BREAKPOINT = 1280;
 
 function readLeftNavCollapsedPreference(): boolean {
   try {
-    return localStorage.getItem(LEFT_NAV_COLLAPSED_STORAGE_KEY) === "true";
+    const stored = localStorage.getItem(LEFT_NAV_COLLAPSED_STORAGE_KEY);
+    // No choice stored yet: on tablet widths (below 1024px; phones use the drawer) start with the
+    // collapsed rail, so the page keeps its width. A stored choice is always respected.
+    if (stored === null) return typeof window !== "undefined" && window.innerWidth < 1024;
+    return stored === "true";
   } catch {
     return false;
   }
@@ -1454,7 +1458,14 @@ export default function App() {
     ? GALAXY_COLLAPSED_WIDTH + GALAXY_OUTER_CHROME
     : clampedGalaxyWidth + GALAXY_OUTER_CHROME;
 
+  // Save only the user's own toggles: the first value can be the width-based default (no choice yet),
+  // which must not become a stored choice.
+  const leftNavPreferenceInitialRef = useRef(true);
   useEffect(() => {
+    if (leftNavPreferenceInitialRef.current) {
+      leftNavPreferenceInitialRef.current = false;
+      return;
+    }
     try {
       localStorage.setItem(LEFT_NAV_COLLAPSED_STORAGE_KEY, String(leftNavCollapsedPreference));
     } catch {
@@ -2047,11 +2058,15 @@ export default function App() {
 
       if (resolved.kind === "galaxy") {
         clearSettingsRouteState();
+        // A Project whose Galaxy record isn't seeded (e.g. after a refresh on a Galaxy first opened from
+        // Home) gets it here, under the same Project access check as every Project route.
         const galaxyChat = findGalaxyChatForProject(
           resolved.projectId,
           chatsRef.current,
           homeProjectsRef.current,
-        );
+        ) ?? (canAccessProject(resolved.projectId, projectMembershipsStateRef.current, prototypeUserIdRef.current)
+          ? ensureProjectGalaxyChat(resolved.projectId) ?? undefined
+          : undefined);
         if (!galaxyChat) {
           setActiveProjectId(resolved.projectId);
           setProjectBrowseMode("overview");
@@ -5207,6 +5222,28 @@ export default function App() {
     handleOpenProjectOverview(projectId, "overview");
   }
 
+  /**
+   * Every Project has a Galaxy (its card carries the Galaxy id), but only some Projects ship with a
+   * seeded Galaxy chat record. Returns the Project's Galaxy chat, creating the missing record the way
+   * a new Project gets one (chat record + idle session). Idempotent; reads and updates refs only, so
+   * route resolution can call it too. Callers must check Project access first.
+   */
+  function ensureProjectGalaxyChat(projectId: string): Chat | null {
+    const project = homeProjectsRef.current.find((entry) => entry.id === projectId);
+    if (!project?.galaxyId) return null;
+    const existing = findChatById(project.galaxyId, chatsRef.current);
+    if (existing) return existing.chatType === "galaxy" && existing.projectId === projectId ? existing : null;
+    // Named as Home names it ("<Project> Galaxy"), so the heading and breadcrumb say it is the Galaxy.
+    const galaxy: Chat = { id: project.galaxyId, label: `${project.name} Galaxy`, chatType: "galaxy", projectId };
+    chatsRef.current = [...chatsRef.current, galaxy];
+    setChats((prev) => (prev.some((chat) => chat.id === galaxy.id) ? prev : [...prev, galaxy]));
+    setGalaxySessions((prev) => ({
+      ...prev,
+      [galaxy.id]: prev[galaxy.id] ?? createIdleGalaxySession(project.name),
+    }));
+    return galaxy;
+  }
+
   function handleOpenGalaxyFromHome(projectId: string) {
     const project = homeProjects.find((entry) => entry.id === projectId);
     if (!project) {
@@ -5215,6 +5252,17 @@ export default function App() {
     }
 
     const galaxyChat = findGalaxyChatForProject(projectId, chats, homeProjects);
+
+    // Projects without a seeded Galaxy record: create it (after the access check), then open it.
+    if (!galaxyChat && project.galaxyId && !findChatById(project.galaxyId, chatsRef.current)) {
+      if (!canAccessProject(projectId, projectMembershipsState, prototypeUserId)) {
+        toast.error(PROJECT_ACTION_DENIED_MESSAGE);
+        return;
+      }
+      const galaxy = ensureProjectGalaxyChat(projectId);
+      if (galaxy) focusChat(galaxy);
+      return;
+    }
 
     if (!galaxyChat || galaxyChat.projectId !== projectId) {
       console.warn(

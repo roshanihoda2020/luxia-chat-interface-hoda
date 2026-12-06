@@ -24,7 +24,46 @@ export interface LuxiaAiConversation {
   createdAt: number;
   updatedAt: number;
   messages: LuxiaAssistantMessage[];
+  /**
+   * Compact conversation (simulated): the conversation's summary record. Messages are never removed.
+   * Written as ONE cumulative record covering every message up to `upToMessageId`. Kept as an array
+   * because earlier builds stored one record per compaction; those still load and are read as one
+   * cumulative summary (see `getLuxiaAiSummary`), without rewriting what is stored.
+   * Optional, so conversations saved before this field existed load unchanged.
+   */
+  compactions?: LuxiaAiCompaction[];
 }
+
+export interface LuxiaAiCompaction {
+  id: string;
+  at: number;
+  /** The last message this summary covers. */
+  upToMessageId: string;
+  summary: string[];
+  /** Prototype summary built from the messages, not by a language model. */
+  simulated: true;
+  /**
+   * Summary format. 2 = cumulative, at most three short lines. Absent on records from earlier builds,
+   * whose lines are rebuilt from the messages when shown.
+   */
+  version?: number;
+}
+
+/** The one summary a conversation shows: cumulative, from its first message up to `upToMessageId`. */
+export interface LuxiaAiConversationSummary {
+  /** The stored record's id (the latest one for older multi-record data). */
+  id: string;
+  at: number;
+  upToMessageId: string;
+  /** How many messages, from the start, the summary covers. */
+  coveredCount: number;
+  lines: string[];
+  simulated: true;
+}
+
+export type LuxiaAiCompactResult =
+  | { ok: true; compactionId: string; previous: LuxiaAiCompaction[] | undefined }
+  | { ok: false; reason: "insufficient" | "pending" | "save-failed" | "missing" };
 
 export interface LuxiaAiConversationsSnapshot {
   /** Most recently updated first. */
@@ -69,7 +108,30 @@ function isConversation(value: unknown): value is LuxiaAiConversation {
     && typeof entry.createdAt === "number"
     && typeof entry.updatedAt === "number"
     && Array.isArray(entry.messages)
-    && entry.messages.every(isMessage);
+    && entry.messages.every(isMessage)
+    && (entry.compactions === undefined || Array.isArray(entry.compactions));
+}
+
+function isCompaction(value: unknown): value is LuxiaAiCompaction {
+  if (!value || typeof value !== "object") return false;
+  const entry = value as Partial<LuxiaAiCompaction>;
+  return typeof entry.id === "string"
+    && typeof entry.at === "number"
+    && typeof entry.upToMessageId === "string"
+    && Array.isArray(entry.summary)
+    && entry.summary.every((line) => typeof line === "string")
+    && (entry.version === undefined || typeof entry.version === "number");
+}
+
+/** Drops malformed or orphaned summaries (their message is gone) instead of the whole conversation. */
+function sanitize(conversation: LuxiaAiConversation): LuxiaAiConversation {
+  if (!conversation.compactions) return conversation;
+  const ids = new Set(conversation.messages.map((message) => message.id));
+  const compactions = conversation.compactions
+    .filter(isCompaction)
+    .filter((entry) => ids.has(entry.upToMessageId))
+    .map((entry) => ({ ...entry, simulated: true as const }));
+  return { ...conversation, compactions: compactions.length > 0 ? compactions : undefined };
 }
 
 function load(userId: string): LuxiaAiConversation[] {
@@ -79,7 +141,7 @@ function load(userId: string): LuxiaAiConversation[] {
   try {
     const raw = window.localStorage.getItem(getLuxiaAiStorageKey(userId));
     const parsed: unknown = raw ? JSON.parse(raw) : [];
-    if (Array.isArray(parsed)) loaded = parsed.filter(isConversation);
+    if (Array.isArray(parsed)) loaded = parsed.filter(isConversation).map(sanitize);
   } catch {
     loaded = [];
   }
@@ -93,8 +155,29 @@ function emit(userId: string) {
   listeners.forEach((listener) => listener());
 }
 
+function sortForSave(conversations: LuxiaAiConversation[]): LuxiaAiConversation[] {
+  return [...conversations].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, MAX_CONVERSATIONS);
+}
+
+/**
+ * Atomic save: writes first and only then changes the in-memory state. Returns false (and changes
+ * nothing) when storage refuses the write.
+ */
+function saveStrict(userId: string, conversations: LuxiaAiConversation[]): boolean {
+  const sorted = sortForSave(conversations);
+  try {
+    if (sorted.length === 0) window.localStorage.removeItem(getLuxiaAiStorageKey(userId));
+    else window.localStorage.setItem(getLuxiaAiStorageKey(userId), JSON.stringify(sorted));
+  } catch {
+    return false;
+  }
+  cache.set(userId, sorted);
+  emit(userId);
+  return true;
+}
+
 function save(userId: string, conversations: LuxiaAiConversation[]) {
-  const sorted = [...conversations].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, MAX_CONVERSATIONS);
+  const sorted = sortForSave(conversations);
   cache.set(userId, sorted);
   try {
     if (sorted.length === 0) window.localStorage.removeItem(getLuxiaAiStorageKey(userId));
@@ -111,7 +194,7 @@ function readSnapshot(userId: string): LuxiaAiConversationsSnapshot {
   const all = load(userId);
   const homeId = homeConversation.get(userId) ?? null;
   const snapshot: LuxiaAiConversationsSnapshot = {
-    // A reset conversation has no messages until the next question: it is not listed anywhere.
+    // A conversation without messages (never asked) is not listed anywhere.
     conversations: all.filter((entry) => entry.messages.length > 0),
     homeConversationId: homeId && all.some((entry) => entry.id === homeId) ? homeId : null,
     pendingIds: new Set(pending.get(userId) ?? []),
@@ -176,7 +259,7 @@ export function askLuxiaAi(
   const conversation: LuxiaAiConversation = existing
     ? {
       ...existing,
-      // After a reset the next question names the conversation again (unless the user renamed it).
+      // An empty conversation takes its title from this first question (unless the user renamed it).
       ...(existing.messages.length === 0 && !existing.titleEdited ? { title: titleFromQuestion(text) } : {}),
       updatedAt: now,
       messages: [...existing.messages, asked],
@@ -220,20 +303,158 @@ export function renameLuxiaAiConversation(userId: string, conversationId: string
     entry.id === conversationId ? { ...entry, title: next.slice(0, 120), titleEdited: true } : entry));
 }
 
+/** Messages kept in full below a new summary: the last two exchanges. */
+const COMPACT_KEEP_MESSAGES = 4;
+/** A summary needs at least three exchanges (six messages) that it doesn't cover yet, beyond the kept ones. */
+const COMPACT_MIN_NEW_MESSAGES = 6;
+const SUMMARY_FORMAT_VERSION = 2;
+const COMPACT_TOPIC_LABELS: Record<string, string> = {
+  galaxy: "Galaxies",
+  constellation: "Constellations",
+  "data source": "Data Sources",
+  project: "Projects",
+  "writing assistant": "Writing Assistant",
+  verifai: "VerifAI",
+  tool: "Tools",
+  agent: "Agents",
+  llm: "Language models",
+  "context engineering": "Context engineering",
+  dashboard: "Dashboards",
+  vidget: "Vidgets",
+  customiz: "Customizing Home",
+  "get started": "Getting started",
+  chat: "Chats",
+  "what can luxia": "What Luxia can do",
+  "what's new": "What's new",
+};
+
+function listPhrase(items: string[], max: number, separator = ", "): string {
+  const shown = items.slice(0, max);
+  return items.length > max ? `${shown.join(separator)} and ${items.length - max} more` : shown.join(separator);
+}
+
 /**
- * Reset: clears this conversation's messages in place. Same id, so no new conversation is created
- * and the Home box keeps showing it; a pending answer is cancelled. Other conversations are untouched.
+ * Deterministic summary of the covered messages, at most three short lines: the topics asked and the
+ * latest suggested follow-up not asked anywhere in the conversation (`all`). Actions are not listed:
+ * they stay on the original answers, where availability and permissions are applied.
  */
-export function clearLuxiaAiConversation(userId: string, conversationId: string) {
+function summarize(messages: readonly LuxiaAssistantMessage[], all: readonly LuxiaAssistantMessage[]): string[] {
+  const questions = messages.filter((message) => message.role === "user").map((message) => message.text.toLowerCase());
+  const topics: string[] = [];
+  for (const question of questions) {
+    for (const [key, label] of Object.entries(COMPACT_TOPIC_LABELS)) {
+      if (question.includes(key) && !topics.includes(label)) topics.push(label);
+    }
+  }
+  const asked = new Set(all.filter((message) => message.role === "user").map((message) => message.text.trim().toLowerCase()));
+  let suggested: string | null = null;
+  for (let index = messages.length - 1; index >= 0 && !suggested; index -= 1) {
+    const message = messages[index];
+    if (message.role !== "assistant") continue;
+    suggested = (message.followUps ?? []).find((followUp) => !asked.has(followUp.trim().toLowerCase())) ?? null;
+  }
+  const count = questions.length;
+  const lines = [topics.length > 0
+    ? `Asked about: ${listPhrase(topics, 3)}`
+    : `${count} ${count === 1 ? "question" : "questions"} about using Luxia`];
+  if (suggested) lines.push(`Suggested next: ${suggested}`);
+  return lines.slice(0, 3);
+}
+
+/**
+ * The conversation's one summary, or null. Older data with several records reads as one cumulative
+ * summary up to the latest record; its lines are rebuilt from the messages (nothing is rewritten).
+ */
+export function getLuxiaAiSummary(conversation: LuxiaAiConversation): LuxiaAiConversationSummary | null {
+  const records = conversation.compactions;
+  const latest = records?.[records.length - 1];
+  if (!records || !latest) return null;
+  const index = conversation.messages.findIndex((message) => message.id === latest.upToMessageId);
+  if (index < 0) return null;
+  const current = records.length === 1 && latest.version === SUMMARY_FORMAT_VERSION;
+  return {
+    id: latest.id,
+    at: latest.at,
+    upToMessageId: latest.upToMessageId,
+    coveredCount: index + 1,
+    lines: current ? latest.summary.slice(0, 3) : summarize(conversation.messages.slice(0, index + 1), conversation.messages),
+    simulated: true,
+  };
+}
+
+/**
+ * Where a new summary would end (exclusive) and how many messages it would add. It always starts at
+ * the first message; it keeps the last two exchanges in full and never ends on a question.
+ */
+function compactPlan(conversation: LuxiaAiConversation): { to: number; added: number } {
+  const from = getLuxiaAiSummary(conversation)?.coveredCount ?? 0;
+  let to = conversation.messages.length - COMPACT_KEEP_MESSAGES;
+  while (to > from && conversation.messages[to - 1].role !== "assistant") to -= 1;
+  return { to, added: to - from };
+}
+
+/**
+ * Whether Compact is available, and if not, how many more exchanges (question + answer) it needs.
+ * Ignores a pending answer: callers handle that state themselves.
+ */
+export function getLuxiaAiCompactAvailability(conversation: LuxiaAiConversation): { ready: boolean; exchangesNeeded: number } {
+  const { added } = compactPlan(conversation);
+  if (added >= COMPACT_MIN_NEW_MESSAGES) return { ready: true, exchangesNeeded: 0 };
+  return { ready: false, exchangesNeeded: Math.max(1, Math.ceil((COMPACT_MIN_NEW_MESSAGES - added) / 2)) };
+}
+
+export function canCompactLuxiaAiConversation(conversation: LuxiaAiConversation): boolean {
+  return getLuxiaAiCompactAvailability(conversation).ready;
+}
+
+function saveSummaryRecords(userId: string, conversationId: string, records: LuxiaAiCompaction[] | undefined): boolean {
   const conversations = load(userId);
-  if (!conversations.some((entry) => entry.id === conversationId)) return;
-  const timer = timers.get(conversationId);
-  if (timer !== undefined) window.clearTimeout(timer);
-  timers.delete(conversationId);
-  pending.get(userId)?.delete(conversationId);
-  save(userId, conversations.map((entry) => (entry.id === conversationId
-    ? { ...entry, messages: [], updatedAt: Date.now(), ...(entry.titleEdited ? {} : { title: "New conversation" }) }
-    : entry)));
+  const conversation = conversations.find((entry) => entry.id === conversationId);
+  if (!conversation) return false;
+  // updatedAt is unchanged: summaries are not new activity, so the History order stays the same.
+  const next = sanitize({ ...conversation, compactions: records && records.length > 0 ? records : undefined });
+  return saveStrict(userId, conversations.map((entry) => (entry.id === conversationId ? next : entry)));
+}
+
+/**
+ * Compact conversation (simulated, non-destructive): replaces the conversation's summary with one
+ * cumulative summary from the first message up to the last two exchanges, which stay in full.
+ * Messages, the id and every other conversation stay as they are. Saved atomically: when storage
+ * refuses the write nothing changes. `previous` is what Undo restores.
+ */
+export function compactLuxiaAiConversation(userId: string, conversationId: string): LuxiaAiCompactResult {
+  const conversation = load(userId).find((entry) => entry.id === conversationId);
+  if (!conversation) return { ok: false, reason: "missing" };
+  if (pending.get(userId)?.has(conversationId)) return { ok: false, reason: "pending" };
+  if (!getLuxiaAiCompactAvailability(conversation).ready) return { ok: false, reason: "insufficient" };
+  const covered = conversation.messages.slice(0, compactPlan(conversation).to);
+  const record: LuxiaAiCompaction = {
+    id: newId("cmp"),
+    at: Date.now(),
+    upToMessageId: covered[covered.length - 1].id,
+    summary: summarize(covered, conversation.messages),
+    simulated: true,
+    version: SUMMARY_FORMAT_VERSION,
+  };
+  const previous = conversation.compactions;
+  return saveSummaryRecords(userId, conversationId, [record])
+    ? { ok: true, compactionId: record.id, previous }
+    : { ok: false, reason: "save-failed" };
+}
+
+/**
+ * Remove summary: drops the summary record(s); the messages were never touched, so they show in full
+ * again. Returns the removed records (for Undo), or null when nothing changed.
+ */
+export function removeLuxiaAiSummary(userId: string, conversationId: string): LuxiaAiCompaction[] | null {
+  const previous = load(userId).find((entry) => entry.id === conversationId)?.compactions;
+  if (!previous?.length) return null;
+  return saveSummaryRecords(userId, conversationId, undefined) ? previous : null;
+}
+
+/** Undo for Compact and Remove summary: puts back exactly the records saved before. */
+export function restoreLuxiaAiSummary(userId: string, conversationId: string, records: readonly LuxiaAiCompaction[] | undefined): boolean {
+  return saveSummaryRecords(userId, conversationId, records ? [...records] : undefined);
 }
 
 /**

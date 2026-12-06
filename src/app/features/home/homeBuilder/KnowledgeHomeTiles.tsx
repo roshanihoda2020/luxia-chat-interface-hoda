@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Lock } from "lucide-react";
-import { Button } from "@/app/components/ui/button";
 import { LuxiaArrowRightIcon, LuxiaConstellationIcon, LuxiaDatasourceIcon, LuxiaProjectsIcon } from "@/assets/icons";
 import { allocateGroupRows } from "./collections";
 import {
@@ -10,18 +9,19 @@ import {
   type HomeCollectionEmptyState,
 } from "./CollectionHomeTile";
 import {
-  HOME_TILE_CORNER_CLEARANCE,
   HT,
   HomeTileStatus,
   HomeTileSurface,
-  HomeTileTitleAction,
 } from "./HomeTileSurface";
 import {
-  CardArrow,
   GlyphChip,
   GroupLabel,
+  HOME_TILE_CTA_FOOTER,
   HOME_TILE_FOCUS_RING,
   HOME_TILE_ROW,
+  HomeTilePrimaryAction,
+  HomeTileSmallAction,
+  homeTileTitleStyle,
   KnowledgeGlyph,
   KnowledgeIcon,
   Monogram,
@@ -30,6 +30,7 @@ import {
   TileSummaryRow,
   plural,
   type HomeKnowledgeKind,
+  type HomeTileTitleStep,
   type MixSegment,
   MoreRow,
   type HomeTileViewAll,
@@ -45,8 +46,6 @@ import {
 
 const constellationIcon = (size: number) => <LuxiaConstellationIcon size={size} color="currentColor" />;
 const dataSourceIcon = (size: number) => <LuxiaDatasourceIcon size={size} color="currentColor" />;
-const CONSTELLATION_CORNER = { icon: constellationIcon };
-const DATA_SOURCE_CORNER = { icon: dataSourceIcon };
 
 /** Group headers can't end a fitted list: drop any that lost all their rows. */
 function trimTrailingGroups<T extends { kind: "group" | "item" }>(entries: readonly T[]): T[] {
@@ -91,8 +90,8 @@ function ConstellationRow({ item, showProject, dense = false }: { item: HomeCons
   return (
     <button type="button" onClick={item.onOpen} aria-label={item.openLabel} className={`${HOME_TILE_ROW} ${dense ? "py-1" : ""}`}>
       <KnowledgeGlyph kind={item.kind} size={dense ? 20 : 24} />
-      <span className="min-w-0 flex-1 truncate luxia-type-body-dense-strong" style={{ color: HT.title }} title={item.title}>{item.title}</span>
-      <span className="shrink-0 truncate luxia-type-caption" style={{ color: HT.muted, maxWidth: "45%" }} title={showProject ? item.projectName : item.typeLabel}>
+      <span className="line-clamp-2 min-w-0 flex-1 font-bold" style={{ ...homeTileTitleStyle("sm"), overflowWrap: "normal" }} title={item.title}>{item.title}</span>
+      <span className="shrink-0 truncate luxia-type-meta" style={{ color: HT.secondary, maxWidth: "45%" }} title={showProject ? item.projectName : item.typeLabel}>
         {showProject ? item.projectName : item.typeLabel}
       </span>
     </button>
@@ -134,14 +133,19 @@ export interface ConstellationsCollectionHomeTileProps {
 /**
  * Small — how many, how they split by type, and the first ones by name.
  * Medium / Large — the type split, then the Constellations grouped under their Project.
- * Full width — one column per Project: its monogram, name and Constellations.
+ * Full width — one column per Project: its monogram, name and the Constellations that fit; in
+ *   containers too narrow for four columns, the grouped list of Large.
  */
 export function ConstellationsCollectionHomeTile({ density, items, label, empty, viewAll }: ConstellationsCollectionHomeTileProps) {
   const wide = density === "wide";
   const grouped = groupByProject(items);
   const listEntries = density === "small" ? items.map((item) => ({ kind: "item" as const, key: item.id, item })) : grouped;
-  const candidate = wide ? 0 : Math.min(listEntries.length, CONSTELLATION_OFFER[density] + (density === "small" ? 0 : 4));
-  const { areaRef, listRef, count } = useFittingCount(candidate, `constellations|${density}|${items.map((item) => item.id).join(",")}`);
+  const fitKey = `constellations|${density}|${items.map((item) => item.id).join(",")}`;
+  // Full width falls back to the grouped list in narrow containers, so it fits that list too.
+  const candidate = Math.min(listEntries.length, CONSTELLATION_OFFER[wide ? "large" : density] + (density === "small" ? 0 : 4));
+  const { areaRef, listRef, count } = useFittingCount(candidate, fitKey);
+  // Small: whole rows only, and none when the type split leaves no room for one.
+  const small = useFittingCapacity(density === "small" ? Math.min(items.length, CONSTELLATION_OFFER.small) : 0, 0, fitKey);
 
   if (items.length === 0) {
     return <CollectionHomeTile density={density} label={label} icon={constellationIcon} items={[]} summary="" empty={empty} />;
@@ -150,20 +154,23 @@ export function ConstellationsCollectionHomeTile({ density, items, label, empty,
   const mix = mixOf(items, (item) => item.kind);
   const projectCount = new Set(items.map((item) => item.projectId)).size;
   const summary = `${plural(items.length, "Constellation")} · ${plural(projectCount, "Project")}`;
+  // Medium has no room for both counts; the Project groups below already show the Projects.
+  const shortSummary = plural(items.length, "Constellation");
 
   if (density === "small") {
-    const shown = items.slice(0, count);
+    const shown = items.slice(0, small.capacity);
     return (
-      <HomeTileSurface density="small" label={label} corner={CONSTELLATION_CORNER}>
-        <div className={`flex min-w-0 items-center justify-between gap-2 ${HOME_TILE_CORNER_CLEARANCE.small}`}>
-          <p className="truncate luxia-type-body-dense-strong" style={{ color: HT.text }} title={summary}>
+      <HomeTileSurface density="small" label={label}>
+        <div className={`flex min-w-0 items-center justify-between gap-2`}>
+          <p className="truncate luxia-type-meta" style={{ color: HT.secondary }} title={summary}>
             {plural(items.length, "Constellation")}
           </p>
-          {viewAll ? <OpenCue label={viewAll.label} ariaLabel={viewAll.ariaLabel} onClick={viewAll.onClick} /> : null}
+          {viewAll ? <OpenCue label={viewAll.shortLabel ?? viewAll.label} ariaLabel={viewAll.ariaLabel ?? viewAll.label} onClick={viewAll.onClick} /> : null}
         </div>
         <div className="mt-1.5"><TypeMixBar segments={mix} label="Constellations by type" /></div>
-        <div ref={areaRef} className="mt-1 min-h-0 flex-1 overflow-hidden">
-          <ul ref={listRef} className="-mx-1.5 min-w-0" aria-label={label}>
+        {/* The list's row inset sits inside the clipping box, so row hover and focus are never cut. */}
+        <div ref={small.areaRef} className="-mx-1.5 mt-1 min-h-0 flex-1 overflow-hidden px-1.5">
+          <ul className="-mx-1.5 min-w-0" aria-label={label}>
             {shown.map((item) => <li key={item.id} className="min-w-0"><ConstellationRow item={item} showProject={false} dense /></li>)}
           </ul>
         </div>
@@ -172,75 +179,88 @@ export function ConstellationsCollectionHomeTile({ density, items, label, empty,
     );
   }
 
+  const shown = trimTrailingGroups(listEntries.slice(0, count));
+  const shownItems = shown.filter((entry) => entry.kind === "item").length;
+  const hidden = items.length - shownItems;
+  const twoColumnRows = density !== "medium";
+  // Medium / Large, and Full width in containers too narrow for one column per Project.
+  const groupedList = (
+    <>
+      <div ref={areaRef} className="-mx-1.5 mt-2 min-h-0 flex-1 overflow-hidden px-1.5" data-home-constellations-layout={density}>
+        <ul ref={listRef} className={`-mx-1.5 min-w-0 ${twoColumnRows ? "grid grid-cols-1 gap-x-4 @md:grid-cols-2" : "flex flex-col"}`} aria-label={label}>
+          {shown.map((entry) => (entry.kind === "group" ? (
+            <li key={entry.key} className={`min-w-0 px-1.5 pt-1.5 ${twoColumnRows ? "@md:col-span-2" : ""}`}>
+              <GroupLabel aside={entry.count}>{entry.projectName}</GroupLabel>
+            </li>
+          ) : (
+            <li key={entry.key} className="min-w-0"><ConstellationRow item={entry.item} showProject={false} dense={!twoColumnRows} /></li>
+          )))}
+        </ul>
+      </div>
+      <MoreRow hidden={hidden} />
+    </>
+  );
+
   if (wide) {
     const projects = [...new Map(items.map((item) => [item.projectId, item.projectName ?? "Project"])).entries()];
     const columns = projects.slice(0, 4);
     const moreProjects = projects.length - columns.length;
     return (
-      <HomeTileSurface density="large" label={label} corner={CONSTELLATION_CORNER} className="@container">
-        <div className={`flex min-w-0 items-center gap-6 ${HOME_TILE_CORNER_CLEARANCE.large}`}>
-          <p className="shrink-0 truncate luxia-type-caption" style={{ color: HT.muted }} title={summary}>{summary}</p>
-          <div className="min-w-0 max-w-[420px] flex-1"><TypeMixBar segments={mix} label="Constellations by type" /></div>
+      <HomeTileSurface density="large" label={label} className="@container">
+        {/* The type split wraps under the summary in narrow containers, keeping View all inside the card. */}
+        <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
+          <p className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }} title={summary}>{summary}</p>
+          <div className="order-last min-w-[12rem] max-w-[420px] flex-1 @3xl:order-none"><TypeMixBar segments={mix} label="Constellations by type" /></div>
           {viewAll ? <OpenCue label={viewAll.label} ariaLabel={viewAll.ariaLabel} onClick={viewAll.onClick} className="ml-auto" /> : null}
         </div>
-        <ul
-          className="mt-3 grid min-h-0 min-w-0 flex-1 grid-cols-1 gap-3 overflow-hidden @md:grid-cols-2 @3xl:grid-cols-4"
-          aria-label={label}
-          data-home-constellations-layout="wide"
-        >
-          {columns.map(([projectId, projectName]) => {
-            const own = items.filter((item) => item.projectId === projectId);
-            const shown = own.slice(0, CONSTELLATION_OFFER.wide);
-            return (
-              <li key={projectId} className="flex min-h-0 min-w-0 flex-col rounded-[10px] p-3" style={{ background: HT.panel }}>
-                <p className="flex min-w-0 items-center gap-2">
-                  <Monogram name={projectName} size={24} />
-                  <span className="min-w-0 flex-1 truncate luxia-type-body-dense-strong" style={{ color: HT.text }} title={projectName}>{projectName}</span>
-                  <span className="shrink-0 luxia-type-caption tabular-nums" style={{ color: HT.muted }}>{own.length}</span>
-                </p>
-                <ul className="-mx-1.5 mt-1.5 min-h-0 min-w-0 flex-1 overflow-hidden" aria-label={`Constellations in ${projectName}`}>
-                  {shown.map((item) => <li key={item.id} className="min-w-0"><ConstellationRow item={item} showProject={false} dense /></li>)}
-                </ul>
-                {own.length > shown.length ? (
-                  <p className="pt-1 luxia-type-caption" style={{ color: HT.muted }}>{`+${own.length - shown.length} more`}</p>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
-        <MoreRow
-          hidden={moreProjects}
-          text={`+${plural(items.filter((item) => !columns.some(([id]) => id === item.projectId)).length, "Constellation")} in ${plural(moreProjects, "more Project")}`}
-          className="pt-2"
-        />
+        <div className="hidden min-h-0 min-w-0 flex-1 flex-col @3xl:flex">
+          <ul className="mt-3 grid min-h-0 min-w-0 flex-1 grid-cols-4 gap-3" aria-label={label} data-home-constellations-layout="wide">
+            {columns.map(([projectId, projectName]) => (
+              <ConstellationColumn key={projectId} projectName={projectName} items={items.filter((item) => item.projectId === projectId)} />
+            ))}
+          </ul>
+          <MoreRow
+            hidden={moreProjects}
+            text={`+${plural(items.filter((item) => !columns.some(([id]) => id === item.projectId)).length, "Constellation")} in ${plural(moreProjects, "more Project")}`}
+            className="pt-2"
+          />
+        </div>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col @3xl:hidden">{groupedList}</div>
       </HomeTileSurface>
     );
   }
 
-  const shown = trimTrailingGroups(listEntries.slice(0, count));
-  const shownItems = shown.filter((entry) => entry.kind === "item").length;
-  const hidden = items.length - shownItems;
-  const large = density === "large";
-
   return (
-    <HomeTileSurface density={density} label={label} corner={CONSTELLATION_CORNER} className="@container">
-      <TileSummaryRow summary={summary} clearance={HOME_TILE_CORNER_CLEARANCE[density]} action={viewAll} />
+    <HomeTileSurface density={density} label={label} className="@container">
+      <TileSummaryRow summary={density === "medium" ? shortSummary : summary} clearance="" action={viewAll} />
       <div className="mt-2.5 rounded-[10px] px-3 py-2.5" style={{ background: HT.panel }}>
         <TypeMixBar segments={mix} label="Constellations by type" />
       </div>
-      <div ref={areaRef} className="mt-2 min-h-0 flex-1 overflow-hidden" data-home-constellations-layout={density}>
-        <ul ref={listRef} className={`-mx-1.5 min-w-0 ${large ? "grid grid-cols-1 gap-x-4 @sm:grid-cols-2" : "flex flex-col"}`} aria-label={label}>
-          {shown.map((entry) => (entry.kind === "group" ? (
-            <li key={entry.key} className={`min-w-0 px-1.5 pt-1.5 ${large ? "@sm:col-span-2" : ""}`}>
-              <GroupLabel aside={entry.count}>{entry.projectName}</GroupLabel>
-            </li>
-          ) : (
-            <li key={entry.key} className="min-w-0"><ConstellationRow item={entry.item} showProject={false} dense={!large} /></li>
-          )))}
+      {groupedList}
+    </HomeTileSurface>
+  );
+}
+
+/** One Project's column in the Full width tile: its Constellations as whole rows that fit, then "+N more". */
+function ConstellationColumn({ projectName, items }: { projectName: string; items: readonly HomeConstellationTileItem[] }) {
+  const { areaRef, capacity } = useFittingCapacity(Math.min(items.length, CONSTELLATION_OFFER.wide), 0, items.map((item) => item.id).join(","));
+  const shown = items.slice(0, capacity);
+  return (
+    <li className="flex min-h-0 min-w-0 flex-col rounded-[10px] p-3" style={{ background: HT.panel }}>
+      <p className="flex min-w-0 items-center gap-2">
+        <Monogram name={projectName} size={24} />
+        <span className="min-w-0 flex-1 truncate luxia-type-body-dense-strong" style={{ color: HT.text }} title={projectName}>{projectName}</span>
+        <span className="shrink-0 luxia-type-meta tabular-nums" style={{ color: HT.secondary }}>{items.length}</span>
+      </p>
+      <div ref={areaRef} className="-mx-1.5 mt-1.5 min-h-0 min-w-0 flex-1 overflow-hidden">
+        <ul className="min-w-0" aria-label={`Constellations in ${projectName}`}>
+          {shown.map((item) => <li key={item.id} className="min-w-0"><ConstellationRow item={item} showProject={false} dense /></li>)}
         </ul>
       </div>
-      <MoreRow hidden={hidden} />
-    </HomeTileSurface>
+      {items.length > shown.length ? (
+        <p className="pt-1 luxia-type-meta" style={{ color: HT.secondary }}>{`+${items.length - shown.length} more`}</p>
+      ) : null}
+    </li>
   );
 }
 
@@ -259,90 +279,120 @@ export interface ConstellationHomeTileProps {
   recentChats?: ReadonlyArray<{ id: string; title: string; when?: string; openLabel: string; onOpen: () => void }>;
 }
 
+/** A knowledge item's name as its card's one link, stretched over the card (Small tiles). */
+function KnowledgeTitleLink({ title, onOpen, ariaLabel, step, lines = 2, stretched = false }: { title: string; onOpen: () => void; ariaLabel: string; step: HomeTileTitleStep; lines?: 1 | 2; stretched?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={ariaLabel}
+      title={title}
+      className={`block max-w-full min-w-0 text-left font-bold ${lines === 2 ? "line-clamp-2" : "truncate"} ${stretched ? "outline-none after:absolute after:inset-0 after:rounded-[inherit] after:content-['']" : HOME_TILE_FOCUS_RING}`}
+      style={homeTileTitleStyle(step)}
+    >
+      {title}
+    </button>
+  );
+}
+
 /**
- * Small — the knowledge type leads (glyph and label), the name and Project follow.
- * Medium — identity, the Constellation's own description, its facts and actions.
+ * One Constellation, in the same pattern as the other Individual tiles (no corner badge: the tile
+ * header names the family).
+ * Small — the name and its type · Project beside the knowledge type glyph, then the shared small action.
+ * Medium — the name, Project and glyph; its own description; the user's recent Chats with it (whole
+ *   rows that fit); its facts directly above the action; Open Constellation as the one primary action,
+ *   with Continue chat as a quiet text link.
  */
 export function ConstellationHomeTile({ density, item, description, recentChatCount, sourceCount, continueChat, recentChats = [] }: ConstellationHomeTileProps) {
   const label = `Constellation ${item.title}`;
+  const chats = recentChats.slice(0, 3);
+  // Whole rows only; the list gives way entirely when not even one row fits.
+  const { areaRef, capacity } = useFittingCapacity(chats.length, 0, `${item.id}|${chats.map((chat) => chat.id).join(",")}`);
+  const shownChats = chats.slice(0, capacity);
   if (density === "small") {
     return (
-      <HomeTileSurface density="small" label={label} corner={CONSTELLATION_CORNER}>
-        <p className={`flex min-w-0 items-center gap-2 ${HOME_TILE_CORNER_CLEARANCE.small}`}>
-          <KnowledgeGlyph kind={item.kind} size={26} tone="strong" />
-          <span className="truncate luxia-type-overline-data" style={{ color: HT.muted }}>{item.typeLabel}</span>
-        </p>
-        <div className="mt-auto flex min-w-0 items-end gap-2">
-          <div className="min-w-0 flex-1">
-            <HomeTileTitleAction title={item.title} onOpen={item.onOpen} ariaLabel={item.openLabel} stretched size="dense" lines={2} />
-            {item.projectName ? (
-              <p className="flex min-w-0 items-center gap-1 truncate luxia-type-caption" style={{ color: HT.secondary }} title={item.projectName}>
-                <LuxiaProjectsIcon size={11} color="currentColor" aria-hidden />
-                <span className="truncate">{item.projectName}</span>
-              </p>
-            ) : null}
+      <HomeTileSurface density="small" label={label}>
+        <div className="relative -m-1 flex min-h-0 min-w-0 flex-1 flex-col justify-between rounded-[10px] p-1" data-home-constellation-layout="small">
+          <div className="flex min-w-0 items-start gap-2">
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <KnowledgeTitleLink title={item.title} onOpen={item.onOpen} ariaLabel={item.openLabel} step="md" stretched />
+              <p className="truncate luxia-type-meta" style={{ color: HT.secondary }} title={item.projectName}>{[item.typeLabel, item.projectName].filter(Boolean).join(" · ")}</p>
+            </div>
+            <KnowledgeGlyph kind={item.kind} size={36} tone="strong" />
           </div>
-          <CardArrow />
+          <HomeTileSmallAction label="Open Constellation" />
         </div>
       </HomeTileSurface>
     );
   }
   const facts = [
     { label: "Type", value: item.typeLabel },
-    ...(typeof sourceCount === "number" ? [{ label: sourceCount === 1 ? "Data Source" : "Data Sources", value: String(sourceCount) }] : []),
-    { label: "Recent Chats", value: String(recentChatCount) },
+    ...(typeof sourceCount === "number" ? [{ label: sourceCount === 1 ? "Data source" : "Data sources", value: String(sourceCount) }] : []),
+    // The list above already shows the recent Chats; the count stands in when there is no list.
+    ...(shownChats.length === 0 ? [{ label: "Recent Chats", value: String(recentChatCount) }] : []),
   ];
   return (
-    <HomeTileSurface density="medium" label={label} corner={CONSTELLATION_CORNER}>
-      <div className="flex min-h-0 flex-1 flex-col gap-3" data-home-constellation-layout="medium">
-        <div className={`flex min-w-0 items-center gap-3 ${HOME_TILE_CORNER_CLEARANCE.medium}`}>
-          <KnowledgeGlyph kind={item.kind} size={40} tone="strong" />
-          <div className="min-w-0">
-            <HomeTileTitleAction title={item.title} onOpen={item.onOpen} ariaLabel={item.openLabel} lines={2} />
+    <HomeTileSurface density="medium" label={label}>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3" data-home-constellation-layout="medium">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="min-w-0 flex-1 space-y-1 pt-0.5">
+            <h3 className="line-clamp-2 min-w-0 font-bold" style={homeTileTitleStyle("lg")} title={item.title}>{item.title}</h3>
             {item.projectName ? (
-              <p className="flex min-w-0 items-center gap-1.5 luxia-type-caption" style={{ color: HT.secondary }}>
-                <LuxiaProjectsIcon size={12} color="currentColor" aria-hidden />
+              <p className="flex min-w-0 items-center gap-1.5 luxia-type-meta" style={{ color: HT.secondary }}>
+                <LuxiaProjectsIcon size={12} color="currentColor" aria-hidden className="shrink-0" />
                 <span className="sr-only">Project: </span>
                 <span className="truncate" title={item.projectName}>{item.projectName}</span>
               </p>
             ) : null}
           </div>
+          <KnowledgeGlyph kind={item.kind} size={48} tone="strong" />
         </div>
         {description ? (
-          <p className={`${recentChats.length > 0 ? "line-clamp-2" : "line-clamp-4"} luxia-type-body-dense`} style={{ color: HT.secondary, overflowWrap: "anywhere" }} title={description}>{description}</p>
+          <p className={`${shownChats.length > 0 ? "line-clamp-2" : "line-clamp-3"} luxia-type-body-dense`} style={{ color: HT.secondary, overflowWrap: "anywhere" }} title={description}>{description}</p>
         ) : null}
-        {recentChats.length > 0 ? (
-          <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
-            <GroupLabel>Your recent Chats</GroupLabel>
-            <ul className="-mx-1.5 mt-0.5 min-w-0" aria-label={`Recent Chats with ${item.title}`}>
-              {recentChats.slice(0, 3).map((chat) => (
-                <li key={chat.id} className="min-w-0">
-                  <button type="button" onClick={chat.onOpen} aria-label={chat.openLabel} className={`${HOME_TILE_ROW} py-1`}>
-                    <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: HT.accent }} />
-                    <span className="min-w-0 flex-1 truncate luxia-type-body-dense-strong" style={{ color: HT.title }} title={chat.title}>{chat.title}</span>
-                    {chat.when ? <span className="shrink-0 luxia-type-caption" style={{ color: HT.muted }}>{chat.when}</span> : null}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-        <dl className="mt-auto grid min-w-0 gap-2 rounded-[10px] px-3.5 py-3" style={{ background: HT.panel, gridTemplateColumns: `repeat(${facts.length}, minmax(0, 1fr))` }}>
-          {facts.map((fact) => (
-            <div key={fact.label} className="flex min-w-0 flex-col-reverse">
-              <dt className="truncate luxia-type-caption" style={{ color: HT.muted }}>{fact.label}</dt>
-              <dd className="truncate luxia-type-body-dense-strong tabular-nums" style={{ color: HT.text, fontSize: 15 }} title={fact.value}>{fact.value}</dd>
+        <div ref={areaRef} className="-mx-1.5 min-h-0 min-w-0 flex-1 overflow-hidden px-1.5">
+          {shownChats.length > 0 ? (
+            <div className="border-t pt-2.5" style={{ borderColor: HT.divider }} data-home-constellation-chats="">
+              <p className="truncate luxia-type-body-dense-strong" style={{ color: HT.text }}>Your recent Chats</p>
+              <ul className="-mx-1.5 mt-1 min-w-0" aria-label={`Recent Chats with ${item.title}`}>
+                {shownChats.map((chat) => (
+                  <li key={chat.id} className="min-w-0">
+                    <button type="button" onClick={chat.onOpen} aria-label={chat.openLabel} className={`${HOME_TILE_ROW} py-1`}>
+                      <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: HT.accent }} />
+                      <span className="min-w-0 flex-1 truncate luxia-type-body-dense" style={{ color: HT.text }} title={chat.title}>{chat.title}</span>
+                      {chat.when ? <span className="shrink-0 luxia-type-meta" style={{ color: HT.secondary }}>{chat.when}</span> : null}
+                    </button>
+                  </li>
+                ))}
+              </ul>
             </div>
-          ))}
-        </dl>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <Button type="button" variant="primary" size="compact" onClick={item.onOpen} aria-label={item.openLabel}>Open Constellation</Button>
-          {continueChat ? (
-            <Button type="button" variant="secondary" size="compact" onClick={continueChat.onClick} aria-label={continueChat.ariaLabel}>{continueChat.label}</Button>
           ) : null}
+        </div>
+        <div className="flex min-w-0 flex-col gap-3">
+          <FactRows facts={facts} />
+          {continueChat ? (
+            <OpenCue label={continueChat.label} ariaLabel={continueChat.ariaLabel} onClick={continueChat.onClick} className="self-start" />
+          ) : null}
+          <div className={`flex min-w-0 ${HOME_TILE_CTA_FOOTER}`}>
+            <HomeTilePrimaryAction label="Open Constellation" onClick={item.onOpen} ariaLabel={item.openLabel} emphasis="primary" />
+          </div>
         </div>
       </div>
     </HomeTileSurface>
+  );
+}
+
+/** Labelled facts as rows (regular label, semibold value), the same rows as the Vidget facts. */
+function FactRows({ facts }: { facts: ReadonlyArray<{ label: string; value: string }> }) {
+  return (
+    <dl className="grid min-w-0 grid-cols-1 gap-y-1.5 border-t pt-2.5" style={{ borderColor: HT.divider }} data-home-knowledge-facts="">
+      {facts.map((fact) => (
+        <div key={fact.label} className="flex min-w-0 items-baseline justify-between gap-3 luxia-type-body-dense">
+          <dt className="shrink-0" style={{ color: HT.secondary }}>{fact.label}</dt>
+          <dd className="min-w-0 truncate text-right font-semibold tabular-nums" style={{ color: HT.text }} title={fact.value}>{fact.value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -436,18 +486,18 @@ function SourceRow({ item, detail }: { item: HomeDataSourceTileItem; detail: "de
       <KnowledgeGlyph kind={item.kind} size={detail === "dense" ? 20 : 26} />
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="min-w-0 truncate luxia-type-body-dense-strong" style={{ color: HT.title }}>{item.name}</span>
+          <span className="min-w-0 truncate font-bold" style={homeTileTitleStyle("sm")}>{item.name}</span>
           {item.isPrivate ? <PrivateMark /> : null}
           {status ? <HomeTileStatus>{status}</HomeTileStatus> : null}
         </span>
         {detail !== "dense" && meta ? (
-          <span className="block truncate luxia-type-caption" style={{ color: HT.secondary }}>{meta}</span>
+          <span className="block truncate luxia-type-meta" style={{ color: HT.secondary }}>{meta}</span>
         ) : null}
       </span>
       {detail === "dense" ? (
-        <span className="shrink-0 truncate luxia-type-caption" style={{ color: HT.muted, maxWidth: "42%" }}>{item.typeDetail}</span>
+        <span className="shrink-0 truncate luxia-type-meta" style={{ color: HT.secondary, maxWidth: "42%" }}>{item.typeDetail}</span>
       ) : detail === "usage" && item.usedBy ? (
-        <span className="shrink-0 luxia-type-caption tabular-nums" style={{ color: HT.muted }}>{`Used by ${item.usedBy}`}</span>
+        <span className="shrink-0 luxia-type-meta tabular-nums" style={{ color: HT.secondary }}>{`Used by ${item.usedBy}`}</span>
       ) : null}
     </button>
   );
@@ -501,7 +551,7 @@ function groupsOf(items: readonly HomeDataSourceTileItem[]): SourceGroup[] {
 function MoreSources({ count, category, onOpenAll }: { count: number; category: HomeDataSourceCategory; onOpenAll?: () => void }) {
   const text = `+${count} more`;
   if (!onOpenAll) {
-    return <p className="px-1.5 pt-0.5 luxia-type-caption" style={{ color: HT.muted }}>{text}</p>;
+    return <p className="px-1.5 pt-0.5 luxia-type-meta" style={{ color: HT.secondary }}>{text}</p>;
   }
   return (
     <button
@@ -524,7 +574,7 @@ function PanelHeading({ group }: { group: SourceGroup }) {
     <p className="flex min-w-0 items-center gap-2 px-0.5">
       <GlyphChip size={24}><KnowledgeIcon kind={info.kind} size={12} /></GlyphChip>
       <span className="min-w-0 flex-1 truncate luxia-type-body-dense-strong" style={{ color: HT.text }}>{info.many}</span>
-      <span className="shrink-0 luxia-type-caption tabular-nums" style={{ color: HT.muted }}>{group.items.length}</span>
+      <span className="shrink-0 luxia-type-meta tabular-nums" style={{ color: HT.secondary }}>{group.items.length}</span>
     </p>
   );
 }
@@ -612,9 +662,9 @@ export function DataSourcesCollectionHomeTile({ density, items, label, empty, on
 
   if (density === "small") {
     return (
-      <HomeTileSurface density="small" label={label} corner={DATA_SOURCE_CORNER}>
-        <div className={`flex min-w-0 items-center justify-between gap-2 ${HOME_TILE_CORNER_CLEARANCE.small}`}>
-          <p className="truncate luxia-type-body-dense-strong" style={{ color: HT.text }}>{total}</p>
+      <HomeTileSurface density="small" label={label}>
+        <div className={`flex min-w-0 items-center justify-between gap-2`}>
+          <p className="truncate luxia-type-meta" style={{ color: HT.secondary }}>{total}</p>
           {viewAll ? <OpenCue label={viewAll.label} ariaLabel={viewAll.ariaLabel} onClick={viewAll.onClick} /> : null}
         </div>
         <ul
@@ -631,7 +681,7 @@ export function DataSourcesCollectionHomeTile({ density, items, label, empty, on
                   <span className="inline-flex shrink-0" style={{ color: HT.icon }}><KnowledgeIcon kind={info.kind} size={13} /></span>
                   <span className="luxia-type-body-dense-strong tabular-nums" style={{ color: HT.text }}>{group.items.length}</span>
                 </span>
-                <span className="truncate luxia-type-caption" style={{ color: HT.secondary }}>{group.items.length === 1 ? info.one : info.many}</span>
+                <span className="truncate luxia-type-meta" style={{ color: HT.secondary }}>{group.items.length === 1 ? info.one : info.many}</span>
               </li>
             );
           })}
@@ -644,8 +694,8 @@ export function DataSourcesCollectionHomeTile({ density, items, label, empty, on
 
   if (density === "medium") {
     return (
-      <HomeTileSurface density="medium" label={label} corner={DATA_SOURCE_CORNER}>
-        <TileSummaryRow summary={summary} clearance={HOME_TILE_CORNER_CLEARANCE.medium} action={viewAll} />
+      <HomeTileSurface density="medium" label={label}>
+        <TileSummaryRow summary={summary} clearance="" action={viewAll} />
         <SourceGroupStack
           groups={groups}
           max={SOURCE_OFFER.medium}
@@ -664,8 +714,8 @@ export function DataSourcesCollectionHomeTile({ density, items, label, empty, on
   const panel = "luxia-home-source-panel flex max-h-full min-h-0 min-w-0 flex-col self-start";
 
   return (
-    <HomeTileSurface density="large" label={label} corner={DATA_SOURCE_CORNER} className="@container">
-      <TileSummaryRow summary={summary} clearance={HOME_TILE_CORNER_CLEARANCE.large} action={viewAll} />
+    <HomeTileSurface density="large" label={label} className="@container">
+      <TileSummaryRow summary={summary} clearance="" action={viewAll} />
       {wide ? (
         <>
           {/* Equal columns, one per category; each panel fits its content. */}
@@ -717,78 +767,78 @@ export function DataSourcesCollectionHomeTile({ density, items, label, empty, on
 // Specific Data Source
 
 /**
- * Small — the source's glyph beside its name, connector or file type, and status.
- * Medium — identity, what it contains when known, the library facts (type,
- *   format, your access, status, Constellations you can access using it) and Open Data Source.
+ * One Data Source, in the same pattern as the other Individual tiles (no corner badge: the tile
+ * header names the family).
+ * Small — the name and its category, connector or file type beside its glyph, then the shared small action.
+ * Medium — the name, category · connector and glyph; what it contains (whole rows that fit); the
+ *   library facts (your access, status, Constellations you can access using it) directly above the
+ *   action; Open Data Source as the one primary action.
  */
 export function DataSourceHomeTile({ density, item }: { density: "small" | "medium"; item: HomeDataSourceTileItem }) {
   const label = `Data Source ${item.name}`;
   const category = categoryInfo(item.category);
   const identity = [category.one, item.typeDetail !== category.one ? item.typeDetail : null, item.isPrivate ? "Private" : null]
     .filter(Boolean).join(" · ");
+  const contents = item.contents?.slice(0, 4) ?? [];
+  const { areaRef, capacity } = useFittingCapacity(contents.length, 0, `${item.id}|${contents.length}`);
   if (density === "small") {
+    const status = [notableStatus(item), item.contentDetail].filter(Boolean).join(" · ");
     return (
-      <HomeTileSurface density="small" label={label} corner={DATA_SOURCE_CORNER}>
-        <div className="flex min-h-0 min-w-0 flex-1 items-center gap-3">
-          <KnowledgeGlyph kind={item.kind} size={44} tone="strong" />
-          <div className="min-w-0 flex-1">
-            <div className={HOME_TILE_CORNER_CLEARANCE.small}>
-              <HomeTileTitleAction title={item.name} onOpen={item.onOpen} ariaLabel={item.openLabel} stretched size="dense" lines={2} />
+      <HomeTileSurface density="small" label={label}>
+        <div className="relative -m-1 flex min-h-0 min-w-0 flex-1 flex-col justify-between rounded-[10px] p-1" data-home-source-layout="small">
+          <div className="flex min-w-0 items-start gap-2">
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <KnowledgeTitleLink title={item.name} onOpen={item.onOpen} ariaLabel={item.openLabel} step="md" stretched />
+              <p className="truncate luxia-type-meta" style={{ color: HT.secondary }} title={sourceSummary(item)}>{status ? `${identity} · ${status}` : identity}</p>
             </div>
-            <p className="truncate luxia-type-caption" style={{ color: HT.secondary }} title={sourceSummary(item)}>{identity}</p>
+            <KnowledgeGlyph kind={item.kind} size={36} tone="strong" />
           </div>
-        </div>
-        <div className="flex min-w-0 items-center justify-between gap-2">
-          <span className="min-w-0 truncate luxia-type-caption" style={{ color: HT.muted }}>
-            {[notableStatus(item), item.contentDetail].filter(Boolean).join(" · ")}
-          </span>
-          <CardArrow />
+          <HomeTileSmallAction label="Open Data Source" />
         </div>
       </HomeTileSurface>
     );
   }
+  // Type and connector are already in the identity line.
   const facts: Array<{ label: string; value: string }> = [
-    { label: "Type", value: category.one },
-    ...(item.typeDetail !== category.one ? [{ label: item.category === "database" ? "Connector" : "Format", value: item.typeDetail }] : []),
     ...(item.myAccess ? [{ label: "Your access", value: item.myAccess }] : []),
     { label: "Status", value: item.statusLabel },
     ...(item.usedBy ? [{ label: "Used by", value: plural(item.usedBy, "Constellation") }] : []),
   ];
   return (
-    <HomeTileSurface density="medium" label={label} corner={DATA_SOURCE_CORNER}>
-      <div className="flex min-h-0 flex-1 flex-col gap-3" data-home-source-layout="medium">
-        <div className={`flex min-w-0 items-center gap-3 ${HOME_TILE_CORNER_CLEARANCE.medium}`}>
-          <KnowledgeGlyph kind={item.kind} size={40} tone="strong" />
-          <div className="min-w-0">
-            <HomeTileTitleAction title={item.name} onOpen={item.onOpen} ariaLabel={item.openLabel} lines={2} />
-            <p className="truncate luxia-type-caption" style={{ color: HT.secondary }}>{identity}</p>
+    <HomeTileSurface density="medium" label={label}>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3" data-home-source-layout="medium">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="min-w-0 flex-1 space-y-1 pt-0.5">
+            <h3 className="line-clamp-2 min-w-0 font-bold" style={homeTileTitleStyle("lg")} title={item.name}>{item.name}</h3>
+            <p className="truncate luxia-type-meta" style={{ color: HT.secondary }}>{identity}</p>
           </div>
+          <KnowledgeGlyph kind={item.kind} size={48} tone="strong" />
         </div>
-        {item.contents && item.contents.length > 0 ? (
-          <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
-            <GroupLabel aside={item.contentDetail}>Contains</GroupLabel>
-            <ul className="mt-1 min-w-0 divide-y divide-[var(--home-tile-divider)]" aria-label={`What ${item.name} contains`}>
-              {item.contents.slice(0, 4).map((entry) => (
-                <li key={`${entry.label}-${entry.value}`} className="flex min-w-0 items-baseline justify-between gap-3 py-1.5">
-                  <span className="min-w-0 truncate luxia-type-body-dense" style={{ color: HT.text }} title={entry.value}>{entry.value}</span>
-                  <span className="shrink-0 luxia-type-caption" style={{ color: HT.muted }}>{entry.label}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : item.contentDetail ? (
-          <ContentNote>{item.contentDetail}</ContentNote>
-        ) : null}
-        <dl className="mt-auto grid min-w-0 grid-cols-2 gap-x-4 gap-y-2.5 rounded-[10px] px-3.5 py-3" style={{ background: HT.panel }}>
-          {facts.map((fact) => (
-            <div key={fact.label} className="flex min-w-0 flex-col-reverse">
-              <dt className="truncate luxia-type-caption" style={{ color: HT.muted }}>{fact.label}</dt>
-              <dd className="truncate luxia-type-body-dense-strong" style={{ color: HT.text }} title={fact.value}>{fact.value}</dd>
+        <div ref={areaRef} className="min-h-0 min-w-0 flex-1 overflow-hidden">
+          {contents.length > 0 && capacity > 0 ? (
+            <div className="border-t pt-2.5" style={{ borderColor: HT.divider }} data-home-source-contents="">
+              <p className="flex min-w-0 items-baseline justify-between gap-3">
+                <span className="shrink-0 luxia-type-body-dense-strong" style={{ color: HT.text }}>Contains</span>
+                {item.contentDetail ? <span className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }}>{item.contentDetail}</span> : null}
+              </p>
+              <ul className="mt-1 min-w-0" aria-label={`What ${item.name} contains`}>
+                {contents.slice(0, capacity).map((entry) => (
+                  <li key={`${entry.label}-${entry.value}`} className="flex min-w-0 items-baseline justify-between gap-3 py-1 luxia-type-body-dense">
+                    <span className="shrink-0" style={{ color: HT.secondary }}>{entry.label}</span>
+                    <span className="min-w-0 truncate text-right font-semibold" style={{ color: HT.text }} title={entry.value}>{entry.value}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
-          ))}
-        </dl>
-        <div>
-          <Button type="button" variant="primary" size="compact" onClick={item.onOpen} aria-label={item.openLabel}>Open Data Source</Button>
+          ) : item.contentDetail ? (
+            <ContentNote>{item.contentDetail}</ContentNote>
+          ) : null}
+        </div>
+        <div className="flex min-w-0 flex-col gap-3">
+          <FactRows facts={facts} />
+          <div className={`flex min-w-0 ${HOME_TILE_CTA_FOOTER}`}>
+            <HomeTilePrimaryAction label="Open Data Source" onClick={item.onOpen} ariaLabel={item.openLabel} emphasis="primary" />
+          </div>
         </div>
       </div>
     </HomeTileSurface>

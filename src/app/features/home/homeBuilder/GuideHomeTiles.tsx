@@ -211,20 +211,36 @@ export function GetStartedHomeTile({
   );
 }
 
-function exampleLabel(example: HomeGuideExample) {
-  return example.unavailable
-    ? `${example.title}. ${example.outcome} ${example.unavailable}`
-    : `${example.actionLabel}: ${example.title}. ${example.outcome} ${example.opens}`;
+/** The card's name in reading order: the title shown, the outcome, then the action (or what it needs). */
+function exampleLabel(example: HomeGuideExample, title: string) {
+  const disabled = !example.onTry || Boolean(example.unavailable);
+  return `${title}. ${example.outcome} ${disabled ? example.unavailable ?? "Not available yet" : example.actionLabel}`;
+}
+
+// The Discover card that last opened something, so a dialog it opened can return focus to it.
+let discoverTriggerId: string | null = null;
+
+/**
+ * Return focus to the original (never the loop copy) Discover card that opened a dialog. The carousel's
+ * focus handling brings it into view. False when that card is no longer on the page.
+ */
+export function focusDiscoverTrigger(): boolean {
+  if (!discoverTriggerId || typeof document === "undefined") return false;
+  const card = [...document.querySelectorAll<HTMLElement>(`[data-home-guide-example="${CSS.escape(discoverTriggerId)}"]`)]
+    .find((element) => element.getClientRects().length > 0);
+  if (!card) return false;
+  card.focus();
+  return true;
 }
 
 function ActionLabel({ example }: { example: HomeGuideExample }) {
   const disabled = !example.onTry || Boolean(example.unavailable);
   return (
-    <span className="inline-flex items-center gap-1 luxia-type-label-small" style={{ color: disabled ? HT.secondary : HT.link }}>
-      {disabled ? <Lock size={12} strokeWidth={2.25} aria-hidden /> : null}
+    <span className="inline-flex items-center gap-1 luxia-type-label-form" style={{ color: disabled ? HT.secondary : HT.link }} data-home-guide-action="">
+      {disabled ? <Lock size={13} strokeWidth={2.25} aria-hidden /> : null}
       {disabled ? example.unavailable ?? "Not available yet" : example.actionLabel}
       {disabled ? null : (
-        <LuxiaArrowRightIcon size={12} color="currentColor" aria-hidden className="transition-transform duration-150 group-hover:translate-x-0.5" />
+        <LuxiaArrowRightIcon size={13} color="currentColor" aria-hidden className="transition-transform duration-150 group-hover:translate-x-0.5" />
       )}
     </span>
   );
@@ -252,10 +268,13 @@ function DiscoverCard({
   return (
     <button
       type="button"
-      onClick={disabled ? undefined : example.onTry}
+      onClick={disabled ? undefined : () => {
+        discoverTriggerId = example.id;
+        example.onTry?.();
+      }}
       onMouseDown={clone ? (event) => event.preventDefault() : undefined}
       aria-disabled={disabled || undefined}
-      aria-label={exampleLabel(example)}
+      aria-label={exampleLabel(example, title)}
       title={clone ? undefined : example.unavailable ?? example.opens}
       tabIndex={clone ? -1 : undefined}
       {...(clone ? { "data-home-guide-clone": example.id } : { "data-home-guide-example": example.id })}
@@ -270,22 +289,24 @@ function DiscoverCard({
       <span
         className={`flex min-w-0 flex-col ${
           shape.kind === "stacked"
-            ? `gap-0.5 px-1.5 pb-1 ${shape.artFills ? "shrink-0" : "flex-1"} ${shape.narrowSide ? "py-1 pl-0 @lg:py-0 @lg:pl-1.5" : ""}`
+            ? `gap-1 px-1.5 pb-1 ${shape.artFills ? "shrink-0" : "flex-1"} ${shape.narrowSide ? "py-1 pl-0 @lg:py-0 @lg:pl-1.5" : ""}`
             : `flex-1 justify-center gap-1.5 py-1 pr-1 ${shape.textClass ?? ""}`
         }`}
       >
-        <span className="line-clamp-2 luxia-type-body-dense-strong" style={{ color: HT.title }}>{title}</span>
+        {/* Hierarchy: the title leads (14px bold, title ink), the outcome reads as body text (13px regular,
+            secondary ink), and the action closes the card in the link colour with its arrow. */}
+        <span className="line-clamp-2 luxia-type-body-small-strong" style={{ color: HT.title }} data-home-guide-title="">{title}</span>
         {/* Shown for unavailable capabilities too, so users learn what it does as well as what it needs. */}
         {shape.kind === "side" || shape.showOutcome ? (
           <span
-            className={`luxia-type-caption ${shape.kind === "side" ? (shape.short ? "hidden @[210px]:block" : "hidden @[460px]:block") : ""}`}
-            style={{ color: HT.muted }}
+            className={`luxia-type-body-dense ${shape.kind === "side" ? (shape.short ? "hidden @[210px]:block" : "hidden @[460px]:block") : ""}`}
+            style={{ color: HT.secondary }}
             data-home-guide-description=""
           >
             {example.outcome}
           </span>
         ) : null}
-        <span className={shape.kind === "stacked" ? "mt-auto pt-1" : ""}><ActionLabel example={example} /></span>
+        <span className={shape.kind === "stacked" ? "mt-auto pt-2" : ""}><ActionLabel example={example} /></span>
       </span>
     </button>
   );
@@ -294,8 +315,14 @@ function DiscoverCard({
 const DISCOVER_MOTION_PAUSED_KEY = "luxia-home-discover-motion-paused";
 const motionListeners = new Set<() => void>();
 let motionPausedMemo: boolean | null = null;
+/**
+ * Touch devices start held for this page session (not stored); it reads as paused everywhere, so the
+ * control offers Resume. Only the explicit Pause control is remembered on this device. Moving the
+ * carousel by hand is a short local hold inside the carousel, never a paused state.
+ */
+let motionHeldMemo: boolean | null = null;
 
-function readMotionPaused(): boolean {
+function readStoredMotionPaused(): boolean {
   if (motionPausedMemo === null) {
     try {
       motionPausedMemo = window.localStorage.getItem(DISCOVER_MOTION_PAUSED_KEY) === "1";
@@ -306,9 +333,21 @@ function readMotionPaused(): boolean {
   return motionPausedMemo;
 }
 
-/** Pause or resume Discover's looping illustrations (remembered on this device). */
+function readMotionHeld(): boolean {
+  if (motionHeldMemo === null) {
+    motionHeldMemo = typeof window !== "undefined" && Boolean(window.matchMedia?.("(pointer: coarse)").matches);
+  }
+  return motionHeldMemo;
+}
+
+function readMotionPaused(): boolean {
+  return readStoredMotionPaused() || readMotionHeld();
+}
+
+/** Pause or resume all of Discover's motion: the carousel and the illustrations (remembered on this device). */
 export function setDiscoverMotionPaused(paused: boolean) {
   motionPausedMemo = paused;
+  motionHeldMemo = false;
   try {
     window.localStorage.setItem(DISCOVER_MOTION_PAUSED_KEY, paused ? "1" : "0");
   } catch {
@@ -345,58 +384,75 @@ export function usePrefersReducedMotion(): boolean {
   );
 }
 
-/** A compact icon-only ghost button for the Discover heading: no border or fill until hover/focus. */
+/**
+ * One Discover section control: the shared ghost Button at compact size (32px), a 16px icon and a short
+ * visible label. Below 640px the label collapses and the button becomes a 32px icon button with a
+ * tooltip; the accessible name (which starts with the visible label) is the same at every width.
+ */
 function DiscoverHeadingButton({
   label,
+  name,
+  icon,
   onClick,
-  children,
   ...data
 }: {
+  /** Visible label ("Pause"). */
   label: string;
+  /** Accessible name and tooltip ("Pause animations"). */
+  name: string;
+  icon: ReactNode;
   onClick: () => void;
-  children: ReactNode;
 } & Record<`data-${string}`, string>) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="compact"
           onClick={onClick}
-          aria-label={label}
+          aria-label={name}
           {...data}
-          className="inline-flex size-8 items-center justify-center rounded-[var(--luxia-radius-8,8px)] transition-colors duration-150 hover:bg-[var(--luxia-opacity-brand-secondary-12)] hover:text-[var(--luxia-purple-70)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-purple-50)] focus-visible:ring-offset-2"
-          style={{ color: "var(--luxia-text-secondary)" }}
+          className="max-sm:w-8 max-sm:px-0!"
         >
-          {children}
-        </button>
+          {icon}
+          <span className="max-sm:hidden">{label}</span>
+        </Button>
       </TooltipTrigger>
-      <TooltipContent side="bottom">{label}</TooltipContent>
+      {/* The tooltip names icon-only buttons; with the label visible it would only repeat it. */}
+      <TooltipContent side="bottom" className="sm:hidden">{name}</TooltipContent>
     </Tooltip>
   );
 }
 
 /**
- * Discover's controls, at the far right of the section heading (outside the dark container): pause or
- * resume the illustrations' motion, and hide Discover (Customize Home › Layout › Home sections shows it
- * again). Pause is not offered when the system asks for reduced motion (nothing moves then).
+ * Discover's section controls, one group at the far right of the section heading (outside the dark
+ * container and before the cards in the Tab order): pause or resume all of Discover's motion (the
+ * carousel drift and the looping illustrations), and hide Discover (Customize Home › Layout › Home
+ * sections shows it again). Pause is not offered when the system asks for reduced motion (nothing
+ * moves then); Hide keeps its place at the end of the group.
  */
 export function DiscoverSectionControls({ onHide }: { onHide: () => void }) {
   const paused = useDiscoverMotionPaused();
   const reducedMotion = usePrefersReducedMotion();
   return (
-    <div className="flex items-center gap-0.5" data-home-discover-controls="">
+    <div className="flex items-center gap-1" role="group" aria-label="Discover controls" data-home-discover-controls="">
       {reducedMotion ? null : (
         <DiscoverHeadingButton
-          label={paused ? "Resume animations" : "Pause animations"}
+          label={paused ? "Resume" : "Pause"}
+          name={paused ? "Resume animations" : "Pause animations"}
+          icon={paused ? <Play size={16} strokeWidth={2} aria-hidden /> : <Pause size={16} strokeWidth={2} aria-hidden />}
           onClick={() => setDiscoverMotionPaused(!paused)}
           data-discover-motion-toggle=""
-        >
-          {paused ? <Play size={16} strokeWidth={2} aria-hidden /> : <Pause size={16} strokeWidth={2} aria-hidden />}
-        </DiscoverHeadingButton>
+        />
       )}
-      <DiscoverHeadingButton label="Hide Discover" onClick={onHide} data-home-guide-hide="">
-        <EyeOff size={16} strokeWidth={2} aria-hidden />
-      </DiscoverHeadingButton>
+      <DiscoverHeadingButton
+        label="Hide"
+        name="Hide Discover"
+        icon={<EyeOff size={16} strokeWidth={2} aria-hidden />}
+        onClick={onHide}
+        data-home-guide-hide=""
+      />
     </div>
   );
 }
@@ -414,7 +470,8 @@ function useDiscoverMotion() {
 
   useEffect(() => {
     if (!element || typeof IntersectionObserver === "undefined") return undefined;
-    const observer = new IntersectionObserver(([entry]) => setOnScreen(Boolean(entry?.isIntersecting)));
+    // Several changes can arrive in one callback (fast scrolling, a layout change): the last one is current.
+    const observer = new IntersectionObserver((entries) => setOnScreen(Boolean(entries[entries.length - 1]?.isIntersecting)));
     observer.observe(element);
     return () => observer.disconnect();
   }, [element]);
@@ -527,43 +584,83 @@ function marqueeVisibleCount(width: number): number {
 }
 
 const MARQUEE_GAP = 10;
-/** Seconds each card takes to pass by one position: 8 cards ≈ 60 s per full loop. */
+/**
+ * Seconds each card takes to pass by one position (continuous drift): 8 cards ≈ 60 s per full loop, about
+ * 35 px/s at 1440. Every card is fully readable for most of its pass, and the motion stays calm.
+ */
 const MARQUEE_SECONDS_PER_CARD = 7.5;
-/** Reading time after the user navigates, drags or leaves focus, before the slow drift resumes. */
-const MARQUEE_RESUME_AFTER_MS = 8000;
+/** How quickly the drift eases back to full speed after a hold (per second; full speed in about 1 s). */
+const MARQUEE_EASE_IN = 2.5;
+/**
+ * A short first reading pause, so the first cards are seen at rest, in their intended order, before the
+ * drift starts. It starts when the cards are actually in view (not on mount: for returning users Discover
+ * sits below their tiles), and it starts over if they leave the view before it has run out.
+ */
+const MARQUEE_FIRST_PAUSE_MS = 2500;
+/** Share of the card row that must be in view for the first reading pause to start. */
+const MARQUEE_SEEN_RATIO = 0.6;
+/** Reading time after keyboard focus leaves the cards, before the drift resumes. */
+const MARQUEE_AFTER_FOCUS_MS = 3000;
+/** Reading time after Previous / Next or a drag, before the drift resumes by itself. */
+const MARQUEE_AFTER_NAV_MS = 3500;
 const MARQUEE_NAV_MS = 450;
+/** Time to ease onto the nearest card boundary when the drift holds. */
+const MARQUEE_SETTLE_MS = 500;
+/** Widest edge fade: only a card that is cut by the edge fades out, so nothing fades at rest. */
+const MARQUEE_FADE = 40;
+
+const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+const clampFade = (value: number) => Math.max(0, Math.min(MARQUEE_FADE, value));
 
 /**
- * Discover as a slow, continuous horizontal carousel: about four cards at once on wide screens, fewer
- * on narrow ones, moving forward in reading order (LTR: the track moves right to left, the next card
- * enters from the right; mirrored for RTL) in a seamless loop. A visual copy of the cards follows the
- * originals; copies are hidden from assistive technology and the Tab order but still clickable.
- * When every card fits, nothing moves and there are no copies or controls. The drift pauses while the
- * pointer is over the cards, while a card has keyboard focus, while dragging or swiping, for a reading
- * pause after Previous / Next, off screen, in a hidden tab and with the section's Pause control; with
- * reduced motion it never drifts and Previous / Next jump without animation. Only the transform of the
- * track changes (no layout work), and the animation frame loop stops whenever the drift is paused.
+ * Discover as a slow, continuous horizontal carousel: about four cards at once on wide screens, fewer on
+ * narrow ones, drifting at a constant speed in reading order (LTR: the track moves right to left, the
+ * next card enters from the right; mirrored for RTL) in a seamless loop. A visual copy of the cards
+ * follows the originals; copies are hidden from assistive technology and the Tab order but still
+ * clickable.
+ * - When every card fits, nothing moves: the cards rest at the start, with no copies or controls.
+ * - The drift holds while the pointer is over the cards, while a card has keyboard focus, off screen,
+ *   in a hidden tab and with the section's Pause control; holding, the track eases onto the nearest
+ *   card boundary, so no card is cut at rest. Cards cut by the edges while moving fade out (40px).
+ * - Previous / Next and dragging move by whole cards, then the drift resumes by itself after a short
+ *   reading hold; only the explicit Pause stops it until Resume. Every resume eases the speed back in.
+ *   Touch devices start paused. With reduced motion it never drifts and Previous / Next jump.
+ * - Previous / Next sit in a row below the cards (off the artwork) but come before the cards in the
+ *   Tab order. Only the transform of the track changes, and the frame loop stops when settled.
  */
 function DiscoverMarquee({ examples, paused, reducedMotion }: { examples: HomeGuideExample[]; paused: boolean; reducedMotion: boolean }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
+  // The page's reading direction (dir="rtl" mirrors order, movement and Previous / Next).
+  const [rtl, setRtl] = useState(false);
   const count = examples.length;
   const visible = Math.min(count, marqueeVisibleCount(width));
   const loops = count > visible && width > 0;
   const cardWidth = width > 0 ? (width - MARQUEE_GAP * (visible - 1)) / visible : 0;
   const step = cardWidth + MARQUEE_GAP;
   const setWidthPx = step * count;
+  const drifting = loops && !paused && !reducedMotion;
 
   // Mutable motion state, read inside the frame loop without re-rendering.
-  const motion = useRef({ position: 0, velocity: 0, hover: false, focus: false, dragging: false, resumeAt: 0, tween: null as null | { from: number; to: number; start: number; duration: number } });
+  // resumeAt starts unbounded: nothing drifts until the first reading pause has run in view.
+  const motion = useRef({ position: 0, velocity: 0, hover: false, focus: false, dragging: false, resumeAt: Number.POSITIVE_INFINITY, firstRead: "waiting" as "waiting" | "reading" | "done", tween: null as null | { from: number; to: number; start: number; duration: number } });
+  // The latest geometry and settings, so a frame never works from an earlier layout.
+  const geometry = useRef({ loops, count, cardWidth, step, setWidthPx, rtl, drifting, reducedMotion });
+  const frame = useRef(0);
+  const lastFrame = useRef(0);
+  // Wakes the frame loop at the end of a timed hold, so no frames run while the cards rest.
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const lead = useRef(0);
 
-  // The page's reading direction (dir="rtl" mirrors order, movement and Previous / Next).
-  const [rtl, setRtl] = useState(false);
-  // A first reading pause, so the first cards are seen in their intended order before the drift starts.
-  useEffect(() => {
-    motion.current.resumeAt = performance.now() + 3500;
+  useLayoutEffect(() => {
+    geometry.current = { loops, count, cardWidth, step, setWidthPx, rtl, drifting, reducedMotion };
+  });
+
+  useEffect(() => () => {
+    cancelAnimationFrame(frame.current);
+    clearTimeout(holdTimer.current);
   }, []);
 
   useLayoutEffect(() => {
@@ -580,80 +677,141 @@ function DiscoverMarquee({ examples, paused, reducedMotion }: { examples: HomeGu
 
   const apply = useCallback(() => {
     const track = trackRef.current;
-    if (!track) return;
+    const viewport = viewportRef.current;
+    if (!track || !viewport) return;
+    const g = geometry.current;
     const state = motion.current;
-    const shown = loops ? ((state.position % setWidthPx) + setWidthPx) % setWidthPx : Math.max(0, Math.min(state.position, step * (count - visible)));
-    track.style.transform = `translate3d(${rtl ? shown : -shown}px, 0, 0)`;
-    const next = step > 0 ? Math.round(shown / step) % count : 0;
+    if (!g.loops || g.step <= 0) state.position = 0;
+    const shown = g.loops && g.step > 0 ? ((state.position % g.setWidthPx) + g.setWidthPx) % g.setWidthPx : 0;
+    track.style.transform = `translate3d(${g.rtl ? shown : -shown}px, 0, 0)`;
+    // Edge fades follow how far a card is cut: the leaving card at the start edge, the entering card at
+    // the end edge. Each grows from 0 and returns to 0, so the fade never pops in or out.
+    const offset = g.step > 0 ? shown % g.step : 0;
+    const leaving = clampFade(Math.min(offset, g.cardWidth - offset));
+    const entering = offset - MARQUEE_GAP;
+    const arriving = entering > 0 ? clampFade(Math.min(entering, g.cardWidth - entering)) : 0;
+    viewport.style.setProperty("--discover-fade-left", `${g.rtl ? arriving : leaving}px`);
+    viewport.style.setProperty("--discover-fade-right", `${g.rtl ? leaving : arriving}px`);
+    const next = g.step > 0 && g.count > 0 ? Math.round(shown / g.step) % g.count : 0;
+    lead.current = next;
     setIndex((current) => (current === next ? current : next));
-  }, [loops, setWidthPx, step, count, visible, rtl]);
+  }, []);
 
-  // Keep the current card in place when the width changes.
-  useLayoutEffect(() => {
-    motion.current.position = index * step;
-    apply();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step]);
-
-  const drifting = loops && !paused && !reducedMotion;
-  useEffect(() => {
-    if (!loops) return undefined;
-    let frame = 0;
-    let last = performance.now();
-    const speed = step / MARQUEE_SECONDS_PER_CARD; // px per second
-    const tick = (now: number) => {
-      const state = motion.current;
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      if (state.tween) {
-        const t = Math.min(1, (now - state.tween.start) / state.tween.duration);
-        const eased = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
-        state.position = state.tween.from + (state.tween.to - state.tween.from) * eased;
-        if (t >= 1) state.tween = null;
-      } else if (!state.dragging) {
-        const holding = !drifting || state.hover || state.focus || now < state.resumeAt;
-        // Forward in reading order: in LTR the track moves right to left (the next card enters from
-        // the right), so the position increases; RTL mirrors it (see apply). Speed eases in and out.
-        const target = holding ? 0 : speed;
-        state.velocity += (target - state.velocity) * Math.min(1, dt * 2.5);
+  const tick = useCallback(function frameStep(now: number) {
+    frame.current = 0;
+    const g = geometry.current;
+    const state = motion.current;
+    const dt = Math.min(0.05, Math.max(0, now - lastFrame.current) / 1000);
+    lastFrame.current = now;
+    if (!g.loops || g.step <= 0) {
+      state.tween = null;
+      state.velocity = 0;
+      apply();
+      return;
+    }
+    if (state.tween) {
+      const t = state.tween.duration > 0 ? Math.min(1, (now - state.tween.start) / state.tween.duration) : 1;
+      state.position = state.tween.from + (state.tween.to - state.tween.from) * easeInOut(t);
+      if (t >= 1) state.tween = null;
+    } else if (!state.dragging) {
+      const holding = !g.drifting || state.hover || state.focus || now < state.resumeAt;
+      const boundary = Math.round(state.position / g.step) * g.step;
+      if (holding) {
+        state.velocity = 0;
+        if (Math.abs(boundary - state.position) > 0.5 && !g.reducedMotion) {
+          state.tween = { from: state.position, to: boundary, start: now, duration: MARQUEE_SETTLE_MS };
+        } else {
+          state.position = boundary;
+        }
+      } else {
+        // Forward in reading order at a constant speed (the position increases; apply mirrors it for
+        // RTL). The speed eases in from rest, so resuming never jumps.
+        const speed = g.step / MARQUEE_SECONDS_PER_CARD;
+        state.velocity += (speed - state.velocity) * Math.min(1, dt * MARQUEE_EASE_IN);
         state.position += state.velocity * dt;
       }
-      apply();
-      const settled = !drifting && !state.tween && !state.dragging && Math.abs(state.velocity) < 0.5;
-      if (settled) {
-        state.velocity = 0;
+    }
+    apply();
+    const aligned = Math.abs(state.position - Math.round(state.position / g.step) * g.step) < 0.5;
+    const free = g.drifting && !state.hover && !state.focus && !state.dragging;
+    if (state.tween || (!aligned && !state.dragging) || (free && now >= state.resumeAt)) {
+      frame.current = requestAnimationFrame(frameStep);
+    } else if (free && Number.isFinite(state.resumeAt)) {
+      // At rest during a timed hold: sleep until it ends instead of running empty frames.
+      clearTimeout(holdTimer.current);
+      holdTimer.current = setTimeout(() => {
+        holdTimer.current = undefined;
+        if (!frame.current) {
+          lastFrame.current = performance.now();
+          frame.current = requestAnimationFrame(frameStep);
+        }
+      }, Math.max(0, state.resumeAt - now));
+    }
+  }, [apply]);
+
+  /** Run the frame loop (once) until the track settles. */
+  const kick = useCallback(() => {
+    clearTimeout(holdTimer.current);
+    if (frame.current) return;
+    lastFrame.current = performance.now();
+    frame.current = requestAnimationFrame(tick);
+  }, [tick]);
+
+  // Whenever the layout changes (width, cards per view, number of cards, looping or direction): drop
+  // any frame from the earlier layout, keep the leading card, and apply at once. Without looping the
+  // cards rest at the start.
+  useLayoutEffect(() => {
+    cancelAnimationFrame(frame.current);
+    frame.current = 0;
+    const state = motion.current;
+    state.tween = null;
+    state.velocity = 0;
+    state.position = loops ? (lead.current < count ? lead.current : 0) * step : 0;
+    apply();
+    kick();
+  }, [loops, count, visible, step, rtl, apply, kick]);
+
+  // Start drifting (easing in), or settle onto a card boundary when the drift holds.
+  useEffect(() => {
+    kick();
+  }, [drifting, reducedMotion, kick]);
+
+  // The first reading pause runs only while the cards are in view (see MARQUEE_FIRST_PAUSE_MS).
+  useEffect(() => {
+    const element = viewportRef.current;
+    const state = motion.current;
+    const startReading = () => {
+      state.firstRead = "reading";
+      state.resumeAt = performance.now() + MARQUEE_FIRST_PAUSE_MS;
+      kick();
+    };
+    if (!element || typeof IntersectionObserver === "undefined") {
+      if (state.firstRead === "waiting") startReading();
+      return undefined;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      const entry = entries[entries.length - 1];
+      if (state.firstRead === "reading" && performance.now() >= state.resumeAt) state.firstRead = "done";
+      if (state.firstRead === "done") {
+        observer.disconnect();
         return;
       }
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [loops, drifting, step, apply]);
-
-  // Wake the frame loop for a manual move even while the drift is paused.
-  const [wake, setWake] = useState(0);
-  useEffect(() => {
-    if (!wake || drifting) return undefined;
-    let frame = 0;
-    const tick = (now: number) => {
-      const state = motion.current;
-      if (state.tween) {
-        const t = Math.min(1, (now - state.tween.start) / state.tween.duration);
-        const eased = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
-        state.position = state.tween.from + (state.tween.to - state.tween.from) * eased;
-        if (t >= 1) state.tween = null;
+      const seen = Boolean(entry?.isIntersecting) && entry.intersectionRatio >= MARQUEE_SEEN_RATIO;
+      if (seen && state.firstRead === "waiting") startReading();
+      else if (!seen && state.firstRead === "reading") {
+        state.firstRead = "waiting";
+        state.resumeAt = Number.POSITIVE_INFINITY;
       }
-      apply();
-      if (state.tween) frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [wake, drifting, apply]);
+    }, { threshold: [0, MARQUEE_SEEN_RATIO] });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [kick]);
 
   const moveTo = (target: number) => {
     const state = motion.current;
     state.velocity = 0;
-    state.resumeAt = performance.now() + MARQUEE_RESUME_AFTER_MS;
+    // Moving by hand: a short reading hold on the chosen card, then the drift resumes by itself.
+    state.resumeAt = Math.max(state.resumeAt, performance.now() + MARQUEE_NAV_MS + MARQUEE_AFTER_NAV_MS);
     if (reducedMotion) {
       state.tween = null;
       state.position = target;
@@ -661,14 +819,13 @@ function DiscoverMarquee({ examples, paused, reducedMotion }: { examples: HomeGu
       return;
     }
     state.tween = { from: state.position, to: target, start: performance.now(), duration: MARQUEE_NAV_MS };
-    setWake((value) => value + 1);
+    kick();
   };
   const go = (direction: 1 | -1) => {
+    if (step <= 0) return;
     const state = motion.current;
-    const current = Math.round(state.position / step);
-    let target = (current + direction) * step;
-    if (!loops) target = Math.max(0, Math.min(target, step * (count - visible)));
-    moveTo(target);
+    const base = state.tween ? state.tween.to : state.position;
+    moveTo((Math.round(base / step) + direction) * step);
   };
 
   // Drag / swipe (horizontal); vertical page scrolling stays with the browser (touch-action: pan-y).
@@ -687,7 +844,6 @@ function DiscoverMarquee({ examples, paused, reducedMotion }: { examples: HomeGu
       current.moved = true;
       motion.current.dragging = true;
       motion.current.tween = null;
-      motion.current.velocity = 0;
       event.currentTarget.setPointerCapture(event.pointerId);
     }
     motion.current.position = current.position + (rtl ? dx : -dx);
@@ -699,46 +855,80 @@ function DiscoverMarquee({ examples, paused, reducedMotion }: { examples: HomeGu
     if (!current?.moved) return;
     suppressClick.current = true;
     motion.current.dragging = false;
-    // Settle on the nearest card, then give time to read.
+    // Settle on the nearest card and stay there until Resume.
     moveTo(Math.round(motion.current.position / step) * step);
   };
 
   // Keyboard focus: hold the drift and make sure the focused card is fully in view.
   const onFocus = (event: ReactFocusEvent<HTMLDivElement>) => {
-    motion.current.focus = true;
-    // Stop at once (no ease-out) so the focused card stays exactly where it is brought into view.
-    motion.current.velocity = 0;
+    const state = motion.current;
+    state.focus = true;
     // The browser scrolls a clipped box to reveal a focused child; the carousel moves by transform only.
     event.currentTarget.scrollLeft = 0;
     const id = (event.target as HTMLElement).closest("[data-home-guide-example]")?.getAttribute("data-home-guide-example");
     const cardIndex = examples.findIndex((example) => example.id === id);
-    if (cardIndex < 0 || step <= 0) return;
-    const state = motion.current;
-    const shown = loops ? ((state.position % setWidthPx) + setWidthPx) % setWidthPx : state.position;
-    const left = cardIndex * step;
-    if (left < shown - 1 || left + cardWidth > shown + width + 1) {
-      const target = loops ? Math.min(left, setWidthPx) : Math.min(left, step * (count - visible));
-      state.position = target;
-      state.tween = null;
-      apply();
+    if (loops && cardIndex >= 0 && step > 0) {
+      const shown = ((state.position % setWidthPx) + setWidthPx) % setWidthPx;
+      const left = cardIndex * step;
+      if (left < shown - 1 || left + cardWidth > shown + width + 1) {
+        state.position = left;
+        state.tween = null;
+        apply();
+      }
     }
+    kick();
   };
   const onBlur = (event: ReactFocusEvent<HTMLDivElement>) => {
     if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
     motion.current.focus = false;
-    motion.current.resumeAt = performance.now() + 3000;
+    // Never shortens a first reading pause that is still waiting or running.
+    motion.current.resumeAt = Math.max(motion.current.resumeAt, performance.now() + MARQUEE_AFTER_FOCUS_MS);
+    kick();
   };
 
   const shape = { kind: "stacked" as const, art: "aspect-[3/1] w-full", showOutcome: true, short: true };
-  const navButton = "absolute top-[18%] z-[2] inline-flex size-8 items-center justify-center rounded-full shadow-[0_2px_8px_rgba(20,10,40,0.35)] transition-[opacity,background-color] duration-150 hover:bg-[var(--luxia-purple-70)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-purple-20)] disabled:opacity-0";
+  const navButton = "inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-[rgba(255,255,255,0.08)] transition-colors duration-150 hover:bg-[rgba(255,255,255,0.18)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-purple-20)]";
   return (
-    <div className="relative min-w-0" role="region" aria-roledescription="carousel" aria-label="Discover what Luxia can do" data-discover-marquee="" data-discover-drifting={drifting ? "true" : "false"}>
+    <div className="flex min-w-0 flex-col" role="region" aria-roledescription="carousel" aria-label="Discover what Luxia can do" data-discover-marquee="" data-discover-drifting={drifting ? "true" : "false"}>
+      {/* Controls come first in the Tab order (before the cards) and are shown below them, off the artwork. */}
+      {loops ? (
+        <div className="order-last mt-2 flex items-center justify-center gap-3" data-discover-nav-row="">
+          <button type="button" onClick={() => go(-1)} aria-label="Previous capability" className={navButton} style={{ color: "var(--luxia-surface)" }} data-discover-nav="previous">
+            <ChevronLeft size={18} strokeWidth={2.25} aria-hidden className="rtl:-scale-x-100" />
+          </button>
+          {/* Position: which card leads the view (decorative; the cards themselves are the content). */}
+          <span className="flex items-center gap-1.5" aria-hidden data-discover-position={index}>
+            {examples.map((example, position) => (
+              <span
+                key={example.id}
+                className="h-1.5 rounded-full transition-all duration-300"
+                style={{ width: position === index ? 16 : 6, background: position === index ? "var(--luxia-surface)" : "rgba(255, 255, 255, 0.45)" }}
+              />
+            ))}
+          </span>
+          <button type="button" onClick={() => go(1)} aria-label="Next capability" className={navButton} style={{ color: "var(--luxia-surface)" }} data-discover-nav="next">
+            <ChevronRight size={18} strokeWidth={2.25} aria-hidden className="rtl:-scale-x-100" />
+          </button>
+        </div>
+      ) : null}
       <div
         ref={viewportRef}
-        className="min-w-0 overflow-hidden"
-        style={{ touchAction: "pan-y" }}
-        onPointerEnter={(event) => { if (event.pointerType === "mouse") motion.current.hover = true; }}
-        onPointerLeave={(event) => { if (event.pointerType === "mouse") motion.current.hover = false; endDrag(); }}
+        // 2px of room above and below so a focused card's ring is not clipped.
+        className="-my-0.5 min-w-0 overflow-hidden py-0.5"
+        style={{
+          touchAction: "pan-y",
+          maskImage: "linear-gradient(to right, transparent 0, #000 var(--discover-fade-left, 0px), #000 calc(100% - var(--discover-fade-right, 0px)), transparent 100%)",
+          WebkitMaskImage: "linear-gradient(to right, transparent 0, #000 var(--discover-fade-left, 0px), #000 calc(100% - var(--discover-fade-right, 0px)), transparent 100%)",
+        }}
+        data-discover-viewport=""
+        onPointerEnter={(event) => { if (event.pointerType === "mouse") { motion.current.hover = true; kick(); } }}
+        onPointerLeave={(event) => {
+          if (event.pointerType === "mouse") {
+            motion.current.hover = false;
+            kick();
+          }
+          endDrag();
+        }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
@@ -771,22 +961,6 @@ function DiscoverMarquee({ examples, paused, reducedMotion }: { examples: HomeGu
             : null}
         </div>
       </div>
-      {loops ? (
-        <>
-          <button type="button" onClick={() => go(-1)} aria-label="Previous capability" className={`${navButton} left-1`} style={{ background: "rgba(36, 22, 62, 0.82)", color: "var(--luxia-surface)" }} data-discover-nav="previous">
-            <ChevronLeft size={16} strokeWidth={2.25} aria-hidden />
-          </button>
-          <button type="button" onClick={() => go(1)} aria-label="Next capability" className={`${navButton} right-1`} style={{ background: "rgba(36, 22, 62, 0.82)", color: "var(--luxia-surface)" }} data-discover-nav="next">
-            <ChevronRight size={16} strokeWidth={2.25} aria-hidden />
-          </button>
-          {/* Position: which card leads the view (decorative; the cards themselves are the content). */}
-          <span className="pointer-events-none absolute -bottom-2.5 left-1/2 flex -translate-x-1/2 items-center gap-1" aria-hidden data-discover-position={index}>
-            {examples.map((example, position) => (
-              <span key={example.id} className="h-1 rounded-full transition-all duration-300" style={{ width: position === index ? 12 : 4, background: position === index ? "var(--luxia-purple-20)" : "rgba(255, 255, 255, 0.22)" }} />
-            ))}
-          </span>
-        </>
-      ) : null}
     </div>
   );
 }
@@ -813,7 +987,7 @@ export function TryExampleHomeTile({
   // The section heading carries the title, the sparkle identity and the Pause / Hide controls, so the
   // dark container holds only the cards: no control row and no corner marker.
   return (
-    <HomeTileSurface density={density} label="Discover what Luxia can do" className={`@container p-3! ${layout === "marquee" ? "pb-4!" : ""}`}>
+    <HomeTileSurface density={density} label="Discover what Luxia can do" className="@container p-3!">
       {layout === "marquee" ? (
         <div ref={motion.setElement} className="min-w-0" data-discover-motion={motion.state}>
           <DiscoverMarquee examples={examples} paused={motion.state === "paused"} reducedMotion={reducedMotion} />

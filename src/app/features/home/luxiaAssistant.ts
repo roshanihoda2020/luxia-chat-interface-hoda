@@ -149,7 +149,7 @@ const TOPICS: readonly Topic[] = [
     id: "galaxies",
     keywords: ["galaxy", "galaxies", "whole project", "across the project", "all constellations"],
     answer: () =>
-      "A Galaxy works across a whole Project: for each question it finds the relevant Constellations and combines what they know into one answer. Each Project has one. To use it, choose Chat in a Project here and pick Galaxy as the Chat type.",
+      "A Galaxy is one conversation across a whole Project. It brings the Project's Constellations together: for each question, Luxia picks the Constellation that matches best (or the one you choose) and answers from it. Each Project has one. To use it, choose Chat in a Project here, pick the Project, then its Galaxy.",
     actions: (a) => (a.hasProjects ? ["project-chat"] : ["projects"]),
     followUps: ["What is a Constellation?", "Where are my Chats?"],
   },
@@ -157,7 +157,7 @@ const TOPICS: readonly Topic[] = [
     id: "chats",
     keywords: ["chat history", "my chats", "previous", "recent chats", "conversations", "where are my chats", "continue", "chats"],
     answer: () =>
-      "Your Ask Luxia conversations are saved automatically. On Home, the latest five appear in Recent Ask Luxia conversations beside this chat; View all expands that panel to every Ask Luxia conversation, where you can search, rename and delete them without leaving Home. Your Project Chats and Galaxy conversations stay in their Projects; Open All conversations lists every type together.",
+      "Your Ask Luxia conversations are saved automatically. On Home, open History in the Ask Luxia area to see, search, rename and delete them. Project Chats and Galaxy conversations stay in their Projects.",
     actions: () => ["luxia-ai-workspace", "chat-history"],
     followUps: ["What is a Galaxy?", "How do I customize Home?"],
   },
@@ -193,7 +193,7 @@ const TOPICS: readonly Topic[] = [
       "agent vs tool", "agent or a tool", "create an agent", "build an agent",
     ],
     answer: () =>
-      "In general terms, an LLM is the language model that understands and writes text. Instructions tell it how to work, context gives it the knowledge relevant to a request, and a tool performs one specific capability. An agent combines these, deciding which tool to use for a task. Luxia doesn't offer standalone agents. In Luxia, a Constellation holds focused knowledge inside a Project, and a Project's Galaxy works across its Constellations to answer broader questions. The tools you can use are listed under Tools.",
+      "In general terms, an LLM is the language model that understands and writes text. Instructions tell it how to work, context gives it the knowledge relevant to a request, and a tool performs one specific capability. An agent combines these, deciding which tool to use for a task. Luxia doesn't offer standalone agents. In Luxia, a Constellation holds focused knowledge inside a Project, and a Project's Galaxy is one conversation across its Constellations that picks the best-matching one for each question. The tools you can use are listed under Tools.",
     actions: () => ["projects", "tools"],
     followUps: ["What is a Constellation?", "What is context engineering?"],
   },
@@ -209,7 +209,7 @@ const TOPICS: readonly Topic[] = [
     id: "context-engineering",
     keywords: ["context engineering", "context", "relevant information", "retrieval", "rag", "system prompt"],
     answer: () =>
-      "Context engineering means giving the AI exactly what a request needs: its instructions, the question, relevant conversation history and knowledge retrieved for that question, rather than everything at once. In Luxia each Constellation is a focused unit of context inside a Project, and a Galaxy picks the relevant Constellations for each question.",
+      "Context engineering means giving the AI exactly what a request needs: its instructions, the question, relevant conversation history and knowledge retrieved for that question, rather than everything at once. In Luxia each Constellation is a focused unit of context inside a Project, and a Galaxy picks the best-matching Constellation for each question.",
     actions: (a) => (a.hasProjects ? ["project-chat"] : ["projects"]),
     followUps: ["What is a Constellation?", "What is a Galaxy?"],
   },

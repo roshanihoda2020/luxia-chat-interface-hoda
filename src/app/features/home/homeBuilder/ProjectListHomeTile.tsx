@@ -18,7 +18,7 @@ import {
   ProjectDestinations,
   ProjectQuickAccessGroup,
   type ProjectQuickAccess,
-  ProjectOverline,
+  ProjectArchivedStatus,
   ProjectPinMark,
   ProjectRole,
   ProjectTitleLink,
@@ -44,6 +44,8 @@ import {
   TileStat,
   plural,
   HOME_TILE_CTA_FOOTER,
+  HOME_TILE_LEAD_STAGE_ART,
+  HomeTileStage,
 } from "./homeTileVisuals";
 
 /**
@@ -264,7 +266,7 @@ export function LegacyProjectListHomeTile({
   const summary = `${view === "pinned" ? `${total} pinned` : plural(total, "Project")} · ${copy.orderInline}`;
   const header = (
     <div className={`flex min-w-0 items-center justify-between gap-3 ${HOME_TILE_CORNER_CLEARANCE[density]}`}>
-      <p className="min-w-0 truncate luxia-type-caption" style={{ color: HT.muted }} title={summary}>{summary}</p>
+      <p className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }} title={summary}>{summary}</p>
       <OpenCue label="View all" ariaLabel="View all projects" onClick={onViewAll} />
     </div>
   );
@@ -434,40 +436,57 @@ function ProjectMark({ size, strong = false }: { size: number; strong?: boolean 
   );
 }
 
-function ContextLine({ project }: { project: HomeProjectCard }) {
+/** The row's context line; `time` joins it below 400px (where the time column is hidden). */
+function ContextLine({ project, time }: { project: HomeProjectCard; time?: string }) {
   const text = projectContext(project);
-  if (!text) return null;
+  if (!text && !time) return null;
   return (
-    <span className="block min-w-0 truncate" style={{ fontSize: 12, lineHeight: "16px", color: HT.secondary }}>{text}</span>
+    <span className={`mt-0.5 block min-w-0 truncate ${NARROW_WRAP} luxia-type-meta`} style={{ color: HT.secondary }}>
+      {text}
+      {time ? <span className="hidden @max-[25rem]:inline">{`${text ? " · " : ""}${time}`}</span> : null}
+    </span>
   );
 }
 
-const HIGHLIGHT_RING = { boxShadow: "inset 0 0 0 1px var(--luxia-opacity-brand-secondary-24)" };
+/** In a tile narrower than 400px, names and the role wrap to two lines instead of an ellipsis. */
+const NARROW_WRAP = "@max-[25rem]:line-clamp-2 @max-[25rem]:whitespace-normal";
 
 /**
- * One row anatomy: monogram, bold name, one context line, aligned time, chevron. One destination:
- * the Project. compact (Small): no context line. narrow (beside the lead in Large): time under
- * the name instead of a time column.
+ * One row anatomy: Project chip, bold name, "Your role: X", aligned time, chevron. One destination:
+ * the Project. No row is highlighted (hover only).
+ * - compact (Small): the role on a second line; no time column (the tile's order says it), so
+ *   the name keeps the width.
+ * - narrow (beside the lead in Large): role and time under the name instead of a time column.
+ * - regular: below 400px the time moves under the name too.
  */
-function RefinedProjectRow({ project, onOpen, variant, highlight = false }: { project: HomeProjectCard; onOpen: () => void; variant: "compact" | "regular" | "narrow"; highlight?: boolean }) {
+function RefinedProjectRow({ project, onOpen, variant }: { project: HomeProjectCard; onOpen: () => void; variant: "compact" | "regular" | "narrow" }) {
   const compact = variant === "compact";
   const narrow = variant === "narrow";
+  const role = projectContext(project);
+  // Compact rows keep one line; regular rows let a long role · update wrap to a second line.
+  const meta = (text: string) => <span className={`block min-w-0 ${compact ? "truncate" : "mt-0.5 line-clamp-2"} luxia-type-meta`} style={{ color: HT.secondary }}>{text}</span>;
   return (
     <div
-      className={`group/project ${PROJECT_STRETCH_CONTAINER} flex w-full min-w-0 items-center transition-colors ${
-        compact ? "gap-2 rounded-[8px] px-1.5 py-px" : narrow ? "gap-2.5 rounded-[12px] px-2 py-1.5" : "gap-3 rounded-[12px] px-2.5 py-2"
-      } ${highlight ? "bg-[var(--home-tile-panel)] hover:bg-[var(--home-tile-panel-hover)]" : "hover:bg-[var(--home-tile-row-hover)]"}`}
+      className={`group/project ${PROJECT_STRETCH_CONTAINER} flex w-full min-w-0 items-center transition-colors hover:bg-[var(--home-tile-row-hover)] ${
+        compact ? "gap-2 rounded-[8px] px-1.5 py-px" : narrow ? "gap-2.5 rounded-[12px] px-2 py-1.5" : "gap-3 rounded-[12px] px-2.5 py-2 @max-[25rem]:py-1.5"
+      }`}
     >
-      <ProjectMark size={compact ? 20 : narrow ? 30 : 34} strong={highlight} />
+      <ProjectMark size={compact ? 22 : narrow ? 30 : 34} />
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-1.5">
-          <ProjectTitleLink project={project} onOpen={onOpen} size={compact ? "xs" : "sm"} />
+          <ProjectTitleLink project={project} onOpen={onOpen} size="sm" textClass={compact ? "" : NARROW_WRAP} />
           {!compact ? <ProjectPinMark project={project} /> : null}
         </span>
-        {narrow ? <span className="mt-0.5 block"><ProjectUpdated project={project} form="short" showPin={false} /></span> : !compact ? <span className="mt-0.5 block"><ContextLine project={project} /></span> : null}
+        {narrow
+          ? meta([role, project.updatedAt].filter(Boolean).join(" · "))
+          : compact
+            ? (role ? meta(role) : null)
+            : (
+<ContextLine project={project} time={project.updatedAt} />
+            )}
       </span>
-      {!narrow ? (
-        <span className={`${compact ? "" : "w-[58px]"} shrink-0 text-right tabular-nums`} style={{ fontSize: 12, lineHeight: "16px", color: HT.secondary }}>
+      {!narrow && !compact ? (
+        <span className="w-[58px] shrink-0 text-right tabular-nums @max-[25rem]:hidden luxia-type-meta" style={{ color: HT.secondary }}>
           {project.updatedAt}
         </span>
       ) : null}
@@ -476,20 +495,20 @@ function RefinedProjectRow({ project, onOpen, variant, highlight = false }: { pr
   );
 }
 
-/** Stacked card (2–3 Projects sharing the height): monogram, name, context, update, chevron. */
-function ProjectStackCard({ project, onOpen, rich, highlight }: { project: HomeProjectCard; onOpen: () => void; rich: boolean; highlight: boolean }) {
+/** Stacked card (2–3 Projects sharing the height): chip, name, update and role, chevron. */
+function ProjectStackCard({ project, onOpen, rich }: { project: HomeProjectCard; onOpen: () => void; rich: boolean }) {
   return (
-    <div className={`${PROJECT_PANEL_CARD} ${PROJECT_STRETCH_CONTAINER} items-center gap-3 px-3.5 py-2.5`} style={highlight ? HIGHLIGHT_RING : undefined} data-home-project-card="stack">
-      <ProjectMark size={rich ? 40 : 34} strong={highlight} />
+    <div className={`${PROJECT_PANEL_CARD} ${PROJECT_STRETCH_CONTAINER} items-center gap-3 px-3.5 py-2.5`} data-home-project-card="stack">
+      <ProjectMark size={rich ? 40 : 34} />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex min-w-0 items-center gap-1.5">
-          <ProjectTitleLink project={project} onOpen={onOpen} size={rich ? "md" : "sm"} />
+          <ProjectTitleLink project={project} onOpen={onOpen} size="md" />
           <ProjectPinMark project={project} />
         </span>
         {rich ? <ProjectDescription project={project} lines={1} /> : null}
         <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
           <ProjectUpdated project={project} showPin={false} />
-          {rich ? <ProjectRole project={project} /> : null}
+          <ProjectRole project={project} />
         </span>
       </span>
       <ProjectChevron size={16} />
@@ -515,7 +534,7 @@ function ProjectFactsBlock({ project, layout, max = 3 }: { project: HomeProjectC
   const facts = projectFacts(project).slice(0, max);
   if (layout === "inline") {
     return (
-      <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5" style={{ fontSize: 12, lineHeight: "16px", color: HT.secondary }} data-home-project-facts="">
+      <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 luxia-type-meta" style={{ color: HT.secondary }} data-home-project-facts="">
         {facts.map((fact) => (
           <span key={fact.key} className="inline-flex min-w-0 items-center gap-1">
             <span aria-hidden className="inline-flex shrink-0" style={{ color: HT.muted }}>{fact.icon}</span>
@@ -539,10 +558,10 @@ function ProjectFactsBlock({ project, layout, max = 3 }: { project: HomeProjectC
 }
 
 /** Card header shared by the collection cards: the Project chip and the name (the card's link). */
-function ProjectCardHeader({ project, onOpen, highlight, chip, lines }: { project: HomeProjectCard; onOpen: () => void; highlight: boolean; chip: number; lines: 1 | 2 }) {
+function ProjectCardHeader({ project, onOpen, chip, lines }: { project: HomeProjectCard; onOpen: () => void; chip: number; lines: 1 | 2 }) {
   return (
     <span className="flex min-w-0 items-start gap-2.5">
-      <ProjectMark size={chip} strong={highlight} />
+      <ProjectMark size={chip} />
       <span className="min-w-0 flex-1 pt-0.5"><ProjectTitleLink project={project} onOpen={onOpen} size="md" lines={lines} /></span>
       <ProjectPinMark project={project} size={13} />
     </span>
@@ -554,8 +573,8 @@ function ProjectCardFooter({ project }: { project: HomeProjectCard }) {
   const role = projectRoleOf(project);
   return (
     <span className="flex min-w-0 items-center justify-between gap-3 border-t pt-2" style={{ borderColor: HT.divider }}>
-      <span className="min-w-0 truncate" style={{ fontSize: 12, lineHeight: "16px", color: HT.secondary }}>
-        {[role, `Updated ${project.updatedAt}`].filter(Boolean).join(" · ")}
+      <span className="line-clamp-2 min-w-0 luxia-type-meta" style={{ color: HT.secondary }}>
+        {[role ? `Your role: ${role}` : null, `Updated ${project.updatedAt}`].filter(Boolean).join(" · ")}
       </span>
       <ProjectChevron size={16} />
     </span>
@@ -567,12 +586,12 @@ function ProjectCardFooter({ project }: { project: HomeProjectCard }) {
  * name, the description, the labelled facts (Constellations, Data sources, Members), then role ·
  * updated and the chevron. The facts fill the middle, so there is no empty gap.
  */
-function ProjectTallCard({ project, onOpen, width, highlight }: { project: HomeProjectCard; onOpen: () => void; width: number; highlight: boolean }) {
+function ProjectTallCard({ project, onOpen, width }: { project: HomeProjectCard; onOpen: () => void; width: number }) {
   const roomy = width >= 300;
   return (
-    <div className={`${PROJECT_PANEL_CARD} ${PROJECT_STRETCH_CONTAINER} flex-col gap-3 px-4 py-3.5`} style={highlight ? HIGHLIGHT_RING : undefined} data-home-project-card="tall">
-      <ProjectCardHeader project={project} onOpen={onOpen} highlight={highlight} chip={roomy ? 40 : 36} lines={2} />
-      <ProjectDescription project={project} lines={roomy ? 3 : 2} size={roomy ? "md" : "sm"} />
+    <div className={`${PROJECT_PANEL_CARD} ${PROJECT_STRETCH_CONTAINER} flex-col gap-3 px-4 py-3.5`} data-home-project-card="tall">
+      <ProjectCardHeader project={project} onOpen={onOpen} chip={roomy ? 40 : 36} lines={2} />
+      <ProjectDescription project={project} lines={roomy ? 3 : 2} />
       <ProjectFactsBlock project={project} layout="rows" />
       <span className="mt-auto block"><ProjectCardFooter project={project} /></span>
     </div>
@@ -583,11 +602,11 @@ function ProjectTallCard({ project, onOpen, width, highlight }: { project: HomeP
  * Compact card (two rows: Full width with 5–8 Projects). The same anatomy, condensed: chip and
  * name, one line of description when there is room, the facts on one line, role · updated.
  */
-function ProjectCompactCard({ project, onOpen, highlight }: { project: HomeProjectCard; onOpen: () => void; highlight: boolean }) {
+function ProjectCompactCard({ project, onOpen }: { project: HomeProjectCard; onOpen: () => void }) {
   return (
-    <div className={`${PROJECT_PANEL_CARD} ${PROJECT_STRETCH_CONTAINER} @container/pcard flex-col justify-between gap-1.5 px-3.5 py-2.5`} style={highlight ? HIGHLIGHT_RING : undefined} data-home-project-card="compact">
+    <div className={`${PROJECT_PANEL_CARD} ${PROJECT_STRETCH_CONTAINER} @container/pcard flex-col justify-between gap-1.5 px-3.5 py-2.5`} data-home-project-card="compact">
       <span className="flex min-w-0 flex-col gap-1">
-        <ProjectCardHeader project={project} onOpen={onOpen} highlight={highlight} chip={28} lines={1} />
+        <ProjectCardHeader project={project} onOpen={onOpen} chip={28} lines={1} />
         <span className="hidden @min-[13rem]/pcard:block"><ProjectDescription project={project} lines={1} /></span>
       </span>
       <ProjectFactsBlock project={project} layout="inline" max={2} />
@@ -597,57 +616,101 @@ function ProjectCompactCard({ project, onOpen, highlight }: { project: HomeProje
 }
 
 /**
- * The lead Project, vertical (Medium alone, or beside the list in Large / Two-thirds): PROJECT,
- * name and update beside the illustration, the description, labelled destinations, Open project.
+ * The lead Project, vertical (Medium alone, or beside the list in Large / Two-thirds): the Project
+ * illustration on a stage across the top (it takes the card's free height, as on the Chats and
+ * Dashboards lead cards), the name, update and role, the description, the labelled destinations,
+ * then Open project as a secondary action (the collection's job is to browse).
  */
-function FeaturedProject({ project, onOpen, onNavigate, roomy, quick }: { project: HomeProjectCard; onOpen: () => void; onNavigate?: ProjectListHomeTileProps["onNavigate"]; roomy: boolean; quick?: ProjectQuickAccess }) {
+function FeaturedProject({ project, onOpen, onNavigate, quick }: { project: HomeProjectCard; onOpen: () => void; onNavigate?: ProjectListHomeTileProps["onNavigate"]; roomy: boolean; quick?: ProjectQuickAccess }) {
   return (
-    <div className={`${PROJECT_PANEL_CARD} ${PROJECT_STRETCH_CONTAINER} @container/featured flex-col px-3.5 py-3.5`} data-home-project-lead="">
-      <span className="flex min-w-0 items-center gap-2">
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex min-w-0 items-center gap-2"><ProjectOverline project={project} /><ProjectPinMark project={project} /></span>
+    <div className={`${PROJECT_PANEL_CARD} ${PROJECT_STRETCH_CONTAINER} @container/featured flex-col gap-2 px-3.5 pt-3.5 ${HOME_TILE_CTA_FOOTER}`} data-home-project-lead="">
+      <HomeTileStage inset="card" min={48} max={140}><ProjectTrayArt className={HOME_TILE_LEAD_STAGE_ART} /></HomeTileStage>
+      <span className="flex min-w-0 flex-col gap-1">
+        <ProjectArchivedStatus project={project} />
+        <span className="flex min-w-0 items-center gap-1.5">
           <ProjectTitleLink project={project} onOpen={onOpen} size="lg" lines={2} />
-          <ProjectUpdated project={project} showPin={false} />
+          <ProjectPinMark project={project} />
         </span>
-        <ProjectTrayArt className={`-mr-1 shrink-0 ${roomy ? "w-[66px] @min-[17.5rem]/featured:w-[100px]" : "w-[60px] @min-[17.5rem]/featured:w-[76px]"}`} />
+        <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
+          <ProjectUpdated project={project} showPin={false} />
+          <ProjectRole project={project} />
+        </span>
       </span>
-      {roomy && project.description?.trim() ? <span className="mt-2 block"><ProjectDescription project={project} lines={2} /></span> : null}
+      {project.description?.trim() ? <ProjectDescription project={project} lines={2} /> : null}
       {onNavigate ? (
-        <span className="mt-2.5 block border-t pt-1.5" style={{ borderColor: HT.divider }}>
+        <span className="block border-t pt-1.5" style={{ borderColor: HT.divider }}>
           {quick
             ? <ProjectQuickAccessGroup project={project} quick={quick} kinds={["constellations", "chats"]} onNavigate={onNavigate} heading={false} />
             : <ProjectDestinations project={project} onNavigate={onNavigate} />}
         </span>
       ) : null}
-      <span className="mt-auto flex shrink-0 pt-2.5"><OpenProjectAction project={project} onOpen={onOpen} size={roomy ? "md" : "sm"} /></span>
+      <span className="mt-auto flex shrink-0 pt-0.5"><OpenProjectAction project={project} emphasis="secondary" /></span>
     </div>
   );
 }
 
-/** One Project in a wide tile: the illustration beside a featured composition, centred. */
-function ProjectSpotlight({ project, onOpen, onNavigate, wide, quick }: { project: HomeProjectCard; onOpen: () => void; onNavigate?: ProjectListHomeTileProps["onNavigate"]; wide: boolean; quick?: ProjectQuickAccess }) {
-  return (
-    <div className={`${PROJECT_PANEL_CARD} ${PROJECT_STRETCH_CONTAINER} items-stretch justify-center px-6 pt-5 ${HOME_TILE_CTA_FOOTER}`} data-home-project-lead="" data-home-project-card="spotlight">
-      <div className={`flex w-full min-w-0 items-stretch ${wide ? "max-w-[56rem] gap-10" : "gap-6"}`}>
-        <ProjectTrayArt className={`shrink-0 self-center ${wide ? "w-[190px]" : "w-[132px]"}`} />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span aria-hidden className="mt-auto" />
-          <span className="flex min-w-0 items-center gap-2"><ProjectOverline project={project} /><ProjectPinMark project={project} /></span>
-          <span className="mt-1 block"><ProjectTitleLink project={project} onOpen={onOpen} size={wide ? "hero" : "lg"} lines={2} /></span>
-          <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
-            <ProjectUpdated project={project} size="md" showPin={false} />
-            <ProjectRole project={project} size="md" />
-          </span>
-          {project.description?.trim() ? <span className="mt-2 block"><ProjectDescription project={project} lines={2} size={wide ? "md" : "sm"} /></span> : null}
-          {onNavigate ? (
-            <span className={`mt-2.5 block border-t pt-1.5 ${wide ? "max-w-[30rem]" : ""}`} style={{ borderColor: HT.divider }}>
-              {quick
-                ? <ProjectQuickAccessGroup project={project} quick={quick} kinds={["constellations", "chats"]} onNavigate={onNavigate} heading={false} columns={2} />
-                : <ProjectDestinations project={project} onNavigate={onNavigate} />}
-            </span>
-          ) : null}
-          <span className={`mt-auto flex pt-3 ${wide ? "max-w-[22rem]" : ""}`}><OpenProjectAction project={project} onOpen={onOpen} size="md" /></span>
+/**
+ * The only Project in a Large / Two-thirds / Full width collection. The card is the destination,
+ * so Open project is primary. With room for two columns (Two-thirds, Full width) it uses the
+ * Individual Two-thirds anatomy: the Project top-left with Open project on the footer line, and
+ * Quick access (with Galaxy) in a panel on the right. Narrower, the illustration sits beside a
+ * top-aligned summary.
+ */
+function ProjectSpotlight({ project, onOpen, onNavigate, wide, twoColumn, quick }: { project: HomeProjectCard; onOpen: () => void; onNavigate?: ProjectListHomeTileProps["onNavigate"]; wide: boolean; twoColumn: boolean; quick?: ProjectQuickAccess }) {
+  const meta = (
+    <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
+      <ProjectUpdated project={project} showPin={false} />
+      <ProjectRole project={project} />
+    </span>
+  );
+  const title = (
+    <span className="flex min-w-0 items-center gap-2">
+      <ProjectTitleLink project={project} onOpen={onOpen} size={twoColumn ? "hero" : "lg"} lines={2} />
+      <ProjectPinMark project={project} size={14} />
+    </span>
+  );
+  const cta = <OpenProjectAction project={project} emphasis="primary" />;
+  if (twoColumn) {
+    return (
+      <div className={`${PROJECT_PANEL_CARD} ${PROJECT_STRETCH_CONTAINER} grid gap-6 px-5 pt-4 ${HOME_TILE_CTA_FOOTER} ${wide ? "grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-10 px-7" : "grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]"}`} data-home-project-lead="" data-home-project-card="spotlight">
+        <div className="flex min-w-0 flex-col">
+          <div className={`flex min-w-0 ${wide ? "items-center gap-6" : "flex-col"}`}>
+            <ProjectTrayArt className={`-ml-1 shrink-0 ${wide ? "w-[120px]" : "w-[84px]"}`} />
+            <div className={`min-w-0 ${wide ? "flex-1" : "mt-2"}`}>
+              <ProjectArchivedStatus project={project} />
+              {title}
+              {meta}
+            </div>
+          </div>
+          {project.description?.trim() ? <span className="mt-2.5 block"><ProjectDescription project={project} lines={2} size="md" /></span> : null}
+          <span className={`mt-auto flex pt-3 ${wide ? "max-w-[22rem]" : ""}`}>{cta}</span>
         </div>
+        {onNavigate ? (
+          <div className="relative z-[1] flex min-w-0 flex-col self-start rounded-[12px] border px-3.5 py-3" style={{ borderColor: HT.divider, background: "var(--home-tile-bg)" }} data-home-project-quick-panel="">
+            {quick
+              ? <ProjectQuickAccessGroup project={project} quick={quick} kinds={["constellations", "chats", "dashboards", "vidgets"]} onNavigate={onNavigate} galaxy />
+              : <ProjectDestinations project={project} onNavigate={onNavigate} layout="stacked" />}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+  return (
+    <div className={`${PROJECT_PANEL_CARD} ${PROJECT_STRETCH_CONTAINER} items-stretch gap-6 px-6 pt-5 ${HOME_TILE_CTA_FOOTER}`} data-home-project-lead="" data-home-project-card="spotlight">
+      <ProjectTrayArt className="mt-1 w-[112px] shrink-0 self-start" />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <ProjectArchivedStatus project={project} />
+        {title}
+        {meta}
+        {project.description?.trim() ? <span className="mt-2 block"><ProjectDescription project={project} lines={2} size="md" /></span> : null}
+        {onNavigate ? (
+          <span className="mt-2.5 block border-t pt-1.5" style={{ borderColor: HT.divider }}>
+            {quick
+              ? <ProjectQuickAccessGroup project={project} quick={quick} kinds={["constellations", "chats"]} onNavigate={onNavigate} heading={false} />
+              : <ProjectDestinations project={project} onNavigate={onNavigate} />}
+          </span>
+        ) : null}
+        <span className="mt-auto flex pt-3">{cta}</span>
       </div>
     </div>
   );
@@ -668,13 +731,6 @@ function RefinedProjectListHomeTile({ view, projects, total, density: baseDensit
   const copy = HOME_PROJECTS_VIEW_COPY[view];
   const title = copy.title;
   const open = (project: HomeProjectCard) => () => onOpenProject(project.id);
-  const corner = {
-    icon: (size: number) => (view === "pinned"
-      ? <Pin size={size} strokeWidth={2} />
-      : view === "updated"
-        ? <History size={size} strokeWidth={2} />
-        : <LuxiaProjectsIcon size={size} color="currentColor" />),
-  };
 
   const rows = composition === "grid" ? projectWideRows(n, box.w || 1200) : [];
   const shown =
@@ -688,19 +744,19 @@ function RefinedProjectListHomeTile({ view, projects, total, density: baseDensit
   // The real total, and View all: the Projects browser adds search, sorting and management even
   // when every Project fits here.
   const header = (
-    <div className={`flex min-w-0 items-center justify-between gap-3 ${HOME_TILE_CORNER_CLEARANCE[surfaceDensity]}`}>
-      <p className="min-w-0 truncate" style={{ fontSize: 12, lineHeight: "16px", color: HT.secondary }}>
+    <div className={`flex min-w-0 items-center justify-between gap-3`}>
+      <p className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }}>
         {density === "small" ? countText : `${countText} · ${copy.orderInline}`}
       </p>
       <OpenCue label={density === "small" ? "View all" : "View all projects"} ariaLabel="View all projects" onClick={onViewAll} className="-my-1 min-h-8 shrink-0 rounded-[8px] px-2 hover:bg-[var(--home-tile-row-hover)]" />
     </div>
   );
   const listLabel = composition === "featured-list" ? `More ${title.toLowerCase()}` : title;
-  const list = (variant: "compact" | "regular" | "narrow", highlightFirst: boolean) => (
+  const list = (variant: "compact" | "regular" | "narrow") => (
     <div ref={areaRef} className="min-h-0 flex-1 overflow-hidden">
       <ul ref={listRef} className={`flex min-w-0 flex-col ${variant === "compact" ? "-mx-1.5 gap-px" : variant === "regular" ? "-mx-1 gap-1.5" : "-mx-1 gap-1"}`} aria-label={listLabel}>
-        {listItems.slice(0, fitting).map((project, index) => (
-          <li key={project.id} className="min-w-0"><RefinedProjectRow project={project} onOpen={open(project)} variant={variant} highlight={highlightFirst && index === 0} /></li>
+        {listItems.slice(0, fitting).map((project) => (
+          <li key={project.id} className="min-w-0"><RefinedProjectRow project={project} onOpen={open(project)} variant={variant} /></li>
         ))}
       </ul>
     </div>
@@ -712,7 +768,10 @@ function RefinedProjectListHomeTile({ view, projects, total, density: baseDensit
       content = (
         <div className={`group/project ${PROJECT_STRETCH_CONTAINER} flex min-w-0 flex-1 items-center gap-3 rounded-[10px] bg-[var(--home-tile-panel)] px-3 transition-colors hover:bg-[var(--home-tile-panel-hover)]`} data-home-project-lead="">
           <ProjectMark size={34} strong />
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5"><ProjectTitleLink project={projects[0]} onOpen={open(projects[0])} size="sm" /><ProjectUpdated project={projects[0]} /></span>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5"><ProjectTitleLink project={projects[0]} onOpen={open(projects[0])} size="md" lines={2} />
+            {/* One meta line (role · update), so a two-line name still fits the Small card. */}
+            <span className="block min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }}>{[projectContext(projects[0]), `Updated ${projects[0].updatedAt}`].filter(Boolean).join(" · ")}</span>
+          </span>
           <ProjectChevron size={16} />
         </div>
       );
@@ -721,13 +780,13 @@ function RefinedProjectListHomeTile({ view, projects, total, density: baseDensit
       content = <FeaturedProject project={projects[0]} onOpen={open(projects[0])} onNavigate={onNavigate} roomy quick={quickOf(projects[0])} />;
       break;
     case "spotlight":
-      content = <ProjectSpotlight project={projects[0]} onOpen={open(projects[0])} onNavigate={onNavigate} wide={density === "wide"} quick={quickOf(projects[0])} />;
+      content = <ProjectSpotlight project={projects[0]} onOpen={open(projects[0])} onNavigate={onNavigate} wide={density === "wide"} twoColumn={density === "wide" || density === "two-thirds"} quick={quickOf(projects[0])} />;
       break;
     case "stack":
       content = (
         <ul className="flex min-h-0 flex-1 flex-col gap-2.5" aria-label={listLabel}>
-          {projects.map((project, index) => (
-            <li key={project.id} className="flex min-h-0 min-w-0 flex-1"><ProjectStackCard project={project} onOpen={open(project)} rich={n === 2} highlight={index === 0} /></li>
+          {projects.map((project) => (
+            <li key={project.id} className="flex min-h-0 min-w-0 flex-1"><ProjectStackCard project={project} onOpen={open(project)} rich={n === 2} /></li>
           ))}
         </ul>
       );
@@ -736,8 +795,8 @@ function RefinedProjectListHomeTile({ view, projects, total, density: baseDensit
       const cardW = box.w ? (box.w - (n - 1) * PROJECT_GAP_PX) / n : 0;
       content = (
         <ul className="grid min-h-0 flex-1 gap-3" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }} aria-label={listLabel}>
-          {projects.map((project, index) => (
-            <li key={project.id} className="flex min-h-0 min-w-0"><ProjectTallCard project={project} onOpen={open(project)} width={cardW} highlight={index === 0} /></li>
+          {projects.map((project) => (
+            <li key={project.id} className="flex min-h-0 min-w-0"><ProjectTallCard project={project} onOpen={open(project)} width={cardW} /></li>
           ))}
         </ul>
       );
@@ -752,10 +811,10 @@ function RefinedProjectListHomeTile({ view, projects, total, density: baseDensit
             {composition === "featured-stack" ? (
               <ul className="flex min-h-0 flex-1 flex-col gap-2.5" aria-label={listLabel}>
                 {projects.slice(1).map((project) => (
-                  <li key={project.id} className="flex min-h-0 min-w-0 flex-1"><ProjectStackCard project={project} onOpen={open(project)} rich={false} highlight={false} /></li>
+                  <li key={project.id} className="flex min-h-0 min-w-0 flex-1"><ProjectStackCard project={project} onOpen={open(project)} rich={false} /></li>
                 ))}
               </ul>
-            ) : list(density === "large" ? "narrow" : "regular", false)}
+            ) : list(density === "large" ? "narrow" : "regular")}
           </div>
         </div>
       );
@@ -774,8 +833,8 @@ function RefinedProjectListHomeTile({ view, projects, total, density: baseDensit
                 {items.map((project) => (
                   <div key={project.id} role="listitem" className="flex min-h-0 min-w-0">
                     {single
-                      ? <ProjectTallCard project={project} onOpen={open(project)} width={cardW} highlight={project.id === projects[0].id} />
-                      : <ProjectCompactCard project={project} onOpen={open(project)} highlight={project.id === projects[0].id} />}
+                      ? <ProjectTallCard project={project} onOpen={open(project)} width={cardW} />
+                      : <ProjectCompactCard project={project} onOpen={open(project)} />}
                   </div>
                 ))}
               </div>
@@ -786,12 +845,12 @@ function RefinedProjectListHomeTile({ view, projects, total, density: baseDensit
       break;
     }
     case "list":
-      content = list(density === "small" ? "compact" : "regular", true);
+      content = list(density === "small" ? "compact" : "regular");
       break;
   }
 
   return (
-    <HomeTileSurface density={surfaceDensity} label={title} corner={corner} className={`@container ${PROJECT_TILE_CLASS}`}>
+    <HomeTileSurface density={surfaceDensity} label={title} className={`@container ${PROJECT_TILE_CLASS}`}>
       {header}
       <div
         ref={box.ref}
@@ -821,19 +880,13 @@ export function ProjectListHomeTile(props: ProjectListHomeTileProps) {
  * short title and body from the real context (no pinned Projects, no accessible Projects), and
  * the existing action when there is one (Browse Projects, or Create a Project with permission).
  */
-export function ProjectsEmptyTile({ density, label, view, empty }: {
+export function ProjectsEmptyTile({ density, label, empty }: {
   density: ProjectsCollectionDensity;
   label: string;
+  /** Which Projects view is empty (the copy comes from the caller). */
   view: HomeProjectsView;
   empty: { title: string; body: string; action?: { label: string; onClick: () => void } };
 }) {
-  const corner = {
-    icon: (size: number) => (view === "pinned"
-      ? <Pin size={size} strokeWidth={2} />
-      : view === "updated"
-        ? <History size={size} strokeWidth={2} />
-        : <LuxiaProjectsIcon size={size} color="currentColor" />),
-  };
   const surfaceDensity: HomeTileDensity = density === "wide" || density === "two-thirds" ? "large" : density;
   const action = empty.action ? (
     <button
@@ -849,8 +902,8 @@ export function ProjectsEmptyTile({ density, label, view, empty }: {
   ) : null;
   if (density === "small") {
     return (
-      <HomeTileSurface density="small" label={label} corner={corner} className={PROJECT_TILE_CLASS}>
-        <div className={`flex min-h-0 min-w-0 flex-1 items-center gap-3 ${HOME_TILE_CORNER_CLEARANCE.small}`} data-home-projects-empty="">
+      <HomeTileSurface density="small" label={label} className={PROJECT_TILE_CLASS}>
+        <div className={`flex min-h-0 min-w-0 flex-1 items-center gap-3`} data-home-projects-empty="">
           <ProjectTrayArt empty className="w-[52px]" />
           <div className="min-w-0 flex-1">
             <p className="truncate font-bold" style={{ fontSize: 14, lineHeight: "19px", color: HT.text }}>{empty.title}</p>
@@ -859,7 +912,7 @@ export function ProjectsEmptyTile({ density, label, view, empty }: {
                 {empty.action.label}<ChevronRight size={12} strokeWidth={2.2} aria-hidden />
               </button>
             ) : (
-              <p className="line-clamp-2" style={{ fontSize: 12, lineHeight: "16px", color: HT.secondary }}>{empty.body}</p>
+              <p className="line-clamp-2 luxia-type-meta" style={{ color: HT.secondary }}>{empty.body}</p>
             )}
           </div>
         </div>
@@ -868,12 +921,12 @@ export function ProjectsEmptyTile({ density, label, view, empty }: {
   }
   const wide = density === "wide" || density === "two-thirds";
   return (
-    <HomeTileSurface density={surfaceDensity} label={label} corner={corner} className={PROJECT_TILE_CLASS}>
+    <HomeTileSurface density={surfaceDensity} label={label} className={PROJECT_TILE_CLASS}>
       <div className={`flex min-h-0 min-w-0 flex-1 items-center justify-center ${wide ? "gap-8" : "flex-col gap-3 text-center"}`} data-home-projects-empty="">
         <ProjectTrayArt empty className={wide ? "w-[150px]" : "w-[118px]"} />
         <div className={`flex min-w-0 flex-col ${wide ? "items-start" : "items-center"} gap-1.5`}>
-          <p className="font-bold" style={{ fontSize: 18, lineHeight: "24px", color: HT.text }}>{empty.title}</p>
-          <p className="max-w-[22rem]" style={{ fontSize: 13, lineHeight: "19px", color: HT.secondary }}>{empty.body}</p>
+          <p className="luxia-type-title-card" style={{ color: HT.text }}>{empty.title}</p>
+          <p className="max-w-[22rem] luxia-type-body-dense" style={{ color: HT.secondary }}>{empty.body}</p>
           {action ? <div className="mt-1.5">{action}</div> : null}
         </div>
       </div>
@@ -896,7 +949,7 @@ export function ProjectManagementCard({ project, onOpen, actions, corner }: {
 }) {
   const role = projectRoleOf(project);
   const roleLine = (
-    <span className="truncate" style={{ fontSize: 12, lineHeight: "16px", color: HT.secondary }}>
+    <span className="truncate luxia-type-meta" style={{ color: HT.secondary }}>
       {[role ? `Your role: ${role}` : null, `Updated ${project.updatedAt}`].filter(Boolean).join(" · ")}
     </span>
   );
@@ -907,7 +960,7 @@ export function ProjectManagementCard({ project, onOpen, actions, corner }: {
     return (
       <div className={`${PROJECT_PANEL_CARD} ${PROJECT_STRETCH_CONTAINER} @container/pm flex-col gap-2.5 px-3.5 py-3.5`} data-home-project-card="management">
         <span className="flex min-w-0 items-start gap-2.5">
-          <ProjectMark size={36} strong={false} />
+          <ProjectMark size={36} />
           <span className="min-w-0 flex-1 pt-0.5"><ProjectTitleLink project={project} onOpen={onOpen} size="md" lines={2} /></span>
           <span className="relative z-[2] -mr-1.5 -mt-1 flex shrink-0 items-center" data-home-project-card-corner="">{corner}</span>
         </span>
@@ -919,7 +972,8 @@ export function ProjectManagementCard({ project, onOpen, actions, corner }: {
           </span>
           <ProjectTrayArt className="-my-2 mr-4 hidden w-[132px] shrink-0 @min-[40rem]/pm:block" />
         </span>
-        <span className="mt-auto flex min-w-0 flex-wrap items-center gap-1 border-t pt-2.5 [&>a]:px-2.5 [&>button]:px-1.5" style={{ borderColor: HT.divider }} data-home-project-card-actions="">
+        {/* Lifted above the stretched title link, so Open Galaxy is clicked, not the card's Project link. */}
+        <span className="relative z-[2] mt-auto flex min-w-0 flex-wrap items-center gap-1 border-t pt-2.5 [&>a]:px-2.5 [&>button]:px-1.5" style={{ borderColor: HT.divider }} data-home-project-card-actions="">
           {actions}
         </span>
       </div>
@@ -927,11 +981,11 @@ export function ProjectManagementCard({ project, onOpen, actions, corner }: {
   }
   return (
     <div className={`${PROJECT_PANEL_CARD} ${PROJECT_STRETCH_CONTAINER} flex-col gap-2.5 px-4 py-3.5`} data-home-project-card="management">
-      <ProjectCardHeader project={project} onOpen={onOpen} highlight={false} chip={36} lines={2} />
+      <ProjectCardHeader project={project} onOpen={onOpen} chip={36} lines={2} />
       <ProjectDescription project={project} lines={2} />
       <ProjectFactsBlock project={project} layout="inline" />
       {roleLine}
-      <span className="mt-auto flex min-w-0 flex-wrap items-center gap-1.5 border-t pt-2.5" style={{ borderColor: HT.divider }}>
+      <span className="relative z-[2] mt-auto flex min-w-0 flex-wrap items-center gap-1.5 border-t pt-2.5" style={{ borderColor: HT.divider }}>
         {actions}
       </span>
     </div>

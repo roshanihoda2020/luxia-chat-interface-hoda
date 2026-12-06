@@ -4,7 +4,7 @@ import { Button } from "@/app/components/ui/button";
 import { LuxiaArrowRightIcon } from "@/assets/icons";
 import type { ProjectDashboardOutputType } from "@/app/features/project-overview/types";
 import { DashboardOutputPreviewGraphic, outputTypeLabel } from "@/app/features/project-overview/DashboardOutputPreviews";
-import { HT } from "./HomeTileSurface";
+import { HT, useHomeTileSurface } from "./HomeTileSurface";
 import { knowledgeKindOf, monogramOf, type HomeKnowledgeKind } from "./homeTileIdentity";
 
 export { knowledgeKindOf, monogramOf };
@@ -19,6 +19,31 @@ export type { HomeKnowledgeKind };
  */
 
 export const HOME_TILE_FOCUS_RING = "outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]";
+
+/**
+ * The one title scale for every tile family. Equivalent elements use the same step at the same tile
+ * size, whatever the family (Chat, Project, Dashboard, Vidget, Galaxy, Tool, Constellation, Data Source):
+ * - hero: the entity of a Large / Two-thirds Individual tile, and a one-item spotlight in a Two-thirds
+ *   or Full width collection;
+ * - lg: the entity of a Medium Individual tile, every collection lead card, a Large spotlight;
+ * - md: the entity of a Small Individual tile, a Small collection's single card, and collection cards
+ *   (stacked, tall, grid and compact cards);
+ * - sm: list rows, including the compact rows of a Small collection.
+ * A long name wraps to two lines (line-clamp-2, full text on hover) and the card's composition gives
+ * way (illustration size, spacing) before the name ever steps down.
+ */
+export const HOME_TILE_TITLE_SCALE = {
+  hero: { fontSize: 28, lineHeight: "34px", letterSpacing: "-0.02em" },
+  lg: { fontSize: 20, lineHeight: "26px", letterSpacing: "-0.005em" },
+  md: { fontSize: 17, lineHeight: "22px", letterSpacing: "-0.005em" },
+  sm: { fontSize: 14, lineHeight: "19px", letterSpacing: "-0.005em" },
+} as const;
+export type HomeTileTitleStep = keyof typeof HOME_TILE_TITLE_SCALE;
+
+/** Inline style for a tile title at a scale step (primary text colour; long words wrap). */
+export function homeTileTitleStyle(step: HomeTileTitleStep) {
+  return { ...HOME_TILE_TITLE_SCALE[step], color: HT.text, overflowWrap: "anywhere" as const };
+}
 
 export function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
   return `${count} ${count === 1 ? singular : pluralForm}`;
@@ -122,7 +147,7 @@ export function KnowledgeStack({
         </span>
       ))}
       {more > 0 && showMore ? (
-        <span className="ml-1.5 luxia-type-caption tabular-nums" style={{ color: HT.muted }}>{`+${more}`}</span>
+        <span className="ml-1.5 luxia-type-meta tabular-nums" style={{ color: HT.secondary }}>{`+${more}`}</span>
       ) : null}
     </span>
   );
@@ -135,7 +160,7 @@ export function TileStat({ value, label, size = "md" }: { value: number; label: 
   return (
     <p className="flex min-w-0 items-baseline gap-1.5">
       <span className={`luxia-home-stat ${size === "sm" ? "luxia-home-stat-sm" : ""}`}>{value}</span>
-      <span className="min-w-0 truncate luxia-type-caption" style={{ color: HT.secondary }}>{label}</span>
+      <span className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }}>{label}</span>
     </p>
   );
 }
@@ -178,9 +203,9 @@ export function TypeMixBar({
       {legend === "full" ? (
         <ul className="mt-1.5 flex min-w-0 flex-wrap gap-x-3 gap-y-0.5" aria-hidden>
           {visible.map((segment, index) => (
-            <li key={segment.key} className="inline-flex items-center gap-1.5 luxia-type-caption" style={{ color: HT.secondary }}>
+            <li key={segment.key} className="inline-flex items-center gap-1.5 luxia-type-meta" style={{ color: HT.secondary }}>
               <span className="size-2 shrink-0 rounded-[3px]" style={{ background: `var(--home-tile-mix-${(index % 3) + 1})` }} />
-              <span className="tabular-nums" style={{ color: HT.text }}>{segment.count}</span>
+              <span className="font-semibold tabular-nums" style={{ color: HT.text }}>{segment.count}</span>
               <span>{segment.label}</span>
             </li>
           ))}
@@ -258,8 +283,47 @@ export function MoreRow({
   if (hidden <= 0) return null;
   return (
     <div className={`mt-auto flex min-w-0 items-center justify-between gap-2 ${className}`} data-home-tile-more="">
-      <span className="min-w-0 truncate luxia-type-caption" style={{ color: HT.muted }}>{text ?? `+${hidden} more`}</span>
+      <span className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }}>{text ?? `+${hidden} more`}</span>
     </div>
+  );
+}
+
+/**
+ * The one "open" action of a Small tile ("Continue chat", "Open project", "Open Galaxy"): the
+ * default button type (13/18 semibold), link-coloured, and a chevron, at the foot of the card.
+ * - Without `onClick` it is the visible label of the card's stretched title link (decorative).
+ * - With `onClick` it is a real button; `stretched` makes it cover the whole card (the card's only
+ *   link), with the card's focus ring shown via `data-home-entity-link`.
+ */
+export function HomeTileSmallAction({ label, onClick, ariaLabel, stretched = false }: {
+  label: string;
+  onClick?: () => void;
+  ariaLabel?: string;
+  stretched?: boolean;
+}) {
+  const inner = (
+    <>
+      <span className="min-w-0 truncate">{label}</span>
+      <ChevronRight size={16} strokeWidth={2} aria-hidden className="shrink-0 transition-transform duration-150 group-hover/tile:translate-x-0.5" />
+    </>
+  );
+  const className = "flex w-full min-w-0 items-center justify-between gap-2 text-left luxia-type-button-default";
+  const style = { color: HT.link };
+  if (!onClick) {
+    return <span aria-hidden className={`pointer-events-none ${className}`} style={style} data-home-small-action="">{inner}</span>;
+  }
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={ariaLabel}
+      className={`${className} rounded-[6px] ${stretched ? "outline-none after:absolute after:inset-0 after:rounded-[inherit] after:content-['']" : HOME_TILE_FOCUS_RING}`}
+      style={style}
+      data-home-small-action=""
+      data-home-entity-link={stretched ? "" : undefined}
+    >
+      {inner}
+    </button>
   );
 }
 
@@ -288,18 +352,18 @@ export function TileSummaryRow({
 }) {
   return (
     <div className={`flex min-w-0 items-center justify-between gap-3 ${clearance}`}>
-      <p className="min-w-0 truncate luxia-type-caption" style={{ color: HT.muted }} title={summary}>{summary}</p>
+      <p className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }} title={summary}>{summary}</p>
       {action ? <OpenCue label={action.label} ariaLabel={action.ariaLabel} onClick={action.onClick} /> : null}
     </div>
   );
 }
 
-/** Small uppercase label above a group ("DATABASES", "PROJECT NAME 01"). */
+/** Group heading ("Databases", "Project name 01") in sentence case, the same step as the panel headings, with an optional count. */
 export function GroupLabel({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
-    <p className="flex min-w-0 items-center justify-between gap-2 luxia-type-overline-data" style={{ color: HT.muted }}>
-      <span className="min-w-0 truncate">{children}</span>
-      {aside ? <span className="shrink-0 tabular-nums">{aside}</span> : null}
+    <p className="flex min-w-0 items-center justify-between gap-2">
+      <span className="min-w-0 flex-1 truncate luxia-type-body-dense-strong" style={{ color: HT.text }}>{children}</span>
+      {aside ? <span className="shrink-0 luxia-type-meta tabular-nums" style={{ color: HT.secondary }}>{aside}</span> : null}
     </p>
   );
 }
@@ -311,6 +375,57 @@ export const HOME_TILE_ROW =
 /** Panel-card button shared by card compositions (background as a class so hover can replace it). */
 export const HOME_TILE_PANEL_BUTTON =
   `flex w-full min-w-0 rounded-[10px] bg-[var(--home-tile-panel)] text-left transition-colors hover:bg-[var(--home-tile-panel-hover)] ${HOME_TILE_FOCUS_RING}`;
+
+// Stage
+
+/**
+ * The family illustration on a tinted stage across the top of a Medium Individual card, bleeding to
+ * the card's edges (the Tool tile's stage, for every family). The stage takes the card's free height
+ * (between `min` and `max`), so the card has no dead band: identity, details and the action keep
+ * their natural spacing below it and the action stays on the shared footer line.
+ */
+export function HomeTileStage({ children, min = 96, max = 168, placement = "top", inset = "tile", className = "" }: {
+  children: ReactNode;
+  min?: number;
+  max?: number;
+  /** "top": across the top, taking the free height. "start": a full-height inset panel at the card's start (Large / Two-thirds). */
+  placement?: "top" | "start";
+  /** "tile": bleeds to a tile's 20px padding. "card": bleeds to a nested lead card's 14px padding. */
+  inset?: "tile" | "card";
+  className?: string;
+}) {
+  // A start stage is an inset panel inside the tile padding (it shares the content's top and bottom
+  // lines); a top stage bleeds to the card's edges above a divider.
+  const bleed = placement === "start"
+    ? "self-stretch"
+    : inset === "card" ? "-mx-3.5 -mt-3.5 border-b" : "-mx-5 -mt-5 border-b";
+  const radius = inset === "card" || placement === "start" ? "14px" : "var(--home-tile-radius, 16px)";
+  // Start stages and lead-card stages keep a slim inset so the illustration can fill them.
+  const pad = placement === "start" ? "px-3 py-3" : inset === "card" ? "px-4 py-1.5" : "px-6 py-3";
+  return (
+    <div
+      aria-hidden
+      className={`${bleed} flex min-w-0 items-center justify-center ${pad} ${placement === "top" ? "flex-[1_1_0px]" : "shrink-0"} ${className}`}
+      style={{
+        ...(placement === "top" ? { minHeight: min, maxHeight: max } : {}),
+        borderColor: HT.divider,
+        borderRadius: placement === "start" ? radius : `${radius} ${radius} 0 0`,
+        background: "radial-gradient(70% 90% at 50% 55%, var(--luxia-opacity-brand-secondary-12) 0%, transparent 70%), var(--home-tile-panel)",
+        containerType: "size",
+      }}
+      data-home-tile-stage=""
+    >
+      {children}
+    </div>
+  );
+}
+
+/** Class for an illustration inside HomeTileStage: as tall as the stage allows, never wider than it. */
+export const HOME_TILE_STAGE_ART = "h-[min(100cqh,132px)] w-auto max-w-full";
+/** For a full-height stage at a card's start: the illustration scales with the stage's width. */
+export const HOME_TILE_START_STAGE_ART = "h-auto w-[86%] max-w-[240px]";
+/** The same, for the smaller stage of a collection lead card. */
+export const HOME_TILE_LEAD_STAGE_ART = "h-[min(100cqh,104px)] w-auto max-w-full";
 
 // Primary action
 
@@ -336,25 +451,31 @@ export function isNarrowCollection(density: string, contentWidth: number): boole
 }
 
 /**
- * The one primary action of a Home tile card — Continue chat, Open project, Open dashboard — in
- * every family and size: the existing Luxia primary button (luxia-button--primary: the gradient,
- * its hover / focus / disabled states, and the on-dark gradient on Featured cards), full width,
- * 40px, 14px semibold, 12px radius, a 16px chevron.
+ * The one main action of a Home tile card (Continue chat, Open project, Open dashboard) in every
+ * family and size: the existing Luxia button, full width, 40px, 14px semibold, 12px radius and a
+ * 16px chevron, whatever its emphasis.
  *
- * `proxy`: on cards whose stretched title is already the card's one link (collection featured and
- * spotlight cards), the action is that link's visible label — the same button classes on a
+ * `emphasis` is declared by the composition, never derived from interactivity:
+ * - "primary" when the tile represents one item (an Individual tile) or the card is the destination;
+ * - "secondary" on a collection's lead card, whose job is to browse.
+ * On Featured surfaces the same emphasis uses Luxia's on-dark button classes.
+ *
+ * `proxy`: on cards whose stretched title is already the card's one link (collection lead and
+ * spotlight cards), the action is that link's visible label: the same button classes on a
  * non-interactive element, so there is never a control nested in a control. Its hover follows the
  * card (homeTileSurfaces.css). Otherwise it is a real Button.
  */
-export function HomeTilePrimaryAction({ label, onClick, ariaLabel, proxy = false, data }: {
+export function HomeTilePrimaryAction({ label, onClick, ariaLabel, proxy = false, data, emphasis }: {
   label: string;
   onClick?: () => void;
   ariaLabel?: string;
   proxy?: boolean;
   /** A data attribute identifying the action for tests, e.g. "data-home-project-open". */
   data?: string;
+  emphasis: "primary" | "secondary";
 }) {
-  const className = "luxia-home-primary-cta w-full min-w-0 justify-center";
+  const onDark = useHomeTileSurface() === "featured";
+  const className = `luxia-home-primary-cta w-full min-w-0 justify-center${onDark ? " luxia-button--on-dark" : ""}`;
   const content = (
     <>
       {label}
@@ -364,13 +485,13 @@ export function HomeTilePrimaryAction({ label, onClick, ariaLabel, proxy = false
   const dataProps = data ? { [data]: "" } : {};
   if (proxy || !onClick) {
     return (
-      <span aria-hidden className={`luxia-button luxia-button--primary pointer-events-none ${className}`} data-home-cta-proxy="" {...dataProps}>
+      <span aria-hidden className={`luxia-button luxia-button--${emphasis} pointer-events-none ${className}`} data-home-cta-proxy="" data-home-cta-variant={emphasis} {...dataProps}>
         {content}
       </span>
     );
   }
   return (
-    <Button type="button" variant="primary" onClick={onClick} aria-label={ariaLabel} className={`relative z-[1] ${className}`} {...dataProps}>
+    <Button type="button" variant={emphasis} onClick={onClick} aria-label={ariaLabel} className={`relative z-[1] ${className}`} data-home-cta-variant={emphasis} {...dataProps}>
       {content}
     </Button>
   );

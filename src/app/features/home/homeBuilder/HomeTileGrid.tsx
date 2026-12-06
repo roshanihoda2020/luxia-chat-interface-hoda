@@ -13,10 +13,11 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
-import { CircleMinus, GripVertical, Maximize2, MoreHorizontal, SlidersHorizontal, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowLeftRight, ArrowRight, ArrowUp, CircleMinus, GripVertical, Maximize2, MoreHorizontal, SlidersHorizontal, X } from "lucide-react";
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/components/ui/tooltip";
+import { Button } from "@/app/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,6 +44,7 @@ import {
 } from "./grid";
 import {
   analyzeHomeRowFit,
+  homeTileMoveBlockedReason,
   moveHomeTileByKeyboard,
   placeHomeTileAt,
   resizeHomeTile,
@@ -69,11 +71,16 @@ import {
   homeTileUsesContentHeight,
 } from "./registry";
 import type { HomeLayout, HomeTile, HomeTileSize, HomeTileSurfaceStyle } from "./types";
+import { HOME_TILE_ADDED_EVENT, type HomeTileAddedDetail } from "./useHomeLayout";
 
 /** Shown with an Undo action when a change did more than the user directly asked for. */
 export interface HomeLayoutUndoNotice {
   title: string;
   description: string;
+  /** Changes with the same key in quick succession share one Undo (e.g. arrow-key moves of one tile). */
+  mergeKey?: string;
+  /** Confirmation shown once undone, e.g. "Undone: Dashboards is back where it was." */
+  undone?: string;
 }
 
 interface HomeTileGridProps {
@@ -276,6 +283,49 @@ function layoutPositionsKey(layout: HomeLayout): string {
   return layout.tiles.map((tile) => `${tile.id}:${tile.x},${tile.y},${tile.w},${tile.h}`).join("|");
 }
 
+/** Fill-row suggestions dismissed this session, by arrangement (sessionStorage). */
+const FILL_DISMISSED_KEY = "luxia-home-fill-row-dismissed:v1";
+
+function readDismissedFills(): string[] {
+  try {
+    const raw = typeof window !== "undefined" ? window.sessionStorage.getItem(FILL_DISMISSED_KEY) : null;
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((entry): entry is string => typeof entry === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeDismissedFills(keys: string[]) {
+  try {
+    window.sessionStorage.setItem(FILL_DISMISSED_KEY, JSON.stringify(keys.slice(-20)));
+  } catch {
+    // Storage unavailable: the dismissal still holds for this page.
+  }
+}
+
+/** How long a live-region message stays in the page after it is announced. */
+const ANNOUNCEMENT_CLEAR_MS = 8000;
+/** How long a newly added tile keeps its highlight. */
+const ADDED_HIGHLIGHT_MS = 1600;
+/**
+ * Below this grid width (phones), a tile's edit controls sit on their own row above its heading: beside
+ * the title they would leave it only a few characters.
+ */
+const CONTROLS_ROW_BELOW_PX = 560;
+/**
+ * Tiles narrower than this (px) get the slimmer Small-tile edit cluster (appearance in More options):
+ * a Medium tile on a narrower grid (about 300px at 1280) otherwise leaves its title a few characters.
+ */
+const COMPACT_CLUSTER_BELOW_PX = 320;
+/** Line height of a collection's title at the top of the heading band (edit controls centre on it). */
+const COLLECTION_TITLE_LINE_PX = 28;
+/** How long a note on a tile (blocked or cancelled move) stays visible. */
+const TILE_NOTE_MS = 4000;
+
+const MOVE_DIRECTIONS: HomeTileMoveDirection[] = ["left", "right", "up", "down"];
+const MOVE_ICONS = { left: ArrowLeft, right: ArrowRight, up: ArrowUp, down: ArrowDown } as const;
+
 interface DragSession {
   tileId: string;
   mode: "move" | "resize";
@@ -357,10 +407,14 @@ export function HomeTileGrid({
   const gridRef = useRef<HTMLDivElement>(null);
   const contentRefs = useRef(new Map<string, HTMLDivElement>());
   const sessionRef = useRef<DragSession | null>(null);
-  const pendingFocusRef = useRef<{ tileId: string; control: "move" | "remove" | "size" | "more" | "configure" } | null>(null);
+  const pendingFocusRef = useRef<{ tileId: string; control: "move" | "remove" | "size" | "more" | "configure" | "change" } | null>(null);
   /** A resized tile settling from its drawn size into its snapped size (next render). */
   const pendingResizeRef = useRef<{ tileId: string; rect: DOMRect } | null>(null);
   const [stacked, setStacked] = useState(false);
+  /** Phone-width grid: each tile's edit controls take their own row instead of sharing the title's. */
+  const [controlsRow, setControlsRow] = useState(false);
+  /** Width of one grid column (px), for the per-tile edit cluster choice. */
+  const [columnPx, setColumnPx] = useState(0);
   const coarsePointer = useCoarsePointer();
   // With the controls inside the heading, rows need no extra room above them for a floating toolbar
   // (a small top margin keeps the first row's edit outline clear of the grid edge).
@@ -378,11 +432,31 @@ export function HomeTileGrid({
   /** Full-width tile the pointer is resting beside; it makes room once the rest completes. */
   const [dwellTileId, setDwellTileId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  // Clear the live region once read, so no outdated move message stays in the page for screen readers.
+  useEffect(() => {
+    if (!announcement) return;
+    const timer = window.setTimeout(() => setAnnouncement(""), ANNOUNCEMENT_CLEAR_MS);
+    return () => window.clearTimeout(timer);
+  }, [announcement]);
+  /**
+   * A short note on one tile's frame for feedback that has no Undo (a blocked or cancelled move, a
+   * size that stays): shown where the user is working, for a few seconds. Changes that can be undone
+   * are confirmed by their Undo toast instead, so each event has one visible message.
+   */
+  const [tileNote, setTileNote] = useState<{ tileId: string; text: string; key: number } | null>(null);
+  useEffect(() => {
+    if (!tileNote) return;
+    const timer = window.setTimeout(() => setTileNote(null), TILE_NOTE_MS);
+    return () => window.clearTimeout(timer);
+  }, [tileNote]);
   /** Size a fluid resize would snap to, shown on the tile while resizing. */
   const [resizeHint, setResizeHint] = useState<{ tileId: string; label: string; size: HomeTileSize } | null>(null);
   /** Fill row: the suggestion is being previewed on the grid / was dismissed for this arrangement. */
   const [fillPreview, setFillPreview] = useState(false);
-  const [dismissedFill, setDismissedFill] = useState("");
+  const [dismissedFills, setDismissedFills] = useState<string[]>(readDismissedFills);
+  /** A tile just added from the Tile Library: brought into view, focused and briefly highlighted. */
+  const pendingRevealRef = useRef<string | null>(null);
+  const [addedTileId, setAddedTileId] = useState<string | null>(null);
 
   const canArrange = editing && !stacked && Boolean(onLayoutChange);
   // Fill row: offered only while customizing and never while a tile is moving. Applying is explicit.
@@ -391,7 +465,7 @@ export function HomeTileGrid({
     [canArrange, drag, layout],
   );
   const fillKey = fillSuggestion ? `${fillSuggestion.tileId}|${fillSuggestion.size}|${layoutPositionsKey(layout)}` : "";
-  const showFill = Boolean(fillSuggestion) && fillKey !== dismissedFill;
+  const showFill = Boolean(fillSuggestion) && !dismissedFills.includes(fillKey);
   const previewingFill = showFill && fillPreview;
   useEffect(() => setFillPreview(false), [fillKey]);
   const shownLayout = drag?.preview ?? (previewingFill && fillSuggestion ? fillSuggestion.next : layout);
@@ -399,7 +473,12 @@ export function HomeTileGrid({
   useLayoutEffect(() => {
     const el = gridRef.current;
     if (!el) return;
-    const measure = () => setStacked(el.clientWidth < HOME_TILE_GRID.stackBelowPx);
+    const measure = () => {
+      setStacked(el.clientWidth < HOME_TILE_GRID.stackBelowPx);
+      setControlsRow(el.clientWidth < CONTROLS_ROW_BELOW_PX);
+      const { columns, gapPx } = HOME_TILE_GRID;
+      setColumnPx((el.clientWidth - (columns - 1) * gapPx) / columns);
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
@@ -418,11 +497,61 @@ export function HomeTileGrid({
     if (pending && gridRef.current) {
       pendingFocusRef.current = null;
       const selector = `[data-home-tile-control="${pending.control}"]`;
-      gridRef.current
-        .querySelector<HTMLElement>(`[data-home-tile-id="${pending.tileId}"] ${selector}`)
-        ?.focus();
+      const target = gridRef.current.querySelector<HTMLElement>(`[data-home-tile-id="${pending.tileId}"] ${selector}`);
+      target?.focus({ preventScroll: true });
+      // Keep the moved tile's top in view (clear of the sticky Customize toolbar), not just any part of it.
+      target?.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" });
     }
   });
+
+  // Add Tile: name the new tile in its Undo, then reveal it once it renders.
+  const labelOfRef = useRef<(tile: HomeTile) => string>(() => "");
+  useEffect(() => {
+    const onAdded = (event: Event) => {
+      const detail = (event as CustomEvent<HomeTileAddedDetail>).detail;
+      if (!detail?.tile) return;
+      detail.offerUndo(labelOfRef.current(detail.tile));
+      pendingRevealRef.current = detail.tile.id;
+    };
+    window.addEventListener(HOME_TILE_ADDED_EVENT, onAdded);
+    return () => window.removeEventListener(HOME_TILE_ADDED_EVENT, onAdded);
+  }, []);
+  useEffect(() => {
+    const tileId = pendingRevealRef.current;
+    if (!tileId || !frameOf(tileId)) return;
+    pendingRevealRef.current = null;
+    let frameId = 0;
+    const startedAt = performance.now();
+    // Wait for the Tile Library to close (focus can't leave an open dialog), then reveal.
+    const reveal = () => {
+      const open = document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]');
+      if (open && performance.now() - startedAt < 1500) {
+        frameId = requestAnimationFrame(reveal);
+        return;
+      }
+      const frame = frameOf(tileId);
+      if (!frame) return;
+      frame.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+      frame.focus({ preventScroll: true });
+      setAddedTileId(tileId);
+    };
+    frameId = requestAnimationFrame(reveal);
+    return () => cancelAnimationFrame(frameId);
+  });
+  useEffect(() => {
+    if (!addedTileId) return;
+    const timer = window.setTimeout(() => setAddedTileId(null), ADDED_HIGHLIGHT_MS);
+    return () => window.clearTimeout(timer);
+  }, [addedTileId]);
+
+  /**
+   * Announces through the live region. With `noteOn`, the same words also show briefly on that tile
+   * (feedback without an Undo toast); otherwise the message is spoken only.
+   */
+  function announce(text: string, noteOn?: string) {
+    setAnnouncement(text);
+    if (noteOn) setTileNote((prev) => ({ tileId: noteOn, text, key: (prev?.key ?? 0) + 1 }));
+  }
 
   function cancelSession() {
     const session = sessionRef.current;
@@ -541,8 +670,9 @@ export function HomeTileGrid({
     if (!drag) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
+      const tileId = sessionRef.current?.tileId;
       cancelSession();
-      setAnnouncement("Move cancelled.");
+      announce("Move cancelled. The tile stayed where it was.", tileId);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -569,6 +699,11 @@ export function HomeTileGrid({
   function labelOf(tile: HomeTile) {
     return getTileLabel?.(tile) ?? getHomeTileDefinition(tile.type).label;
   }
+  labelOfRef.current = labelOf;
+
+  function sizeLabelOf(tile: Pick<HomeTile, "w" | "h">) {
+    return findHomeTileSizeByDimensions(tile.w, tile.h)?.label ?? "a custom size";
+  }
 
   function describePosition(next: HomeLayout, tileId: string, verb: string) {
     const order = placeHomeTiles(next.tiles);
@@ -576,7 +711,7 @@ export function HomeTileGrid({
     const tile = next.tiles.find((entry) => entry.id === tileId);
     if (!tile || index < 0) return;
     const size = findHomeTileSizeByDimensions(tile.w, tile.h)?.label ?? "";
-    setAnnouncement(`${labelOf(tile)} ${verb}. Position ${index + 1} of ${order.length}${size ? `, ${size}` : ""}. ${rowFitText(analyzeHomeRowFit(next, tile))}.`);
+    announce(`${labelOf(tile)} ${verb}. Position ${index + 1} of ${order.length}${size ? `, ${size}` : ""}. ${rowFitText(analyzeHomeRowFit(next, tile))}.`);
   }
 
   function commit(next: HomeLayout, tileId: string, verb: string, undo?: HomeLayoutUndoNotice) {
@@ -795,15 +930,15 @@ export function HomeTileGrid({
     // Re-render only when the snapped slot (or validity) changes; between snaps only the lifted tile moves.
     const key = `${layoutPositionsKey(preview)}${invalid ? "|invalid" : ""}`;
     if (key === session.previewKey) return;
-    if (invalid && !session.previewKey.endsWith("|invalid")) setAnnouncement("Outside your Home tiles. Release to cancel the move.");
+    if (invalid && !session.previewKey.endsWith("|invalid")) announce("Outside your Home tiles. Release to cancel the move.");
     session.previewKey = key;
     setDrag({ tileId: tile.id, mode: session.mode, preview, invalid });
     if (session.mode === "move") {
       const summary = resizeSummary(session);
       const changeKey = summary?.key ?? "";
       if (changeKey !== session.announcedFit) {
-        if (summary) setAnnouncement(summary.announcement);
-        else if (session.announcedFit) setAnnouncement("No tiles change size here.");
+        if (summary) announce(summary.announcement);
+        else if (session.announcedFit) announce(`Release to place ${labelOf(tile)} here at its current size.`);
         session.announcedFit = changeKey;
       }
     }
@@ -883,6 +1018,7 @@ export function HomeTileGrid({
         undo: {
           title: `${name} resized to ${other.to}`,
           description: `It was made smaller so ${moved} fits beside it. Undo restores ${other.from} and the previous layout.`,
+          undone: `Undone: ${name} is ${other.from} again and ${moved} is back where it was.`,
         },
       };
     }
@@ -894,6 +1030,7 @@ export function HomeTileGrid({
       undo: {
         title: `${moved} resized to ${dragged.to}`,
         description: `It was made smaller to fit beside other tiles. Undo restores ${dragged.from} and where it was.`,
+        undone: `Undone: ${moved} is ${dragged.from} again, back where it was.`,
       },
     };
   }
@@ -977,7 +1114,7 @@ export function HomeTileGrid({
       rect: frame.getBoundingClientRect(),
     };
     if (cancelled) {
-      setAnnouncement("Resize cancelled.");
+      announce("Resize cancelled. The tile kept its size.", tile.id);
       return;
     }
     if (!session.resize.moved) return;
@@ -987,7 +1124,7 @@ export function HomeTileGrid({
     // A left-edge resize keeps the right edge where it was.
     const x = clamp(fromLeft ? tile.x + tile.w - preset.w : tile.x, 0, HOME_TILE_GRID.columns - preset.w);
     if (preset.w === tile.w && preset.h === tile.h && x === tile.x) {
-      setAnnouncement(`${labelOf(tile)} stays ${preset.label}.`);
+      announce(`${labelOf(tile)} stays ${preset.label}.`, tile.id);
       return;
     }
     const next = settleHomeTilesAfterMove(
@@ -995,7 +1132,11 @@ export function HomeTileGrid({
       placeHomeTileAt(session.base, tile.id, { x, y: tile.y, w: preset.w, h: preset.h }),
       tile.id,
     );
-    commitRef.current(next, tile.id, `resized to ${preset.label}`);
+    commitRef.current(next, tile.id, `resized to ${preset.label}`, {
+      title: `Tile resized to ${preset.label}`,
+      description: `${labelOf(tile)} was ${sizeLabelOf(tile)}. Undo restores its size and place.`,
+      undone: `Undone: ${labelOf(tile)} is ${sizeLabelOf(tile)} again.`,
+    });
   }
 
   function frameOf(tileId: string) {
@@ -1009,7 +1150,12 @@ export function HomeTileGrid({
     const rect = frame.getBoundingClientRect();
     const slotLeft = rect.left - session.liftX;
     const slotTop = rect.top - session.liftY;
-    session.liftX = session.pointerX - session.grabOffsetX - slotLeft;
+    // The lifted preview stays within the tile area (and the window) horizontally; the pointer itself
+    // may go further, which still shows "Release to cancel".
+    const minLeft = Math.max(session.gridLeft - 8, 8);
+    const maxLeft = Math.min(session.gridLeft + session.gridWidth + 8, window.innerWidth - 8) - rect.width;
+    const left = clamp(session.pointerX - session.grabOffsetX, minLeft, maxLeft);
+    session.liftX = left - slotLeft;
     session.liftY = session.pointerY - session.grabOffsetY - slotTop;
     frame.style.transition = "none";
     frame.style.transform = `translate3d(${session.liftX}px, ${session.liftY}px, 0)`;
@@ -1043,46 +1189,72 @@ export function HomeTileGrid({
     settleDraggedTile(session);
     setDrag(null);
     if (session.invalid && session.started && !cancelled) {
-      setAnnouncement("Move cancelled. The tile stayed where it was.");
+      announce("Move cancelled. The tile stayed where it was.", session.tileId);
       return;
     }
     if (!cancelled && session.started) {
       const summary = session.mode === "move" ? resizeSummary(session) : null;
+      const movedTile = session.base.tiles.find((entry) => entry.id === session.tileId);
       commitRef.current(
         session.preview,
         session.tileId,
         summary ? summary.verb : session.mode === "move" ? "moved" : "resized",
-        summary?.undo,
+        summary?.undo ?? (movedTile ? movedUndo(movedTile) : undefined),
       );
     }
   }
 
   // Keyboard and button alternatives
 
+  /** Undo offer for a plain move. */
+  function movedUndo(tile: HomeTile, mergeKey?: string): HomeLayoutUndoNotice {
+    return {
+      title: "Tile moved",
+      description: `${labelOf(tile)} moved. Undo puts it back where it was.`,
+      mergeKey,
+      undone: `Undone: ${labelOf(tile)} is back where it was.`,
+    };
+  }
+
+  /**
+   * Arrow keys on a focused tile, and More › Move: one step in a direction. Quick successive moves
+   * of the same tile share one Undo, which returns it to where the first move started.
+   */
+  function moveStep(tile: HomeTile, direction: HomeTileMoveDirection, focus: "move" | "more") {
+    const next = moveHomeTileByKeyboard(layout, tile.id, direction);
+    if (!next) {
+      const reason = homeTileMoveBlockedReason(layout, tile.id, direction);
+      announce(`${labelOf(tile)} cannot move ${direction}${reason ? `: ${reason.toLowerCase()}` : ""}.`, tile.id);
+      return;
+    }
+    pendingFocusRef.current = { tileId: tile.id, control: focus };
+    commit(next, tile.id, `moved ${direction}`, movedUndo(tile, `move:${tile.id}`));
+  }
+
   function handleMoveKey(event: ReactKeyboardEvent<HTMLElement>, tile: HomeTile) {
     if (event.target !== event.currentTarget) return;
     const direction = KEY_DIRECTIONS[event.key];
     if (!direction || !onLayoutChange) return;
     event.preventDefault();
-    const next = moveHomeTileByKeyboard(layout, tile.id, direction);
-    if (!next) {
-      setAnnouncement(`${labelOf(tile)} cannot move ${direction}.`);
-      return;
-    }
-    pendingFocusRef.current = { tileId: tile.id, control: "move" };
-    commit(next, tile.id, "moved");
+    moveStep(tile, direction, "move");
   }
 
   function handleSize(tile: HomeTile, sizeId: HomeTileSize) {
     pendingFocusRef.current = { tileId: tile.id, control: ENABLE_SIMPLIFIED_TILE_CONTROLS ? "more" : "size" };
-    commit(resizeHomeTile(layout, tile.id, sizeId), tile.id, "resized");
+    const label = HOME_TILE_SIZE_PRESETS[sizeId].label;
+    commit(resizeHomeTile(layout, tile.id, sizeId), tile.id, `resized to ${label}`, {
+      title: `Tile resized to ${label}`,
+      description: `${labelOf(tile)} was ${sizeLabelOf(tile)}. Undo restores its size and place.`,
+      undone: `Undone: ${labelOf(tile)} is ${sizeLabelOf(tile)} again.`,
+    });
   }
 
   function handleRemove(tile: HomeTile) {
-    // Keep keyboard focus on the next tile's Remove button (or the previous one).
+    // Move keyboard focus to the next tile (or the previous one) on a non-destructive control, so a
+    // repeated Enter can't remove a second tile.
     const index = placements.findIndex((entry) => entry.tile.id === tile.id);
     const neighbour = placements[index + 1] ?? placements[index - 1];
-    if (neighbour) pendingFocusRef.current = { tileId: neighbour.tile.id, control: "remove" };
+    if (neighbour) pendingFocusRef.current = { tileId: neighbour.tile.id, control: "more" };
     onRemoveTile?.(tile);
   }
 
@@ -1137,6 +1309,74 @@ export function HomeTileGrid({
   const fillTile = fillSuggestion ? layout.tiles.find((entry) => entry.id === fillSuggestion.tileId) : undefined;
   const fillSizeLabel = fillSuggestion ? HOME_TILE_SIZE_PRESETS[fillSuggestion.size].label : "";
 
+  function dismissFill() {
+    const next = [...dismissedFills.filter((key) => key !== fillKey), fillKey];
+    setDismissedFills(next);
+    writeDismissedFills(next);
+  }
+
+  // Fill row sits directly below the row it would complete (its own grid track), unless a taller
+  // tile spans past that row; then it sits above the grid.
+  const fillTrack = (() => {
+    if (!showFill || !fillSuggestion || stacked) return null;
+    const own = placements.find((entry) => entry.tile.id === fillSuggestion.tileId);
+    if (!own) return null;
+    const track = own.rowEnd;
+    return placements.some((entry) => entry.rowStart < track && entry.rowEnd > track) ? null : track;
+  })();
+  /** Grid lines after the Fill row track move down by one (a tile ending at it still ends there). */
+  const shiftTrack = (line: number, end = false) => (fillTrack !== null && (end ? line > fillTrack : line >= fillTrack) ? line + 1 : line);
+
+  const fillBanner = showFill && fillSuggestion && fillTile ? (
+    // Fill row: a suggestion only. Preview shows it on the grid; nothing changes until Apply (with Undo).
+    <div
+      role="group"
+      aria-label="Fill row suggestion"
+      data-home-fill-row=""
+      data-placement={fillTrack !== null ? "below-row" : "above-grid"}
+      className={`${fillTrack !== null ? "mt-4" : "mb-4"} flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-[12px] border px-3.5 py-2.5`}
+      style={{
+        borderColor: "var(--luxia-opacity-brand-secondary-24)",
+        background: "var(--luxia-opacity-brand-secondary-04)",
+        ...(fillTrack !== null ? { gridColumn: "1 / -1", gridRow: `${fillTrack} / span 1`, alignSelf: "start" } : {}),
+      }}
+    >
+      <p className="min-w-0 flex-1 luxia-type-body-dense" style={{ color: "var(--luxia-text-primary)" }}>
+        <span className="font-semibold">Fill row</span>
+        {` — ${fillSuggestion.columns === 1 ? "1 empty column" : `${fillSuggestion.columns} empty columns`} beside ${labelOf(fillTile)}. Resize it to ${fillSizeLabel} to complete the row.`}
+      </p>
+      <div className="flex shrink-0 items-center gap-2">
+        <Button
+          type="button"
+          variant="secondary"
+          size="compact"
+          aria-pressed={previewingFill}
+          onClick={() => setFillPreview((value) => !value)}
+        >
+          {previewingFill ? "Hide preview" : "Preview"}
+        </Button>
+        <Button
+          type="button"
+          variant="primary"
+          size="compact"
+          onClick={applyFill}
+          aria-label={`Fill row: resize ${labelOf(fillTile)} to ${fillSizeLabel}`}
+        >
+          {`Resize to ${fillSizeLabel}`}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="iconCompact"
+          aria-label="Dismiss Fill row suggestion"
+          onClick={dismissFill}
+        >
+          <X size={16} strokeWidth={2} aria-hidden />
+        </Button>
+      </div>
+    </div>
+  ) : null;
+
   function applyFill() {
     if (!fillSuggestion || !fillTile) return;
     pendingFocusRef.current = { tileId: fillTile.id, control: "size" };
@@ -1157,50 +1397,7 @@ export function HomeTileGrid({
       <p className="sr-only" aria-live="polite">
         {announcement}
       </p>
-      {showFill && fillSuggestion && fillTile ? (
-        // Fill row: a suggestion only. Preview shows it on the grid; nothing changes until Apply (with Undo).
-        <div
-          role="group"
-          aria-label="Fill row suggestion"
-          data-home-fill-row=""
-          className="mb-4 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-[12px] border px-3.5 py-2.5"
-          style={{ borderColor: "var(--luxia-opacity-brand-secondary-24)", background: "var(--luxia-opacity-brand-secondary-04)" }}
-        >
-          <p className="min-w-0 flex-1 luxia-type-body-dense" style={{ color: "var(--luxia-text-primary)" }}>
-            <span className="font-semibold">Fill row</span>
-            {` — ${fillSuggestion.columns === 1 ? "1 empty column" : `${fillSuggestion.columns} empty columns`} beside ${labelOf(fillTile)}. Resize it to ${fillSizeLabel} to complete the row.`}
-          </p>
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              aria-pressed={previewingFill}
-              onClick={() => setFillPreview((value) => !value)}
-              className="h-8 rounded-[8px] border px-3 luxia-type-body-dense-strong transition-colors hover:bg-[var(--luxia-opacity-brand-secondary-08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]"
-              style={{ borderColor: "var(--luxia-border-default)", color: "var(--luxia-purple-70)", background: "var(--luxia-surface)" }}
-            >
-              {previewingFill ? "Hide preview" : "Preview"}
-            </button>
-            <button
-              type="button"
-              onClick={applyFill}
-              aria-label={`Fill row: resize ${labelOf(fillTile)} to ${fillSizeLabel}`}
-              className="h-8 rounded-[8px] px-3 luxia-type-body-dense-strong transition-[filter] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)] focus-visible:ring-offset-2"
-              style={{ background: "var(--luxia-purple-60)", color: "var(--luxia-text-inverse)" }}
-            >
-              {`Resize to ${fillSizeLabel}`}
-            </button>
-            <button
-              type="button"
-              aria-label="Dismiss Fill row suggestion"
-              onClick={() => setDismissedFill(fillKey)}
-              className="inline-flex size-8 items-center justify-center rounded-[8px] transition-colors hover:bg-[var(--luxia-opacity-brand-secondary-08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]"
-              style={{ color: "var(--luxia-text-secondary)" }}
-            >
-              <X size={16} strokeWidth={2} aria-hidden />
-            </button>
-          </div>
-        </div>
-      ) : null}
+      {fillBanner && fillTrack === null ? fillBanner : null}
       <div
         ref={gridRef}
         // isolate: the drag guides sit behind the tiles (z -1) without leaving the grid.
@@ -1249,13 +1446,17 @@ export function HomeTileGrid({
           const canSize = sizeOptions.length > 1 && Boolean(onLayoutChange);
           // Every tile can change its style; tiles that show one item can also change the item.
           const configurable = Boolean(onConfigureTile);
+          // More › Move (a pointer alternative to dragging): each direction, with why it can't go there.
+          const moves = canArrange
+            ? MOVE_DIRECTIONS.map((direction) => ({ direction, blocked: homeTileMoveBlockedReason(layout, tile.id, direction) }))
+            : [];
           const hintLabel = resizeHint?.tileId === tile.id ? resizeHint.label : undefined;
           const fillPreviewLabel = previewingFill && fillSuggestion?.tileId === tile.id ? fillSizeLabel : undefined;
           const editExtraTop = editing && startsLowerRow ? controlsSpace.extraTop : 0;
           const slotTop = startsLowerRow ? HOME_TILE_GRID.rowGapPx + editExtraTop : 0;
           const style: CSSProperties = {
             gridColumn: stacked ? "1 / -1" : `${tile.x + 1} / span ${tile.w}`,
-            gridRow: stacked ? undefined : `${rowStart} / ${rowEnd}`,
+            gridRow: stacked ? undefined : `${shiftTrack(rowStart)} / ${shiftTrack(rowEnd, true)}`,
             // The lifted or resized tile draws above its neighbours.
             position: isActive ? "relative" : undefined,
             zIndex: isActive ? 30 : undefined,
@@ -1305,6 +1506,48 @@ export function HomeTileGrid({
             : headingHidden
               ? <h2 id={headingId} className="sr-only">{section.title}</h2>
               : <HomeTileSectionHeader section={section} id={headingId} compact={!stacked && tile.w <= 3} />;
+          const hasQuickAppearance = Boolean(onSetTileSurface) && homeTileHasQuickAppearance(tile) && !emptyIds.has(tile.id);
+          // Small tiles, and any tile narrower than COMPACT_CLUSTER_BELOW_PX, keep their family icon, grip
+          // and full title: the three swatches move into More options › Appearance there (same radio
+          // choices), as they don't fit beside the title.
+          const tilePx = columnPx * tile.w + (tile.w - 1) * HOME_TILE_GRID.gapPx;
+          const compactCluster = !stacked && (tile.w <= 3 || (columnPx > 0 && tilePx < COMPACT_CLUSTER_BELOW_PX));
+          const appearanceInMenu = hasQuickAppearance && compactCluster;
+          const appearance = hasQuickAppearance && onSetTileSurface
+            ? { value: getHomeTileSurfaceStyle(tile), onChange: (surface: HomeTileSurfaceStyle) => onSetTileSurface(tile, surface) }
+            : undefined;
+          const editCluster = editing && CONTROLS_IN_HEADER ? (
+            <HomeTileEditCluster compact={compactCluster} ownRow={controlsRow}>
+              {appearance && !appearanceInMenu ? (
+                <HomeTileAppearanceSwitcher label={label} value={appearance.value} onChange={appearance.onChange} inCluster />
+              ) : null}
+              {onRemoveTile || configurable || canSize || appearanceInMenu ? (
+                <TileControls
+                  tile={tile}
+                  label={label}
+                  sectionTile={sectionTile}
+                  offset={0}
+                  inline
+                  requiresTarget={definition.requiresTarget}
+                  configurable={configurable}
+                  sizeOptions={canSize ? sizeOptions : []}
+                  currentSize={size?.id}
+                  canMove={canArrange}
+                  moves={moves}
+                  appearance={appearanceInMenu ? appearance : undefined}
+                  onMove={(direction) => moveStep(tile, direction, "more")}
+                  onConfigure={() => {
+                    // Focus returns to the control that opened it: Change, or More options (its menu item).
+                    const fromChange = document.activeElement?.getAttribute("data-home-tile-control") === "change";
+                    pendingFocusRef.current = { tileId: tile.id, control: fromChange ? "change" : "more" };
+                    onConfigureTile?.(tile);
+                  }}
+                  onSize={(sizeId) => handleSize(tile, sizeId)}
+                  onRemove={onRemoveTile ? () => handleRemove(tile) : undefined}
+                />
+              ) : null}
+            </HomeTileEditCluster>
+          ) : null;
           return (
             <div
               key={tile.id}
@@ -1341,10 +1584,13 @@ export function HomeTileGrid({
                   tabIndex={canArrange ? 0 : undefined}
                   className="luxia-home-tile-edit-frame group/tile relative flex min-w-0 flex-1 select-none flex-col focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)] focus-visible:ring-offset-4"
                   data-home-tile-lifted={isLifted ? "" : undefined}
+                  data-home-tile-added={addedTileId === tile.id ? "" : undefined}
                   data-home-quick-appearance={onSetTileSurface && homeTileHasQuickAppearance(tile) ? "" : undefined}
                   data-home-simplified-controls={ENABLE_SIMPLIFIED_TILE_CONTROLS ? "" : undefined}
                   data-home-edit-in-header={CONTROLS_IN_HEADER ? "" : undefined}
-                  data-home-edit-compact={CONTROLS_IN_HEADER && !stacked && tile.w <= 3 ? "" : undefined}
+                  // Small tiles: a slimmer cluster (appearance in More options); the family icon stays.
+                  data-home-edit-small={CONTROLS_IN_HEADER && compactCluster ? "" : undefined}
+                  data-home-edit-row={CONTROLS_IN_HEADER && controlsRow ? "" : undefined}
                   style={{
                     ...(isLifted ? LIFTED_FRAME_STYLE : isActive ? ACTIVE_FRAME_STYLE : EDIT_FRAME_STYLE),
                     ...(isLifted && drag?.invalid ? INVALID_FRAME_STYLE : {}),
@@ -1360,39 +1606,11 @@ export function HomeTileGrid({
                     if (sessionRef.current) event.preventDefault();
                   }}
                 >
+                  {/* Phone widths: the controls get their own row above the heading, so the title keeps
+                      the full width instead of shortening beside them. */}
+                  {controlsRow ? editCluster : null}
                   {sectionHeader}
-                  {CONTROLS_IN_HEADER ? (
-                    <HomeTileEditCluster compact={!stacked && tile.w <= 3}>
-                      {onSetTileSurface && homeTileHasQuickAppearance(tile) && !emptyIds.has(tile.id) ? (
-                        <HomeTileAppearanceSwitcher
-                          label={label}
-                          value={getHomeTileSurfaceStyle(tile)}
-                          onChange={(surface) => onSetTileSurface(tile, surface)}
-                          inCluster
-                        />
-                      ) : null}
-                      {onRemoveTile || configurable || canSize ? (
-                        <TileControls
-                          tile={tile}
-                          label={label}
-                          sectionTile={sectionTile}
-                          offset={0}
-                          inline
-                          requiresTarget={definition.requiresTarget}
-                          configurable={configurable}
-                          sizeOptions={canSize ? sizeOptions : []}
-                          currentSize={size?.id}
-                          canMove={canArrange}
-                          onConfigure={() => {
-                            pendingFocusRef.current = { tileId: tile.id, control: "more" };
-                            onConfigureTile?.(tile);
-                          }}
-                          onSize={(sizeId) => handleSize(tile, sizeId)}
-                          onRemove={onRemoveTile ? () => handleRemove(tile) : undefined}
-                        />
-                      ) : null}
-                    </HomeTileEditCluster>
-                  ) : null}
+                  {!controlsRow ? editCluster : null}
                   {!CONTROLS_IN_HEADER && onSetTileSurface && homeTileHasQuickAppearance(tile) && !emptyIds.has(tile.id) ? (
                     <HomeTileAppearanceSwitcher
                       label={label}
@@ -1411,6 +1629,8 @@ export function HomeTileGrid({
                       sizeOptions={canSize ? sizeOptions : []}
                       currentSize={size?.id}
                       canMove={canArrange}
+                      moves={moves}
+                      onMove={(direction) => moveStep(tile, direction, "more")}
                       onConfigure={() => {
                         pendingFocusRef.current = { tileId: tile.id, control: ENABLE_SIMPLIFIED_TILE_CONTROLS ? "more" : "configure" };
                         onConfigureTile?.(tile);
@@ -1421,6 +1641,12 @@ export function HomeTileGrid({
                   ) : null}
                   <div className={`relative flex min-w-0 ${bodyFlex} flex-col`} data-home-tile-body="" style={bodyStyle}>
                     {renderContent(tile)}
+                    {tileNote?.tileId === tile.id ? (
+                      // Spoken by the live region; shown here, on the tile it is about.
+                      <p key={tileNote.key} aria-hidden data-home-tile-note="" className="luxia-home-tile-note luxia-type-caption">
+                        {tileNote.text}
+                      </p>
+                    ) : null}
 
                     {emptyIds.has(tile.id) ? (
                       <p
@@ -1503,6 +1729,7 @@ export function HomeTileGrid({
             </div>
           );
         })}
+        {fillTrack !== null ? fillBanner : null}
         {hiddenTiles.map((tile) => (
           // Still rendered so the grid notices when the tile gains content.
           <div key={tile.id} data-home-tile-id={tile.id} data-home-tile-type={tile.type} hidden>
@@ -1530,11 +1757,14 @@ function TileControls({
   sizeOptions,
   currentSize,
   canMove,
+  moves,
+  onMove,
   onConfigure,
   onSize,
   onRemove,
   offset,
   inline = false,
+  appearance,
 }: {
   tile: HomeTile;
   label: string;
@@ -1544,6 +1774,9 @@ function TileControls({
   sizeOptions: readonly HomeTileSize[];
   currentSize?: HomeTileSize;
   canMove: boolean;
+  /** More › Move: each direction and, when it can't go there, why. */
+  moves?: { direction: HomeTileMoveDirection; blocked: string | null }[];
+  onMove?: (direction: HomeTileMoveDirection) => void;
   onConfigure: () => void;
   onSize: (size: HomeTileSize) => void;
   onRemove?: () => void;
@@ -1551,6 +1784,8 @@ function TileControls({
   offset: number;
   /** Laid out inside the heading's edit cluster (ENABLE_TILE_CONTROLS_IN_HEADER), not floating. */
   inline?: boolean;
+  /** Appearance offered in More options (Small tiles, where the swatches don't fit beside the title). */
+  appearance?: { value: HomeTileSurfaceStyle; onChange: (surface: HomeTileSurfaceStyle) => void };
 }) {
   if (ENABLE_SIMPLIFIED_TILE_CONTROLS) {
     return (
@@ -1563,11 +1798,14 @@ function TileControls({
         sizeOptions={sizeOptions}
         currentSize={currentSize}
         canMove={canMove}
+        moves={moves}
+        onMove={onMove}
         onConfigure={onConfigure}
         onSize={onSize}
         onRemove={onRemove}
         offset={offset}
         inline={inline}
+        appearance={appearance}
       />
     );
   }
@@ -1785,15 +2023,20 @@ function SimplifiedTileControls({
   sizeOptions,
   currentSize,
   canMove,
+  moves = [],
+  onMove,
   onConfigure,
   onSize,
   onRemove,
   offset,
   inline = false,
+  appearance,
 }: Parameters<typeof TileControls>[0]) {
   const hasOptions = requiresTarget || tile.type === "projects-collection" || !homeTileHasQuickAppearance(tile);
   const showConfigure = configurable && hasOptions;
   const showSize = sizeOptions.length > 1;
+  const showMove = moves.length > 0 && Boolean(onMove);
+  const showAppearance = Boolean(appearance);
   const configureLabel = requiresTarget
     ? homeTileHasQuickAppearance(tile) ? "Change item…" : "Change style or item…"
     : tile.type === "projects-collection"
@@ -1822,7 +2065,26 @@ function SimplifiedTileControls({
           <TooltipContent side="top">Move tile</TooltipContent>
         </Tooltip>
       ) : null}
-      {showConfigure || showSize ? (
+      {/* Change: tiles that show one item get a visible way to pick another (same picker as More ›
+          Change item…). Customize mode only; labelled where it fits, icon-only on Small tiles. */}
+      {showConfigure && requiresTarget ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              data-home-tile-control="change"
+              aria-label={`Change the item shown on ${label}`}
+              onClick={onConfigure}
+              className={`${TILE_ACTION_CLASS} ${tile.w >= 4 ? "w-auto! gap-1 px-2 luxia-type-body-dense-strong" : ""}`}
+            >
+              <ArrowLeftRight size={14} strokeWidth={2} aria-hidden />
+              {tile.w >= 4 ? <span>Change</span> : null}
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="top">Change item</TooltipContent>
+        </Tooltip>
+      ) : null}
+      {showConfigure || showSize || showMove || showAppearance ? (
         <DropdownMenu>
           <Tooltip>
             <TooltipPrimitive.Trigger asChild>
@@ -1839,14 +2101,66 @@ function SimplifiedTileControls({
             </TooltipPrimitive.Trigger>
             <TooltipContent side="top">More options</TooltipContent>
           </Tooltip>
-          <DropdownMenuContent align="end" collisionPadding={12} className="min-w-[14rem]" data-home-tile-more-menu="">
+          <DropdownMenuContent align="end" collisionPadding={12} className="min-w-[16rem]" data-home-tile-more-menu="">
             {showConfigure ? (
               <DropdownMenuItem onSelect={onConfigure} data-home-tile-control="configure">
                 <SlidersHorizontal size={15} strokeWidth={2} aria-hidden />
                 {configureLabel}
               </DropdownMenuItem>
             ) : null}
-            {showConfigure && showSize ? <DropdownMenuSeparator /> : null}
+            {showAppearance && appearance ? (
+              <>
+                <DropdownMenuLabel>Appearance</DropdownMenuLabel>
+                <DropdownMenuRadioGroup
+                  value={appearance.value}
+                  onValueChange={(value) => appearance.onChange(value as HomeTileSurfaceStyle)}
+                >
+                  {QUICK_APPEARANCES.map((option) => (
+                    <DropdownMenuRadioItem
+                      key={option.value}
+                      value={option.value}
+                      className="justify-between gap-4"
+                      data-home-tile-appearance-option={option.value}
+                    >
+                      <span>{option.label}</span>
+                      <span aria-hidden className="luxia-home-appearance-swatch" data-appearance={option.value} data-in-menu="">
+                        <span className="luxia-home-appearance-dot" />
+                      </span>
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </>
+            ) : null}
+            {showAppearance && (showConfigure || showMove || showSize) ? <DropdownMenuSeparator /> : null}
+            {showConfigure && (showMove || showSize) ? <DropdownMenuSeparator /> : null}
+            {showMove ? (
+              <>
+                <DropdownMenuLabel>Move</DropdownMenuLabel>
+                {moves.map(({ direction, blocked }) => {
+                  const Icon = MOVE_ICONS[direction];
+                  const name = `Move ${direction}`;
+                  return (
+                    <DropdownMenuItem
+                      key={direction}
+                      disabled={Boolean(blocked)}
+                      onSelect={() => onMove?.(direction)}
+                      aria-label={blocked ? `${name}, unavailable: ${blocked}` : name}
+                      className="justify-between gap-4"
+                      data-home-tile-move={direction}
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Icon size={15} strokeWidth={2} aria-hidden />
+                        {name}
+                      </span>
+                      {blocked ? (
+                        <span className="luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{blocked}</span>
+                      ) : null}
+                    </DropdownMenuItem>
+                  );
+                })}
+              </>
+            ) : null}
+            {showMove && showSize ? <DropdownMenuSeparator /> : null}
             {showSize ? (
               <>
                 <DropdownMenuLabel>Tile size</DropdownMenuLabel>
@@ -1892,13 +2206,19 @@ function SimplifiedTileControls({
  * title). Publishes its width as --home-edit-cluster-w on the frame, so the heading title reserves
  * exactly that much room. Positioned: no layout space, nothing shifts.
  */
-function HomeTileEditCluster({ compact, children }: { compact: boolean; children: ReactNode }) {
+function HomeTileEditCluster({ compact, ownRow = false, children }: { compact: boolean; ownRow?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left?: number; right?: number } | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     const frame = el?.closest<HTMLElement>("[data-home-tile-frame]");
     if (!el || !frame) return;
+    if (ownRow) {
+      // Its own row in the flow: nothing to position, and the title needs no room reserved. Set to 0
+      // rather than removed, so the stylesheet's fallback width is never reserved instead.
+      frame.style.setProperty("--home-edit-cluster-w", "0px");
+      return;
+    }
     const measure = () => {
       frame.style.setProperty("--home-edit-cluster-w", `${Math.ceil(el.offsetWidth)}px`);
       const f = frame.getBoundingClientRect();
@@ -1909,8 +2229,13 @@ function HomeTileEditCluster({ compact, children }: { compact: boolean; children
         const title = heading.querySelector<HTMLElement>("h2") ?? heading;
         const r = heading.getBoundingClientRect();
         const t = title.getBoundingClientRect();
-        // Centred on the title line, never above the tile's own top edge.
-        next = { top: Math.max(0, Math.round(t.top - f.top + (t.height - h) / 2)), right: Math.round(f.right - r.right) + 4 };
+        // Centred on the title line, never above the tile's own top edge. An Individual tile's quiet
+        // caption sits at the bottom of the band, so its controls use the collection title line at the
+        // band's top instead: every cluster in a row lines up.
+        const individual = heading.dataset.homeHeadingKind === "individual";
+        const lineTop = individual ? r.top : t.top;
+        const lineHeight = individual ? COLLECTION_TITLE_LINE_PX : t.height;
+        next = { top: Math.max(0, Math.round(lineTop - f.top + (lineHeight - h) / 2)), right: Math.round(f.right - r.right) + 4 };
       } else {
         const title = frame.querySelector<HTMLElement>("[data-home-tile-body] h2");
         if (title) {
@@ -1939,14 +2264,15 @@ function HomeTileEditCluster({ compact, children }: { compact: boolean; children
     const grid = frame.closest<HTMLElement>(".luxia-home-tile-grid");
     if (grid) observer.observe(grid);
     return () => { observer.disconnect(); cancelAnimationFrame(frameId); window.clearTimeout(timer); };
-  }, []);
+  }, [ownRow]);
   return (
     <div
       ref={ref}
       className="luxia-home-edit-cluster"
       data-home-edit-cluster=""
       data-compact={compact ? "" : undefined}
-      style={{ visibility: pos ? "visible" : "hidden", top: pos?.top ?? 0, left: pos?.left, right: pos?.right }}
+      data-own-row={ownRow ? "" : undefined}
+      style={ownRow ? undefined : { visibility: pos ? "visible" : "hidden", top: pos?.top ?? 0, left: pos?.left, right: pos?.right }}
     >
       {children}
     </div>

@@ -15,6 +15,7 @@ import {
   HOME_TILE_CORNER_CLEARANCE,
   HT,
   HomeTileSurface,
+  useHomeTileButtonClass,
   HomeTileTitleAction,
 } from "./HomeTileSurface";
 import {
@@ -25,7 +26,13 @@ import {
   HOME_TILE_PANEL_BUTTON,
   HOME_TILE_ROW,
   HOME_TILE_CTA_FOOTER,
+  HOME_TILE_STAGE_ART,
+  HOME_TILE_START_STAGE_ART,
+  HOME_TILE_LEAD_STAGE_ART,
+  HomeTileStage,
   HomeTilePrimaryAction,
+  HomeTileSmallAction,
+  homeTileTitleStyle,
   Monogram,
   OpenCue,
   OutputThumb,
@@ -33,6 +40,7 @@ import {
   TileSummaryRow,
   plural,
   MoreRow,
+  type HomeTileTitleStep,
   type HomeTileViewAll,
 } from "./homeTileVisuals";
 
@@ -333,6 +341,7 @@ export interface DashboardHomeTileProps {
 export function LegacyDashboardHomeTile({ density, item, openProject }: DashboardHomeTileProps) {
   const label = `Dashboard ${item.title}`;
   const fit = useFittingCount(density === "medium" ? Math.min(item.outputs.length, 5) : 0, `dashboard|${item.id}|${density}`);
+  const onDarkButton = useHomeTileButtonClass();
 
   if (density === "small") {
     return (
@@ -355,8 +364,8 @@ export function LegacyDashboardHomeTile({ density, item, openProject }: Dashboar
 
   const actions = (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <Button type="button" variant="primary" size="compact" onClick={item.onOpen} aria-label={item.openLabel}>Open Dashboard</Button>
-      <Button type="button" variant="secondary" size="compact" onClick={openProject.onClick} aria-label={openProject.ariaLabel}>Open Project</Button>
+      <Button type="button" variant="primary" size="compact" className={onDarkButton} onClick={item.onOpen} aria-label={item.openLabel}>Open Dashboard</Button>
+      <Button type="button" variant="secondary" size="compact" className={onDarkButton} onClick={openProject.onClick} aria-label={openProject.ariaLabel}>Open Project</Button>
     </div>
   );
   const titleBlock = (
@@ -423,7 +432,7 @@ export function LegacyDashboardHomeTile({ density, item, openProject }: Dashboar
             ))}
           </dl>
           <div className="mt-auto flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-            <Button type="button" variant="primary" size="compact" onClick={item.onOpen} aria-label={item.openLabel}>Open Dashboard</Button>
+            <Button type="button" variant="primary" size="compact" className={onDarkButton} onClick={item.onOpen} aria-label={item.openLabel}>Open Dashboard</Button>
             <OpenCue label="Open Project" ariaLabel={openProject.ariaLabel} onClick={openProject.onClick} />
           </div>
         </div>
@@ -432,7 +441,7 @@ export function LegacyDashboardHomeTile({ density, item, openProject }: Dashboar
             {grid.map((output) => (
               <li key={output.id} className="min-w-0">
                 <OutputThumb type={output.type} height={74} />
-                <p className="mt-1 truncate luxia-type-body-dense-strong" style={{ color: HT.text, fontSize: 12, lineHeight: "16px" }} title={output.name}>{output.name}</p>
+                <p className="mt-1 truncate luxia-type-metadata" style={{ color: HT.text }} title={output.name}>{output.name}</p>
                 <p className="truncate luxia-type-caption" style={{ color: HT.muted }}>{outputTypeLabel(output.type)}</p>
               </li>
             ))}
@@ -526,15 +535,7 @@ const DASH_STRETCH_CONTAINER = "relative has-[[data-dashboard-link]:focus-visibl
 const DASH_STRETCH_LINK = "outline-none after:absolute after:inset-0 after:rounded-[inherit] after:content-['']";
 const DASH_PANEL_CARD = "group/dash relative flex h-full w-full min-w-0 rounded-[14px] bg-[var(--home-tile-panel)] transition-colors hover:bg-[var(--home-tile-panel-hover)]";
 
-const DASH_TITLE_SIZE = {
-  hero: { fontSize: 28, lineHeight: "34px" },
-  lg: { fontSize: 20, lineHeight: "26px" },
-  md: { fontSize: 17, lineHeight: "22px" },
-  sm: { fontSize: 14, lineHeight: "19px" },
-  xs: { fontSize: 13, lineHeight: "18px" },
-} as const;
-type DashTitleSize = keyof typeof DASH_TITLE_SIZE;
-const META = { fontSize: 12, lineHeight: "16px" } as const;
+type DashTitleSize = HomeTileTitleStep;
 
 /** Full text as a tooltip only when it is actually cut off. */
 function tooltipIfCut(full: string) {
@@ -545,25 +546,18 @@ function tooltipIfCut(full: string) {
   };
 }
 
-/** Subtle entity label above a stand-alone or featured Dashboard name. */
-function DashOverline() {
-  return (
-    <span className="block uppercase" style={{ fontSize: 11, lineHeight: "14px", letterSpacing: "0.08em", fontWeight: 600, color: HT.secondary }}>Dashboard</span>
-  );
-}
-
 /** The saved Dashboard name as the card's one Dashboard link, stretched over the card / row. */
-function DashTitleLink({ item, size, lines = 1, className = "" }: { item: HomeDashboardTileItem; size: DashTitleSize; lines?: 1 | 2; className?: string }) {
+function DashTitleLink({ item, size, lines = 1, className = "", textClass = "" }: { item: HomeDashboardTileItem; size: DashTitleSize; lines?: 1 | 2; className?: string; textClass?: string }) {
   return (
     <button
       type="button"
       onClick={item.onOpen}
       aria-label={openAria(item)}
       className={`block max-w-full min-w-0 text-left font-bold ${DASH_STRETCH_LINK} ${className}`}
-      style={{ ...DASH_TITLE_SIZE[size], color: HT.text, letterSpacing: size === "hero" ? "-0.02em" : "-0.005em", overflowWrap: "anywhere" }}
+      style={homeTileTitleStyle(size)}
       data-dashboard-link=""
     >
-      <span className={lines === 2 ? "line-clamp-2" : "block truncate"} onPointerEnter={tooltipIfCut(item.title)}>{item.title}</span>
+      <span className={`${lines === 2 ? "line-clamp-2" : "block truncate"} ${textClass}`} onPointerEnter={tooltipIfCut(item.title)}>{item.title}</span>
     </button>
   );
 }
@@ -580,20 +574,19 @@ function DashMark({ size, strong = false }: { size: number; strong?: boolean }) 
 /** Clock + "Updated …". Not interactive. */
 function DashUpdated({ item, form = "long" }: { item: HomeDashboardTileItem; form?: "long" | "short" }) {
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5" style={{ ...META, color: HT.secondary }}>
-      <Clock3 size={12} strokeWidth={2} aria-hidden className="shrink-0" style={{ color: HT.muted }} />
+    <span className="inline-flex min-w-0 items-center gap-1.5 luxia-type-meta" style={{ color: HT.secondary }}>
+      <Clock3 size={12} strokeWidth={1.75} aria-hidden className="shrink-0" style={{ color: HT.muted }} />
       <span className="truncate">{form === "long" ? `Updated ${item.updatedAt}` : item.updatedAt}</span>
     </span>
   );
 }
 
 /** Saved output count with its icon. Not interactive. */
-function DashOutputCount({ item, size = "sm" }: { item: HomeDashboardTileItem; size?: "sm" | "md" }) {
+function DashOutputCount({ item }: { item: HomeDashboardTileItem }) {
   const n = item.outputs.length;
-  const text = size === "md" ? { fontSize: 14, lineHeight: "20px" } : META;
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5" style={{ ...text, color: HT.secondary }} data-home-dashboard-outputs={n}>
-      <Layers3 size={size === "md" ? 14 : 12} strokeWidth={2} aria-hidden className="shrink-0" style={{ color: HT.muted }} />
+    <span className="inline-flex min-w-0 items-center gap-1.5 luxia-type-meta" style={{ color: HT.secondary }} data-home-dashboard-outputs={n}>
+      <Layers3 size={12} strokeWidth={1.75} aria-hidden className="shrink-0" style={{ color: HT.muted }} />
       <span className="truncate">{n > 0 ? <><span className="font-semibold" style={{ color: HT.text }}>{n}</span>{` saved ${n === 1 ? "output" : "outputs"}`}</> : "No saved outputs yet"}</span>
     </span>
   );
@@ -616,8 +609,8 @@ function DashProject({ item, link = true }: { item: HomeDashboardTileItem; link?
         type="button"
         onClick={item.onOpenProject}
         aria-label={`Open Project ${item.projectName}`}
-        className={`relative z-[1] -mx-1 inline-flex max-w-[calc(100%+0.5rem)] min-w-0 items-center gap-1.5 rounded-[8px] px-1 py-0.5 font-semibold transition-colors hover:bg-[var(--home-tile-row-hover)] hover:underline ${HOME_TILE_FOCUS_RING}`}
-        style={{ ...META, color: HT.link }}
+        className={`relative z-[1] -mx-1 inline-flex max-w-[calc(100%+0.5rem)] min-w-0 items-center gap-1.5 rounded-[8px] px-1 py-0.5 font-semibold transition-colors hover:bg-[var(--home-tile-row-hover)] hover:underline ${HOME_TILE_FOCUS_RING} luxia-type-meta`}
+        style={{ color: HT.link }}
         data-home-dashboard-project=""
       >
         {inner}
@@ -625,7 +618,7 @@ function DashProject({ item, link = true }: { item: HomeDashboardTileItem; link?
       </button>
     );
   }
-  return <span className="inline-flex min-w-0 items-center gap-1.5" style={{ ...META, color: HT.secondary }}>{inner}</span>;
+  return <span className="inline-flex min-w-0 items-center gap-1.5 luxia-type-meta" style={{ color: HT.secondary }}>{inner}</span>;
 }
 
 /** Chevron: "opens the Dashboard" (decorative and click-through). */
@@ -638,17 +631,17 @@ function DashChevron({ size = 14 }: { size?: number }) {
 }
 
 /**
- * Open dashboard: the primary action. `asButton` false: the card's stretched name is the
- * Dashboard control and this is its visible label (one Dashboard destination per card).
+ * Open dashboard, with its emphasis declared by the composition (see HomeTilePrimaryAction). With
+ * `asButton` false the card's stretched name is the Dashboard control and this is its visible label.
  */
-function OpenDashboardAction({ item, asButton = false }: { item: HomeDashboardTileItem; size?: "md" | "sm"; asButton?: boolean }) {
-  // The shared Home primary action (same button, size and states on every tile family).
+function OpenDashboardAction({ item, emphasis, asButton = false }: { item: HomeDashboardTileItem; emphasis: "primary" | "secondary"; asButton?: boolean }) {
   return (
     <HomeTilePrimaryAction
       label="Open dashboard"
       onClick={asButton ? item.onOpen : undefined}
       ariaLabel={item.openLabel}
       proxy={!asButton}
+      emphasis={emphasis}
       data="data-home-dashboard-open"
     />
   );
@@ -758,7 +751,7 @@ function OutputTypeBreakdown({ item, max, columns = 1, glyph = 26 }: { item: Hom
   const types = outputTypeCounts(item.outputs);
   if (types.length === 0) {
     return (
-      <p className="rounded-[12px] px-3 py-2.5" style={{ ...META, fontSize: 13, lineHeight: "18px", background: HT.panel, color: HT.secondary }} data-home-dashboard-empty-outputs="">
+      <p className="rounded-[12px] px-3 py-2.5 luxia-type-body-dense" style={{ background: HT.panel, color: HT.secondary }} data-home-dashboard-empty-outputs="">
         No saved outputs yet. Add them from the Dashboard.
       </p>
     );
@@ -776,7 +769,7 @@ function OutputTypeBreakdown({ item, max, columns = 1, glyph = 26 }: { item: Hom
           </li>
         ))}
       </ul>
-      {more > 0 ? <p className="mt-1" style={{ ...META, color: HT.muted }}>{`+${more} more ${more === 1 ? "type" : "types"}`}</p> : null}
+      {more > 0 ? <p className="mt-1 luxia-type-meta" style={{ color: HT.secondary }}>{`+${more} more ${more === 1 ? "type" : "types"}`}</p> : null}
     </div>
   );
 }
@@ -790,7 +783,7 @@ function OutputTypeStrip({ item, max, size = 26 }: { item: HomeDashboardTileItem
   return (
     <span className="flex min-w-0 items-center gap-1.5" role="img" aria-label={`Output types: ${all.map((t) => outputTypeLabel(t.type)).join(", ")}`} data-home-dashboard-strip="">
       {types.map(({ type }) => <OutputTypeGlyph key={type} type={type} size={size} />)}
-      {more > 0 ? <span className="pl-0.5" style={{ ...META, color: HT.muted }}>{`+${more}`}</span> : null}
+      {more > 0 ? <span className="pl-0.5 luxia-type-meta" style={{ color: HT.secondary }}>{`+${more}`}</span> : null}
     </span>
   );
 }
@@ -811,111 +804,68 @@ function RefinedDashboardHomeTile({ density, item, twoThirds = false }: Dashboar
   const n = item.outputs.length;
 
   if (density === "small") {
-    // A shortcut: DASHBOARD, the name (two lines when needed), Project · outputs, a compact
-    // illustration, then "Open dashboard ›". The whole card opens the Dashboard.
+    // A shortcut: the name (two lines when needed), Project · outputs, a compact illustration,
+    // then the shared small action. The whole card opens the Dashboard. No eyebrow: the outer
+    // header names the family.
     return (
       <HomeTileSurface density="small" label={label} className={DASH_TILE_CLASS}>
         <div className={`group/dash ${DASH_STRETCH_CONTAINER} -m-1 flex min-h-0 min-w-0 flex-1 flex-col justify-between rounded-[10px] p-1`} data-home-dashboard-layout="small" data-home-dashboard-variant="refined">
           <div className="flex min-w-0 items-start gap-2">
             <div className="min-w-0 flex-1">
-              <DashOverline />
-              <div className="mt-0.5"><DashTitleLink item={item} size="md" lines={2} /></div>
+              <DashTitleLink item={item} size="md" lines={2} />
               {/* The Project name gives way first; the output count always stays readable. */}
-              <p className="mt-0.5 flex min-w-0 items-baseline" style={{ ...META, color: HT.secondary }}>
+              <p className="mt-0.5 flex min-w-0 items-baseline luxia-type-meta" style={{ color: HT.secondary }}>
                 <span className="min-w-0 truncate" onPointerEnter={tooltipIfCut(item.projectName)}>{item.projectName}</span>
                 <span className="shrink-0 whitespace-pre">{` · ${n > 0 ? plural(n, "output") : "No outputs"}`}</span>
               </p>
             </div>
             <DashboardBoardArt empty={n === 0} className="-mr-1 -mt-0.5 w-[58px]" />
           </div>
-          <div className="flex min-w-0 items-center justify-between gap-2">
-            <span className="font-semibold" style={{ fontSize: 13, lineHeight: "18px", color: HT.link }}>Open dashboard</span>
-            <DashChevron size={16} />
-          </div>
+          <HomeTileSmallAction label="Open dashboard" />
         </div>
       </HomeTileSurface>
     );
   }
 
-  const meta = (
-    <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-      <DashUpdated item={item} />
-      <DashOutputCount item={item} />
-    </span>
-  );
-
   if (density === "medium") {
-    // Header (DASHBOARD, large name, illustration), the Project link, update and outputs, the
-    // kinds of output it holds, then Open dashboard.
+    // Medium: the board on a stage across the top (it takes the card's free height), the name,
+    // Project and update, the kinds of output it holds, then Open dashboard on the footer line.
     return (
       <HomeTileSurface density="medium" label={label} className={`@container group/dash ${DASH_STRETCH_CONTAINER} ${DASH_TILE_CLASS}`}>
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col justify-between gap-3" data-home-dashboard-layout="medium" data-home-dashboard-variant="refined">
-          <div className="min-w-0">
-            <div className="flex min-w-0 items-start gap-2">
-              <div className="min-w-0 flex-1 space-y-1.5">
-                <DashOverline />
-                <DashTitleLink item={item} size="hero" lines={2} className="@max-[19rem]:text-[22px]! @max-[19rem]:leading-[28px]!" />
-              </div>
-              <DashboardBoardArt empty={n === 0} className="-mr-1 mt-1 w-[78px] @min-[19rem]:w-[96px]" />
-            </div>
-            <div className="mt-1.5"><DashProject item={item} /></div>
-            <div className="mt-1.5">{meta}</div>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3" data-home-dashboard-layout="medium" data-home-dashboard-variant="refined">
+          <HomeTileStage min={80}><DashboardBoardArt empty={n === 0} className={HOME_TILE_STAGE_ART} /></HomeTileStage>
+          <div className="min-w-0 space-y-1.5 pt-0.5">
+            <DashTitleLink item={item} size="lg" lines={2} />
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"><DashProject item={item} /><DashUpdated item={item} /></div>
           </div>
           <div className="border-t pt-2.5" style={{ borderColor: HT.divider }}>
             <OutputTypeBreakdown item={item} max={4} columns={2} glyph={24} />
           </div>
-          <div className={`flex min-w-0 ${HOME_TILE_CTA_FOOTER}`} data-home-dashboard-actions=""><OpenDashboardAction item={item} asButton /></div>
+          <div className={`mt-auto flex min-w-0 ${HOME_TILE_CTA_FOOTER}`} data-home-dashboard-actions=""><OpenDashboardAction item={item} emphasis="primary" asButton /></div>
         </div>
       </HomeTileSurface>
     );
   }
-
-  if (!twoThirds) {
-    // Large: illustration beside the name, Project, update and outputs; then what the Dashboard
-    // holds by type (two columns); then Open dashboard.
-    return (
-      <HomeTileSurface density="large" label={label} className={`@container group/dash ${DASH_STRETCH_CONTAINER} ${DASH_TILE_CLASS}`}>
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col justify-between gap-3" data-home-dashboard-layout="large" data-home-dashboard-variant="refined">
-          <div className="flex min-w-0 items-start gap-4">
-            <DashboardBoardArt empty={n === 0} className="-ml-1 w-[92px] @min-[30rem]:w-[118px]" />
-            <div className="min-w-0 flex-1">
-              <DashOverline />
-              <div className="mt-0.5"><DashTitleLink item={item} size="hero" lines={2} /></div>
-              <div className="mt-1"><DashProject item={item} /></div>
-              <div className="mt-1">{meta}</div>
-            </div>
-          </div>
-          <div className="border-t pt-2.5" style={{ borderColor: HT.divider }}>
-            <OutputTypeBreakdown item={item} max={6} columns={2} glyph={26} />
-          </div>
-          <div className={`flex min-w-0 ${HOME_TILE_CTA_FOOTER}`} data-home-dashboard-actions=""><OpenDashboardAction item={item} asButton /></div>
-        </div>
-      </HomeTileSurface>
-    );
-  }
-
-  // Two-thirds: left — the Dashboard (illustration, name, Project, update, Open dashboard);
-  // right — its saved outputs: the real count and the real kinds of output.
+  // Large and Two-thirds: the board on an inset full-height stage at the card's start; the name,
+  // Project and saved outputs as one block centred on the stage's middle (short content leaves no dead
+  // band), and the action on the shared footer line.
   return (
     <HomeTileSurface density="large" label={label} className={`@container group/dash ${DASH_STRETCH_CONTAINER} ${DASH_TILE_CLASS}`}>
-      <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 gap-4 @min-[33rem]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] @min-[33rem]:gap-6" data-home-dashboard-layout="two-thirds" data-home-dashboard-variant="refined">
-        <div className="flex min-w-0 flex-col justify-between gap-5">
-          <div className="min-w-0">
-            <DashboardBoardArt empty={n === 0} className="-ml-1 w-[112px]" />
-            <div className="mt-2"><DashOverline /></div>
-            <div className="mt-0.5"><DashTitleLink item={item} size="hero" lines={2} /></div>
-            <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"><DashProject item={item} /><DashUpdated item={item} /></div>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 @min-[20rem]:flex-row @min-[20rem]:gap-6" data-home-dashboard-layout={twoThirds ? "two-thirds" : "large"} data-home-dashboard-variant="refined">
+        <div className="hidden w-[36%] shrink-0 @min-[20rem]:flex"><HomeTileStage placement="start" className="w-full"><DashboardBoardArt empty={n === 0} className={HOME_TILE_START_STAGE_ART} /></HomeTileStage></div>
+        <div className="flex flex-col @min-[20rem]:hidden"><HomeTileStage min={120}><DashboardBoardArt empty={n === 0} className={HOME_TILE_STAGE_ART} /></HomeTileStage></div>
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          <div className="flex min-w-0 flex-1 flex-col justify-center gap-3 pt-1">
+            <div className="min-w-0">
+              <DashTitleLink item={item} size="hero" lines={2} />
+              <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"><DashProject item={item} /><DashUpdated item={item} /></div>
+            </div>
+            <div className="border-t pt-2.5" style={{ borderColor: HT.divider }} data-home-dashboard-outputs-panel="">
+              <p className="mb-2"><DashOutputCount item={item} /></p>
+              {n > 0 ? <OutputTypeBreakdown item={item} max={twoThirds ? 6 : 4} columns={2} glyph={26} /> : null}
+            </div>
           </div>
-          <div className={`flex min-w-0 ${HOME_TILE_CTA_FOOTER}`} data-home-dashboard-actions=""><OpenDashboardAction item={item} asButton /></div>
-        </div>
-        <div className="flex min-w-0 flex-col justify-center rounded-[14px] px-4 py-3.5" style={{ background: HT.panel }}>
-          <p className="flex min-w-0 items-baseline gap-2" data-home-dashboard-outputs={n}>
-            <span className="font-bold tabular-nums" style={{ fontSize: 28, lineHeight: "34px", color: HT.text }}>{n}</span>
-            <span style={{ fontSize: 14, lineHeight: "20px", color: HT.secondary }}>{n === 1 ? "saved output" : "saved outputs"}</span>
-          </p>
-          <div className="mt-2.5">
-            {n > 0 ? <OutputTypeBreakdown item={item} max={4} glyph={26} /> : <p style={{ fontSize: 13, lineHeight: "18px", color: HT.secondary }}>Add saved outputs from the Dashboard.</p>}
-          </div>
+          <div className={`flex min-w-0 ${HOME_TILE_CTA_FOOTER}`} data-home-dashboard-actions=""><OpenDashboardAction item={item} emphasis="primary" asButton /></div>
         </div>
       </div>
     </HomeTileSurface>
@@ -962,36 +912,38 @@ function dashboardWideRows(n: number, width: number): number[] {
   return [top, total - top];
 }
 
-const DASH_HIGHLIGHT_RING = { boxShadow: "inset 0 0 0 1px var(--luxia-opacity-brand-secondary-24)" };
-
 /**
  * One row anatomy: Dashboard chip, bold name, "Project · N outputs", aligned time, chevron. One
  * destination: the Dashboard. compact (Small): name and time only. narrow (beside the lead):
  * time under the name.
  */
-function RefinedDashboardRow({ item, variant, highlight = false }: { item: HomeDashboardTileItem; variant: "compact" | "regular" | "narrow"; highlight?: boolean }) {
+/** In a tile narrower than 400px, names and context wrap to two lines instead of an ellipsis. */
+const NARROW_WRAP = "@max-[25rem]:line-clamp-2 @max-[25rem]:whitespace-normal";
+
+function RefinedDashboardRow({ item, variant }: { item: HomeDashboardTileItem; variant: "compact" | "regular" | "narrow" }) {
   const compact = variant === "compact";
   const narrow = variant === "narrow";
   const context = `${item.projectName} · ${item.outputs.length > 0 ? plural(item.outputs.length, "output") : "No outputs yet"}`;
   return (
     <div
-      className={`group/dash ${DASH_STRETCH_CONTAINER} flex w-full min-w-0 items-center transition-colors ${
-        compact ? "gap-2 rounded-[8px] px-1.5 py-px" : narrow ? "gap-2.5 rounded-[12px] px-2 py-1.5" : "gap-3 rounded-[12px] px-2.5 py-2"
-      } ${highlight ? "bg-[var(--home-tile-panel)] hover:bg-[var(--home-tile-panel-hover)]" : "hover:bg-[var(--home-tile-row-hover)]"}`}
+      className={`group/dash ${DASH_STRETCH_CONTAINER} flex w-full min-w-0 items-center transition-colors hover:bg-[var(--home-tile-row-hover)] ${
+        compact ? "gap-2 rounded-[8px] px-1.5 py-px" : narrow ? "gap-2.5 rounded-[12px] px-2 py-1.5" : "gap-3 rounded-[12px] px-2.5 py-2 @max-[25rem]:py-1.5"
+      }`}
       data-home-dashboard-row=""
     >
-      <DashMark size={compact ? 20 : narrow ? 30 : 34} strong={highlight} />
+      <DashMark size={compact ? 20 : narrow ? 30 : 34} />
       <span className="min-w-0 flex-1">
-        <DashTitleLink item={item} size={compact ? "xs" : "sm"} />
+        <DashTitleLink item={item} size="sm" textClass={compact ? "" : NARROW_WRAP} />
         {!compact ? (
-          <span className="mt-0.5 block truncate" style={{ ...META, color: HT.secondary }} onPointerEnter={tooltipIfCut(context)}>
+          <span className={`mt-0.5 block truncate ${NARROW_WRAP} luxia-type-meta`} style={{ color: HT.secondary }} onPointerEnter={tooltipIfCut(context)}>
             {narrow ? `${item.projectName} · ${item.updatedAt}` : context}
+            {narrow ? null : <span className="hidden @max-[25rem]:inline">{` · ${item.updatedAt}`}</span>}
           </span>
         ) : null}
       </span>
       {/* Small rows keep the width for the name (the time is in the accessible tile list order). */}
       {!narrow && !compact ? (
-        <span className="w-[58px] shrink-0 text-right tabular-nums" style={{ ...META, color: HT.secondary }}>{item.updatedAt}</span>
+        <span className="w-[58px] shrink-0 text-right tabular-nums @max-[25rem]:hidden luxia-type-meta" style={{ color: HT.secondary }}>{item.updatedAt}</span>
       ) : null}
       <DashChevron size={compact ? 12 : 14} />
     </div>
@@ -999,12 +951,12 @@ function RefinedDashboardRow({ item, variant, highlight = false }: { item: HomeD
 }
 
 /** Stacked card (2–3 Dashboards sharing the height): chip, name, Project · outputs, update, chevron. */
-function DashboardStackCard({ item, rich, highlight }: { item: HomeDashboardTileItem; rich: boolean; highlight: boolean }) {
+function DashboardStackCard({ item, rich }: { item: HomeDashboardTileItem; rich: boolean }) {
   return (
-    <div className={`${DASH_PANEL_CARD} ${DASH_STRETCH_CONTAINER} items-center gap-3 px-3.5 py-2.5`} style={highlight ? DASH_HIGHLIGHT_RING : undefined} data-home-dashboard-card="stack">
-      <DashMark size={rich ? 40 : 34} strong={highlight} />
+    <div className={`${DASH_PANEL_CARD} ${DASH_STRETCH_CONTAINER} items-center gap-3 px-3.5 py-2.5`} data-home-dashboard-card="stack">
+      <DashMark size={rich ? 40 : 34} />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <DashTitleLink item={item} size={rich ? "md" : "sm"} />
+        <DashTitleLink item={item} size="md" />
         <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
           <DashProject item={item} link={false} />
           <DashOutputCount item={item} />
@@ -1017,10 +969,10 @@ function DashboardStackCard({ item, rich, highlight }: { item: HomeDashboardTile
 }
 
 /** Card header shared by collection cards: the Dashboard chip and the name (the card's link). */
-function DashCardHeader({ item, highlight, chip, lines }: { item: HomeDashboardTileItem; highlight: boolean; chip: number; lines: 1 | 2 }) {
+function DashCardHeader({ item, chip, lines }: { item: HomeDashboardTileItem; chip: number; lines: 1 | 2 }) {
   return (
     <span className="flex min-w-0 items-start gap-2.5">
-      <DashMark size={chip} strong={highlight} />
+      <DashMark size={chip} />
       <span className="min-w-0 flex-1 pt-0.5"><DashTitleLink item={item} size="md" lines={lines} /></span>
     </span>
   );
@@ -1040,11 +992,11 @@ function DashCardFooter({ item }: { item: HomeDashboardTileItem }) {
  * Tall card (one row of 2–4 Dashboards): chip and name, the Project, the real kinds of output
  * (pictures) with the count, then the update and the chevron. One anatomy for every card.
  */
-function DashboardTallCard({ item, width, highlight }: { item: HomeDashboardTileItem; width: number; highlight: boolean }) {
+function DashboardTallCard({ item, width }: { item: HomeDashboardTileItem; width: number }) {
   const roomy = width >= 300;
   return (
-    <div className={`${DASH_PANEL_CARD} ${DASH_STRETCH_CONTAINER} flex-col gap-2.5 px-4 py-3.5`} style={highlight ? DASH_HIGHLIGHT_RING : undefined} data-home-dashboard-card="tall">
-      <DashCardHeader item={item} highlight={highlight} chip={roomy ? 40 : 36} lines={2} />
+    <div className={`${DASH_PANEL_CARD} ${DASH_STRETCH_CONTAINER} flex-col gap-2.5 px-4 py-3.5`} data-home-dashboard-card="tall">
+      <DashCardHeader item={item} chip={roomy ? 40 : 36} lines={2} />
       <DashProject item={item} link={false} />
       <span className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden">
         <DashOutputCount item={item} />
@@ -1056,10 +1008,10 @@ function DashboardTallCard({ item, width, highlight }: { item: HomeDashboardTile
 }
 
 /** Compact card (two rows of Full width): chip and name, Project · outputs, update. */
-function DashboardCompactCard({ item, highlight }: { item: HomeDashboardTileItem; highlight: boolean }) {
+function DashboardCompactCard({ item }: { item: HomeDashboardTileItem }) {
   return (
-    <div className={`${DASH_PANEL_CARD} ${DASH_STRETCH_CONTAINER} flex-col justify-between gap-1.5 px-3.5 py-2.5`} style={highlight ? DASH_HIGHLIGHT_RING : undefined} data-home-dashboard-card="compact">
-      <DashCardHeader item={item} highlight={highlight} chip={28} lines={1} />
+    <div className={`${DASH_PANEL_CARD} ${DASH_STRETCH_CONTAINER} flex-col justify-between gap-1.5 px-3.5 py-2.5`} data-home-dashboard-card="compact">
+      <DashCardHeader item={item} chip={28} lines={1} />
       <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
         <DashProject item={item} link={false} />
         <DashOutputCount item={item} />
@@ -1070,53 +1022,52 @@ function DashboardCompactCard({ item, highlight }: { item: HomeDashboardTileItem
 }
 
 /**
- * The lead Dashboard, vertical (Medium alone, or beside the list in Large / Two-thirds):
- * DASHBOARD, name and update beside the illustration, the Project link, the kinds of output,
- * Open dashboard.
+ * The lead Dashboard, vertical (Medium alone, or beside the list in Large / Two-thirds): the board on
+ * a stage across the top (it takes the card's free height), the name and update, the Project link and
+ * the kinds of output, then Open dashboard as a secondary action (the collection's job is to browse).
  */
 function FeaturedDashboard({ item, roomy }: { item: HomeDashboardTileItem; roomy: boolean }) {
   const n = item.outputs.length;
   return (
-    <div className={`${DASH_PANEL_CARD} ${DASH_STRETCH_CONTAINER} @container/featured flex-col gap-2.5 px-3.5 py-3.5`} data-home-dashboard-lead="">
-      <span className="flex min-w-0 items-start gap-2">
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <DashOverline />
-          <DashTitleLink item={item} size="lg" lines={2} />
-          <DashUpdated item={item} />
-        </span>
-        <DashboardBoardArt empty={n === 0} className={`-mr-1 shrink-0 ${roomy ? "w-[70px] @min-[17.5rem]/featured:w-[96px]" : "w-[60px] @min-[17.5rem]/featured:w-[78px]"}`} />
+    <div className={`${DASH_PANEL_CARD} ${DASH_STRETCH_CONTAINER} @container/featured flex-col gap-2.5 px-3.5 pt-3.5 ${HOME_TILE_CTA_FOOTER}`} data-home-dashboard-lead="">
+      <HomeTileStage inset="card" min={48} max={140}><DashboardBoardArt empty={n === 0} className={HOME_TILE_LEAD_STAGE_ART} /></HomeTileStage>
+      <span className="flex min-w-0 flex-col gap-1">
+        <DashTitleLink item={item} size="lg" lines={2} />
+        <DashUpdated item={item} />
       </span>
       <span className="flex min-w-0 flex-col gap-1.5 border-t pt-2" style={{ borderColor: HT.divider }}>
         <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"><DashProject item={item} /><DashOutputCount item={item} /></span>
         {n > 0 ? <OutputTypeStrip item={item} max={roomy ? 5 : 4} size={roomy ? 26 : 22} /> : null}
       </span>
-      <span className="mt-auto flex shrink-0"><OpenDashboardAction item={item} size={roomy ? "md" : "sm"} /></span>
+      <span className="mt-auto flex shrink-0"><OpenDashboardAction item={item} emphasis="secondary" /></span>
     </div>
   );
 }
 
-/** One Dashboard in a wide tile: the illustration beside a featured composition, centred. */
-function DashboardSpotlight({ item, wide }: { item: HomeDashboardTileItem; wide: boolean }) {
+/**
+ * The only Dashboard in a Large / Two-thirds / Full width collection: the illustration beside a
+ * top-aligned summary, with Open dashboard on the footer line. The card is the destination, so the
+ * action is primary. `hero`: Two-thirds and Full width name the Dashboard on the hero step, as the
+ * Individual Two-thirds tile does.
+ */
+function DashboardSpotlight({ item, wide, hero }: { item: HomeDashboardTileItem; wide: boolean; hero: boolean }) {
   const n = item.outputs.length;
   return (
-    <div className={`${DASH_PANEL_CARD} ${DASH_STRETCH_CONTAINER} items-stretch justify-center px-6 pt-5 ${HOME_TILE_CTA_FOOTER}`} data-home-dashboard-lead="" data-home-dashboard-card="spotlight">
+    <div className={`${DASH_PANEL_CARD} ${DASH_STRETCH_CONTAINER} items-stretch px-6 pt-5 ${HOME_TILE_CTA_FOOTER}`} data-home-dashboard-lead="" data-home-dashboard-card="spotlight">
       <div className={`flex w-full min-w-0 items-stretch ${wide ? "max-w-[60rem] gap-10" : "gap-6"}`}>
-        <DashboardBoardArt empty={n === 0} className={`shrink-0 self-center ${wide ? "w-[200px]" : "w-[136px]"}`} />
+        <DashboardBoardArt empty={n === 0} className={`mt-1 shrink-0 self-start ${wide ? "w-[168px]" : "w-[120px]"}`} />
         <div className="flex min-w-0 flex-1 flex-col">
-          <span aria-hidden className="mt-auto" />
-          <DashOverline />
-          <span className="mt-1 block"><DashTitleLink item={item} size={wide ? "hero" : "lg"} lines={2} /></span>
+          <span className="block"><DashTitleLink item={item} size={hero ? "hero" : "lg"} lines={2} /></span>
           <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"><DashProject item={item} /><DashUpdated item={item} /></span>
           <span className={`mt-2.5 block border-t pt-2.5 ${wide ? "max-w-[34rem]" : ""}`} style={{ borderColor: HT.divider }}>
             {n > 0 ? (
               <span className="flex min-w-0 flex-col gap-2">
-                <DashOutputCount item={item} size="md" />
-                {/* Narrow spotlight: one row of types, so the action keeps its footer line. */}
-                <OutputTypeBreakdown item={item} max={wide ? 6 : 2} columns={wide ? 3 : 2} glyph={26} />
+                <DashOutputCount item={item} />
+                <OutputTypeBreakdown item={item} max={wide ? 6 : 4} columns={wide ? 3 : 2} glyph={26} />
               </span>
-            ) : <DashOutputCount item={item} size="md" />}
+            ) : <DashOutputCount item={item} />}
           </span>
-          <span className={`mt-auto flex pt-3 ${wide ? "max-w-[22rem]" : ""}`}><OpenDashboardAction item={item} /></span>
+          <span className={`mt-auto flex pt-3 ${wide ? "max-w-[22rem]" : ""}`}><OpenDashboardAction item={item} emphasis="primary" /></span>
         </div>
       </div>
     </div>
@@ -1143,8 +1094,8 @@ function DashboardsEmptyTile({ density, label, empty }: { density: DashboardsDen
   ) : null;
   if (density === "small") {
     return (
-      <HomeTileSurface density="small" label={label} corner={CORNER} className={`@container ${DASH_TILE_CLASS}`}>
-        <div className={`flex min-h-0 min-w-0 flex-1 items-center gap-3 ${HOME_TILE_CORNER_CLEARANCE.small}`} data-home-dashboards-empty="">
+      <HomeTileSurface density="small" label={label} className={`@container ${DASH_TILE_CLASS}`}>
+        <div className={`flex min-h-0 min-w-0 flex-1 items-center gap-3`} data-home-dashboards-empty="">
           <DashboardBoardArt empty className="hidden w-[52px] @min-[13.5rem]:block" />
           <div className="min-w-0 flex-1">
             <p className="line-clamp-2 font-bold" style={{ fontSize: 14, lineHeight: "19px", color: HT.text }}>{empty.title}</p>
@@ -1153,7 +1104,7 @@ function DashboardsEmptyTile({ density, label, empty }: { density: DashboardsDen
                 {empty.action.label}<ChevronRight size={12} strokeWidth={2.2} aria-hidden />
               </button>
             ) : (
-              <p className="line-clamp-2" style={{ ...META, color: HT.secondary }}>{empty.body}</p>
+              <p className="line-clamp-2 luxia-type-meta" style={{ color: HT.secondary }}>{empty.body}</p>
             )}
           </div>
         </div>
@@ -1162,12 +1113,12 @@ function DashboardsEmptyTile({ density, label, empty }: { density: DashboardsDen
   }
   const wide = density === "wide" || density === "two-thirds";
   return (
-    <HomeTileSurface density={surfaceDensity} label={label} corner={CORNER} className={DASH_TILE_CLASS}>
+    <HomeTileSurface density={surfaceDensity} label={label} className={DASH_TILE_CLASS}>
       <div className={`flex min-h-0 min-w-0 flex-1 items-center justify-center ${wide ? "gap-8" : "flex-col gap-3 text-center"}`} data-home-dashboards-empty="">
         <DashboardBoardArt empty className={wide ? "w-[156px]" : "w-[124px]"} />
         <div className={`flex min-w-0 flex-col ${wide ? "items-start" : "items-center"} gap-1.5`}>
-          <p className="font-bold" style={{ fontSize: 18, lineHeight: "24px", color: HT.text }}>{empty.title}</p>
-          <p className="max-w-[22rem]" style={{ fontSize: 13, lineHeight: "19px", color: HT.secondary }}>{empty.body}</p>
+          <p className="luxia-type-title-card" style={{ color: HT.text }}>{empty.title}</p>
+          <p className="max-w-[22rem] luxia-type-body-dense" style={{ color: HT.secondary }}>{empty.body}</p>
           {action ? <div className="mt-1.5">{action}</div> : null}
         </div>
       </div>
@@ -1202,9 +1153,9 @@ function RefinedDashboardsCollectionHomeTile({ density: baseDensity, items, labe
   const surfaceDensity = density === "wide" || density === "two-thirds" ? "large" : density;
   // The real total; View all whenever more Dashboards exist than are shown here.
   const header = (
-    <div className={`flex min-w-0 items-center justify-between gap-3 ${HOME_TILE_CORNER_CLEARANCE[surfaceDensity]}`}>
-      <p className="min-w-0 truncate" style={{ ...META, color: HT.secondary }}>
-        {density === "small" ? countText : density === "medium" ? `${countText} · ${plural(projectCount, "Project")}` : `${countText} · ${plural(projectCount, "Project")} · recently updated first`}
+    <div className={`flex min-w-0 items-center justify-between gap-3`}>
+      <p className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }}>
+        {density === "small" || density === "medium" ? countText : `${countText} · ${plural(projectCount, "Project")} · recently updated first`}
       </p>
       {viewAll && all > 0 ? (
         <OpenCue label={density === "small" ? viewAll.shortLabel ?? "View all" : viewAll.label} ariaLabel={viewAll.ariaLabel ?? viewAll.label} onClick={viewAll.onClick} className="-my-1 min-h-8 shrink-0 rounded-[8px] px-2 hover:bg-[var(--home-tile-row-hover)]" />
@@ -1212,11 +1163,11 @@ function RefinedDashboardsCollectionHomeTile({ density: baseDensity, items, labe
     </div>
   );
   const listLabel = composition === "featured-list" ? `More ${label.toLowerCase()}` : label;
-  const list = (variant: "compact" | "regular" | "narrow", highlightFirst: boolean) => (
+  const list = (variant: "compact" | "regular" | "narrow") => (
     <div ref={areaRef} className="min-h-0 flex-1 overflow-hidden">
       <ul ref={listRef} className={`flex min-w-0 flex-col ${variant === "compact" ? "-mx-1.5 gap-px" : variant === "regular" ? "-mx-1 gap-1.5" : "-mx-1 gap-1"}`} aria-label={listLabel}>
-        {listItems.slice(0, fitting).map((item, index) => (
-          <li key={item.id} className="min-w-0"><RefinedDashboardRow item={item} variant={variant} highlight={highlightFirst && index === 0} /></li>
+        {listItems.slice(0, fitting).map((item) => (
+          <li key={item.id} className="min-w-0"><RefinedDashboardRow item={item} variant={variant} /></li>
         ))}
       </ul>
     </div>
@@ -1228,7 +1179,7 @@ function RefinedDashboardsCollectionHomeTile({ density: baseDensity, items, labe
       content = (
         <div className={`group/dash ${DASH_STRETCH_CONTAINER} flex min-w-0 flex-1 items-center gap-3 rounded-[10px] bg-[var(--home-tile-panel)] px-3 transition-colors hover:bg-[var(--home-tile-panel-hover)]`} data-home-dashboard-lead="">
           <DashMark size={34} strong />
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5"><DashTitleLink item={items[0]} size="sm" /><span className="truncate" style={{ ...META, color: HT.secondary }}>{`${items[0].projectName} · ${items[0].updatedAt}`}</span></span>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5"><DashTitleLink item={items[0]} size="md" lines={2} /><span className="truncate luxia-type-meta" style={{ color: HT.secondary }}>{`${items[0].projectName} · ${items[0].updatedAt}`}</span></span>
           <DashChevron size={16} />
         </div>
       );
@@ -1237,13 +1188,13 @@ function RefinedDashboardsCollectionHomeTile({ density: baseDensity, items, labe
       content = <FeaturedDashboard item={items[0]} roomy />;
       break;
     case "spotlight":
-      content = <DashboardSpotlight item={items[0]} wide={density === "wide"} />;
+      content = <DashboardSpotlight item={items[0]} wide={density === "wide"} hero={density === "wide" || density === "two-thirds"} />;
       break;
     case "stack":
       content = (
         <ul className="flex min-h-0 flex-1 flex-col gap-2.5" aria-label={listLabel}>
-          {items.map((item, index) => (
-            <li key={item.id} className="flex min-h-0 min-w-0 flex-1"><DashboardStackCard item={item} rich={n === 2} highlight={index === 0} /></li>
+          {items.map((item) => (
+            <li key={item.id} className="flex min-h-0 min-w-0 flex-1"><DashboardStackCard item={item} rich={n === 2} /></li>
           ))}
         </ul>
       );
@@ -1252,8 +1203,8 @@ function RefinedDashboardsCollectionHomeTile({ density: baseDensity, items, labe
       const cardW = box.w ? (box.w - (n - 1) * DASH_GAP_PX) / n : 0;
       content = (
         <ul className="grid min-h-0 flex-1 gap-3" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }} aria-label={listLabel}>
-          {items.map((item, index) => (
-            <li key={item.id} className="flex min-h-0 min-w-0"><DashboardTallCard item={item} width={cardW} highlight={index === 0} /></li>
+          {items.map((item) => (
+            <li key={item.id} className="flex min-h-0 min-w-0"><DashboardTallCard item={item} width={cardW} /></li>
           ))}
         </ul>
       );
@@ -1268,10 +1219,10 @@ function RefinedDashboardsCollectionHomeTile({ density: baseDensity, items, labe
             {composition === "featured-stack" ? (
               <ul className="flex min-h-0 flex-1 flex-col gap-2.5" aria-label={listLabel}>
                 {items.slice(1).map((item) => (
-                  <li key={item.id} className="flex min-h-0 min-w-0 flex-1"><DashboardStackCard item={item} rich={false} highlight={false} /></li>
+                  <li key={item.id} className="flex min-h-0 min-w-0 flex-1"><DashboardStackCard item={item} rich={false} /></li>
                 ))}
               </ul>
-            ) : list(density === "large" ? "narrow" : "regular", false)}
+            ) : list(density === "large" ? "narrow" : "regular")}
           </div>
         </div>
       );
@@ -1290,8 +1241,8 @@ function RefinedDashboardsCollectionHomeTile({ density: baseDensity, items, labe
                 {rowItems.map((item) => (
                   <div key={item.id} role="listitem" className="flex min-h-0 min-w-0">
                     {single
-                      ? <DashboardTallCard item={item} width={cardW} highlight={item.id === items[0].id} />
-                      : <DashboardCompactCard item={item} highlight={item.id === items[0].id} />}
+                      ? <DashboardTallCard item={item} width={cardW} />
+                      : <DashboardCompactCard item={item} />}
                   </div>
                 ))}
               </div>
@@ -1302,12 +1253,12 @@ function RefinedDashboardsCollectionHomeTile({ density: baseDensity, items, labe
       break;
     }
     case "list":
-      content = list(density === "small" ? "compact" : density === "medium" ? "narrow" : "regular", true);
+      content = list(density === "small" ? "compact" : density === "medium" ? "narrow" : "regular");
       break;
   }
 
   return (
-    <HomeTileSurface density={surfaceDensity} label={label} corner={CORNER} className={`@container ${DASH_TILE_CLASS}`}>
+    <HomeTileSurface density={surfaceDensity} label={label} className={`@container ${DASH_TILE_CLASS}`}>
       {header}
       <div
         ref={box.ref}

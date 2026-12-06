@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { Button } from "@/app/components/ui/button";
 import {
   Command,
@@ -17,6 +18,7 @@ import {
 } from "@/app/components/ui/dialog";
 import { LuxiaProjectsIcon } from "@/assets/icons";
 import type { HomeProjectCard } from "@/app/features/project/types";
+import { focusDiscoverTrigger } from "./homeBuilder/GuideHomeTiles";
 
 export interface DiscoverProjectChoice {
   /** "Open a Galaxy", "Open Dashboards"… */
@@ -32,11 +34,26 @@ export interface DiscoverProjectChoice {
  * Discover: when an action needs a specific Project and more than one qualifies, the user chooses it
  * explicitly (never the first, latest or a default Project). Same search-and-list pattern as Home's
  * "Chat in a Project" picker, in the standard dialog. Cancel leaves the user on Home.
+ * Closing without a choice (Esc, Cancel, outside) returns focus to the Discover card that opened it;
+ * after a choice the destination keeps focus.
  */
 export function DiscoverProjectChooser({ choice, onClose }: { choice: DiscoverProjectChoice | null; onClose: () => void }) {
+  const chosen = useRef(false);
   return (
     <Dialog open={Boolean(choice)} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="flex max-h-[min(90vh,34rem)] max-w-md flex-col gap-0 overflow-hidden p-0 sm:max-w-md" data-discover-project-chooser="">
+      <DialogContent
+        className="flex max-h-[min(90vh,34rem)] max-w-md flex-col gap-0 overflow-hidden p-0 sm:max-w-md"
+        data-discover-project-chooser=""
+        onOpenAutoFocus={() => { chosen.current = false; }}
+        onCloseAutoFocus={(event) => {
+          if (chosen.current) {
+            chosen.current = false;
+            event.preventDefault();
+            return;
+          }
+          if (focusDiscoverTrigger()) event.preventDefault();
+        }}
+      >
         <DialogHeader className="shrink-0">
           <DialogTitle>{choice?.title}</DialogTitle>
           <DialogDescription>{choice?.description}</DialogDescription>
@@ -52,6 +69,7 @@ export function DiscoverProjectChooser({ choice, onClose }: { choice: DiscoverPr
                   value={`${project.name} ${project.id}`}
                   onSelect={() => {
                     const pick = choice.onChoose;
+                    chosen.current = true;
                     onClose();
                     pick(project.id);
                   }}
