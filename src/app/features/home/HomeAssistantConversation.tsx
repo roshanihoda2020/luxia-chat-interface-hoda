@@ -244,9 +244,13 @@ export function HomeAssistantConversation({
   useEffect(() => {
     stickToBottom.current = true;
     if (view !== "expanded") return;
-    // Expanded: keep the input reachable so the user can continue chatting right away.
+    // Expanded: keep the input reachable so the user can continue chatting right away. The input itself is
+    // brought into view: on short screens the whole card is taller than the viewport.
     const frame = window.requestAnimationFrame(() => {
-      logRef.current?.closest<HTMLElement>("[data-home-ask-composer]")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      const composer = logRef.current?.closest<HTMLElement>("[data-home-ask-composer]");
+      const input = composer?.querySelector<HTMLElement>("[data-home-ask-input]") ?? composer;
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      input?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
     });
     return () => window.cancelAnimationFrame(frame);
   }, [view]);

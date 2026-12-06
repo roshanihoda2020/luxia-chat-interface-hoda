@@ -316,14 +316,11 @@ const DISCOVER_MOTION_PAUSED_KEY = "luxia-home-discover-motion-paused";
 const motionListeners = new Set<() => void>();
 let motionPausedMemo: boolean | null = null;
 /**
- * Holds that are not stored, and read as paused everywhere (the control offers Resume):
- * - touch devices start held, for this page session;
- * - moving the carousel by hand (Previous / Next, drag) holds it for this visit to Home only: leaving
- *   Home (or hiding Discover) releases it, so a manual look never leaves Discover still on later visits.
- * Only the explicit Pause control is remembered on this device.
+ * Touch devices start held for this page session (not stored); it reads as paused everywhere, so the
+ * control offers Resume. Only the explicit Pause control is remembered on this device. Moving the
+ * carousel by hand is a short local hold inside the carousel, never a paused state.
  */
 let motionHeldMemo: boolean | null = null;
-let motionNavigationHeld = false;
 
 function readStoredMotionPaused(): boolean {
   if (motionPausedMemo === null) {
@@ -344,28 +341,13 @@ function readMotionHeld(): boolean {
 }
 
 function readMotionPaused(): boolean {
-  return readStoredMotionPaused() || readMotionHeld() || motionNavigationHeld;
-}
-
-/** Hold Discover's motion until the user resumes it or leaves Home (after Previous / Next or a drag). */
-function holdDiscoverMotion() {
-  if (readMotionPaused()) return;
-  motionNavigationHeld = true;
-  motionListeners.forEach((listener) => listener());
-}
-
-/** Release a hold from moving the carousel by hand (when the carousel leaves the page). */
-function releaseDiscoverNavigationHold() {
-  if (!motionNavigationHeld) return;
-  motionNavigationHeld = false;
-  motionListeners.forEach((listener) => listener());
+  return readStoredMotionPaused() || readMotionHeld();
 }
 
 /** Pause or resume all of Discover's motion: the carousel and the illustrations (remembered on this device). */
 export function setDiscoverMotionPaused(paused: boolean) {
   motionPausedMemo = paused;
   motionHeldMemo = false;
-  motionNavigationHeld = false;
   try {
     window.localStorage.setItem(DISCOVER_MOTION_PAUSED_KEY, paused ? "1" : "0");
   } catch {
@@ -488,7 +470,8 @@ function useDiscoverMotion() {
 
   useEffect(() => {
     if (!element || typeof IntersectionObserver === "undefined") return undefined;
-    const observer = new IntersectionObserver(([entry]) => setOnScreen(Boolean(entry?.isIntersecting)));
+    // Several changes can arrive in one callback (fast scrolling, a layout change): the last one is current.
+    const observer = new IntersectionObserver((entries) => setOnScreen(Boolean(entries[entries.length - 1]?.isIntersecting)));
     observer.observe(element);
     return () => observer.disconnect();
   }, [element]);
@@ -602,22 +585,24 @@ function marqueeVisibleCount(width: number): number {
 
 const MARQUEE_GAP = 10;
 /**
- * Step and hold: the carousel rests on a card boundary for a reading hold, then glides one card forward
- * and rests again (8 cards ≈ 40 s per full loop). Cards are only cut by the edges during the short glide,
- * never while they can be read or clicked at rest.
+ * Seconds each card takes to pass by one position (continuous drift): 8 cards ≈ 60 s per full loop, about
+ * 35 px/s at 1440. Every card is fully readable for most of its pass, and the motion stays calm.
  */
-const MARQUEE_HOLD_MS = 4000;
-const MARQUEE_STEP_MS = 900;
+const MARQUEE_SECONDS_PER_CARD = 7.5;
+/** How quickly the drift eases back to full speed after a hold (per second; full speed in about 1 s). */
+const MARQUEE_EASE_IN = 2.5;
 /**
- * A first reading pause, so the first cards are read at rest, in their intended order, before the drift
- * starts. It starts when the cards are actually in view (not on mount: for returning users Discover sits
- * below their tiles), and it starts over if they leave the view before it has run out.
+ * A short first reading pause, so the first cards are seen at rest, in their intended order, before the
+ * drift starts. It starts when the cards are actually in view (not on mount: for returning users Discover
+ * sits below their tiles), and it starts over if they leave the view before it has run out.
  */
-const MARQUEE_FIRST_PAUSE_MS = 5000;
+const MARQUEE_FIRST_PAUSE_MS = 2500;
 /** Share of the card row that must be in view for the first reading pause to start. */
 const MARQUEE_SEEN_RATIO = 0.6;
-/** Reading time after keyboard focus or the pointer leaves the cards, before the motion resumes. */
+/** Reading time after keyboard focus leaves the cards, before the drift resumes. */
 const MARQUEE_AFTER_FOCUS_MS = 3000;
+/** Reading time after Previous / Next or a drag, before the drift resumes by itself. */
+const MARQUEE_AFTER_NAV_MS = 3500;
 const MARQUEE_NAV_MS = 450;
 /** Time to ease onto the nearest card boundary when the drift holds. */
 const MARQUEE_SETTLE_MS = 500;
@@ -628,16 +613,18 @@ const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 
 const clampFade = (value: number) => Math.max(0, Math.min(MARQUEE_FADE, value));
 
 /**
- * Discover as a step-and-hold horizontal carousel: about four cards at once on wide screens, fewer on
- * narrow ones. It rests on a card boundary, then glides one card forward in reading order (LTR: the
- * track moves right to left, the next card enters from the right; mirrored for RTL) in a seamless loop. A visual copy of the cards follows the
- * originals; copies are hidden from assistive technology and the Tab order but still clickable.
+ * Discover as a slow, continuous horizontal carousel: about four cards at once on wide screens, fewer on
+ * narrow ones, drifting at a constant speed in reading order (LTR: the track moves right to left, the
+ * next card enters from the right; mirrored for RTL) in a seamless loop. A visual copy of the cards
+ * follows the originals; copies are hidden from assistive technology and the Tab order but still
+ * clickable.
  * - When every card fits, nothing moves: the cards rest at the start, with no copies or controls.
- * - The motion holds while the pointer is over the cards, while a card has keyboard focus, off screen,
+ * - The drift holds while the pointer is over the cards, while a card has keyboard focus, off screen,
  *   in a hidden tab and with the section's Pause control; holding, the track eases onto the nearest
- *   card boundary, so no card is cut at rest. Cards cut by the edges during a glide fade out (40px).
- * - Previous / Next and dragging hold the motion until Resume or until the user leaves Home; touch devices start
- *   held. With reduced motion it never drifts and Previous / Next jump without animation.
+ *   card boundary, so no card is cut at rest. Cards cut by the edges while moving fade out (40px).
+ * - Previous / Next and dragging move by whole cards, then the drift resumes by itself after a short
+ *   reading hold; only the explicit Pause stops it until Resume. Every resume eases the speed back in.
+ *   Touch devices start paused. With reduced motion it never drifts and Previous / Next jump.
  * - Previous / Next sit in a row below the cards (off the artwork) but come before the cards in the
  *   Tab order. Only the transform of the track changes, and the frame loop stops when settled.
  */
@@ -658,11 +645,12 @@ function DiscoverMarquee({ examples, paused, reducedMotion }: { examples: HomeGu
 
   // Mutable motion state, read inside the frame loop without re-rendering.
   // resumeAt starts unbounded: nothing drifts until the first reading pause has run in view.
-  const motion = useRef({ position: 0, hover: false, focus: false, dragging: false, resumeAt: Number.POSITIVE_INFINITY, firstRead: "waiting" as "waiting" | "reading" | "done", tween: null as null | { from: number; to: number; start: number; duration: number } });
+  const motion = useRef({ position: 0, velocity: 0, hover: false, focus: false, dragging: false, resumeAt: Number.POSITIVE_INFINITY, firstRead: "waiting" as "waiting" | "reading" | "done", tween: null as null | { from: number; to: number; start: number; duration: number } });
   // The latest geometry and settings, so a frame never works from an earlier layout.
   const geometry = useRef({ loops, count, cardWidth, step, setWidthPx, rtl, drifting, reducedMotion });
   const frame = useRef(0);
-  // Wakes the frame loop at the end of a hold, so no frames run while the cards rest.
+  const lastFrame = useRef(0);
+  // Wakes the frame loop at the end of a timed hold, so no frames run while the cards rest.
   const holdTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const lead = useRef(0);
 
@@ -673,7 +661,6 @@ function DiscoverMarquee({ examples, paused, reducedMotion }: { examples: HomeGu
   useEffect(() => () => {
     cancelAnimationFrame(frame.current);
     clearTimeout(holdTimer.current);
-    releaseDiscoverNavigationHold();
   }, []);
 
   useLayoutEffect(() => {
@@ -714,8 +701,11 @@ function DiscoverMarquee({ examples, paused, reducedMotion }: { examples: HomeGu
     frame.current = 0;
     const g = geometry.current;
     const state = motion.current;
+    const dt = Math.min(0.05, Math.max(0, now - lastFrame.current) / 1000);
+    lastFrame.current = now;
     if (!g.loops || g.step <= 0) {
       state.tween = null;
+      state.velocity = 0;
       apply();
       return;
     }
@@ -727,27 +717,34 @@ function DiscoverMarquee({ examples, paused, reducedMotion }: { examples: HomeGu
       const holding = !g.drifting || state.hover || state.focus || now < state.resumeAt;
       const boundary = Math.round(state.position / g.step) * g.step;
       if (holding) {
+        state.velocity = 0;
         if (Math.abs(boundary - state.position) > 0.5 && !g.reducedMotion) {
           state.tween = { from: state.position, to: boundary, start: now, duration: MARQUEE_SETTLE_MS };
         } else {
           state.position = boundary;
         }
       } else {
-        // One card forward in reading order (the position increases; apply mirrors it for RTL), then hold.
-        state.tween = { from: boundary, to: boundary + g.step, start: now, duration: MARQUEE_STEP_MS };
-        state.resumeAt = now + MARQUEE_STEP_MS + MARQUEE_HOLD_MS;
+        // Forward in reading order at a constant speed (the position increases; apply mirrors it for
+        // RTL). The speed eases in from rest, so resuming never jumps.
+        const speed = g.step / MARQUEE_SECONDS_PER_CARD;
+        state.velocity += (speed - state.velocity) * Math.min(1, dt * MARQUEE_EASE_IN);
+        state.position += state.velocity * dt;
       }
     }
     apply();
     const aligned = Math.abs(state.position - Math.round(state.position / g.step) * g.step) < 0.5;
-    if (state.tween || (!aligned && !state.dragging)) {
+    const free = g.drifting && !state.hover && !state.focus && !state.dragging;
+    if (state.tween || (!aligned && !state.dragging) || (free && now >= state.resumeAt)) {
       frame.current = requestAnimationFrame(frameStep);
-    } else if (g.drifting && !state.hover && !state.focus && Number.isFinite(state.resumeAt)) {
+    } else if (free && Number.isFinite(state.resumeAt)) {
       // At rest during a timed hold: sleep until it ends instead of running empty frames.
       clearTimeout(holdTimer.current);
       holdTimer.current = setTimeout(() => {
         holdTimer.current = undefined;
-        if (!frame.current) frame.current = requestAnimationFrame(frameStep);
+        if (!frame.current) {
+          lastFrame.current = performance.now();
+          frame.current = requestAnimationFrame(frameStep);
+        }
       }, Math.max(0, state.resumeAt - now));
     }
   }, [apply]);
@@ -756,6 +753,7 @@ function DiscoverMarquee({ examples, paused, reducedMotion }: { examples: HomeGu
   const kick = useCallback(() => {
     clearTimeout(holdTimer.current);
     if (frame.current) return;
+    lastFrame.current = performance.now();
     frame.current = requestAnimationFrame(tick);
   }, [tick]);
 
@@ -767,15 +765,14 @@ function DiscoverMarquee({ examples, paused, reducedMotion }: { examples: HomeGu
     frame.current = 0;
     const state = motion.current;
     state.tween = null;
+    state.velocity = 0;
     state.position = loops ? (lead.current < count ? lead.current : 0) * step : 0;
     apply();
     kick();
   }, [loops, count, visible, step, rtl, apply, kick]);
 
-  // Start moving, or settle onto a card boundary when the motion holds. Resuming (Resume, back on
-  // screen, tab visible again) begins with a reading hold, never with an immediate glide.
+  // Start drifting (easing in), or settle onto a card boundary when the drift holds.
   useEffect(() => {
-    if (drifting) motion.current.resumeAt = Math.max(motion.current.resumeAt, performance.now() + MARQUEE_AFTER_FOCUS_MS);
     kick();
   }, [drifting, reducedMotion, kick]);
 
@@ -792,7 +789,8 @@ function DiscoverMarquee({ examples, paused, reducedMotion }: { examples: HomeGu
       if (state.firstRead === "waiting") startReading();
       return undefined;
     }
-    const observer = new IntersectionObserver(([entry]) => {
+    const observer = new IntersectionObserver((entries) => {
+      const entry = entries[entries.length - 1];
       if (state.firstRead === "reading" && performance.now() >= state.resumeAt) state.firstRead = "done";
       if (state.firstRead === "done") {
         observer.disconnect();
@@ -811,8 +809,9 @@ function DiscoverMarquee({ examples, paused, reducedMotion }: { examples: HomeGu
 
   const moveTo = (target: number) => {
     const state = motion.current;
-    // Moving by hand holds the drift until the user chooses Resume.
-    holdDiscoverMotion();
+    state.velocity = 0;
+    // Moving by hand: a short reading hold on the chosen card, then the drift resumes by itself.
+    state.resumeAt = Math.max(state.resumeAt, performance.now() + MARQUEE_NAV_MS + MARQUEE_AFTER_NAV_MS);
     if (reducedMotion) {
       state.tween = null;
       state.position = target;
@@ -926,8 +925,6 @@ function DiscoverMarquee({ examples, paused, reducedMotion }: { examples: HomeGu
         onPointerLeave={(event) => {
           if (event.pointerType === "mouse") {
             motion.current.hover = false;
-            // A short reading time after the pointer leaves, so the next glide never starts under the cursor's exit.
-            motion.current.resumeAt = Math.max(motion.current.resumeAt, performance.now() + MARQUEE_AFTER_FOCUS_MS);
             kick();
           }
           endDrag();
