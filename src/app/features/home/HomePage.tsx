@@ -807,7 +807,10 @@ export function HomePage({
               // offering a New Chat that has no Project to start in.
               title: "No Chats yet",
               body: "Available once you have a Project with a Constellation.",
-              action: { label: "Open Projects", onClick: () => onBrowseModeChange("projects") },
+              // With no Project yet, the Projects list would be empty: offer to create one where allowed.
+              action: activeProjects.length > 0
+                ? { label: "Open Projects", onClick: () => onBrowseModeChange("projects") }
+                : mayCreateProject ? { label: "Create a Project", onClick: onNewProject } : undefined,
             }}
             viewAll={{ label: "View all conversations", shortLabel: "View all", ariaLabel: "View all conversations: Ask Luxia, Project Chats and Galaxy conversations", onClick: () => onBrowseModeChange("your-work") }}
             onNewChat={discoverProjects.knowledge.length > 0 ? onNewChat : undefined}
@@ -1535,7 +1538,7 @@ export function HomePage({
       title: "Write with AI",
       chipLabel: "Write with AI",
       // The Writing Assistant's own highlights: rewrite, summarize, translate.
-      outcome: "Create, rewrite, summarize and refine your content.",
+      outcome: "Draft, rewrite, summarize or translate your text.",
       actionLabel: "Open Writing Assistant",
       opens: "Opens Writing Assistant",
       art: "write",
@@ -1562,7 +1565,7 @@ export function HomePage({
         id: "dashboards",
         title: "Save your insights",
         chipLabel: "Save your insights",
-        outcome: "Keep the results that matter on your Project's Dashboards.",
+        outcome: "Save answers from your Project's Chats and find them again on its Dashboards.",
         actionLabel: "Open Dashboards",
         opens: opensIn(discoverProjects.dashboards, "Opens Dashboards"),
         art: "dashboards" as const,
@@ -1587,7 +1590,7 @@ export function HomePage({
       id: "spreadsheet",
       title: "Browse your data",
       chipLabel: "Browse your data",
-      outcome: "Explore the Data Sources you have access to.",
+      outcome: "See the Data Sources you can use, and what each one contains.",
       actionLabel: "Browse Data Sources",
       opens: "Opens Data Sources",
       art: "data",
@@ -1598,9 +1601,9 @@ export function HomePage({
     ...(discoverProjects.builder.length > 0
       ? [{
         id: "knowledge",
-        title: "Build specialized knowledge",
-        chipLabel: "Build specialized knowledge",
-        outcome: "Combine your data and instructions into a focused Constellation.",
+        title: "Create a Constellation",
+        chipLabel: "Create a Constellation",
+        outcome: "Combine data and instructions into focused knowledge your Project's Chats can use.",
         actionLabel: "Open Constellations",
         opens: opensIn(discoverProjects.builder, "Opens Constellations"),
         art: "knowledge" as const,
@@ -1682,11 +1685,13 @@ export function HomePage({
   const hasWhatsNewTile = false;
 
   /**
-   * Discover's place (chosen by comparing the full Home in the browser): first-time users and anyone
-   * still setting up see it above their tiles; returning users with set-up work see their own tiles
-   * first and Discover right after them, unchanged and still easy to reach.
+   * Discover is a system section, never part of the tile grid: it sits either above the whole grid or
+   * after it. It leads only for someone with nothing of their own yet (no Projects or Chats, and a Home
+   * they haven't personalized). Once there is personal content, or the user has added or changed
+   * tiles, their workspace comes first and Discover follows the complete grid.
    */
-  const discoverAfterTiles = !firstHomeVisit && !setupUnfinished;
+  const hasPersonalContent = activeProjects.length > 0 || recentChats.length > 0;
+  const discoverAfterTiles = hasPersonalContent || !homeBuilder.isDefaultLayout;
 
   /**
    * System sections (not customizable tiles): Get started and Discover, in their existing designs at

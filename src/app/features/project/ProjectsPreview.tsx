@@ -515,13 +515,14 @@ function ProjectListRow({
           {description ? (
             <p className="mt-0.5 line-clamp-1 luxia-type-body-dense" style={{ color: "var(--home-tile-text-secondary)" }}>{description}</p>
           ) : null}
-          {/* Description and metadata use the Home tile steps (13/18 description, 12/16 regular metadata), as in the grid view. */}
-          <p className="mt-1 flex min-w-0 flex-wrap gap-x-3" style={{ fontSize: 12, lineHeight: "16px", color: "var(--home-tile-text-muted)" }}>
+          {/* Description and metadata use the Home tile steps (13/18 description, luxia-type-meta metadata in the secondary ink), as in the grid view. */}
+          <p className="mt-1 flex min-w-0 flex-wrap gap-x-3 luxia-type-meta" style={{ color: "var(--home-tile-text-secondary)" }}>
             <span className="truncate">{context}</span>
             <span className="truncate">{facts}</span>
           </p>
         </div>
-        <div className="flex shrink-0 items-center justify-end gap-1.5">
+        {/* Wraps under the name on the narrowest phones instead of running past the row. */}
+        <div className="flex max-w-full min-w-0 flex-wrap items-center justify-end gap-1.5">
           <ProjectDestinationActions
             projectId={project.id}
             projectName={project.name}

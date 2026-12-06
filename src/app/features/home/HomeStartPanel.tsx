@@ -1272,8 +1272,8 @@ export function HomeStartPanel({
                 value={historyQuery}
                 onChange={setHistoryQuery}
                 density="page"
-                placeholder="Search conversations"
-                aria-label="Search conversations"
+                placeholder="Search history"
+                aria-label="Search Ask Luxia history"
                 clearable
                 className="min-w-0 flex-1 [&_input]:rounded-[12px]"
               />

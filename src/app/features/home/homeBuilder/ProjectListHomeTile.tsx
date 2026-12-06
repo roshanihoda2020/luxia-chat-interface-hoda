@@ -266,7 +266,7 @@ export function LegacyProjectListHomeTile({
   const summary = `${view === "pinned" ? `${total} pinned` : plural(total, "Project")} · ${copy.orderInline}`;
   const header = (
     <div className={`flex min-w-0 items-center justify-between gap-3 ${HOME_TILE_CORNER_CLEARANCE[density]}`}>
-      <p className="min-w-0 truncate luxia-type-caption" style={{ color: HT.muted }} title={summary}>{summary}</p>
+      <p className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }} title={summary}>{summary}</p>
       <OpenCue label="View all" ariaLabel="View all projects" onClick={onViewAll} />
     </div>
   );
@@ -441,7 +441,7 @@ function ContextLine({ project, time }: { project: HomeProjectCard; time?: strin
   const text = projectContext(project);
   if (!text && !time) return null;
   return (
-    <span className={`mt-0.5 block min-w-0 truncate ${NARROW_WRAP}`} style={{ fontSize: 12, lineHeight: "16px", color: HT.secondary }}>
+    <span className={`mt-0.5 block min-w-0 truncate ${NARROW_WRAP} luxia-type-meta`} style={{ color: HT.secondary }}>
       {text}
       {time ? <span className="hidden @max-[25rem]:inline">{`${text ? " · " : ""}${time}`}</span> : null}
     </span>
@@ -463,7 +463,7 @@ function RefinedProjectRow({ project, onOpen, variant }: { project: HomeProjectC
   const compact = variant === "compact";
   const narrow = variant === "narrow";
   const role = projectContext(project);
-  const meta = (text: string) => <span className={`block min-w-0 truncate ${compact ? "" : "mt-0.5"}`} style={{ fontSize: 12, lineHeight: "16px", color: HT.secondary }}>{text}</span>;
+  const meta = (text: string) => <span className={`block min-w-0 truncate ${compact ? "" : "mt-0.5"} luxia-type-meta`} style={{ color: HT.secondary }}>{text}</span>;
   return (
     <div
       className={`group/project ${PROJECT_STRETCH_CONTAINER} flex w-full min-w-0 items-center transition-colors hover:bg-[var(--home-tile-row-hover)] ${
@@ -485,7 +485,7 @@ function RefinedProjectRow({ project, onOpen, variant }: { project: HomeProjectC
             )}
       </span>
       {!narrow && !compact ? (
-        <span className="w-[58px] shrink-0 text-right tabular-nums @max-[25rem]:hidden" style={{ fontSize: 12, lineHeight: "16px", color: HT.secondary }}>
+        <span className="w-[58px] shrink-0 text-right tabular-nums @max-[25rem]:hidden luxia-type-meta" style={{ color: HT.secondary }}>
           {project.updatedAt}
         </span>
       ) : null}
@@ -533,7 +533,7 @@ function ProjectFactsBlock({ project, layout, max = 3 }: { project: HomeProjectC
   const facts = projectFacts(project).slice(0, max);
   if (layout === "inline") {
     return (
-      <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5" style={{ fontSize: 12, lineHeight: "16px", color: HT.secondary }} data-home-project-facts="">
+      <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 luxia-type-meta" style={{ color: HT.secondary }} data-home-project-facts="">
         {facts.map((fact) => (
           <span key={fact.key} className="inline-flex min-w-0 items-center gap-1">
             <span aria-hidden className="inline-flex shrink-0" style={{ color: HT.muted }}>{fact.icon}</span>
@@ -572,7 +572,7 @@ function ProjectCardFooter({ project }: { project: HomeProjectCard }) {
   const role = projectRoleOf(project);
   return (
     <span className="flex min-w-0 items-center justify-between gap-3 border-t pt-2" style={{ borderColor: HT.divider }}>
-      <span className="min-w-0 truncate" style={{ fontSize: 12, lineHeight: "16px", color: HT.secondary }}>
+      <span className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }}>
         {[role ? `Your role: ${role}` : null, `Updated ${project.updatedAt}`].filter(Boolean).join(" · ")}
       </span>
       <ProjectChevron size={16} />
@@ -744,7 +744,7 @@ function RefinedProjectListHomeTile({ view, projects, total, density: baseDensit
   // when every Project fits here.
   const header = (
     <div className={`flex min-w-0 items-center justify-between gap-3`}>
-      <p className="min-w-0 truncate" style={{ fontSize: 12, lineHeight: "16px", color: HT.secondary }}>
+      <p className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }}>
         {density === "small" ? countText : `${countText} · ${copy.orderInline}`}
       </p>
       <OpenCue label={density === "small" ? "View all" : "View all projects"} ariaLabel="View all projects" onClick={onViewAll} className="-my-1 min-h-8 shrink-0 rounded-[8px] px-2 hover:bg-[var(--home-tile-row-hover)]" />
@@ -769,7 +769,7 @@ function RefinedProjectListHomeTile({ view, projects, total, density: baseDensit
           <ProjectMark size={34} strong />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5"><ProjectTitleLink project={projects[0]} onOpen={open(projects[0])} size="md" lines={2} />
             {/* One meta line (role · update), so a two-line name still fits the Small card. */}
-            <span className="block min-w-0 truncate" style={{ fontSize: 12, lineHeight: "16px", color: HT.secondary }}>{[projectContext(projects[0]), `Updated ${projects[0].updatedAt}`].filter(Boolean).join(" · ")}</span>
+            <span className="block min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }}>{[projectContext(projects[0]), `Updated ${projects[0].updatedAt}`].filter(Boolean).join(" · ")}</span>
           </span>
           <ProjectChevron size={16} />
         </div>
@@ -911,7 +911,7 @@ export function ProjectsEmptyTile({ density, label, empty }: {
                 {empty.action.label}<ChevronRight size={12} strokeWidth={2.2} aria-hidden />
               </button>
             ) : (
-              <p className="line-clamp-2" style={{ fontSize: 12, lineHeight: "16px", color: HT.secondary }}>{empty.body}</p>
+              <p className="line-clamp-2 luxia-type-meta" style={{ color: HT.secondary }}>{empty.body}</p>
             )}
           </div>
         </div>
@@ -924,8 +924,8 @@ export function ProjectsEmptyTile({ density, label, empty }: {
       <div className={`flex min-h-0 min-w-0 flex-1 items-center justify-center ${wide ? "gap-8" : "flex-col gap-3 text-center"}`} data-home-projects-empty="">
         <ProjectTrayArt empty className={wide ? "w-[150px]" : "w-[118px]"} />
         <div className={`flex min-w-0 flex-col ${wide ? "items-start" : "items-center"} gap-1.5`}>
-          <p className="font-bold" style={{ fontSize: 18, lineHeight: "24px", color: HT.text }}>{empty.title}</p>
-          <p className="max-w-[22rem]" style={{ fontSize: 13, lineHeight: "19px", color: HT.secondary }}>{empty.body}</p>
+          <p className="luxia-type-title-card" style={{ color: HT.text }}>{empty.title}</p>
+          <p className="max-w-[22rem] luxia-type-body-dense" style={{ color: HT.secondary }}>{empty.body}</p>
           {action ? <div className="mt-1.5">{action}</div> : null}
         </div>
       </div>
@@ -948,7 +948,7 @@ export function ProjectManagementCard({ project, onOpen, actions, corner }: {
 }) {
   const role = projectRoleOf(project);
   const roleLine = (
-    <span className="truncate" style={{ fontSize: 12, lineHeight: "16px", color: HT.secondary }}>
+    <span className="truncate luxia-type-meta" style={{ color: HT.secondary }}>
       {[role ? `Your role: ${role}` : null, `Updated ${project.updatedAt}`].filter(Boolean).join(" · ")}
     </span>
   );

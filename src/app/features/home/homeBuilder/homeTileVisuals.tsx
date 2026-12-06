@@ -147,7 +147,7 @@ export function KnowledgeStack({
         </span>
       ))}
       {more > 0 && showMore ? (
-        <span className="ml-1.5 luxia-type-caption tabular-nums" style={{ color: HT.muted }}>{`+${more}`}</span>
+        <span className="ml-1.5 luxia-type-meta tabular-nums" style={{ color: HT.secondary }}>{`+${more}`}</span>
       ) : null}
     </span>
   );
@@ -160,7 +160,7 @@ export function TileStat({ value, label, size = "md" }: { value: number; label: 
   return (
     <p className="flex min-w-0 items-baseline gap-1.5">
       <span className={`luxia-home-stat ${size === "sm" ? "luxia-home-stat-sm" : ""}`}>{value}</span>
-      <span className="min-w-0 truncate luxia-type-caption" style={{ color: HT.secondary }}>{label}</span>
+      <span className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }}>{label}</span>
     </p>
   );
 }
@@ -203,9 +203,9 @@ export function TypeMixBar({
       {legend === "full" ? (
         <ul className="mt-1.5 flex min-w-0 flex-wrap gap-x-3 gap-y-0.5" aria-hidden>
           {visible.map((segment, index) => (
-            <li key={segment.key} className="inline-flex items-center gap-1.5 luxia-type-caption" style={{ color: HT.secondary }}>
+            <li key={segment.key} className="inline-flex items-center gap-1.5 luxia-type-meta" style={{ color: HT.secondary }}>
               <span className="size-2 shrink-0 rounded-[3px]" style={{ background: `var(--home-tile-mix-${(index % 3) + 1})` }} />
-              <span className="tabular-nums" style={{ color: HT.text }}>{segment.count}</span>
+              <span className="font-semibold tabular-nums" style={{ color: HT.text }}>{segment.count}</span>
               <span>{segment.label}</span>
             </li>
           ))}
@@ -283,7 +283,7 @@ export function MoreRow({
   if (hidden <= 0) return null;
   return (
     <div className={`mt-auto flex min-w-0 items-center justify-between gap-2 ${className}`} data-home-tile-more="">
-      <span className="min-w-0 truncate luxia-type-caption" style={{ color: HT.muted }}>{text ?? `+${hidden} more`}</span>
+      <span className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }}>{text ?? `+${hidden} more`}</span>
     </div>
   );
 }
@@ -352,7 +352,7 @@ export function TileSummaryRow({
 }) {
   return (
     <div className={`flex min-w-0 items-center justify-between gap-3 ${clearance}`}>
-      <p className="min-w-0 truncate luxia-type-caption" style={{ color: HT.muted }} title={summary}>{summary}</p>
+      <p className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }} title={summary}>{summary}</p>
       {action ? <OpenCue label={action.label} ariaLabel={action.ariaLabel} onClick={action.onClick} /> : null}
     </div>
   );
@@ -363,7 +363,7 @@ export function GroupLabel({ children, aside }: { children: ReactNode; aside?: R
   return (
     <p className="flex min-w-0 items-center justify-between gap-2">
       <HomeTileOverline className="flex-1">{children}</HomeTileOverline>
-      {aside ? <span className="shrink-0 luxia-type-caption tabular-nums" style={{ color: HT.muted }}>{aside}</span> : null}
+      {aside ? <span className="shrink-0 luxia-type-meta tabular-nums" style={{ color: HT.secondary }}>{aside}</span> : null}
     </p>
   );
 }
@@ -388,16 +388,18 @@ export function HomeTileStage({ children, min = 96, max = 168, placement = "top"
   children: ReactNode;
   min?: number;
   max?: number;
-  /** "top": across the top, taking the free height. "start": a full-height panel at the card's start (Large / Two-thirds). */
+  /** "top": across the top, taking the free height. "start": a full-height inset panel at the card's start (Large / Two-thirds). */
   placement?: "top" | "start";
   /** "tile": bleeds to a tile's 20px padding. "card": bleeds to a nested lead card's 14px padding. */
   inset?: "tile" | "card";
   className?: string;
 }) {
+  // A start stage is an inset panel inside the tile padding (it shares the content's top and bottom
+  // lines); a top stage bleeds to the card's edges above a divider.
   const bleed = placement === "start"
-    ? "-my-5 -ml-5 self-stretch border-r"
+    ? "self-stretch"
     : inset === "card" ? "-mx-3.5 -mt-3.5 border-b" : "-mx-5 -mt-5 border-b";
-  const radius = inset === "card" ? "14px" : "var(--home-tile-radius, 16px)";
+  const radius = inset === "card" || placement === "start" ? "14px" : "var(--home-tile-radius, 16px)";
   // Start stages and lead-card stages keep a slim inset so the illustration can fill them.
   const pad = placement === "start" ? "px-3 py-3" : inset === "card" ? "px-4 py-1.5" : "px-6 py-3";
   return (
@@ -407,7 +409,7 @@ export function HomeTileStage({ children, min = 96, max = 168, placement = "top"
       style={{
         ...(placement === "top" ? { minHeight: min, maxHeight: max } : {}),
         borderColor: HT.divider,
-        borderRadius: placement === "start" ? `${radius} 0 0 ${radius}` : `${radius} ${radius} 0 0`,
+        borderRadius: placement === "start" ? radius : `${radius} ${radius} 0 0`,
         background: "radial-gradient(70% 90% at 50% 55%, var(--luxia-opacity-brand-secondary-12) 0%, transparent 70%), var(--home-tile-panel)",
         containerType: "size",
       }}

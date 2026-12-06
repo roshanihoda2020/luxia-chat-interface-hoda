@@ -117,7 +117,7 @@ function LegacyChatHomeTile({ density, chat, openProject }: ChatHomeTileProps) {
         <div className="mt-auto flex min-w-0 items-center gap-2.5 rounded-[10px] py-1.5 pl-1.5 pr-1" style={{ background: HT.panel }}>
           {chat.constellationType ? <KnowledgeGlyph kind={knowledgeKindOf(chat.constellationType)} size={26} tone="strong" /> : null}
           <span className="min-w-0 flex-1">
-            <span className="block truncate luxia-type-body-dense-strong" style={{ color: HT.text, fontSize: 12, lineHeight: "16px" }} title={chat.constellationName}>
+            <span className="block truncate luxia-type-metadata" style={{ color: HT.text }} title={chat.constellationName}>
               {chat.constellationName ?? "Constellation Chat"}
             </span>
             {chat.activity ? (
@@ -292,7 +292,7 @@ function LeadChat({ chat, compact = false, detail = false }: { chat: HomeChatTil
           {chat.constellationName ? (
             <>
               <span style={{ color: HT.muted }}>Constellation</span>
-              <span className="min-w-0 truncate text-right luxia-type-body-dense-strong" style={{ color: HT.text, fontSize: 12, lineHeight: "16px" }} title={chat.constellationName}>
+              <span className="min-w-0 truncate text-right luxia-type-metadata" style={{ color: HT.text }} title={chat.constellationName}>
                 {chat.constellationName}
               </span>
             </>
@@ -300,7 +300,7 @@ function LeadChat({ chat, compact = false, detail = false }: { chat: HomeChatTil
           {chat.projectName ? (
             <>
               <span style={{ color: HT.muted }}>Project</span>
-              <span className="min-w-0 truncate text-right luxia-type-body-dense-strong" style={{ color: HT.text, fontSize: 12, lineHeight: "16px" }} title={chat.projectName}>{chat.projectName}</span>
+              <span className="min-w-0 truncate text-right luxia-type-metadata" style={{ color: HT.text }} title={chat.projectName}>{chat.projectName}</span>
             </>
           ) : null}
         </span>
@@ -449,12 +449,12 @@ function LegacyChatsCollectionHomeTile({ density, chats, label, summary, count, 
   const surfaceDensity = wide ? "large" : density;
   const header = (
     <div className={`flex min-w-0 items-center justify-between gap-3 ${HOME_TILE_CORNER_CLEARANCE[surfaceDensity]}`}>
-      <p className="min-w-0 truncate luxia-type-caption" style={{ color: HT.muted }} title={summary}>{summary}</p>
+      <p className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }} title={summary}>{summary}</p>
       {viewAll ? <OpenCue label="View all" ariaLabel={viewAll.ariaLabel ?? viewAll.label} onClick={viewAll.onClick} /> : null}
     </div>
   );
   const moreLine = hidden > 0 && !viewAll ? (
-    <p className="mt-1 px-1.5 luxia-type-caption" style={{ color: HT.muted }}>{`+${hidden} more`}</p>
+    <p className="mt-1 px-1.5 luxia-type-meta" style={{ color: HT.secondary }}>{`+${hidden} more`}</p>
   ) : null;
 
   if (wide) {
@@ -592,13 +592,13 @@ const constellationIcon = (size = 14) => <LuxiaConstellationIcon size={size} col
 const projectIcon = (size = 14) => <LuxiaProjectsIcon size={size} color="currentColor" />;
 
 /**
- * sm: metadata lines (12/16). md: destination names in labelled rows (13/18 semibold), the same step
+ * Type classes. sm: metadata lines (luxia-type-meta, 12/16). md: destination names in labelled rows (13/18 semibold), the same step
  * as the Project, Dashboard and Galaxy destination rows.
  */
 type MetaSize = "sm" | "md";
-const META_TEXT: Record<MetaSize, { fontSize: number; lineHeight: string }> = {
-  sm: { fontSize: 12, lineHeight: "16px" },
-  md: { fontSize: 13, lineHeight: "18px" },
+const META_CLASS: Record<MetaSize, string> = {
+  sm: "luxia-type-meta",
+  md: "luxia-type-body-dense",
 };
 const META_ICON: Record<MetaSize, number> = { sm: 12, md: 14 };
 
@@ -626,8 +626,8 @@ function Meta({ icon, children, size = "sm", textClass = "" }: { icon: ReactNode
     <span className="flex min-w-0 items-center gap-1.5">
       <span aria-hidden className="inline-flex shrink-0" style={{ color: HT.muted }}>{icon}</span>
       <span
-        className={`min-w-0 truncate ${textClass}`}
-        style={{ ...META_TEXT[size], color: HT.secondary }}
+        className={`min-w-0 truncate ${META_CLASS[size]} ${textClass}`}
+        style={{ color: HT.secondary }}
         onPointerEnter={showFull}
       >
         {children}
@@ -681,22 +681,24 @@ function NavRow({ kind, name, nav, layout, size }: {
   size: MetaSize;
 }) {
   const icon = kind === "Project" ? projectIcon(META_ICON[size]) : constellationIcon(META_ICON[size]);
-  const nameStyle = { ...META_TEXT[size], color: HT.text, fontWeight: 600 };
+  const nameClass = `${META_CLASS[size]} font-semibold`;
+  const nameStyle = { color: HT.text };
   // Label and name share the detail-row step (13/18): regular label, semibold name, as the Project
   // Quick access, Dashboard output and Vidget fact rows.
-  const kindStyle = { ...META_TEXT.md, color: HT.secondary };
+  const kindClass = META_CLASS.md;
+  const kindStyle = { color: HT.secondary };
   const inner = (
     <>
       <span aria-hidden className="inline-flex shrink-0" style={{ color: HT.muted }}>{icon}</span>
       {layout === "stacked" ? (
         <span className="flex min-w-0 flex-1 flex-col text-left">
-          <span style={kindStyle}>{kind}</span>
-          <span className="truncate" style={nameStyle} onPointerEnter={tooltipIfCut(name)}>{name}</span>
+          <span className={kindClass} style={kindStyle}>{kind}</span>
+          <span className={`truncate ${nameClass}`} style={nameStyle} onPointerEnter={tooltipIfCut(name)}>{name}</span>
         </span>
       ) : (
         <span className="flex min-w-0 flex-1 items-baseline gap-2 text-left">
-          <span className="shrink-0" style={kindStyle}>{kind}</span>
-          <span className="min-w-0 truncate" style={nameStyle} onPointerEnter={tooltipIfCut(name)}>{name}</span>
+          <span className={`shrink-0 ${kindClass}`} style={kindStyle}>{kind}</span>
+          <span className={`min-w-0 truncate ${nameClass}`} style={nameStyle} onPointerEnter={tooltipIfCut(name)}>{name}</span>
         </span>
       )}
       {nav ? <ChevronRight size={15} strokeWidth={2.2} aria-hidden className="shrink-0" style={{ color: HT.link }} /> : null}
@@ -733,7 +735,7 @@ function ChatNavRows({ chat, layout, size }: { chat: HomeChatTileItem; layout: N
 function When({ chat, form = "short", showPin = true }: { chat: HomeChatTileItem; form?: "short" | "long"; showPin?: boolean }) {
   if (!chat.activity && !(showPin && chat.pinned)) return null;
   return (
-    <span className="flex min-w-0 items-center gap-2" style={{ ...META_TEXT.sm, color: HT.secondary }}>
+    <span className={`flex min-w-0 items-center gap-2 ${META_CLASS.sm}`} style={{ color: HT.secondary }}>
       {chat.activity ? (
         <span className="inline-flex min-w-0 items-center gap-1.5" title={chat.activity.exact}>
           <Clock3 size={12} strokeWidth={2} aria-hidden style={{ color: HT.muted }} />
@@ -947,12 +949,12 @@ function ChatRow({ chat, variant }: { chat: HomeChatTileItem; variant: "compact"
         ) : !compact ? (
           <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2">
             <ChatContext chat={chat} project={false} textClass={NARROW_WRAP} />
-            {chat.activity ? <span className="hidden shrink-0 @max-[25rem]:inline" style={{ fontSize: 12, lineHeight: "16px", color: HT.secondary }}>{chat.activity.short}</span> : null}
+            {chat.activity ? <span className="hidden shrink-0 @max-[25rem]:inline luxia-type-meta" style={{ color: HT.secondary }}>{chat.activity.short}</span> : null}
           </span>
         ) : null}
       </span>
       {chat.activity && !narrow ? (
-        <span className={`${compact ? "@max-[12.5rem]:hidden" : "w-[60px] @max-[25rem]:hidden"} shrink-0 text-right tabular-nums`} style={{ fontSize: 12, lineHeight: "16px", color: HT.secondary }} title={chat.activity.exact}>
+        <span className={`${compact ? "@max-[12.5rem]:hidden" : "w-[60px] @max-[25rem]:hidden"} shrink-0 text-right tabular-nums luxia-type-meta`} style={{ color: HT.secondary }} title={chat.activity.exact}>
           {chat.activity.short}
         </span>
       ) : null}
@@ -1107,12 +1109,12 @@ function RefinedChatsCollectionHomeTile({ density: sizeDensity, chats, label, su
   // The count and the collection's own action (whatever the number of Chats shown).
   const header = (
     <div className={`flex min-w-0 items-center justify-between gap-3`}>
-      <p className="min-w-0 truncate" style={{ fontSize: 12, lineHeight: "16px", color: HT.secondary }}>{count}</p>
+      <p className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }}>{count}</p>
       {n > 0 ? <ViewAll viewAll={viewAll} compact={density === "small"} /> : null}
     </div>
   );
   const moreLine = hidden > 0 && !viewAll ? (
-    <p className="mt-1 px-1.5" style={{ fontSize: 12, lineHeight: "16px", color: HT.secondary }}>{`+${hidden} more`}</p>
+    <p className="mt-1 px-1.5 luxia-type-meta" style={{ color: HT.secondary }}>{`+${hidden} more`}</p>
   ) : null;
   const listLabel = composition === "featured-list" ? `Earlier ${label.toLowerCase()}` : `${label}, ${count}`;
   const list = (variant: "compact" | "regular" | "narrow") => (

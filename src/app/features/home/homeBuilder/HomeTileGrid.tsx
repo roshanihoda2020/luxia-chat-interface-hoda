@@ -304,6 +304,8 @@ function writeDismissedFills(keys: string[]) {
   }
 }
 
+/** How long a live-region message stays in the page after it is announced. */
+const ANNOUNCEMENT_CLEAR_MS = 8000;
 /** How long a newly added tile keeps its highlight. */
 const ADDED_HIGHLIGHT_MS = 1600;
 /**
@@ -311,6 +313,11 @@ const ADDED_HIGHLIGHT_MS = 1600;
  * the title they would leave it only a few characters.
  */
 const CONTROLS_ROW_BELOW_PX = 560;
+/**
+ * Tiles narrower than this (px) get the slimmer Small-tile edit cluster (appearance in More options):
+ * a Medium tile on a narrower grid (about 300px at 1280) otherwise leaves its title a few characters.
+ */
+const COMPACT_CLUSTER_BELOW_PX = 320;
 /** Line height of a collection's title at the top of the heading band (edit controls centre on it). */
 const COLLECTION_TITLE_LINE_PX = 28;
 /** How long a note on a tile (blocked or cancelled move) stays visible. */
@@ -400,12 +407,14 @@ export function HomeTileGrid({
   const gridRef = useRef<HTMLDivElement>(null);
   const contentRefs = useRef(new Map<string, HTMLDivElement>());
   const sessionRef = useRef<DragSession | null>(null);
-  const pendingFocusRef = useRef<{ tileId: string; control: "move" | "remove" | "size" | "more" | "configure" } | null>(null);
+  const pendingFocusRef = useRef<{ tileId: string; control: "move" | "remove" | "size" | "more" | "configure" | "change" } | null>(null);
   /** A resized tile settling from its drawn size into its snapped size (next render). */
   const pendingResizeRef = useRef<{ tileId: string; rect: DOMRect } | null>(null);
   const [stacked, setStacked] = useState(false);
   /** Phone-width grid: each tile's edit controls take their own row instead of sharing the title's. */
   const [controlsRow, setControlsRow] = useState(false);
+  /** Width of one grid column (px), for the per-tile edit cluster choice. */
+  const [columnPx, setColumnPx] = useState(0);
   const coarsePointer = useCoarsePointer();
   // With the controls inside the heading, rows need no extra room above them for a floating toolbar
   // (a small top margin keeps the first row's edit outline clear of the grid edge).
@@ -423,6 +432,12 @@ export function HomeTileGrid({
   /** Full-width tile the pointer is resting beside; it makes room once the rest completes. */
   const [dwellTileId, setDwellTileId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  // Clear the live region once read, so no outdated move message stays in the page for screen readers.
+  useEffect(() => {
+    if (!announcement) return;
+    const timer = window.setTimeout(() => setAnnouncement(""), ANNOUNCEMENT_CLEAR_MS);
+    return () => window.clearTimeout(timer);
+  }, [announcement]);
   /**
    * A short note on one tile's frame for feedback that has no Undo (a blocked or cancelled move, a
    * size that stays): shown where the user is working, for a few seconds. Changes that can be undone
@@ -461,6 +476,8 @@ export function HomeTileGrid({
     const measure = () => {
       setStacked(el.clientWidth < HOME_TILE_GRID.stackBelowPx);
       setControlsRow(el.clientWidth < CONTROLS_ROW_BELOW_PX);
+      const { columns, gapPx } = HOME_TILE_GRID;
+      setColumnPx((el.clientWidth - (columns - 1) * gapPx) / columns);
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -1489,9 +1506,11 @@ export function HomeTileGrid({
               ? <h2 id={headingId} className="sr-only">{section.title}</h2>
               : <HomeTileSectionHeader section={section} id={headingId} compact={!stacked && tile.w <= 3} />;
           const hasQuickAppearance = Boolean(onSetTileSurface) && homeTileHasQuickAppearance(tile) && !emptyIds.has(tile.id);
-          // Small tiles keep their family icon, grip and full title: the three swatches move into
-          // More options › Appearance there (same radio choices), as they don't fit beside the title.
-          const compactCluster = !stacked && tile.w <= 3;
+          // Small tiles, and any tile narrower than COMPACT_CLUSTER_BELOW_PX, keep their family icon, grip
+          // and full title: the three swatches move into More options › Appearance there (same radio
+          // choices), as they don't fit beside the title.
+          const tilePx = columnPx * tile.w + (tile.w - 1) * HOME_TILE_GRID.gapPx;
+          const compactCluster = !stacked && (tile.w <= 3 || (columnPx > 0 && tilePx < COMPACT_CLUSTER_BELOW_PX));
           const appearanceInMenu = hasQuickAppearance && compactCluster;
           const appearance = hasQuickAppearance && onSetTileSurface
             ? { value: getHomeTileSurfaceStyle(tile), onChange: (surface: HomeTileSurfaceStyle) => onSetTileSurface(tile, surface) }
@@ -1517,7 +1536,9 @@ export function HomeTileGrid({
                   appearance={appearanceInMenu ? appearance : undefined}
                   onMove={(direction) => moveStep(tile, direction, "more")}
                   onConfigure={() => {
-                    pendingFocusRef.current = { tileId: tile.id, control: "more" };
+                    // Focus returns to the control that opened it: Change, or More options (its menu item).
+                    const fromChange = document.activeElement?.getAttribute("data-home-tile-control") === "change";
+                    pendingFocusRef.current = { tileId: tile.id, control: fromChange ? "change" : "more" };
                     onConfigureTile?.(tile);
                   }}
                   onSize={(sizeId) => handleSize(tile, sizeId)}
@@ -2192,8 +2213,9 @@ function HomeTileEditCluster({ compact, ownRow = false, children }: { compact: b
     const frame = el?.closest<HTMLElement>("[data-home-tile-frame]");
     if (!el || !frame) return;
     if (ownRow) {
-      // Its own row in the flow: nothing to position, and the title needs no room reserved.
-      frame.style.removeProperty("--home-edit-cluster-w");
+      // Its own row in the flow: nothing to position, and the title needs no room reserved. Set to 0
+      // rather than removed, so the stylesheet's fallback width is never reserved instead.
+      frame.style.setProperty("--home-edit-cluster-w", "0px");
       return;
     }
     const measure = () => {

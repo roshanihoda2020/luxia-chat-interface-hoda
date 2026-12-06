@@ -59,7 +59,6 @@ export interface HomeGalaxyTileItem {
 }
 
 const galaxyIcon = (size: number) => <LuxiaGalaxyIcon size={size} color="currentColor" />;
-const META = { fontSize: 12, lineHeight: "16px" } as const;
 
 function plural(count: number, singular: string) {
   return `${count} ${count === 1 ? singular : `${singular}s`}`;
@@ -147,7 +146,7 @@ function GalaxyChevron({ size = 14 }: { size?: number }) {
 function GalaxyActivity({ galaxy }: { galaxy: HomeGalaxyTileItem }) {
   const activity = activityOf(galaxy);
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5" style={{ ...META, color: HT.secondary }} title={activity.title}>
+    <span className="inline-flex min-w-0 items-center gap-1.5 luxia-type-meta" style={{ color: HT.secondary }} title={activity.title}>
       <Clock3 size={12} strokeWidth={1.75} aria-hidden className="shrink-0" style={{ color: HT.muted }} />
       <span className="truncate">{activity.text}</span>
     </span>
@@ -168,8 +167,8 @@ function GalaxyProject({ galaxy, openProject }: { galaxy: HomeGalaxyTileItem; op
         type="button"
         onClick={openProject.onClick}
         aria-label={openProject.ariaLabel}
-        className={`relative z-[1] -mx-1 inline-flex max-w-[calc(100%+0.5rem)] min-w-0 items-center gap-1.5 rounded-[8px] px-1 py-0.5 font-semibold transition-colors hover:bg-[var(--home-tile-row-hover)] hover:underline ${HOME_TILE_FOCUS_RING}`}
-        style={{ ...META, color: HT.link }}
+        className={`relative z-[1] -mx-1 inline-flex max-w-[calc(100%+0.5rem)] min-w-0 items-center gap-1.5 rounded-[8px] px-1 py-0.5 font-semibold transition-colors hover:bg-[var(--home-tile-row-hover)] hover:underline ${HOME_TILE_FOCUS_RING} luxia-type-meta`}
+        style={{ color: HT.link }}
         data-home-galaxy-project=""
       >
         {inner}
@@ -178,7 +177,7 @@ function GalaxyProject({ galaxy, openProject }: { galaxy: HomeGalaxyTileItem; op
     );
   }
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5" style={{ ...META, color: HT.secondary }}>
+    <span className="inline-flex min-w-0 items-center gap-1.5 luxia-type-meta" style={{ color: HT.secondary }}>
       <span className="sr-only">Project: </span>
       {inner}
     </span>
@@ -217,7 +216,7 @@ function GalaxyCounts({ galaxy, size = 22 }: { galaxy: HomeGalaxyTileItem; size?
   return (
     <span className="flex min-w-0 items-center gap-2" data-home-galaxy-counts="">
       <GalaxyConstellationMarks galaxy={galaxy} size={size} showMore={false} />
-      <span className="min-w-0 truncate" style={{ ...META, color: HT.secondary }} title={galaxyCountsLabel(galaxy)}>{constellationsText(galaxy)}</span>
+      <span className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }} title={galaxyCountsLabel(galaxy)}>{constellationsText(galaxy)}</span>
     </span>
   );
 }
@@ -290,18 +289,18 @@ export function GalaxyHomeTile({ density, galaxy, openProject }: GalaxyHomeTileP
                   <span className="min-w-0 flex-1 truncate" style={{ fontSize: 13, lineHeight: "18px", color: HT.text }} onPointerEnter={tooltipIfCut(constellation.label)}>
                     {constellation.label}
                   </span>
-                  {constellation.typeLabel ? <span className="shrink-0" style={{ ...META, color: HT.secondary }}>{constellation.typeLabel}</span> : null}
+                  {constellation.typeLabel ? <span className="shrink-0 luxia-type-meta" style={{ color: HT.secondary }}>{constellation.typeLabel}</span> : null}
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="mt-1" style={{ ...META, color: HT.secondary }}>
+            <p className="mt-1 luxia-type-meta" style={{ color: HT.secondary }}>
               {galaxy.constellationCount === 0
                 ? `Constellations added to ${galaxy.projectName} appear here.`
                 : "You don't have access to this Project's Constellations yet."}
             </p>
           )}
-          {shown.length > 0 && more > 0 ? <p className="mt-1" style={{ ...META, color: HT.secondary }}>{`+${more} more`}</p> : null}
+          {shown.length > 0 && more > 0 ? <p className="mt-1 luxia-type-meta" style={{ color: HT.secondary }}>{`+${more} more`}</p> : null}
         </div>
 
         <div className={`flex min-w-0 ${HOME_TILE_CTA_FOOTER}`} data-home-galaxy-actions="">
@@ -352,20 +351,20 @@ function GalaxyRow({ galaxy, variant }: { galaxy: HomeGalaxyTileItem; variant: "
       <span className="min-w-0 flex-1">
         <GalaxyTitleLink galaxy={galaxy} size="sm" textClass={compact ? "" : NARROW_WRAP} />
         {!compact ? (
-          <span className={`mt-0.5 block truncate ${NARROW_WRAP}`} style={{ ...META, color: HT.secondary }} title={galaxyCountsLabel(galaxy)}>
+          <span className={`mt-0.5 block truncate ${NARROW_WRAP} luxia-type-meta`} style={{ color: HT.secondary }} title={galaxyCountsLabel(galaxy)}>
             {narrow ? `${constellationsText(galaxy)} · ${galaxy.projectUpdatedAt}` : constellationsText(galaxy)}
             {narrow ? null : <span className="hidden @max-[25rem]:inline">{` · ${galaxy.projectUpdatedAt}`}</span>}
           </span>
         ) : null}
       </span>
       {compact ? (
-        <span className="inline-flex shrink-0 items-center gap-1 tabular-nums" style={{ ...META, color: HT.secondary }} title={galaxyCountsLabel(galaxy)}>
+        <span className="inline-flex shrink-0 items-center gap-1 tabular-nums luxia-type-meta" style={{ color: HT.secondary }} title={galaxyCountsLabel(galaxy)}>
           <LuxiaConstellationIcon size={12} color="currentColor" aria-hidden />
           {galaxy.constellationCount}
           <span className="sr-only"> Constellations</span>
         </span>
       ) : !narrow ? (
-        <span className="w-[58px] shrink-0 text-right tabular-nums @max-[25rem]:hidden" style={{ ...META, color: HT.secondary }} title={`Project updated ${galaxy.projectUpdatedAt}`}>
+        <span className="w-[58px] shrink-0 text-right tabular-nums @max-[25rem]:hidden luxia-type-meta" style={{ color: HT.secondary }} title={`Project updated ${galaxy.projectUpdatedAt}`}>
           <span className="sr-only">Project updated </span>{galaxy.projectUpdatedAt}
         </span>
       ) : null}
@@ -522,7 +521,7 @@ export function GalaxiesCollectionHomeTile({ density: sizeDensity, galaxies, lab
   // Small: the count and the collection's action only, so nothing collides.
   const header = (
     <div className={`flex min-w-0 items-center justify-between gap-3`}>
-      <p className="min-w-0 truncate" style={{ ...META, color: HT.secondary }} title={`${summary} · ${readyLine}`}>
+      <p className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }} title={`${summary} · ${readyLine}`}>
         {density === "small" || density === "medium" ? count : `${count} · ${readyLine}`}
       </p>
       {viewAll ? (
@@ -553,7 +552,7 @@ export function GalaxiesCollectionHomeTile({ density: sizeDensity, galaxies, lab
       content = (
         <div className={`group/galaxy ${STRETCH} flex min-w-0 flex-1 items-center gap-3 rounded-[10px] bg-[var(--home-tile-panel)] px-3 transition-colors hover:bg-[var(--home-tile-panel-hover)]`} data-home-galaxy-lead="">
           <GalaxyMark size={34} strong />
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5"><GalaxyTitleLink galaxy={galaxies[0]} size="md" lines={2} /><span className="truncate" style={{ ...META, color: HT.secondary }}>{constellationsText(galaxies[0])}</span></span>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5"><GalaxyTitleLink galaxy={galaxies[0]} size="md" lines={2} /><span className="truncate luxia-type-meta" style={{ color: HT.secondary }}>{constellationsText(galaxies[0])}</span></span>
           <GalaxyChevron size={16} />
         </div>
       );

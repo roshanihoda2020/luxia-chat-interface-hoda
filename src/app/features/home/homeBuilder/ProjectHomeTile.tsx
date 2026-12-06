@@ -460,13 +460,10 @@ export function ProjectPinMark({ project, size = 12 }: { project: HomeProjectCar
   );
 }
 
-/** Project metadata type (12/16), the same on every tile size and family. */
-const PROJECT_META = { fontSize: 12, lineHeight: "16px" } as const;
-
 /** Clock + "Updated …" (or the bare time), with the pin status. Not interactive. */
 export function ProjectUpdated({ project, form = "long", showPin = true }: { project: HomeProjectCard; form?: "long" | "short"; showPin?: boolean }) {
   return (
-    <span className="flex min-w-0 items-center gap-2" style={{ ...PROJECT_META, color: HT.secondary }}>
+    <span className="flex min-w-0 items-center gap-2 luxia-type-meta" style={{ color: HT.secondary }}>
       <span className="inline-flex min-w-0 items-center gap-1.5">
         <Clock3 size={12} strokeWidth={1.75} aria-hidden style={{ color: HT.muted }} className="shrink-0" />
         <span className="truncate">{form === "long" ? `Updated ${project.updatedAt}` : project.updatedAt}</span>
@@ -481,7 +478,7 @@ export function ProjectRole({ project }: { project: HomeProjectCard }) {
   const role = projectRoleOf(project);
   if (!role) return null;
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5" style={{ ...PROJECT_META, color: HT.secondary }} data-home-project-role="">
+    <span className="inline-flex min-w-0 items-center gap-1.5 luxia-type-meta" style={{ color: HT.secondary }} data-home-project-role="">
       <UserRound size={12} strokeWidth={1.75} aria-hidden style={{ color: HT.muted }} className="shrink-0" />
       <span className="truncate">{`Your role: ${role}`}</span>
     </span>
@@ -937,7 +934,7 @@ function ProjectKnownConstellations({ project, constellations, onOpenConstellati
 }) {
   return (
     <div className="min-w-0">
-      <p className="mb-1" style={{ fontSize: 12, lineHeight: "16px", color: HT.secondary }}>Constellations you use</p>
+      <p className="mb-1 luxia-type-meta" style={{ color: HT.secondary }}>Constellations you use</p>
       <ul className="flex min-w-0 flex-col gap-0.5" aria-label={`Constellations you use in ${project.name}`}>
         {constellations.map((constellation) => (
           <li key={constellation.id} className="min-w-0">

@@ -141,15 +141,26 @@ export function HomeBuilderToolbar({
   /** The latest change that can still be undone in this edit session (outlives its 8s toast). */
   const [undo, setUndo] = useState<HomeBuilderUndoDetail>(() => (editing ? readHomeBuilderUndo() : null));
 
+  /** Done was pressed from the keyboard (a click with no pointer). */
+  const doneByKeyboardRef = useRef(false);
+
   // Entering Customize Home focuses Add Tile; leaving returns focus to the header's Customize Home
-  // (it renders again in this spot). Never scrolls.
+  // (it renders again in this spot) and keeps the scroll position. From the keyboard, when that
+  // button is out of view, it is scrolled into view so the focus stays visible.
   useEffect(() => {
     if (!editing) return;
     addTileRef.current?.focus({ preventScroll: true });
+    doneByKeyboardRef.current = false;
     return () => {
+      const byKeyboard = doneByKeyboardRef.current;
       requestAnimationFrame(() => {
         if (document.activeElement && document.activeElement !== document.body) return;
-        document.querySelector<HTMLElement>("[data-home-customize-entry]")?.focus({ preventScroll: true });
+        const entry = document.querySelector<HTMLElement>("[data-home-customize-entry]");
+        if (!entry) return;
+        entry.focus({ preventScroll: true });
+        if (!byKeyboard) return;
+        const rect = entry.getBoundingClientRect();
+        if (rect.bottom <= 0 || rect.top >= window.innerHeight) entry.scrollIntoView({ block: "nearest" });
       });
     };
   }, [editing]);
@@ -501,7 +512,17 @@ export function HomeBuilderToolbar({
             <span className="luxia-home-tb-add-long">Add Tile</span>
             <span aria-hidden className="luxia-home-tb-add-short">Add</span>
           </Button>
-          <Button type="button" variant="secondary" onClick={onDone} className="luxia-home-touch-target" data-home-customize-done="" data-home-toolbar-action="done">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={(event) => {
+              doneByKeyboardRef.current = event.detail === 0;
+              onDone();
+            }}
+            className="luxia-home-touch-target"
+            data-home-customize-done=""
+            data-home-toolbar-action="done"
+          >
             <Check size={16} strokeWidth={2.25} aria-hidden />
             Done
           </Button>

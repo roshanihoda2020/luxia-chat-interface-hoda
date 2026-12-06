@@ -5,9 +5,7 @@ import { getExplorePath } from "@/app/features/project/projectPaths";
 import { luxiaToast } from "@/app/features/shared/luxiaToast";
 import { ConceptLabel, NewChip } from "./ExploreBadges";
 import {
-  dismissExploreEntry,
   getSessionNoticeId,
-  restoreExploreEntry,
   setExplorePreference,
   setSessionNoticeId,
 } from "./exploreState";
@@ -24,6 +22,12 @@ import { useExploreFeed } from "./useExploreFeed";
  * session; the update stays in What's New. Renders nothing (no gap) when there
  * is nothing to show.
  */
+/**
+ * Notices closed with × in this page session ("user:update"). In memory only: closing never marks the
+ * update read or dismissed, so after a reload an unread, eligible update can show again.
+ */
+const closedThisPage = new Set<string>();
+
 export function WhatsNewNotice({
   userId,
   onOpenUpdate,
@@ -43,16 +47,19 @@ export function WhatsNewNotice({
   const { updates, state } = useExploreFeed(userId);
   // Collapsed by default; expanding is local to this view (a refresh starts collapsed again).
   const [expanded, setExpanded] = useState(false);
+  const [, setClosedVersion] = useState(0);
   const detailsId = useId();
   const update = sessionRelevantNotice(getSessionNoticeId(userId), updates, state, isRelevant);
   if (update) setSessionNoticeId(userId, update.id);
-  if (!update) return null;
+  if (!update || closedThisPage.has(`${userId}:${update.id}`)) return null;
   const runAction = actionFor?.(update);
   const picture = illustration?.(update);
 
   function dismiss() {
     if (!update) return;
-    dismissExploreEntry(userId, update);
+    const key = `${userId}:${update.id}`;
+    closedThisPage.add(key);
+    setClosedVersion((version) => version + 1);
     const toastId = `explore-dismiss-${update.id}`;
     luxiaToast.info({
       id: toastId,
@@ -76,7 +83,13 @@ export function WhatsNewNotice({
       position: "bottom-right",
       className: "luxia-home-undo-toast",
       icon: createElement(Undo2, { size: 16, strokeWidth: 2.25, "aria-hidden": true }),
-      action: { label: "Undo", onClick: () => restoreExploreEntry(userId, update) },
+      action: {
+        label: "Undo",
+        onClick: () => {
+          closedThisPage.delete(key);
+          setClosedVersion((version) => version + 1);
+        },
+      },
     });
   }
 

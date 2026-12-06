@@ -180,8 +180,8 @@ export const HOME_LAYOUT_PRESETS: readonly HomeLayoutPreset[] = [
   },
   {
     // Built around one Dashboard and its saved outputs, Writing Assistant beside it to report the
-    // findings, then the Chats and the Projects that hold the Dashboards. No Dashboards collection: it
-    // would list the lead Dashboard again.
+    // findings, then recent Chats and Projects. Collections are global (every accessible item, across
+    // Projects). No Dashboards collection: it would list the lead Dashboard again.
     id: "data-insights",
     leadWithDiscover: "default",
     name: "Data & Insights",
@@ -202,13 +202,13 @@ export const HOME_LAYOUT_PRESETS: readonly HomeLayoutPreset[] = [
     ],
   },
   {
-    // Built around the Project the user leads (its Quick access covers what's inside it), with the
-    // Chats beside it, then the Dashboards and the other pinned Projects. Two rows, so the lead keeps
+    // Built around the Project the user leads (its Quick access covers what's inside it), with recent
+    // Chats beside it, then Dashboards and pinned Projects. Collections are global, not the lead's. Two rows, so the lead keeps
     // the focus. No Recently updated list: it would repeat the lead.
     id: "project-management",
     leadWithDiscover: "default",
     name: "Project Management",
-    summary: "The Project you lead, with your Chats and Dashboards.",
+    summary: "The Project you lead, plus recent Chats and Dashboards from all your Projects.",
     unlockHint: "Ask a Project Owner to add you to their Project. This layout then leads with the Project where you have the most responsibility.",
     unavailableReason: (ctx) => (ctx.hasProjects ? null : "Available once you are a member of a Project."),
     // Two-thirds suits the lead Project's content (identity, the Constellations you use, Quick access)
@@ -225,12 +225,12 @@ export const HOME_LAYOUT_PRESETS: readonly HomeLayoutPreset[] = [
   },
   {
     // Built around Vidgets: the main one beside another (the user's Project role decides Open or
-    // Review on each) and the main Vidget's Project, then the Dashboards. No Vidgets collection: it
+    // Review on each) and the main Vidget's Project, then Dashboards from all accessible Projects. No Vidgets collection: it
     // would list the main Vidget again.
     id: "customer-experience",
     leadWithDiscover: "default",
     name: "Customer Experience",
-    summary: "Your Vidgets first, then their Project and Dashboards.",
+    summary: "Your Vidgets and their Project first, then Dashboards from all your Projects.",
     unlockHint: "Vidgets are managed in Projects. When you have a Project role that manages or reviews Vidgets, this layout leads with your main Vidget.",
     unavailableReason: (ctx) => (ctx.vidgetCount > 0 ? null : "Needs a Project role that manages or reviews Vidgets."),
     // A Vidget's real content (identity, channel, source, one action) fits Medium and leaves air at

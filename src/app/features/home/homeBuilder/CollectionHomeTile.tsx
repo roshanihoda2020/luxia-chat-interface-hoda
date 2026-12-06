@@ -243,7 +243,7 @@ export function CollectionHomeTile({
   const summaryText = density === "small" && smallSummary ? smallSummary : summary;
   const summaryLine = (
     <div className={`flex min-w-0 items-center justify-between gap-2`}>
-      <p className="min-w-0 truncate luxia-type-caption" style={{ color: HT.muted }} title={summary}>{summaryText}</p>
+      <p className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }} title={summary}>{summaryText}</p>
       {viewAll ? <OpenCue label={viewAll.label} ariaLabel={viewAll.ariaLabel} onClick={viewAll.onClick} /> : null}
     </div>
   );
@@ -263,7 +263,7 @@ export function CollectionHomeTile({
                   {empty.action.label}<ChevronRight size={12} strokeWidth={2} aria-hidden />
                 </button>
               ) : (
-                <p className="line-clamp-2" style={{ fontSize: 12, lineHeight: "16px", color: HT.secondary }}>{empty.body}</p>
+                <p className="line-clamp-2 luxia-type-meta" style={{ color: HT.secondary }}>{empty.body}</p>
               )}
             </div>
           </div>
@@ -276,8 +276,8 @@ export function CollectionHomeTile({
         <div className={`flex min-h-0 min-w-0 flex-1 items-center justify-center ${wide ? "gap-8" : "flex-col gap-3 text-center"}`} data-home-collection-empty="">
           {emptyArt ? emptyArt(wide ? "w-[150px]" : "w-[118px]") : null}
           <div className={`flex min-w-0 flex-col ${wide ? "items-start" : "items-center"} gap-1.5`}>
-            <p className="font-bold" style={{ fontSize: 18, lineHeight: "24px", color: HT.text }}>{empty.title}</p>
-            <p className="max-w-[22rem]" style={{ fontSize: 13, lineHeight: "19px", color: HT.secondary }}>{empty.body}</p>
+            <p className="luxia-type-title-card" style={{ color: HT.text }}>{empty.title}</p>
+            <p className="max-w-[22rem] luxia-type-body-dense" style={{ color: HT.secondary }}>{empty.body}</p>
             {empty.action ? (
               <button
                 type="button"

@@ -1183,8 +1183,9 @@
   height: 24px;
 }
 /* A section that draws its own heading (Full-tall), on narrow (stacked) Homes: its title shortens on
-   one line to leave room for the cluster after it (no wrap, so the section's height never changes). */
-.luxia-home-tile-grid[data-stacked] .luxia-home-tile-edit-frame[data-home-edit-in-header]:not(:has(> .luxia-home-tile-heading)) [data-home-tile-body] h2 {
+   one line to leave room for the cluster after it (no wrap, so the section's height never changes).
+   When the controls sit on their own row (data-home-edit-row) the title keeps the full width. */
+.luxia-home-tile-grid[data-stacked] .luxia-home-tile-edit-frame[data-home-edit-in-header]:not([data-home-edit-row]):not(:has(> .luxia-home-tile-heading)) [data-home-tile-body] h2 {
   max-width: calc(100% - var(--home-edit-cluster-w, 168px) - 18px);
   overflow: hidden;
   white-space: nowrap;
@@ -1339,6 +1340,12 @@
   transition: background-color 160ms ease;
 }
 .lx-home-tool-card:hover { background: var(--home-tile-panel-hover); }
+/* The card's own inset border replaces the shared ring (has-[…]:ring-2), and the stage would paint over
+   an inset shadow: an inner outline draws above both. */
+.lx-home-tool-card:has([data-home-entity-link]:focus-visible) {
+  outline: 2px solid var(--luxia-border-focus);
+  outline-offset: -2px;
+}
 .lx-home-tool-card__stage {
   flex: 1 1 120px;
   min-height: 100px;

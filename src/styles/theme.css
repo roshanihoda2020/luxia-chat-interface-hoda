@@ -566,6 +566,14 @@
     font-weight: 600;
   }
 
+  /* Regular-weight metadata (update times, Project context, counts); luxia-type-metadata is its semibold label sibling. */
+  .luxia-type-meta {
+    font-family: var(--font-family);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 400;
+  }
+
   .luxia-type-badge {
     font-family: var(--font-family);
     font-size: 12px;

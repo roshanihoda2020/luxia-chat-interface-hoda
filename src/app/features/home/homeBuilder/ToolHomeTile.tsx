@@ -19,6 +19,7 @@ import {
   GlyphChip,
   HOME_TILE_CTA_FOOTER,
   HOME_TILE_STAGE_ART,
+  HOME_TILE_LEAD_STAGE_ART,
   HOME_TILE_START_STAGE_ART,
   HomeTileStage,
   isNarrowCollection,
@@ -305,7 +306,6 @@ const ENTITY_TILE_CLASS = [
 const STRETCH = "relative has-[[data-home-entity-link]:focus-visible]:ring-2 has-[[data-home-entity-link]:focus-visible]:ring-[var(--luxia-border-focus)]";
 const STRETCH_LINK = "outline-none after:absolute after:inset-0 after:rounded-[inherit] after:content-['']";
 const PANEL = "group/entity relative flex h-full w-full min-w-0 rounded-[14px] bg-[var(--home-tile-panel)] transition-colors hover:bg-[var(--home-tile-panel-hover)]";
-const META = { fontSize: 12, lineHeight: "16px" } as const;
 type TitleSize = HomeTileTitleStep;
 
 function tooltipIfCut(full: string) {
@@ -370,7 +370,7 @@ function EntityEmptyTile({ density, label, empty, art }: { density: "small" | "m
           <span className="hidden @min-[13.5rem]:block">{art("w-[52px]")}</span>
           <div className="min-w-0 flex-1">
             <p className="line-clamp-2 font-bold" style={{ fontSize: 14, lineHeight: "19px", color: HT.text }}>{empty.title}</p>
-            <p className="line-clamp-2" style={{ ...META, color: HT.secondary }}>{empty.body}</p>
+            <p className="line-clamp-2 luxia-type-meta" style={{ color: HT.secondary }}>{empty.body}</p>
           </div>
         </div>
       </HomeTileSurface>
@@ -382,8 +382,8 @@ function EntityEmptyTile({ density, label, empty, art }: { density: "small" | "m
       <div className={`flex min-h-0 min-w-0 flex-1 items-center justify-center ${wide ? "gap-8" : "flex-col gap-3 text-center"}`} data-home-entity-empty="">
         {art(wide ? "w-[156px]" : "w-[124px]")}
         <div className={`flex min-w-0 flex-col ${wide ? "items-start" : "items-center"} gap-1.5`}>
-          <p className="font-bold" style={{ fontSize: 18, lineHeight: "24px", color: HT.text }}>{empty.title}</p>
-          <p className="max-w-[22rem]" style={{ fontSize: 13, lineHeight: "19px", color: HT.secondary }}>{empty.body}</p>
+          <p className="luxia-type-title-card" style={{ color: HT.text }}>{empty.title}</p>
+          <p className="max-w-[22rem] luxia-type-body-dense" style={{ color: HT.secondary }}>{empty.body}</p>
           {empty.action ? (
             <button type="button" onClick={empty.action.onClick} className={`relative z-[1] mt-1.5 inline-flex h-9 items-center gap-1.5 rounded-[10px] border px-3 text-[13px] font-semibold leading-[18px] transition-colors hover:bg-[var(--home-tile-row-hover)] ${HOME_TILE_FOCUS_RING}`} style={{ borderColor: HT.chipBorder, color: HT.link }}>
               {empty.action.label}<ChevronRight size={14} strokeWidth={2.2} aria-hidden />
@@ -553,7 +553,7 @@ function RefinedToolsCollectionHomeTile({ density: base, twoThirds = false, tool
   // The count and the collection's own action (the Tools page), at every size.
   const header = (
     <div className={`flex min-w-0 items-center justify-between gap-3`}>
-      <p className="min-w-0 truncate" style={{ ...META, color: HT.secondary }}>{plural(tools.length, "Tool")}</p>
+      <p className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }}>{plural(tools.length, "Tool")}</p>
       {viewAll ? <OpenCue label={density === "small" ? viewAll.shortLabel ?? "View all" : viewAll.label} ariaLabel={viewAll.ariaLabel ?? viewAll.label} onClick={viewAll.onClick} className="-my-1 min-h-8 shrink-0 rounded-[8px] px-2 hover:bg-[var(--home-tile-row-hover)]" /> : null}
     </div>
   );
@@ -667,17 +667,17 @@ function VidgetProject({ item, link = true }: { item: HomeVidgetTileItem; link?:
   const inner = (<><LuxiaProjectsIcon size={13} color="currentColor" aria-hidden className="shrink-0" /><span className="min-w-0 truncate" onPointerEnter={tooltipIfCut(item.projectName)}>{item.projectName}</span></>);
   if (link && item.onOpenProject) {
     return (
-      <button type="button" onClick={item.onOpenProject} aria-label={`Open Project ${item.projectName}`} className={`relative z-[1] -mx-1 inline-flex max-w-[calc(100%+0.5rem)] min-w-0 items-center gap-1.5 rounded-[8px] px-1 py-0.5 font-semibold transition-colors hover:bg-[var(--home-tile-row-hover)] hover:underline ${HOME_TILE_FOCUS_RING}`} style={{ ...META, color: HT.link }} data-home-vidget-project="">
+      <button type="button" onClick={item.onOpenProject} aria-label={`Open Project ${item.projectName}`} className={`relative z-[1] -mx-1 inline-flex max-w-[calc(100%+0.5rem)] min-w-0 items-center gap-1.5 rounded-[8px] px-1 py-0.5 font-semibold transition-colors hover:bg-[var(--home-tile-row-hover)] hover:underline ${HOME_TILE_FOCUS_RING} luxia-type-meta`} style={{ color: HT.link }} data-home-vidget-project="">
         {inner}<ChevronRight size={12} strokeWidth={2.2} aria-hidden className="shrink-0" />
       </button>
     );
   }
-  return <span className="inline-flex min-w-0 items-center gap-1.5" style={{ ...META, color: HT.secondary }}>{inner}</span>;
+  return <span className="inline-flex min-w-0 items-center gap-1.5 luxia-type-meta" style={{ color: HT.secondary }}>{inner}</span>;
 }
 
 function VidgetUpdated({ item }: { item: HomeVidgetTileItem }) {
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5" style={{ ...META, color: HT.secondary }}>
+    <span className="inline-flex min-w-0 items-center gap-1.5 luxia-type-meta" style={{ color: HT.secondary }}>
       <Clock3 size={12} strokeWidth={1.75} aria-hidden className="shrink-0" style={{ color: HT.muted }} />
       {/* "Just now" / "Yesterday" read as part of the sentence; dates keep their own casing. */}
       <span className="truncate">{`Updated ${/^(Just now|Yesterday)$/.test(item.updatedAt) ? item.updatedAt.toLowerCase() : item.updatedAt}`}</span>
@@ -709,8 +709,8 @@ function VidgetFacts({ item, columns = 1, withStatus = true }: { item: HomeVidge
  * One Vidget. Small — the name, Project · channel, the character, the action.
  * Medium — the character on a stage across the top (it takes the card's free height), then the
  * name, Project, update and status, its channel and source, and the action on the footer line.
- * Large and Two-thirds — the character on a full-height stage at the start; identity and facts as one
- * block beside it, centred above the action.
+ * Large and Two-thirds — the character on an inset full-height stage at the start; the name and
+ * Project on the stage's top line, the facts directly above the action on the footer line.
  */
 function RefinedVidgetHomeTile({ item, density, twoThirds = false }: { item: HomeVidgetTileItem; density: "small" | "medium" | "large"; twoThirds?: boolean }) {
   const label = `Vidget ${item.name}`;
@@ -722,7 +722,7 @@ function RefinedVidgetHomeTile({ item, density, twoThirds = false }: { item: Hom
           <div className="flex min-w-0 items-start gap-2">
             <div className="min-w-0 flex-1">
               <NameLink name={item.name} onOpen={item.onOpen} ariaLabel={item.openLabel} size="md" lines={2} />
-              <p className="mt-0.5 flex min-w-0" style={{ ...META, color: HT.secondary }}>
+              <p className="mt-0.5 flex min-w-0 luxia-type-meta" style={{ color: HT.secondary }}>
                 <span className="min-w-0 truncate">{item.projectName}</span>
                 <span className="shrink-0 whitespace-pre">{` · ${item.channel}`}</span>
               </p>
@@ -759,16 +759,16 @@ function RefinedVidgetHomeTile({ item, density, twoThirds = false }: { item: Hom
       </HomeTileSurface>
     );
   }
-  // Large and Two-thirds: the character on a full-height stage at the card's start; the Vidget's
-  // identity and facts as one block, centred above the action in the content column (the Tool
-  // tile's wide card).
+  // Large and Two-thirds: the character on an inset full-height stage at the card's start. The name
+  // and Project sit on the stage's top line; the facts sit directly above the action, which keeps the
+  // shared footer line.
   return (
     <HomeTileSurface density="large" label={label} className={`@container group/entity ${STRETCH} ${ENTITY_TILE_CLASS}`}>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 @min-[20rem]:flex-row @min-[20rem]:gap-6" data-home-vidget-layout={twoThirds ? "two-thirds" : "large"} data-home-vidget-variant="refined">
         <div className="hidden w-[36%] shrink-0 @min-[20rem]:flex"><HomeTileStage placement="start" className="w-full"><VidgetArt className={HOME_TILE_START_STAGE_ART} /></HomeTileStage></div>
         <div className="flex flex-col @min-[20rem]:hidden"><HomeTileStage min={120}><VidgetArt className={HOME_TILE_STAGE_ART} /></HomeTileStage></div>
         <div className="flex min-w-0 flex-1 flex-col gap-4">
-          <div className="my-auto flex min-w-0 flex-col gap-3 pt-1">
+          <div className="flex min-w-0 flex-1 flex-col justify-between gap-3 pt-1">
             <div className="min-w-0">
               <NameLink name={item.name} onOpen={item.onOpen} ariaLabel={item.openLabel} size="hero" lines={2} />
               <div className="mt-1.5">{identity}</div>
@@ -821,9 +821,9 @@ function VidgetRow({ item, variant }: { item: HomeVidgetTileItem; variant: "comp
       <VidgetMark size={compact ? 20 : narrow ? 30 : 34} />
       <span className="min-w-0 flex-1">
         <NameLink name={item.name} onOpen={item.onOpen} ariaLabel={item.openLabel} size="sm" textClass={compact ? "" : NARROW_WRAP} />
-        {!compact ? <span className={`mt-0.5 block truncate ${NARROW_WRAP}`} style={{ ...META, color: HT.secondary }} onPointerEnter={tooltipIfCut(context)}>{narrow ? `${item.projectName} · ${item.updatedAt}` : context}{narrow ? null : <span className="hidden @max-[25rem]:inline">{` · ${item.updatedAt}`}</span>}</span> : null}
+        {!compact ? <span className={`mt-0.5 block truncate ${NARROW_WRAP} luxia-type-meta`} style={{ color: HT.secondary }} onPointerEnter={tooltipIfCut(context)}>{narrow ? `${item.projectName} · ${item.updatedAt}` : context}{narrow ? null : <span className="hidden @max-[25rem]:inline">{` · ${item.updatedAt}`}</span>}</span> : null}
       </span>
-      {!narrow && !compact ? <span className="w-[58px] shrink-0 text-right tabular-nums @max-[25rem]:hidden" style={{ ...META, color: HT.secondary }}>{item.updatedAt}</span> : null}
+      {!narrow && !compact ? <span className="w-[58px] shrink-0 text-right tabular-nums @max-[25rem]:hidden luxia-type-meta" style={{ color: HT.secondary }}>{item.updatedAt}</span> : null}
       <Chevron size={compact ? 12 : 14} />
     </div>
   );
@@ -835,7 +835,7 @@ function VidgetStackCard({ item, rich }: { item: HomeVidgetTileItem; rich: boole
       <VidgetMark size={rich ? 40 : 34} />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <NameLink name={item.name} onOpen={item.onOpen} ariaLabel={item.openLabel} size="md" />
-        <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5" style={{ ...META, color: HT.secondary }}>
+        <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 luxia-type-meta" style={{ color: HT.secondary }}>
           <VidgetProject item={item} link={false} />
           <span>{item.channel}</span>
           {rich ? <span>{item.status}</span> : null}
@@ -880,35 +880,29 @@ function VidgetCompactCard({ item }: { item: HomeVidgetTileItem }) {
         <VidgetMark size={28} />
         <span className="min-w-0 flex-1 pt-0.5"><NameLink name={item.name} onOpen={item.onOpen} ariaLabel={item.openLabel} size="md" /></span>
       </span>
-      <span className="truncate" style={{ ...META, color: HT.secondary }}>{`${item.projectName} · ${item.channel} · ${item.status}`}</span>
+      <span className="truncate luxia-type-meta" style={{ color: HT.secondary }}>{`${item.projectName} · ${item.channel} · ${item.status}`}</span>
       <VidgetCardFooter item={item} />
     </div>
   );
 }
 
 /**
- * The lead Vidget, vertical: name, update and status beside the character, the Project and channel,
- * then the action as a secondary button (the collection's job is to browse). The name keeps the
- * lead-card step at every width (two lines when needed); narrow cards use a smaller character, and
- * the narrowest set it above the name so the name keeps the card's full width.
+ * The lead Vidget, vertical (Medium alone, or beside the list in Large / Two-thirds): the character on
+ * a stage across the top (it takes the card's free height, as the Chats, Projects and Dashboards lead
+ * cards), the name, update and status, the Project and channel, then the action as a secondary button
+ * (the collection's job is to browse).
  */
 function FeaturedVidget({ item, roomy }: { item: HomeVidgetTileItem; roomy: boolean }) {
-  const box = useBoxWidth();
-  const narrow = box.w > 0 && box.w < 300;
-  const tight = box.w > 0 && box.w < 260;
   return (
-    <div ref={box.ref} className={`${PANEL} ${STRETCH} @container/featured flex-col gap-2.5 px-3.5 pt-3.5 ${HOME_TILE_CTA_FOOTER}`} data-home-vidget-lead="">
-      {tight ? <VidgetArt className="-ml-1 -mb-1 w-[52px] shrink-0" /> : null}
-      <span className="flex min-w-0 items-start gap-2">
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <NameLink name={item.name} onOpen={item.onOpen} ariaLabel={item.openLabel} size="lg" lines={2} />
-          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"><VidgetUpdated item={item} /><HomeTileStatus>{item.status}</HomeTileStatus></span>
-        </span>
-        {tight ? null : <VidgetArt className={`-mr-1 shrink-0 ${roomy && !narrow ? "w-[60px] @min-[17.5rem]/featured:w-[76px]" : "w-[52px]"}`} />}
+    <div className={`${PANEL} ${STRETCH} @container/featured flex-col gap-2.5 px-3.5 pt-3.5 ${HOME_TILE_CTA_FOOTER}`} data-home-vidget-lead="">
+      <HomeTileStage inset="card" min={48} max={140}><VidgetArt className={HOME_TILE_LEAD_STAGE_ART} /></HomeTileStage>
+      <span className="flex min-w-0 flex-col gap-1">
+        <NameLink name={item.name} onOpen={item.onOpen} ariaLabel={item.openLabel} size="lg" lines={2} />
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"><VidgetUpdated item={item} /><HomeTileStatus>{item.status}</HomeTileStatus></span>
       </span>
       <span className="flex min-w-0 flex-col gap-1.5 border-t pt-2" style={{ borderColor: HT.divider }}>
-        <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"><VidgetProject item={item} /><span style={{ ...META, color: HT.secondary }}>{item.channel}</span></span>
-        {roomy ? <span className="truncate" style={{ ...META, color: HT.secondary }}>{item.source}</span> : null}
+        <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"><VidgetProject item={item} /><span className="luxia-type-meta" style={{ color: HT.secondary }}>{item.channel}</span></span>
+        {roomy ? <span className="truncate luxia-type-meta" style={{ color: HT.secondary }}>{item.source}</span> : null}
       </span>
       <span className="mt-auto flex shrink-0"><HomeTilePrimaryAction label={item.actionLabel} ariaLabel={item.openLabel} proxy emphasis="secondary" data="data-home-vidget-open" /></span>
     </div>
@@ -961,7 +955,7 @@ export function VidgetsCollectionHomeTile({ density: base, twoThirds = false, it
   const surfaceDensity: HomeTileDensity = density === "wide" || density === "two-thirds" ? "large" : density;
   const header = (
     <div className={`flex min-w-0 items-center justify-between gap-3`}>
-      <p className="min-w-0 truncate" style={{ ...META, color: HT.secondary }}>
+      <p className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }}>
         {density === "small" || density === "medium" ? plural(n, "Vidget") : `${plural(n, "Vidget")} · ${plural(projects, "Project")} · recently updated first`}
       </p>
       {viewAll && n > 0 ? <OpenCue label={density === "small" ? viewAll.shortLabel ?? "View all" : viewAll.label} ariaLabel={viewAll.ariaLabel ?? viewAll.label} onClick={viewAll.onClick} className="-my-1 min-h-8 shrink-0 rounded-[8px] px-2 hover:bg-[var(--home-tile-row-hover)]" /> : null}
@@ -981,7 +975,7 @@ export function VidgetsCollectionHomeTile({ density: base, twoThirds = false, it
       content = (
         <div className={`group/entity ${STRETCH} flex min-w-0 flex-1 items-center gap-3 rounded-[10px] bg-[var(--home-tile-panel)] px-3 transition-colors hover:bg-[var(--home-tile-panel-hover)]`} data-home-vidget-lead="">
           <VidgetMark size={34} strong />
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5"><NameLink name={items[0].name} onOpen={items[0].onOpen} ariaLabel={items[0].openLabel} size="md" lines={2} /><span className="truncate" style={{ ...META, color: HT.secondary }}>{`${items[0].projectName} · ${items[0].channel}`}</span></span>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5"><NameLink name={items[0].name} onOpen={items[0].onOpen} ariaLabel={items[0].openLabel} size="md" lines={2} /><span className="truncate luxia-type-meta" style={{ color: HT.secondary }}>{`${items[0].projectName} · ${items[0].channel}`}</span></span>
           <Chevron size={16} />
         </div>
       );
