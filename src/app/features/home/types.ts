@@ -116,6 +116,8 @@ export interface HomePageProps {
   onNewChatInProject?: (projectId: string, question?: string) => void;
   /** Home inline Project Chat for a Project (real chat state; null without access). */
   projectChat?: (projectId: string) => HomeProjectChatController | null;
+  /** Project Chat's "Open in Writing Assistant" for Ask Luxia answers on Home (no Project attached). */
+  onOpenInWritingAssistant?: (content: string) => void;
   onNewProject: () => void;
   /** Every Vidget in the prototype; Home lists only those in Projects the user manages or reviews. */
   homeVidgets?: readonly VidgetRecord[];

@@ -215,6 +215,7 @@ export function HomePage({
   onNewChat,
   onNewChatInProject,
   projectChat,
+  onOpenInWritingAssistant,
   onNewProject,
   homeVidgets = [],
   onOpenProjectVidgets,
@@ -1949,6 +1950,7 @@ export function HomePage({
         }}
         onOpenLuxiaAiWorkspace={LUXIA_AI_WORKSPACE_AVAILABLE ? onOpenLuxiaAi : undefined}
         canRunVerifai={canRunVerifaiReview}
+        onOpenInWritingAssistant={onOpenInWritingAssistant}
         recentProjectIds={recentAskProjectIds}
         onAsk={startChatInProject}
         projectChat={projectChat}

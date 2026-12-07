@@ -73,6 +73,8 @@ function ToolbarTip({ label, children }: { label: string; children: ReactElement
 
 interface HomeAssistantConversationProps {
   messages: readonly LuxiaAssistantMessage[];
+  /** Optional actions under one answer (Project Chat's "Open in Writing Assistant"). */
+  renderAnswerFooter?: (message: LuxiaAssistantMessage) => ReactNode;
   pending: boolean;
   view: HomeAssistantView;
   onViewChange: (view: HomeAssistantView) => void;
@@ -145,6 +147,7 @@ export function HomeAssistantConversation({
   onOpenWorkspace,
   refined = false,
   title = null,
+  renderAnswerFooter,
 }: HomeAssistantConversationProps) {
   const logRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
@@ -459,7 +462,7 @@ export function HomeAssistantConversation({
         data-home-ai-log=""
       >
         {/* Follow-ups belong to the conversation: right under the latest answer, aligned with it. */}
-        <LuxiaAiMessageList messages={messages} pending={pending} onFollowUp={onFollowUp} canRun={canRun} onRun={onRun} showAvatar={refined} avatar={refined ? ANSWER_AVATAR : undefined} summary={summary} onRemoveSummary={onRemoveSummary} />
+        <LuxiaAiMessageList messages={messages} pending={pending} onFollowUp={onFollowUp} canRun={canRun} onRun={onRun} showAvatar={refined} avatar={refined ? ANSWER_AVATAR : undefined} summary={summary} onRemoveSummary={onRemoveSummary} renderAnswerFooter={renderAnswerFooter} />
       </div>
       </div>
     </div>
@@ -495,7 +498,7 @@ export function LuxiaAiMessageList({
   showAvatar?: boolean;
   /** Suggested follow-ups under the last answer (on by default). */
   showFollowUps?: boolean;
-  /** Optional actions under one answer (the Ask Luxia workspace adds "Open in Writing Assistant"). Home passes none. */
+  /** Optional actions under one answer (Project Chat's "Open in Writing Assistant", in the workspace and on Home). */
   renderAnswerFooter?: (message: LuxiaAssistantMessage) => ReactNode;
   /** Replaces the default star avatar (the refined Home card uses the Ask Luxia icon tile). */
   avatar?: ReactNode;

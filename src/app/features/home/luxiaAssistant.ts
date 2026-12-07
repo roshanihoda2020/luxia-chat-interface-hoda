@@ -62,7 +62,7 @@ export const LUXIA_ASSISTANT_ACTION_LABELS: Record<LuxiaAssistantActionId, strin
   "chat-history": "Open All conversations",
   "customize-home": "Customize Home",
   explore: "Open Explore Luxia",
-  "project-chat": "Chat in a Project",
+  "project-chat": "Ask Project",
 };
 
 export interface LuxiaAssistantAbilities {
@@ -99,7 +99,7 @@ const TOPICS: readonly Topic[] = [
     id: "difference",
     keywords: ["difference", "different", "project chat", "luxia ai", "ask luxia", "who are you", "what are you"],
     answer: () =>
-      "This is Ask Luxia, for help with using Luxia itself. To ask about your organisation's documents and data, use Chat in a Project: those answers come only from that Project's knowledge, with sources. I can't see any Project content.",
+      "This is Ask Luxia, for help with using Luxia itself. To ask about your organisation's documents and data, choose Ask Project from the + menu on Home: those answers come only from that Project's knowledge, with sources. I can't see any Project content.",
     actions: (a) => (a.hasProjects ? ["project-chat"] : []),
     followUps: ["What is a Galaxy?", "What is a Constellation?"],
   },
@@ -149,7 +149,7 @@ const TOPICS: readonly Topic[] = [
     id: "galaxies",
     keywords: ["galaxy", "galaxies", "whole project", "across the project", "all constellations"],
     answer: () =>
-      "A Galaxy is one conversation across a whole Project. It brings the Project's Constellations together: for each question, Luxia picks the Constellation that matches best (or the one you choose) and answers from it. Each Project has one. To use it, choose Chat in a Project here, pick the Project, then its Galaxy.",
+      "A Galaxy is one conversation across a whole Project. It brings the Project's Constellations together: for each question, Luxia picks the Constellation that matches best (or the one you choose) and answers from it. Each Project has one. To use it, choose Ask Project from the + menu on Home, pick the Project, then its Galaxy.",
     actions: (a) => (a.hasProjects ? ["project-chat"] : ["projects"]),
     followUps: ["What is a Constellation?", "Where are my Chats?"],
   },
@@ -265,7 +265,7 @@ export function answerLuxiaAssistant(question: string, abilities: LuxiaAssistant
   if (!best) {
     return {
       text: abilities.hasProjects
-        ? "I don't have an answer for that in this demo. I only know how Luxia works. If your question is about your organisation's documents or data, use Chat in a Project: it answers from that Project's knowledge, with sources."
+        ? "I don't have an answer for that in this demo. I only know how Luxia works. If your question is about your organisation's documents or data, choose Ask Project from the + menu on Home: it answers from that Project's knowledge, with sources."
         : "I don't have an answer for that in this demo. I only know how Luxia works. Questions about your organisation's documents are answered in a Project, once you're a member of one.",
       actions: abilities.hasProjects ? ["project-chat"] : [],
       followUps: ["What can Luxia do?", "How do I get started?"],

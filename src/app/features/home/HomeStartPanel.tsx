@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
-import { BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Info, Layers, ListChecks, MessageSquare, Minus, MoreHorizontal, PanelRightClose, PanelRightOpen, Paperclip, Pencil, Plus, Sparkles, Trash2, Undo2, X } from "lucide-react";
+import { BookOpen, Check, ChevronDown, FileText, ChevronLeft, ChevronRight, CircleAlert, Info, Layers, ListChecks, MessageSquare, Minus, MoreHorizontal, PanelRightClose, PanelRightOpen, Paperclip, Pencil, Plus, Sparkles, Trash2, Undo2, X } from "lucide-react";
 import { ENABLE_HOME_ASK_TOOLS, ENABLE_PERSISTENT_ASK_HEADING, ENABLE_REFINED_HOME_CHAT_CARD, ENABLE_UNIFIED_HOME_HISTORY } from "./homeAskLuxiaFlags";
 import { SearchField } from "@/app/features/shared/SearchField";
 import { formatHomeChatActivity } from "./homeBuilder/chatActivity";
@@ -8,6 +8,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/app/components/ui/dropdown-menu";
@@ -49,7 +50,11 @@ import {
 } from "@/app/features/luxia-ai/conversationStore";
 import { LuxiaAiDeleteDialog, LuxiaAiRenameDialog } from "@/app/features/luxia-ai/LuxiaAiDeleteDialog";
 import type { HomeProjectCard } from "./types";
-import { HomeKnowledgeSelect, HomeProjectConversation, OpenFullChatButton, type HomeProjectChatController } from "./HomeProjectChat";
+import { HomeProjectConversation, OpenFullChatButton, type HomeProjectChatController } from "./HomeProjectChat";
+import { HomeAskContextIndicator, HomeAskContextPicker, type HomeAskPickerStep } from "./HomeAskContextPicker";
+import type { KnowledgeContextOption } from "@/app/features/chat-context/ComposerContextRow";
+import { ResponseActionButton } from "@/app/features/chat/ResponseActionsFooter";
+import { isEligibleWritingAssistantContent } from "@/app/features/writing-assistant/chatHandoff";
 
 export interface HomeContinueItem {
   id: string;
@@ -95,6 +100,8 @@ interface HomeStartPanelProps {
   onOpenLuxiaAiWorkspace?: (conversationId: string | null) => void;
   /** The VerifAI access rule (a Project role + a usable Constellation). Gates VerifAI in the "+" menu. */
   canRunVerifai?: boolean;
+  /** Project Chat's "Open in Writing Assistant" for Ask Luxia answers (the answer becomes a document). */
+  onOpenInWritingAssistant?: (content: string) => void;
 }
 
 /** One "+" menu entry: runs `onSelect`, or shows why it isn't available (`hint` only = disabled). */
@@ -107,8 +114,10 @@ const REFINED_PLUS_ITEM = "items-center gap-2.5 rounded-[10px] px-2.5 py-2";
  * The composer "+" menu (bottom-left, as in other chat apps): Attach file, then the Tools.
  * Built on the app's dropdown menu, so keyboard, Escape and focus return are the standard ones.
  */
-function ComposerPlusMenu({ attachHint, verifai, onWritingAssistant, refined = false, className = "" }: {
+function ComposerPlusMenu({ attachHint, askProject, verifai, onWritingAssistant, refined = false, className = "" }: {
   attachHint: string;
+  /** "Ask Project": choose a Project, then its Galaxy or a Constellation, for this conversation. */
+  askProject: PlusMenuAction;
   verifai: PlusMenuAction | null;
   onWritingAssistant?: () => void;
   /** Refined card: tinted round trigger, "Tools and attachments", one-line rows (hint only when unavailable). */
@@ -133,6 +142,9 @@ function ComposerPlusMenu({ attachHint, verifai, onWritingAssistant, refined = f
       </span>
     </>
   );
+  // Ask Project and VerifAI open the context picker (or a dialog): focus goes there, not back to "+".
+  const handOff = useRef(false);
+  const handOffSelect = (action: PlusMenuAction) => (action.onSelect ? () => { handOff.current = true; action.onSelect?.(); } : undefined);
   return (
     <DropdownMenu>
       {/* Native tooltip (like the context chips): a Radix tooltip layer here would take Escape from the menu. */}
@@ -150,19 +162,30 @@ function ComposerPlusMenu({ attachHint, verifai, onWritingAssistant, refined = f
           <Plus size={17} aria-hidden />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="start" sideOffset={8} collisionPadding={16} className={refined ? "w-[min(240px,calc(100vw-32px))] rounded-[14px] p-1.5 shadow-[var(--luxia-shadow-md)]" : "w-[min(290px,calc(100vw-32px))] rounded-[14px] p-1.5"} data-home-ask-plus-menu="">
+      <DropdownMenuContent side="top" align="start" sideOffset={8} collisionPadding={16} className={refined ? "w-[min(240px,calc(100vw-32px))] rounded-[14px] p-1.5 shadow-[var(--luxia-shadow-md)]" : "w-[min(290px,calc(100vw-32px))] rounded-[14px] p-1.5"} data-home-ask-plus-menu=""
+        onCloseAutoFocus={(event) => { if (handOff.current) { event.preventDefault(); handOff.current = false; } }}>
         <DropdownMenuItem disabled className={refined ? REFINED_PLUS_ITEM : PLUS_ITEM} data-home-ask-plus-item="attach">
-          {row(<Paperclip size={16} />, "Attach file", attachHint, false)}
+          {row(<Paperclip size={16} />, "Attach files", attachHint, false)}
         </DropdownMenuItem>
-        {(verifai || onWritingAssistant) && !refined ? <DropdownMenuSeparator /> : null}
+        <DropdownMenuItem disabled={!askProject.onSelect} onSelect={handOffSelect(askProject)} className={refined ? REFINED_PLUS_ITEM : PLUS_ITEM} data-home-ask-plus-item="ask-project">
+          {row(<LuxiaProjectsIcon size={16} color="currentColor" />, "Ask Project", askProject.hint, Boolean(askProject.onSelect))}
+        </DropdownMenuItem>
+        {verifai || onWritingAssistant ? (
+          <>
+            <DropdownMenuSeparator className="my-1" />
+            <DropdownMenuLabel className="px-2.5 pb-1 pt-1.5 luxia-type-caption font-bold uppercase tracking-[0.06em]" style={{ color: "var(--luxia-text-muted)" }} data-home-ask-plus-group="tools">
+              Tools
+            </DropdownMenuLabel>
+          </>
+        ) : null}
         {verifai ? (
-          <DropdownMenuItem disabled={!verifai.onSelect} onSelect={verifai.onSelect} className={refined ? REFINED_PLUS_ITEM : PLUS_ITEM} data-home-ask-plus-item="verifai">
+          <DropdownMenuItem disabled={!verifai.onSelect} onSelect={handOffSelect(verifai)} className={refined ? REFINED_PLUS_ITEM : PLUS_ITEM} data-home-ask-plus-item="verifai">
             {row(<LuxiaToolIcon toolId="verifai" size={16} />, "VerifAI", verifai.hint, Boolean(verifai.onSelect))}
           </DropdownMenuItem>
         ) : null}
         {onWritingAssistant ? (
           <DropdownMenuItem onSelect={onWritingAssistant} className={refined ? REFINED_PLUS_ITEM : PLUS_ITEM} data-home-ask-plus-item="writing-assistant">
-            {row(<LuxiaToolIcon toolId="writing-assistant" size={16} />, "Writing Assistant", "Opens the Writing Assistant")}
+            {row(<LuxiaToolIcon toolId="writing-assistant" size={16} />, "Writing Assistant", "Opens the Writing Assistant workspace. Back returns here")}
           </DropdownMenuItem>
         ) : null}
       </DropdownMenuContent>
@@ -199,8 +222,6 @@ const HOME_HEADER_ROW = "flex min-h-10 min-w-0 items-center gap-2.5";
 /** One heading style for "Ask Luxia" and "Conversations". */
 const HOME_HEADER_TITLE = "luxia-type-title-card";
 const FOCUS_RING = "outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]";
-/** Menus with at least this many Projects show a Recent group first. */
-const RECENT_GROUP_MIN_PROJECTS = 6;
 /** How long an Ask Luxia Undo stays available. */
 const UNDO_TOAST_MS = 6000;
 
@@ -221,11 +242,6 @@ function homeAskToast({ id, title, description, undo }: { id: string; title: str
     icon: <Undo2 size={16} strokeWidth={2.25} aria-hidden />,
     action: { label: "Undo", onClick: undo },
   });
-}
-
-function knowledgeLabel(project: HomeProjectCard): string {
-  if (project.constellationCount === 0) return "No knowledge available";
-  return `${project.constellationCount} Constellation${project.constellationCount === 1 ? "" : "s"}`;
 }
 
 /** Atmospheric light: a lavender-to-blue wash and a soft lower-left glow. Decorative only. */
@@ -310,159 +326,10 @@ const NARROW_CHIP_2 = "@max-[519px]:mt-2 @max-[519px]:w-full @max-[519px]:[grid-
 /** Narrow, with a conversation: the composer box loses its own frame (one nested surface fewer). */
 const NARROW_COMPOSER_FLAT = "@max-[519px]:m-0! @max-[519px]:rounded-t-none! @max-[519px]:rounded-b-[19px]! @max-[519px]:border-x-0! @max-[519px]:border-b-0! @max-[519px]:px-3! @max-[519px]:pb-3! @max-[519px]:pt-3! @max-[519px]:shadow-none!";
 
-function ProjectContext({
-  projects,
-  project,
-  active,
-  recentProjectIds = [],
-  onSelect,
-  className = "",
-}: {
-  projects: HomeProjectCard[];
-  project: HomeProjectCard;
-  /** Project Chat is the chosen context (otherwise this segment offers it). */
-  active: boolean;
-  recentProjectIds?: string[];
-  onSelect: (projectId: string) => void;
-  /** Placement classes for the trigger (the narrow composer grid). */
-  className?: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const noKnowledge = active && project.constellationCount === 0;
-  const recent = projects.length >= RECENT_GROUP_MIN_PROJECTS
-    ? recentProjectIds
-      .map((id) => projects.find((entry) => entry.id === id))
-      .filter((entry): entry is HomeProjectCard => Boolean(entry))
-      .slice(0, 3)
-    : [];
-  const rest = recent.length > 0 ? projects.filter((entry) => !recent.includes(entry)) : projects;
-
-  function renderOption(entry: HomeProjectCard) {
-    // Only while Chat in a Project is the mode: in Ask Luxia mode no Project is chosen yet.
-    const selected = active && entry.id === project.id;
-    return (
-      <CommandItem
-        key={entry.id}
-        value={`${entry.name} ${entry.id}`}
-        onSelect={() => {
-          onSelect(entry.id);
-          setOpen(false);
-        }}
-        data-home-ask-context-option={entry.id}
-        aria-selected={selected}
-        className="min-h-[44px] gap-2.5 rounded-[10px] px-2 py-1.5 data-[selected=true]:bg-[var(--luxia-opacity-brand-secondary-08)]"
-      >
-        <span
-          aria-hidden
-          className="flex size-8 shrink-0 items-center justify-center rounded-[9px]"
-          style={{ background: "var(--luxia-opacity-brand-secondary-08)", color: "var(--luxia-purple-60)" }}
-        >
-          <LuxiaProjectsIcon size={16} color="currentColor" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate luxia-type-body-dense-strong" style={{ color: INK }}>{entry.name}</span>
-          <span
-            className="block truncate luxia-type-caption"
-            style={{ color: entry.constellationCount === 0 ? "var(--luxia-warning-70)" : "var(--luxia-text-muted)" }}
-          >
-            {knowledgeLabel(entry)}
-          </span>
-        </span>
-        {selected ? <Check size={16} aria-hidden className="text-[var(--luxia-purple-60)]" /> : null}
-      </CommandItem>
-    );
-  }
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label={active ? `Project Chat in ${project.name}. Change Project` : "Chat in a Project: choose a Project"}
-          title={active ? `Project: ${project.name}` : "Ask about a Project's documents and data in a Project Chat"}
-          data-home-ask-context=""
-          data-context-kind="project"
-          data-context-id={project.id}
-          data-active={active ? "" : undefined}
-          className={`${SEGMENT} flex-1 @[520px]:flex-none ${active ? "" : OPTIONAL_HOVER} ${FOCUS_RING} ${className}`}
-          style={active ? SELECTED_CONTEXT : OPTIONAL_CONTEXT}
-        >
-          <span
-            aria-hidden
-            className="flex shrink-0 @max-[519px]:hidden"
-            style={{ color: noKnowledge ? "var(--luxia-warning-70)" : "var(--luxia-purple-60)" }}
-          >
-            {noKnowledge ? <CircleAlert size={15} strokeWidth={2.25} /> : <LuxiaProjectsIcon size={15} color="currentColor" />}
-          </span>
-          {active ? (
-            <>
-              {/* Same label treatment as "Constellation:" / "Galaxy:"; only the name truncates. */}
-              <span className="shrink-0 luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }} data-home-ask-project-label="">Project:</span>
-              <span className="min-w-0 flex-1 truncate luxia-type-body-dense-strong">{project.name}</span>
-            </>
-          ) : (
-            <span className="min-w-0 flex-1 truncate luxia-type-body-dense-strong">Chat in a Project</span>
-          )}
-          <ChevronDown size={14} aria-hidden className="shrink-0" style={{ color: "var(--luxia-purple-60)" }} />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        sideOffset={8}
-        className="w-[min(360px,calc(100vw-32px))] rounded-[16px] p-1.5"
-        style={{ background: "var(--luxia-surface)", borderColor: "var(--luxia-border-default)", boxShadow: "var(--luxia-shadow-lg)" }}
-        data-home-ask-context-menu=""
-      >
-        <Command
-          loop
-          className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-[12px] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.06em] [&_[cmdk-group-heading]]:text-[var(--luxia-text-muted)]"
-        >
-          <CommandInput placeholder="Find a Project" aria-label="Find a Project" />
-          <CommandList className="max-h-[320px] pt-1">
-            <CommandEmpty>No Projects found</CommandEmpty>
-            {recent.length > 0 ? (
-              <CommandGroup heading="Recent" data-home-ask-context-group="recent">
-                {recent.map(renderOption)}
-              </CommandGroup>
-            ) : null}
-            <CommandGroup heading={recent.length > 0 ? "All Projects" : "Ask in a Project"} data-home-ask-context-group="all">
-              {rest.map(renderOption)}
-            </CommandGroup>
-          </CommandList>
-          <p className="mx-2 mb-1 mt-1 border-t pt-2 luxia-type-caption" style={{ borderColor: "var(--luxia-border-default)", color: "var(--luxia-text-muted)" }}>
-            Opens a separate Project Chat. Answers only use the knowledge of the Project you choose.
-          </p>
-        </Command>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-/** Luxia AI: the default conversation on Home, for help with using Luxia. */
-function LuxiaAiContext({ active, onSelect, className = "" }: { active: boolean; onSelect: () => void; className?: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onSelect}
-      aria-pressed={active}
-      aria-label={`${LUXIA_ASSISTANT_CONFIG.displayName}: help with using Luxia`}
-      title={`${LUXIA_ASSISTANT_CONFIG.displayName} · ${LUXIA_ASSISTANT_CONFIG.disclosure}`}
-      data-home-ask-context-option="luxia-ai"
-      data-context-kind="luxia-ai"
-      data-active={active ? "" : undefined}
-      className={`${SEGMENT} shrink-0 ${active ? "" : OPTIONAL_HOVER} ${FOCUS_RING} ${className}`}
-      style={active ? SELECTED_CONTEXT : OPTIONAL_CONTEXT}
-    >
-      <LuxiaAiIcon size={15} color={active ? "var(--luxia-purple-60)" : "currentColor"} aria-hidden />
-      <span className="luxia-type-body-dense-strong">{LUXIA_ASSISTANT_CONFIG.displayName}</span>
-    </button>
-  );
-}
-
 /**
- * Fixed Home Hero: one question box. Luxia AI is the default and answers here on
- * Home. Chat in a Project is the explicit second path: it opens the existing New
- * Chat flow for the chosen Project, with the question carried over.
+ * Fixed Home Hero: one question box. Luxia AI is the default and answers here on Home.
+ * Ask Project (in the "+" menu) scopes the box to a Project's Galaxy or a Constellation,
+ * answered by the real Project Chat inline.
  */
 export function HomeStartPanel({
   projects,
@@ -479,6 +346,7 @@ export function HomeStartPanel({
   assistant,
   onOpenLuxiaAiWorkspace,
   canRunVerifai = false,
+  onOpenInWritingAssistant,
 }: HomeStartPanelProps) {
   const project = projects.find((entry) => entry.id === selectedProjectId) ?? projects[0] ?? null;
   const [mode, setMode] = useState<"luxia-ai" | "project">("luxia-ai");
@@ -516,14 +384,125 @@ export function HomeStartPanel({
   const suggestions: readonly string[] = showStarters ? LUXIA_ASSISTANT_CONFIG.suggestedQuestions : [];
 
   /*
-   * "+" menu: what this mode and this user can really do. Ask Luxia never reaches Project data, so
-   * VerifAI opens its own workspace there (existing rule); in a Project it runs in this chat with the
-   * Project Chat Verify Review dialog, once knowledge is chosen. Hidden when the user can't run it.
+   * Ask Project (in the "+" menu): a two-step picker (Project, then its Galaxy or a Constellation).
+   * Nothing is chosen for the user. Committing a context moves the composer onto the real Project Chat
+   * pipeline for that Project (App's HomeProjectChatController); removing it returns to Luxia AI.
+   * A pending Tool (VerifAI) runs once an eligible context is chosen.
    */
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerStep, setPickerStep] = useState<HomeAskPickerStep>("project");
+  const [pendingTool, setPendingTool] = useState<"verifai" | null>(null);
+  function openPicker(step: HomeAskPickerStep, tool: "verifai" | null = null) {
+    setPickerStep(step);
+    setPendingTool(tool);
+    // Opened from the "+" menu: open after the menu has closed.
+    window.setTimeout(() => setPickerOpen(true), 0);
+  }
+  function onPickerOpenChange(next: boolean) {
+    setPickerOpen(next);
+    if (!next) setPendingTool((tool) => (tool && !pickerCommitted.current ? null : tool));
+    pickerCommitted.current = false;
+  }
+  const pickerCommitted = useRef(false);
+  function commitContext(projectId: string, option: KnowledgeContextOption) {
+    const target = projectChat ? projectChat(projectId) : null;
+    // Access is re-checked by App (null = no explicit Project role); the option list is App's accessible one.
+    if (!target || !target.options.some((entry) => entry.id === option.id && entry.kind === option.kind)) {
+      homeAskToast({ id: "home-ask-context-unavailable", title: "That context isn't available", description: "Choose another Project or Constellation." });
+      return;
+    }
+    // The draft follows the context once App has applied the new knowledge (see the effect below).
+    const carried = aiMode ? question : pc && pc.projectId !== projectId ? pc.draft : "";
+    onSelectProject(projectId);
+    if (!(target.knowledge && target.knowledge.id === option.id && target.knowledge.kind === option.kind)) target.onSelectKnowledge(option);
+    if (carried.trim()) {
+      setCarriedDraft({ projectId, text: carried, from: aiMode ? "ai" : pc?.projectId ?? null });
+    }
+    setMode("project");
+    pickerCommitted.current = true;
+    setPickerOpen(false);
+    window.requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+  }
+  /** A draft moving into the newly chosen context; only into an empty draft, so nothing is overwritten. */
+  const [carriedDraft, setCarriedDraft] = useState<{ projectId: string; text: string; from: string | null } | null>(null);
+  useEffect(() => {
+    if (!carriedDraft || !pc || pc.projectId !== carriedDraft.projectId || !pc.knowledge) return;
+    const { text, from } = carriedDraft;
+    setCarriedDraft(null);
+    if (pc.draft.trim()) return;
+    pc.onDraftChange(text);
+    if (from === "ai") setQuestion("");
+    else if (from && projectChat) projectChat(from)?.onDraftChange("");
+  }, [carriedDraft, pc?.projectId, pc?.knowledge?.id, pc?.draft]);
+  function removeContext() {
+    if (pc && pc.draft.trim() && !question.trim()) {
+      setQuestion(pc.draft);
+      pc.onDraftChange("");
+    }
+    setMode("luxia-ai");
+    setPendingTool(null);
+    window.requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+  }
+  // VerifAI chosen before a context: runs Project Chat's Verify Review here once knowledge is set.
+  useEffect(() => {
+    if (pendingTool !== "verifai" || pickerOpen || !pc?.knowledge || !pc.onVerify) return;
+    setPendingTool(null);
+    pc.onVerify();
+  }, [pendingTool, pickerOpen, pc?.knowledge?.id, pc?.onVerify]);
+  // The Project left this user's accessible list (or lost access): back to general Ask Luxia.
+  useEffect(() => {
+    if (!aiMode && (!project || !pc)) setMode("luxia-ai");
+  }, [aiMode, project?.id, Boolean(pc)]);
+
+  /*
+   * The context and the Ask Luxia draft survive leaving Home (e.g. Writing Assistant, then Back) for
+   * this user, this tab session only. Project Chat drafts already live in App's chat state.
+   */
+  const contextKey = `luxia-home-ask-context:v1:${assistant.sessionKey}`;
+  const draftKey = `luxia-home-ask-draft:v1:${assistant.sessionKey}`;
+  const restoredKey = useRef<string | null>(null);
+  useEffect(() => {
+    restoredKey.current = assistant.sessionKey;
+    let storedProject: string | null = null;
+    let storedDraft = "";
+    try {
+      storedProject = window.sessionStorage.getItem(contextKey);
+      storedDraft = window.sessionStorage.getItem(draftKey) ?? "";
+    } catch {
+      // Storage unavailable: start fresh.
+    }
+    setQuestion(storedDraft);
+    if (storedProject && projects.some((entry) => entry.id === storedProject) && projectChat?.(storedProject)) {
+      onSelectProject(storedProject);
+      setMode("project");
+    } else {
+      setMode("luxia-ai");
+    }
+  }, [assistant.sessionKey]);
+  useEffect(() => {
+    if (restoredKey.current !== assistant.sessionKey) return;
+    try {
+      if (!aiMode && project) window.sessionStorage.setItem(contextKey, project.id);
+      else window.sessionStorage.removeItem(contextKey);
+      if (question) window.sessionStorage.setItem(draftKey, question);
+      else window.sessionStorage.removeItem(draftKey);
+    } catch {
+      // Storage unavailable: the context still applies to this page.
+    }
+  }, [aiMode, project?.id, question, contextKey, draftKey]);
+
+  /*
+   * "+" menu: what this context and this user can really do. VerifAI always runs here, in Project
+   * Chat's Verify Review dialog for the chosen Project and Constellation/Galaxy (its own access rule);
+   * without a context the user is guided to choose an eligible one first. Hidden when the user can't run it.
+   */
+  const plusAskProject: PlusMenuAction = projects.length > 0 && projectChat
+    ? { onSelect: () => openPicker("project"), hint: "Choose a Project, then its Galaxy or a Constellation" }
+    : { hint: canCreateProject ? "Create a Project first" : "Ask an admin to invite you to a Project" };
   const plusVerifai: PlusMenuAction | null = aiMode
-    ? (canRunVerifai && assistant.actions.verifai ? { onSelect: assistant.actions.verifai, hint: "Opens the VerifAI workspace" } : null)
+    ? (canRunVerifai && projects.length > 0 && projectChat ? { onSelect: () => openPicker("project", "verifai"), hint: "Choose a Project and Constellation, then check a document here" } : null)
     : pc && pc.options.length > 0
-      ? (pc.onVerify ? { onSelect: pc.onVerify, hint: "Check a document in this chat" } : { hint: "Choose a Constellation or Galaxy first" })
+      ? (pc.onVerify ? { onSelect: pc.onVerify, hint: "Check a document in this chat" } : { onSelect: () => openPicker("knowledge", "verifai"), hint: "Choose a Constellation or Galaxy first" })
       : null;
 
   /*
@@ -793,16 +772,10 @@ export function HomeStartPanel({
 
   function run(action: LuxiaAssistantActionId) {
     if (action === "project-chat") {
-      setMode("project");
-      inputRef.current?.focus();
+      openPicker("project");
       return;
     }
     assistant.actions[action]?.();
-  }
-
-  function chooseProject(projectId: string) {
-    onSelectProject(projectId);
-    setMode("project");
   }
 
   const draft = pc ? pc.draft : question;
@@ -978,6 +951,19 @@ export function HomeStartPanel({
           </p>
         ) : null}
 
+        <HomeAskContextPicker
+          open={pickerOpen}
+          onOpenChange={onPickerOpenChange}
+          initialStep={pickerStep}
+          projects={projects}
+          recentProjectIds={recentProjectIds}
+          activeProjectId={!aiMode && project ? project.id : null}
+          activeKnowledgeId={pc?.knowledge?.id ?? null}
+          projectChat={(projectId) => (projectChat ? projectChat(projectId) : null)}
+          canAddKnowledge={(projectId) => Boolean(onOpenConstellations && canCreateConstellation(projects.find((entry) => entry.id === projectId)?.viewerProjectRole))}
+          onAddKnowledge={onOpenConstellations}
+          onCommit={commitContext}
+        >
         <div
           // scroll-mt: when the app scrolls the chat into view (resume, expand), phones (< 768px, where the
           // shared navigation opener floats top-left) stop it below that button instead of under it.
@@ -1021,6 +1007,12 @@ export function HomeStartPanel({
                 : undefined}
               refined={refined}
               title={persistentHeading ? homeConversation?.title || "New conversation" : null}
+              // Project Chat's answer action (same button, label and eligibility rule); only this answer's text.
+              renderAnswerFooter={onOpenInWritingAssistant ? (message) => (isEligibleWritingAssistantContent(message.text) ? (
+                <span className="-ml-2 mt-1.5 flex" data-home-ai-open-wa={message.id}>
+                  <ResponseActionButton icon={FileText} label="Open in Writing Assistant" showLabel onClick={() => onOpenInWritingAssistant(message.text)} />
+                </span>
+              ) : null) : undefined}
             />
           ) : null}
           <label htmlFor="home-ask-input" className="sr-only">
@@ -1056,12 +1048,12 @@ export function HomeStartPanel({
               style={refined ? { color: "var(--luxia-text-primary)", borderColor: "var(--luxia-border-default)" } : { color: "var(--luxia-text-primary)" }}
             />
             <div className={refined ? "mt-2.5 flex min-w-0 items-center gap-2 justify-self-stretch [grid-area:context] @max-[519px]:contents [&_[data-context-kind]]:h-9 [&_[data-context-kind]]:flex-none [&_[data-context-kind]]:px-3 [&_[data-home-ask-contexts]]:flex-wrap [&_[data-home-ask-contexts]]:gap-y-2" : "mt-1 flex min-w-0 items-center gap-2 justify-self-stretch [grid-area:context] @[520px]:justify-self-start"}>
-            {/* "+" Tools menu (one per composer): Chat in a Project, and Ask Luxia too when
-                ENABLE_HOME_ASK_TOOLS is on (its VerifAI opens the VerifAI workspace; Attach is not available yet). */}
+            {/* "+" menu: Attach (not available yet), Ask Project and the Tools. */}
             {inputEnabled && (!aiMode || ENABLE_HOME_ASK_TOOLS) ? (
               <ComposerPlusMenu
                 refined={refined}
                 attachHint="Not available in chat yet"
+                askProject={plusAskProject}
                 verifai={plusVerifai}
                 onWritingAssistant={assistant.actions["writing-assistant"]}
                 className={refined ? "@max-[519px]:mt-2.5 @max-[519px]:[grid-area:plus]" : ""}
@@ -1073,32 +1065,15 @@ export function HomeStartPanel({
               className={`flex min-w-0 flex-1 items-center gap-2${pc ? " flex-wrap" : ""} ${refined ? "@max-[519px]:contents" : ""}`}
               data-home-ask-contexts=""
             >
-              <LuxiaAiContext active={aiMode} onSelect={() => setMode("luxia-ai")} className={refined ? NARROW_MODE : ""} />
-              {project ? (
-                <ProjectContext projects={projects} project={project} active={!aiMode} recentProjectIds={recentProjectIds} onSelect={chooseProject} className={refined ? NARROW_CHIP : ""} />
-              ) : null}
-              {pc && hasKnowledge ? (
-                <HomeKnowledgeSelect
-                  chat={pc}
-                  segmentClass={`${SEGMENT} flex-1 @max-[519px]:basis-full @[520px]:flex-none ${pc.knowledge ? "" : OPTIONAL_HOVER} ${FOCUS_RING} ${refined ? NARROW_CHIP_2 : ""}`}
-                  style={pc.knowledge ? SELECTED_CONTEXT : { ...OPTIONAL_CONTEXT, borderStyle: "dashed" }}
+              {!aiMode && project && pc ? (
+                <HomeAskContextIndicator
+                  projectName={project.name}
+                  knowledge={pc.knowledge}
+                  onChange={() => openPicker("knowledge")}
+                  onRemove={removeContext}
+                  className={refined ? "@max-[519px]:mt-2.5 @max-[519px]:w-full @max-[519px]:[grid-area:mode]" : ""}
                 />
               ) : null}
-              {project ? null : (
-                <button
-                  type="button"
-                  onClick={() => setMode("project")}
-                  aria-pressed={!aiMode}
-                  className={`${SEGMENT} flex-1 luxia-type-body-dense-strong @[520px]:flex-none ${aiMode ? OPTIONAL_HOVER : ""} ${FOCUS_RING} ${refined ? NARROW_CHIP : ""}`}
-                  style={aiMode ? OPTIONAL_CONTEXT : SELECTED_CONTEXT}
-                  data-home-ask-context=""
-                  data-context-kind="none"
-                  data-active={aiMode ? undefined : ""}
-                >
-                  <LuxiaProjectsIcon size={15} color="currentColor" aria-hidden />
-                  {aiMode ? "Chat in a Project" : "No Project"}
-                </button>
-              )}
             </div>
             </div>
             <span className={refined ? "mt-2.5 shrink-0 self-center [grid-area:send]" : "shrink-0 self-end [grid-area:send]"} title={canAsk ? sendLabel : undefined} data-home-ask-send="">
@@ -1168,6 +1143,7 @@ export function HomeStartPanel({
             ) : null}
           </div>
         </div>
+        </HomeAskContextPicker>
 
         {/* Starter questions: below the composer, before the first message only. They wrap on narrow
             screens (never scroll sideways). Follow-ups later sit under each answer. */}

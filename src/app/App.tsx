@@ -8054,6 +8054,10 @@ export default function App() {
               onNewChat={handleNewChat}
               onNewChatInProject={handleNewChatFromProject}
               projectChat={homeProjectChatFor}
+              // Same answer action as the Ask Luxia workspace: Ask Luxia has no Project, so the document has none.
+              onOpenInWritingAssistant={(content) => {
+                if (queueWritingAssistantHandoff(content, { projectId: null })) handleOpenWritingAssistant();
+              }}
               homeVidgets={vidgetsState}
               onOpenProjectVidgets={handleOpenProjectVidgets}
               onOpenVidgetSettings={(projectId, vidgetId) => handleOpenVidgetSettings(projectId, vidgetId)}
