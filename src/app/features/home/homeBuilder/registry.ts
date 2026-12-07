@@ -177,7 +177,7 @@ export const HOME_TILE_DEFINITIONS: Record<HomeTileType, HomeTileDefinition> = {
     "Galaxies",
     "The Galaxy of each Project you can access.",
     "galaxies",
-    { allowedSizes: ["small", "medium", "large", "wide"], layeredSurface: true, quickAppearance: true },
+    { allowedSizes: ["small", "medium", "large", ...TWO_THIRDS, "wide"], layeredSurface: true, quickAppearance: true },
   ),
   "constellations-collection": collectionTile(
     "constellations-collection",
@@ -326,10 +326,9 @@ export const HOME_TILE_DEFINITIONS: Record<HomeTileType, HomeTileDefinition> = {
       "tools",
       "tool",
       "small",
-      // Refined: Small (launcher) and Medium (the Tools page card with its stage). Large is no longer
-      // offered: one tool's card leaves too much empty space at 6 × 4. A saved Large tool tile is shown
-      // at the nearest offered size and keeps its saved size (saved-layout recovery).
-      ENABLE_REFINED_HOME_TOOL_TILES ? ["small", "medium"] : ["small", "medium", "large"],
+      // Refined: Small (launcher), Medium (the Tools page card with its stage) and Large (the Tools
+      // page's wide card, name and description beside the stage), used in pairs as in the Luxia Default.
+      ["small", "medium", "large"],
     ),
     // Previous design: a Large tool card is a compact product card that shows its own heading.
     ...(ENABLE_REFINED_HOME_TOOL_TILES

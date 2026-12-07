@@ -48,7 +48,7 @@ const PREVIEW_MODES: { id: VidgetPreviewDevice; label: string }[] = [
   { id: "totem", label: "Totem" },
 ];
 
-/** Prototype theme accents — Luxia tokens, not reference screenshot colors. */
+/** Prototype theme accents (Luxia tokens). */
 const THEME_ACCENTS: Record<
   string,
   { primary: string; primarySoft: string; onPrimary: string; chatBg: string }

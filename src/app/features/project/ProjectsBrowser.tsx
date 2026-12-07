@@ -70,6 +70,8 @@ interface ProjectsBrowserProps {
     projectId: string,
   ) => void;
   onNewProject?: () => void;
+  /** Opens on this tab (e.g. "pinned" from a Pinned projects tile). */
+  initialTab?: "active" | "pinned" | "archived";
 }
 
 function matchesProjectSearch(
@@ -123,9 +125,11 @@ export function ProjectsBrowser({
   onOpenProject,
   onNavigateProjectDestination,
   onNewProject,
+  initialTab = "active",
 }: ProjectsBrowserProps) {
+  // "pinned" is the Active Projects the user pinned, in their pin order.
   const [lifecycleTab, setLifecycleTab] =
-    useState<ProjectLifecycleStatus>("active");
+    useState<ProjectLifecycleStatus | "pinned">(initialTab);
   const [query, setQuery] = useState("");
   const [sortMode, setSortMode] =
     useState<ProjectSortMode>("updated");
@@ -152,6 +156,11 @@ export function ProjectsBrowser({
     [projects],
   );
 
+  const pinnedCount = useMemo(
+    () => projects.filter((project) => isProjectActive(project) && project.isPinned).length,
+    [projects],
+  );
+
   const archivedCount = useMemo(
     () => projects.filter(isProjectArchived).length,
     [projects],
@@ -166,10 +175,16 @@ export function ProjectsBrowser({
       return rankProjectsForPreview(projects, pinnedProjectOrder);
     }
 
+    if (lifecycleTab === "pinned" && !query.trim() && sortMode === "updated") {
+      return pinnedProjectOrder
+        .map((id) => projects.find((project) => project.id === id))
+        .filter((project): project is HomeProjectCard => Boolean(project && isProjectActive(project) && project.isPinned));
+    }
+
     let next = projects.filter((project) =>
       lifecycleTab === "archived"
         ? isProjectArchived(project)
-        : isProjectActive(project),
+        : isProjectActive(project) && (lifecycleTab !== "pinned" || Boolean(project.isPinned)),
     );
 
     next = next.filter((project) =>
@@ -284,7 +299,7 @@ export function ProjectsBrowser({
 
               <ResultsCount>
                 {filtered.length}{" "}
-                {isArchivedTab ? "archived" : "active"}{" "}
+                {isArchivedTab ? "archived" : lifecycleTab === "pinned" ? "pinned" : "active"}{" "}
                 {filtered.length === 1
                   ? "Project"
                   : "Projects"}
@@ -301,6 +316,16 @@ export function ProjectsBrowser({
                 Active
                 {activeCount > 0
                   ? ` (${activeCount})`
+                  : ""}
+              </FilterChip>
+
+              <FilterChip
+                active={lifecycleTab === "pinned"}
+                onClick={() => setLifecycleTab("pinned")}
+              >
+                Pinned
+                {pinnedCount > 0
+                  ? ` (${pinnedCount})`
                   : ""}
               </FilterChip>
 
@@ -356,7 +381,7 @@ export function ProjectsBrowser({
       }
     >
       {pageItems.length === 0 ? (
-        hasActiveFilters ? (
+        hasActiveFilters && !(lifecycleTab === "pinned" && pinnedCount === 0) ? (
           <FilteredEmptyState
             title="No matching Projects"
             onClear={clearFilters}
@@ -368,7 +393,9 @@ export function ProjectsBrowser({
               color: "var(--luxia-text-muted)",
             }}
           >
-            {isArchivedTab
+            {lifecycleTab === "pinned"
+              ? "No pinned Projects yet. Pin a Project from its card and it appears here."
+              : isArchivedTab
               ? "No archived Projects."
               : "No matching Projects."}
           </p>

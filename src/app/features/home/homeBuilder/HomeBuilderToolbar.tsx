@@ -63,6 +63,10 @@ interface HomeBuilderToolbarProps {
    */
   recommendedLayouts?: {
     onOpen: () => void;
+    /** Applies the Luxia Default directly (the same apply, Undo and earlier-Home recovery as the chooser). */
+    onApplyDefault?: () => void;
+    /** The Home already is the Luxia Default. */
+    defaultActive?: boolean;
     current: { name: string; status: string | null } | null;
     onReturnToPrevious?: () => void;
   };
@@ -373,15 +377,36 @@ export function HomeBuilderToolbar({
               collisionPadding={16}
               className="luxia-home-layout-menu w-[18rem] max-w-[calc(100vw-32px)] overflow-y-auto"
             >
-              {/* Choose a layout: the main way to change the whole Home, with what the Home is now. */}
+              {/* Luxia Default in one step, then the chooser with what the Home is now. */}
               {recommendedLayouts ? (
                 <>
+                  {recommendedLayouts.onApplyDefault ? (
+                    <DropdownMenuItem
+                      aria-current={recommendedLayouts.defaultActive ? "true" : undefined}
+                      onSelect={() => { if (!recommendedLayouts.defaultActive) recommendedLayouts.onApplyDefault?.(); }}
+                      className="luxia-home-layout-menu-item items-center! min-h-0! py-2!"
+                      data-home-layout-default={recommendedLayouts.defaultActive ? "current" : ""}
+                    >
+                      <span aria-hidden className="luxia-home-layout-menu-chip">
+                        <LayoutTemplate size={16} strokeWidth={2} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="luxia-home-layout-menu-label block luxia-type-body-dense-strong">Luxia Default</span>
+                        <span className="luxia-home-layout-menu-detail block truncate luxia-type-caption">
+                          {recommendedLayouts.defaultActive ? "Current · " : ""}Recommended for everyday use.
+                        </span>
+                      </span>
+                      {recommendedLayouts.defaultActive ? (
+                        <Check size={16} strokeWidth={2.25} aria-hidden className="shrink-0" style={{ color: "var(--luxia-purple-60)" }} />
+                      ) : null}
+                    </DropdownMenuItem>
+                  ) : null}
                   <DropdownMenuItem onSelect={recommendedLayouts.onOpen} className="luxia-home-layout-menu-item items-center! min-h-0! py-2! bg-[var(--luxia-opacity-brand-secondary-08)]" data-home-layout-choose="">
                     <span aria-hidden className="luxia-home-layout-menu-chip" style={{ background: "var(--luxia-purple-60)" }}>
                       <LayoutTemplate size={16} strokeWidth={2} className="text-[var(--luxia-text-inverse)]!" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="luxia-home-layout-menu-label block luxia-type-body-dense-strong">Choose a layout…</span>
+                      <span className="luxia-home-layout-menu-label block luxia-type-body-dense-strong">{recommendedLayouts.onApplyDefault ? "Choose another layout…" : "Choose a layout…"}</span>
                       {recommendedLayouts.current ? (
                         <span className="luxia-home-layout-menu-detail block truncate luxia-type-caption" data-home-layout-current="">
                           {recommendedLayouts.current.name}

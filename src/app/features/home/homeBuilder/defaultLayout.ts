@@ -30,6 +30,12 @@ export const DEFAULT_HOME_TILE_IDS = {
   dataSources: "default-data-sources",
   galaxies: "default-galaxies",
   tools: "default-tools",
+  vidgets: "default-vidgets",
+  project: "default-project",
+  galaxy: "default-galaxy",
+  chat: "default-chat",
+  dashboard: "default-dashboard",
+  vidget: "default-vidget",
 } as const;
 
 function defaultTile(
@@ -78,6 +84,12 @@ export interface HomeDefaultFacts {
   canRunVerifai?: boolean;
   /** The user can open at least one Dashboard (ENABLE_REFINED_LUXIA_DEFAULT). */
   hasDashboards?: boolean;
+  /** The user has at least one Chat to list (ENABLE_REFINED_LUXIA_DEFAULT). */
+  hasChats?: boolean;
+  /** The user manages or reviews at least one Vidget (ENABLE_REFINED_LUXIA_DEFAULT). */
+  hasVidgets?: boolean;
+  /** The entities shown as Individual tiles (ENABLE_REFINED_LUXIA_DEFAULT); a missing one is left out. */
+  targets?: Partial<Record<"project" | "galaxy" | "chat" | "dashboard" | "vidget", HomeTileTarget>>;
 }
 
 /**
@@ -149,20 +161,28 @@ export function createDefaultHomeLayout(
 }
 
 /**
- * The refined Luxia Default (ENABLE_REFINED_LUXIA_DEFAULT): the user's work first, then results and
- * tools, built only from collections (each with a meaningful empty state), so it holds for every role
- * and amount of data. Discover is shown (company default; users can hide it), Get started follows
- * onboarding. No Featured tile: the dark sidebar and the dark Discover band already carry the weight;
- * Soft groups the secondary tiles.
+ * The refined Luxia Default (ENABLE_REFINED_LUXIA_DEFAULT), in product order: each family as one
+ * Individual tile (the entity this user is most likely to need) beside its global collection, the
+ * two alternating sides row by row. Appearances step from Featured to Soft to Default down the page,
+ * matching within each row. Discover follows the tiles; Get started follows onboarding.
  *
- *   with Projects and Dashboards        with Projects, no Dashboards       no Projects yet
- *   ┌──── 8 ─────────┬── 4 ──┐          ┌────────── 12 ──────────┐        ┌──── 8 ────────┬── 4 ──┐
- *   │ Recently upd.  │ Chats │          │ Recently updated (FW)  │        │ Tools (Soft)  │ Chats │
- *   │ projects       │ Soft  │          ├──── 8 ─────────┬── 4 ──┤        └───────────────┴───────┘
- *   ├──── 8 ─────────┼── 4 ──┤          │ Chats (Soft)   │ Tools │
- *   │ Dashboards     │ Tools │          └────────────────┴───────┘
- *   └────────────────┴───────┘
- * A missing Dashboards tile is never replaced by another Projects tile.
+ *   ┌── 4 ──────┬──────── 8 ─────────────┐
+ *   │ Project   │ Recently updated       │  Featured
+ *   ├───────────┴───────────┬────────────┤
+ *   │ Galaxies              │ Galaxy     │  Featured
+ *   ├── 4 ──────┬───────────┴────────────┤
+ *   │ Chat      │ Recent chats           │  Soft
+ *   ├───────────┴──────┬─────────────────┤
+ *   │ Writing Assistant  │ VerifAI       │  Soft
+ *   ├────────────────────┴──┬────────────┤
+ *   │ Dashboards            │ Dashboard  │  Default
+ *   ├── 4 ──────┬───────────┴────────────┤
+ *   │ Vidget    │ Vidgets                │  Default
+ *   └───────────┴────────────────────────┘
+ *
+ * Nothing is shown that this user can't use: without an entity the collection takes the full row,
+ * a family with nothing to list is left out. Without a Project (first-time users) the onboarding
+ * default stays: Tools beside Chats.
  */
 function createRefinedDefaultHomeLayout(facts: HomeDefaultFacts): HomeLayout {
   const tiles: HomeTile[] = [];
@@ -171,19 +191,38 @@ function createRefinedDefaultHomeLayout(facts: HomeDefaultFacts): HomeLayout {
       defaultTile(DEFAULT_HOME_TILE_IDS.tools, "tools-collection", 0, 0, "two-thirds", { surface: "soft" }),
       defaultTile(DEFAULT_HOME_TILE_IDS.chats, "chats-collection", 8, 0, "medium", { surface: "default" }),
     );
-  } else if (!facts.hasDashboards) {
-    tiles.push(
-      defaultTile(DEFAULT_HOME_TILE_IDS.projects, "projects-collection", 0, 0, "wide", { view: "updated", surface: "default" }),
-      defaultTile(DEFAULT_HOME_TILE_IDS.chats, "chats-collection", 0, 4, "two-thirds", { surface: "soft" }),
-      defaultTile(DEFAULT_HOME_TILE_IDS.tools, "tools-collection", 8, 4, "medium", { surface: "soft" }),
-    );
-  } else {
-    tiles.push(
-      defaultTile(DEFAULT_HOME_TILE_IDS.projects, "projects-collection", 0, 0, "two-thirds", { view: "updated", surface: "default" }),
-      defaultTile(DEFAULT_HOME_TILE_IDS.chats, "chats-collection", 8, 0, "medium", { surface: "soft" }),
-      defaultTile(DEFAULT_HOME_TILE_IDS.dashboards, "dashboards-collection", 0, 4, "two-thirds", { surface: "default" }),
-      defaultTile(DEFAULT_HOME_TILE_IDS.tools, "tools-collection", 8, 4, "medium", { surface: "soft" }),
-    );
+    return { schemaVersion: HOME_LAYOUT_SCHEMA_VERSION, tiles, sections: { ...DEFAULT_HOME_SECTIONS } };
+  }
+  const targets = facts.targets ?? {};
+  type Entry = { id: string; type: HomeTileType; size: HomeTileSize; config: HomeTileConfig; target?: HomeTileTarget };
+  const individual = (key: keyof typeof targets, type: HomeTileType, surface: HomeTileConfig["surface"]): Entry | false =>
+    Boolean(targets[key]) && { id: DEFAULT_HOME_TILE_IDS[key], type, size: "medium", config: { surface }, target: targets[key] };
+  const collection = (id: string, type: HomeTileType, surface: HomeTileConfig["surface"], extra: HomeTileConfig = {}): Entry =>
+    ({ id, type, size: "two-thirds", config: { ...extra, surface } });
+  const rows: Array<Array<Entry | false>> = [
+    [individual("project", "project", "featured"), collection(DEFAULT_HOME_TILE_IDS.projects, "projects-collection", "featured", { view: "updated" })],
+    [collection(DEFAULT_HOME_TILE_IDS.galaxies, "galaxies-collection", "featured"), individual("galaxy", "galaxy", "featured")],
+    facts.hasChats ? [individual("chat", "chat", "soft"), collection(DEFAULT_HOME_TILE_IDS.chats, "chats-collection", "soft")] : [],
+    // The two tools as direct destinations (VerifAI only for users who can run a review).
+    [
+      { id: DEFAULT_HOME_TILE_IDS.writingAssistant, type: "tool", size: "large", config: { surface: "soft" }, target: WRITING_ASSISTANT },
+      Boolean(facts.canRunVerifai) && { id: DEFAULT_HOME_TILE_IDS.verifai, type: "tool", size: "large", config: { surface: "soft" }, target: VERIFAI },
+    ],
+    facts.hasDashboards ? [collection(DEFAULT_HOME_TILE_IDS.dashboards, "dashboards-collection", "default"), individual("dashboard", "dashboard", "default")] : [],
+    facts.hasVidgets ? [individual("vidget", "vidget", "default"), collection(DEFAULT_HOME_TILE_IDS.vidgets, "vidgets-collection", "default")] : [],
+  ];
+  let y = 0;
+  for (const row of rows) {
+    const present = row.filter((entry): entry is Entry => Boolean(entry));
+    if (present.length === 0) continue;
+    let x = 0;
+    for (const entry of present) {
+      const fill = present.length === 1 && getHomeTileDefinition(entry.type).allowedSizes.includes("wide");
+      const tile = defaultTile(entry.id, entry.type, x, y, fill ? "wide" : entry.size, entry.config, entry.target);
+      tiles.push(tile);
+      x += tile.w;
+    }
+    y += 4;
   }
   return { schemaVersion: HOME_LAYOUT_SCHEMA_VERSION, tiles, sections: { ...DEFAULT_HOME_SECTIONS } };
 }

@@ -61,6 +61,13 @@ export const PROJECT_LIST_TILE_ROWS: Record<HomeTileDensity, number> = {
 /** With this few Projects, Medium and Large give each one a full preview. */
 const PREVIEW_UP_TO = 2;
 
+/** The collection's own action: the Projects page, on its Pinned tab for the Pinned projects view. */
+function viewAllCopy(view: HomeProjectsView) {
+  return view === "pinned"
+    ? { label: "View pinned projects", short: "View pinned" }
+    : { label: "View all projects", short: "View all" };
+}
+
 function roleOf(project: HomeProjectCard): string | null {
   return project.viewerProjectRole === undefined ? null : project.viewerProjectRole ?? NO_PROJECT_ROLE_LABEL;
 }
@@ -237,7 +244,7 @@ export function LegacyProjectListHomeTile({
         <HomeTileSurface density="small" label={title} corner={corner}>
           <div className={`flex min-w-0 items-center justify-between gap-1.5 ${HOME_TILE_CORNER_CLEARANCE.small}`}>
             <TileStat value={total} label={countLabel} size="sm" />
-            <OpenCue label="View all" ariaLabel="View all projects" onClick={onViewAll} />
+            <OpenCue label={viewAllCopy(view).short} ariaLabel={viewAllCopy(view).label} onClick={onViewAll} />
           </div>
           <div className="mt-auto">
             <ProjectRow project={project} onOpen={open(project)} />
@@ -249,7 +256,7 @@ export function LegacyProjectListHomeTile({
       <HomeTileSurface density="small" label={title} corner={corner}>
         <div className={`flex min-w-0 items-center justify-between gap-1.5 ${HOME_TILE_CORNER_CLEARANCE.small}`} title={`${total} ${countLabel} · ${copy.orderInline}`}>
           <TileStat value={total} label={countLabel} size="sm" />
-          <OpenCue label="View all" ariaLabel="View all projects" onClick={onViewAll} />
+          <OpenCue label={viewAllCopy(view).short} ariaLabel={viewAllCopy(view).label} onClick={onViewAll} />
         </div>
         <div ref={areaRef} className="mt-1 min-h-0 flex-1 overflow-hidden">
           <ul ref={listRef} className="-mx-1.5 min-w-0" aria-label={title}>
@@ -267,7 +274,7 @@ export function LegacyProjectListHomeTile({
   const header = (
     <div className={`flex min-w-0 items-center justify-between gap-3 ${HOME_TILE_CORNER_CLEARANCE[density]}`}>
       <p className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }} title={summary}>{summary}</p>
-      <OpenCue label="View all" ariaLabel="View all projects" onClick={onViewAll} />
+      <OpenCue label={viewAllCopy(view).short} ariaLabel={viewAllCopy(view).label} onClick={onViewAll} />
     </div>
   );
 
@@ -748,7 +755,7 @@ function RefinedProjectListHomeTile({ view, projects, total, density: baseDensit
       <p className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }}>
         {density === "small" ? countText : `${countText} · ${copy.orderInline}`}
       </p>
-      <OpenCue label={density === "small" ? "View all" : "View all projects"} ariaLabel="View all projects" onClick={onViewAll} className="-my-1 min-h-8 shrink-0 rounded-[8px] px-2 hover:bg-[var(--home-tile-row-hover)]" />
+      <OpenCue label={density === "small" ? viewAllCopy(view).short : viewAllCopy(view).label} ariaLabel={viewAllCopy(view).label} onClick={onViewAll} className="-my-1 min-h-8 shrink-0 rounded-[8px] px-2 hover:bg-[var(--home-tile-row-hover)]" />
     </div>
   );
   const listLabel = composition === "featured-list" ? `More ${title.toLowerCase()}` : title;

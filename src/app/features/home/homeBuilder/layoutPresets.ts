@@ -159,7 +159,7 @@ export const HOME_LAYOUT_PRESETS: readonly HomeLayoutPreset[] = [
   {
     id: "essential",
     name: "Luxia Default",
-    summary: "A balanced overview of your recent work.",
+    summary: "A balanced overview of your Projects, Chats, Galaxies, Dashboards, Tools and Vidgets.",
     official: true,
     rows: [],
   },

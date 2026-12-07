@@ -15,6 +15,7 @@ import { workItemEntityKey } from "./homeEntityKeys";
 import { Bot } from "lucide-react";
 import { ContinueWorkingBrowser } from "./ContinueWorkingBrowser";
 import { LuxiaCharacter } from "./LuxiaCharacter";
+import { ResourceCollectionBrowser } from "./ResourceCollectionBrowser";
 import { DiscoverProjectChooser, type DiscoverProjectChoice } from "./DiscoverProjectChooser";
 import { LuxiaVignette } from "./LuxiaVignette";
 import {
@@ -389,11 +390,58 @@ export function HomePage({
     && workWithPin.some((item) => item.kind === "chat")
     ? "returning"
     : "guided";
+  /**
+   * The entities the Luxia Default shows as Individual tiles, by the same rules as the recommended
+   * layouts (layoutPresets.ts): the Project the user leads, the Galaxy to ask, the most recent Chat,
+   * the richest Dashboard and the Vidget they manage. Only data this user can access.
+   */
+  const defaultTargets = (() => {
+    const ranked = rankProjectsByRecency(activeProjects).filter((project) => project.status !== "archived");
+    const roleOf = (projectId: string) => activeProjects.find((project) => project.id === projectId)?.viewerProjectRole;
+    // Each Individual tile sits beside its family's collection, so it never repeats the item the
+    // collection leads with (its first, in the collection's own order).
+    const lead = pickLeadProject(ranked.slice(1));
+    const chat = pickRecentChat(selectRecentChats(workWithPin).slice(1));
+    const activeIds = new Set(activeProjects.map((project) => project.id));
+    const dashboard = onOpenDashboard
+      ? pickFocusDashboard(allDashboards
+        .filter((entry) => activeIds.has(entry.projectId))
+        .slice()
+        .sort((a, b) => b.updatedAtTimestamp - a.updatedAtTimestamp || a.name.localeCompare(b.name))
+        .slice(1))
+      : undefined;
+    const vidgets = ENABLE_REFINED_HOME_VIDGET_TILES && onOpenProjectVidgets
+      ? homeVidgets.filter((entry) => canManageVidgets(roleOf(entry.projectId)) || canReviewVidgetInbox(roleOf(entry.projectId)))
+      : [];
+    const vidgetLead = vidgets.slice().sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || a.name.localeCompare(b.name))[0];
+    const vidget = pickFocusVidget(vidgets, (entry) => canManageVidgets(roleOf(entry.projectId)), vidgetLead);
+    const galaxyLead = rankProjectsByRecency(activeProjects)[0];
+    const openedGalaxy = workWithPin
+      .filter((item) => item.kind === "galaxySession" && item.lastOpenedAt)
+      .sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0))[0];
+    const galaxyCandidates = ranked.filter((project) => project.constellationCount > 0 && project.id !== galaxyLead?.id);
+    const galaxyProject = (openedGalaxy && galaxyCandidates.find((project) => project.id === openedGalaxy.projectId))
+      ?? galaxyCandidates[0];
+    return {
+      project: lead ? { scope: "project" as const, entityId: lead.id } : undefined,
+      galaxy: galaxyProject ? { scope: "galaxy" as const, entityId: galaxyProject.id, projectId: galaxyProject.id } : undefined,
+      chat: chat ? { scope: "chat" as const, entityId: chat.chatId, projectId: chat.projectId } : undefined,
+      dashboard: dashboard ? { scope: "dashboard" as const, entityId: dashboard.id, projectId: dashboard.projectId } : undefined,
+      vidget: vidget ? { scope: "vidget" as const, entityId: vidget.id, projectId: vidget.projectId } : undefined,
+    };
+  })();
   const homeBuilder = useHomeLayout(homeLayoutUserId, homeStage, {
     hasProjects: activeProjects.length > 0,
     canRunVerifai: canRunVerifaiReview,
     // Dashboards in Projects this user can open (same rule as the Dashboards collection).
     hasDashboards: Boolean(onOpenDashboard) && allDashboards.some((dashboard) => activeProjects.some((project) => project.id === dashboard.projectId)),
+    hasChats: workWithPin.some((item) => item.kind === "chat"),
+    // Same rule as the Vidgets collection: Projects where this user manages or reviews Vidgets.
+    hasVidgets: Boolean(onOpenProjectVidgets) && homeVidgets.some((vidget) => {
+      const role = activeProjects.find((project) => project.id === vidget.projectId)?.viewerProjectRole;
+      return canManageVidgets(role) || canReviewVidgetInbox(role);
+    }),
+    targets: defaultTargets,
   });
   /** This user's saved Luxia AI conversations (the standalone assistant; never Project content). */
   const luxiaAi = useLuxiaAiConversations(homeLayoutUserId);
@@ -425,9 +473,10 @@ export function HomePage({
     );
   }
 
-  if (browseMode === "projects") {
+  if (browseMode === "projects" || browseMode === "pinned-projects") {
     return (
       <ProjectsBrowser
+        initialTab={browseMode === "pinned-projects" ? "pinned" : "active"}
         projects={projectsWithPin}
         pinnedProjectOrder={pinnedProjectIds}
         onBack={() => onBrowseModeChange("overview")}
@@ -632,7 +681,7 @@ export function HomePage({
         density={density}
         twoThirds={isTwoThirds(tile)}
         onOpenProject={onOpenProject}
-        onViewAll={() => onBrowseModeChange("projects")}
+        onViewAll={() => onBrowseModeChange(view === "pinned" ? "pinned-projects" : "projects")}
         onNavigate={handleNavigate}
         quickAccessFor={ENABLE_PROJECT_QUICK_ACCESS ? projectQuickAccess : undefined}
       />
@@ -772,14 +821,9 @@ export function HomePage({
   }
 
   /**
-   * Where a trimmed collection's other items live: that Project's page when they
-   * all belong to one Project, otherwise the Projects list (every Galaxy,
-   * Constellation, Dashboard and Vidget belongs to a Project).
-   */
-  /**
-   * A cross-Project collection's own action. All items in one Project: that Project's page for them
-   * ("View all dashboards"). Several Projects: there is no cross-Project page for Dashboards or Vidgets
-   * yet, so the honest action is "Browse Projects" (never an arbitrary Project).
+   * The Constellations collection's own action (it has no cross-Project page): that Project's
+   * Constellations when every item is in one Project, otherwise the Projects list. Galaxies,
+   * Dashboards and Vidgets open their own "View all" pages instead.
    */
   function viewAllIn(projectIds: readonly string[], what: string, openInProject?: (projectId: string) => void): HomeTileViewAll {
     const ids = [...new Set(projectIds)];
@@ -834,7 +878,7 @@ export function HomePage({
             summary={`${count} · latest Project activity first`}
             count={count}
             empty={{ title: "No Galaxies yet", body: "Each Project you're a member of has a Galaxy." }}
-            viewAll={viewAllIn([], "Galaxies")}
+            viewAll={{ label: "View all galaxies", shortLabel: "View all", ariaLabel: "View all Galaxies across your Projects", onClick: () => onBrowseModeChange("galaxies") }}
           />
         );
       }
@@ -890,7 +934,7 @@ export function HomePage({
                   action: { label: "Browse Projects", onClick: () => onBrowseModeChange("projects") },
                 }
               : { title: "No Dashboards yet", body: "Dashboards created in your Projects appear here." }}
-            viewAll={viewAllIn(items.map((item) => item.projectId), "dashboards", onOpenProjectDashboards)}
+            viewAll={{ label: "View all dashboards", shortLabel: "View all", ariaLabel: "View all Dashboards across your Projects", onClick: () => onBrowseModeChange("dashboards") }}
           />
         );
       }
@@ -947,7 +991,7 @@ export function HomePage({
               twoThirds={isTwoThirds(tile)}
               label="Vidgets"
               items={vidgetTileItems()}
-              viewAll={viewAllIn(visibleVidgets().map((vidget) => vidget.projectId), "Vidgets", onOpenProjectVidgets)}
+              viewAll={{ label: "View all vidgets", shortLabel: "View all", ariaLabel: "View all Vidgets across your Projects", onClick: () => onBrowseModeChange("vidgets") }}
               empty={{
                 title: "No Vidgets yet",
                 body: activeProjects.length === 0
@@ -966,7 +1010,7 @@ export function HomePage({
             items={items}
             summary={`${items.length} ${items.length === 1 ? "Vidget" : "Vidgets"} · recently updated first`}
             smallSummary={`${items.length} ${items.length === 1 ? "Vidget" : "Vidgets"}`}
-            viewAll={viewAllIn(visibleVidgets().map((vidget) => vidget.projectId), "Vidgets", onOpenProjectVidgets)}
+            viewAll={{ label: "View all vidgets", ariaLabel: "View all Vidgets across your Projects", onClick: () => onBrowseModeChange("vidgets") }}
             empty={{
               title: "No Vidgets yet",
               body: "Customer-facing assistants from the Projects you manage appear here.",
@@ -1278,13 +1322,12 @@ export function HomePage({
   /**
    * A Vidget as the refined Vidget tiles show it — only real data. The source follows the Vidget model:
    * a Galaxy Vidget scoped to the Constellations it was given, or one Constellation. The action
-   * follows the role: those who manage Vidgets (Owner, Manager) open its settings; reviewers open the
-   * Project's Vidgets page. Organization Admin grants nothing here.
+   * follows the role: those who manage Vidgets (Owner, Manager) open its detail page to edit; reviewers
+   * open the same page read-only (the page applies the role). Organization Admin grants nothing here.
    */
   function vidgetTileItem(vidget: (typeof homeVidgets)[number]): HomeVidgetTileItem {
     const project = projectById.get(vidget.projectId);
     const projectName = project?.name ?? "Project";
-    const manage = canManageVidgets(project?.viewerProjectRole) && Boolean(onOpenVidgetSettings);
     const scoped = vidget.galaxyConstellationIds?.length ?? 0;
     const constellationName = vidget.constellationId ? constellations.find((entry) => entry.id === vidget.constellationId)?.label : undefined;
     const source = vidget.sourceType === "galaxy"
@@ -1303,12 +1346,18 @@ export function HomePage({
       updatedAt: (Number.isFinite(Date.parse(vidget.updatedAt))
         ? formatHomeChatActivity(Date.parse(vidget.updatedAt), undefined)?.short
         : formatHomeChatActivity(undefined, vidget.updatedAt)?.short) ?? "",
-      // One Vidget: managers open its settings; reviewers review its conversations on the Vidgets page.
-      actionLabel: manage ? "Open Vidget" : "Review Vidget",
-      openLabel: manage ? `Open Vidget ${vidget.name} in ${projectName}` : `Review Vidget ${vidget.name} in ${projectName}`,
-      onOpen: () => (manage ? onOpenVidgetSettings?.(vidget.projectId, vidget.id) : onOpenProjectVidgets?.(vidget.projectId)),
+      // One action for everyone: the detail page itself is editable or read-only by role.
+      actionLabel: "Open Vidget",
+      openLabel: `Open Vidget ${vidget.name} in ${projectName}`,
+      onOpen: () => openVidget(vidget),
       onOpenProject: project ? () => onOpenProject(project.id) : undefined,
     };
+  }
+
+  /** One Vidget: its detail page (General tab); editing follows the user's Project role there. */
+  function openVidget(vidget: (typeof homeVidgets)[number]) {
+    if (onOpenVidgetSettings) onOpenVidgetSettings(vidget.projectId, vidget.id);
+    else onOpenProjectVidgets?.(vidget.projectId);
   }
 
   function vidgetTileItems(): HomeVidgetTileItem[] {
@@ -1331,8 +1380,8 @@ export function HomePage({
           badge: VIDGET_STATUS_LABELS[vidget.status],
           aside: formatHomeChatActivity(undefined, vidget.updatedAt)?.short,
           leading: <LuxiaCharacter role="assistant" size={28} color={avatar?.color} />,
-          openLabel: `Open Vidgets in ${projectName ?? "Project"}`,
-          onOpen: () => onOpenProjectVidgets(vidget.projectId),
+          openLabel: `Open Vidget ${vidget.name} in ${projectName ?? "Project"}`,
+          onOpen: () => openVidget(vidget),
         };
       });
   }
@@ -1871,6 +1920,88 @@ export function HomePage({
     return { name: "Your saved layout", status: null };
   }
 
+
+  // Each collection's "View all": the same accessible data as its tile, across the user's Projects.
+  if (browseMode === "galaxies" || browseMode === "dashboards" || browseMode === "vidgets") {
+    const back = () => onBrowseModeChange("overview");
+    const updatedLabel = (timestamp: number) => (timestamp ? formatHomeChatActivity(timestamp, undefined)?.short : undefined);
+    if (browseMode === "galaxies") {
+      return (
+        <ResourceCollectionBrowser
+          title="All Galaxies"
+          archiveId="galaxies"
+          description="The Galaxy of each Project you belong to: one conversation across that Project's Constellations."
+          noun={{ one: "Galaxy", many: "Galaxies" }}
+          onBack={back}
+          onOpenProject={onOpenProject}
+          empty={{ title: "No Galaxies yet", description: "Each Project has a Galaxy. You'll see them here once you're a member of a Project." }}
+          items={galaxyProjects.map((project) => ({
+            id: project.id,
+            name: `${project.name} Galaxy`,
+            projectId: project.id,
+            projectName: project.name,
+            meta: project.constellationCount > 0 ? plural(project.constellationCount, "Constellation") : "No Constellations yet",
+            updatedAt: project.updatedAtTimestamp ?? 0,
+            updatedLabel: project.updatedAt ? `Updated ${project.updatedAt}` : undefined,
+            leading: <LuxiaGalaxyIcon size={20} color="currentColor" />,
+            actionLabel: "Open Galaxy",
+            onOpen: () => onOpenGalaxy(project.id),
+          }))}
+        />
+      );
+    }
+    if (browseMode === "dashboards") {
+      return (
+        <ResourceCollectionBrowser
+          title="All Dashboards"
+          archiveId="dashboards"
+          description="Dashboards from every Project you belong to, with their saved outputs."
+          noun={{ one: "Dashboard", many: "Dashboards" }}
+          onBack={back}
+          onOpenProject={onOpenProject}
+          empty={{ title: "No Dashboards yet", description: "Dashboards collect a Project's saved outputs. Those created in your Projects appear here." }}
+          items={accessibleDashboards.map((dashboard) => ({
+            id: dashboard.id,
+            name: dashboard.name,
+            projectId: dashboard.projectId,
+            projectName: projectById.get(dashboard.projectId)?.name ?? "Project",
+            meta: plural(dashboard.outputIds.length, "saved output"),
+            updatedAt: dashboard.updatedAtTimestamp,
+            updatedLabel: updatedLabel(dashboard.updatedAtTimestamp),
+            leading: <LuxiaDashboardIcon size={20} color="currentColor" />,
+            actionLabel: "Open dashboard",
+            onOpen: () => onOpenDashboard?.(dashboard.projectId, dashboard.id),
+          }))}
+        />
+      );
+    }
+    return (
+      <ResourceCollectionBrowser
+        title="All Vidgets"
+        archiveId="vidgets"
+        description="Customer-facing assistants in the Projects where you manage or review them."
+        noun={{ one: "Vidget", many: "Vidgets" }}
+        onBack={back}
+        onOpenProject={onOpenProject}
+        empty={{ title: "No Vidgets yet", description: "Vidgets appear here once you manage or review them in a Project." }}
+        items={visibleVidgets().map((vidget) => {
+          const updated = Date.parse(vidget.updatedAt);
+          return {
+            id: vidget.id,
+            name: vidget.name,
+            projectId: vidget.projectId,
+            projectName: projectById.get(vidget.projectId)?.name ?? "Project",
+            meta: `${VIDGET_CHANNEL_LABELS[vidget.channel]} · ${VIDGET_STATUS_LABELS[vidget.status]}`,
+            updatedAt: Number.isFinite(updated) ? updated : 0,
+            updatedLabel: Number.isFinite(updated) ? updatedLabel(updated) : undefined,
+            leading: <LuxiaCharacter role="assistant" size={28} color={VIDGET_AVATARS.find((entry) => entry.id === vidget.avatarId)?.color} />,
+            actionLabel: "Open Vidget",
+            onOpen: () => openVidget(vidget),
+          };
+        })}
+      />
+    );
+  }
   return (
     <>
       <HomeHeader
@@ -1900,6 +2031,8 @@ export function HomePage({
             }}
             recommendedLayouts={ENABLE_HOME_RECOMMENDED_LAYOUTS ? {
               onOpen: () => setGalleryOpen(true),
+              onApplyDefault: () => homeBuilder.applyPreset("essential", homeBuilder.defaultLayout),
+              defaultActive: homeBuilder.isDefaultLayout,
               current: currentLayoutStatus(),
               onReturnToPrevious: homeBuilder.hasLayoutBeforePresets ? homeBuilder.restoreBeforePresets : undefined,
             } : undefined}

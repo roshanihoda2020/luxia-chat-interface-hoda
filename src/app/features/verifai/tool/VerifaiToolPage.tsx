@@ -467,7 +467,7 @@ function WorkspaceView(props: SharedProps & {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Review History (secondary page; the Phase 2 list)
+// Review History (secondary page)
 // ---------------------------------------------------------------------------------------------
 
 function HistoryView(props: SharedProps & { visibleReviews: VerifaiReview[] }) {

@@ -74,7 +74,8 @@ export interface HomeHeroContent {
   emptyReason?: "none" | "allHidden";
 }
 
-export type HomeBrowseMode = "overview" | "your-work" | "projects";
+/** Home's own views: the tiles, and each collection's "View all" page across the user's Projects. */
+export type HomeBrowseMode = "overview" | "your-work" | "projects" | "pinned-projects" | "galaxies" | "dashboards" | "vidgets";
 
 export interface HomePageProps {
   /** Prototype user whose saved Home Layout is shown. */
@@ -122,7 +123,7 @@ export interface HomePageProps {
   /** Every Vidget in the prototype; Home lists only those in Projects the user manages or reviews. */
   homeVidgets?: readonly VidgetRecord[];
   onOpenProjectVidgets?: (projectId: string) => void;
-  /** Opens one Vidget's settings (Project Owners and Managers only; Home checks the role). */
+  /** Opens one Vidget's detail page: editable for Project Owners and Managers, read-only for reviewers. */
   onOpenVidgetSettings?: (projectId: string, vidgetId: string) => void;
   /**
    * Chats this user can open, per Project id (same chats and access rule as the Project sidebar /

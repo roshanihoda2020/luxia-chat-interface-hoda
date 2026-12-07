@@ -631,7 +631,9 @@ type LuxiaAppView =
  */
 function readHomeBrowseFromState(state: unknown): HomeBrowseMode {
   const browse = state && typeof state === "object" ? (state as { browse?: unknown }).browse : undefined;
-  return browse === "your-work" || browse === "projects" ? browse : "overview";
+  return browse === "your-work" || browse === "projects" || browse === "pinned-projects" || browse === "galaxies" || browse === "dashboards" || browse === "vidgets"
+    ? browse
+    : "overview";
 }
 function homeHistoryState(browse: HomeBrowseMode) {
   return browse === "overview" ? { luxiaView: "home" } : { luxiaView: "home", browse };
