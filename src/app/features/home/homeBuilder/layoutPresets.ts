@@ -69,13 +69,18 @@ export interface HomePresetContext {
   vidgetProject?: HomeTileTarget;
   /** Another Vidget the user can open (not `focusVidget`), managed first. */
   otherVidget?: HomeTileTarget;
+  /**
+   * The Galaxy to lead with: the one the user last opened, else the Galaxy of their most recently
+   * updated Project that has Constellations (an empty Galaxy has nothing to ask). Accessible only.
+   */
+  focusGalaxy?: HomeTileTarget;
   /** Constellations the user can chat with (Projects they can access). */
   constellationCount?: number;
   /** Pinned Project ids, in the user's order (the Pinned projects view). */
   pinnedProjectIds?: readonly string[];
 }
 
-type Selector = "recentChat" | "leadProject" | "richDashboard" | "focusVidget" | "vidgetProject" | "otherVidget";
+type Selector = "recentChat" | "leadProject" | "richDashboard" | "focusVidget" | "vidgetProject" | "otherVidget" | "focusGalaxy";
 
 interface TileChoice {
   type: HomeTileType;
@@ -138,6 +143,7 @@ const c = {
   dashboard: (surface: HomeTileSurface): TileChoice => ({ type: "dashboard", surface, select: "richDashboard" }),
   vidget: (surface: HomeTileSurface, select: "focusVidget" | "otherVidget" = "focusVidget"): TileChoice => ({ type: "vidget", surface, select }),
   chat: (surface: HomeTileSurface): TileChoice => ({ type: "chat", surface, select: "recentChat" }),
+  galaxy: (surface: HomeTileSurface): TileChoice => ({ type: "galaxy", surface, select: "focusGalaxy" }),
 };
 const slot = (size: HomeTileSize, ...choices: TileChoice[]): Slot => ({ size, choices });
 
@@ -158,13 +164,14 @@ export const HOME_LAYOUT_PRESETS: readonly HomeLayoutPreset[] = [
     rows: [],
   },
   {
-    // Built around the tools: a column of tools on the left (Writing Assistant leads with one primary
-    // action, VerifAI below it), the work they serve on the right (Chats, then Dashboards). No Tools
-    // collection: it would list both tools again.
+    // Built around AI-assisted work: Writing Assistant leads beside the Chats; then VerifAI, a Galaxy
+    // (one conversation across a Project's Constellations) and Dashboards as three equal cards. Without
+    // a Galaxy to ask, the second row keeps VerifAI beside the Dashboards. No Tools collection: it
+    // would list both tools again.
     id: "ai-productivity",
     leadWithDiscover: "default",
     name: "AI Productivity",
-    summary: "Your AI tools beside your Chats and Dashboards.",
+    summary: "Your AI tools and a Galaxy beside your Chats and Dashboards.",
     unlockHint: "Ask a Project Owner to add you to their Project. Your Projects and Dashboards then appear beside your tools.",
     unavailableReason: (ctx) => (ctx.hasTools && (ctx.hasProjects || ctx.recentChat) ? null : ctx.hasTools ? "Available once you are a member of a Project or have a recent Chat." : "Available once a Luxia tool can be opened from Home."),
     rows: [
@@ -173,6 +180,7 @@ export const HOME_LAYOUT_PRESETS: readonly HomeLayoutPreset[] = [
         [slot("two-thirds", c.tools("featured")), slot("medium", c.chat("default"), c.projects("updated", "default"))],
       ],
       [
+        [slot("medium", c.verifai("soft")), slot("medium", c.galaxy("default")), slot("medium", c.dashboards("default"), c.projects("updated", "default"))],
         [slot("medium", c.verifai("soft")), slot("two-thirds", c.dashboards("default"), c.projects("updated", "default"))],
         [slot("wide", c.dashboards("default"), c.projects("updated", "default"))],
       ],

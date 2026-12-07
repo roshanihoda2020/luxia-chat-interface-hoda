@@ -17,6 +17,7 @@ import {
 import {
   LuxiaChatIcon,
   LuxiaConstellationIcon,
+  LuxiaGalaxyIcon,
   LuxiaDashboardIcon,
   LuxiaProjectsIcon,
   LuxiaToolsGalleryIcon,
@@ -47,7 +48,7 @@ export interface HomeLayoutPreviewContent {
   display?: "grid" | "list";
 }
 
-type Family = "chats" | "projects" | "dashboards" | "tools" | "vidgets" | "constellations" | "other";
+type Family = "chats" | "projects" | "dashboards" | "tools" | "vidgets" | "constellations" | "galaxies" | "other";
 
 function familyOf(tile: Pick<HomeTile, "type">): Family {
   if (tile.type === "chat" || tile.type === "chats-collection") return "chats";
@@ -56,6 +57,7 @@ function familyOf(tile: Pick<HomeTile, "type">): Family {
   if (tile.type === "tool" || tile.type === "tools-collection") return "tools";
   if (tile.type === "vidget" || tile.type === "vidgets-collection") return "vidgets";
   if (tile.type === "constellation" || tile.type === "constellations-collection") return "constellations";
+  if (tile.type === "galaxy" || tile.type === "galaxies-collection") return "galaxies";
   return "other";
 }
 
@@ -66,6 +68,7 @@ function FamilyIcon({ tile, size }: { tile: Pick<HomeTile, "type">; size: number
     case "dashboards": return <LuxiaDashboardIcon size={size} color="currentColor" />;
     case "vidgets": return <LuxiaVirtualAssistantIcon size={size} color="currentColor" />;
     case "constellations": return <LuxiaConstellationIcon size={size} color="currentColor" />;
+    case "galaxies": return <LuxiaGalaxyIcon size={size} color="currentColor" />;
     default: return <LuxiaToolsGalleryIcon size={size} color="currentColor" />;
   }
 }
