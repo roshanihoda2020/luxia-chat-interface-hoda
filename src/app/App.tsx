@@ -1669,13 +1669,18 @@ export default function App() {
       }
 
       if (resolved.kind === "galaxy-settings") {
+        // The signed-in (demo) user's own membership, like every other Project route.
         if (!canAccessProject(
           resolved.projectId,
           projectMembershipsStateRef.current,
-          CURRENT_USER_ID,
+          prototypeUserIdRef.current,
         )) {
           goHome(true);
           return;
+        }
+        // A Project whose Galaxy record isn't seeded yet (direct link or refresh) gets it here.
+        if (!findGalaxyChatForProject(resolved.projectId, chatsRef.current, homeProjectsRef.current)) {
+          ensureProjectGalaxyChat(resolved.projectId);
         }
         setActiveProjectId(resolved.projectId);
         setSettingsConstellationId(null);
@@ -5284,7 +5289,10 @@ export default function App() {
       return;
     }
 
-    const galaxyChat = findGalaxyChatForProject(projectId, chats, homeProjects);
+    // Projects whose Galaxy record isn't seeded get it here, after the access check above.
+    const galaxyChat = findGalaxyChatForProject(projectId, chats, homeProjects)
+      ?? ensureProjectGalaxyChat(projectId)
+      ?? undefined;
 
     if (!galaxyChat || galaxyChat.projectId !== projectId) {
       console.warn(
@@ -8032,6 +8040,7 @@ export default function App() {
               onContinueWork={handleContinueWork}
               onOpenProject={handleOpenProjectFromHome}
               onOpenGalaxy={handleOpenGalaxyFromHome}
+              onOpenGalaxySettings={handleOpenGalaxySettingsFromOverview}
               onOpenChat={handleOpenChatFromHome}
               onOpenConstellation={handleOpenConstellationFromProject}
               searchConstellations={workingAccessibleOverviewConstellations.map((item) => ({

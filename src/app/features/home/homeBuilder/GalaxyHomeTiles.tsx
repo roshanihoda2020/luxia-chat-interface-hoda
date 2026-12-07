@@ -1,6 +1,9 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, Clock3 } from "lucide-react";
-import { LuxiaConstellationIcon, LuxiaGalaxyIcon, LuxiaProjectsIcon } from "@/assets/icons";
+import { Button } from "@/app/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/components/ui/tooltip";
+import { LuxiaConstellationIcon, LuxiaGalaxyIcon, LuxiaProjectsIcon, LuxiaSettingsIcon } from "@/assets/icons";
+import { GalaxyArt, GalaxyMarkArt } from "./GalaxyArt";
 import type { HomeChatActivity } from "./chatActivity";
 import {
   CollectionHomeTile,
@@ -11,15 +14,19 @@ import {
 import {
   HT,
   HomeTileSurface,
+  useHomeTileSurface,
   type HomeTileDensity,
 } from "./HomeTileSurface";
 import {
   GlyphChip,
   HOME_TILE_CTA_FOOTER,
   HOME_TILE_FOCUS_RING,
+  HOME_TILE_LEAD_STAGE_ART,
+  HOME_TILE_STAGE_ART,
+  HOME_TILE_START_STAGE_ART,
   HomeTilePrimaryAction,
   HomeTileSmallAction,
-  KnowledgeGlyph,
+  HomeTileStage,
   KnowledgeStack,
   OpenCue,
   homeTileTitleStyle,
@@ -32,9 +39,10 @@ import { adaptiveGridColumns, balancedGridRows } from "./ProjectListHomeTile";
 
 /**
  * Galaxy Home Tiles: one specific Galaxy (Small / Medium) and the Galaxies collection (Small /
- * Medium / Large / Full width), in the same anatomy as the other tile families: the name in the
- * shared title scale and primary text colour, the Project as context, the Galaxy icon as the
- * identity mark, one primary action. A Galaxy belongs to one Project, so everything shown is that
+ * Medium / Large / Full width), in the same anatomy as the other tile families: the Galaxy
+ * illustration (GalaxyArt) on the card's stage, the name in the shared title scale, its
+ * Constellations, then Open Galaxy as the primary action with Galaxy settings beside it. The family
+ * label ("Galaxy" / "Galaxies") already says what it is, so a Galaxy is named by its Project. A Galaxy belongs to one Project, so everything shown is that
  * Project's real data — its name, counts, the Constellations the user can access and the
  * Project's last update — plus, when the user's recent work has it, when they last opened the
  * Galaxy itself. Project activity is always labelled as Project activity. Every route stays
@@ -56,6 +64,11 @@ export interface HomeGalaxyTileItem {
   lastOpened?: HomeChatActivity;
   openLabel: string;
   onOpen: () => void;
+  /**
+   * Galaxy settings of this Project. Every Project member may open them: Project Owner and Project
+   * Manager can edit ("edit"); Analyst and Member see them read-only ("view").
+   */
+  settings?: { mode: "edit" | "view"; onOpen: () => void };
 }
 
 const galaxyIcon = (size: number) => <LuxiaGalaxyIcon size={size} color="currentColor" />;
@@ -104,6 +117,7 @@ const NARROW_WRAP = "@max-[25rem]:line-clamp-2 @max-[25rem]:whitespace-normal";
 
 /** Featured surface: the family's softer shadow (as Chat, Project and Dashboard tiles). */
 const GALAXY_TILE_CLASS = [
+  "data-[home-tile-surface=featured]:[--home-galaxy-art-halo:rgba(198,177,245,0.1)]",
   "data-[home-tile-surface=featured]:[--home-tile-shadow:0_2px_10px_rgba(16,5,32,0.16)]!",
   "data-[home-tile-surface=featured]:[--home-tile-hover-shadow:0_4px_16px_rgba(16,5,32,0.22),0_0_0_1px_rgba(198,177,245,0.24)]!",
 ].join(" ");
@@ -119,17 +133,82 @@ function GalaxyTitleLink({ galaxy, size, lines = 1, textClass = "" }: { galaxy: 
       style={homeTileTitleStyle(size)}
       data-galaxy-link=""
     >
-      <span className={`${lines === 2 ? "line-clamp-2" : "block truncate"} ${textClass}`} onPointerEnter={tooltipIfCut(galaxy.title)}>{galaxy.title}</span>
+      <span className={`${lines === 2 ? "line-clamp-2" : "block truncate"} ${textClass}`} onPointerEnter={tooltipIfCut(galaxy.title)}>{galaxy.projectName}</span>
     </button>
   );
 }
 
-/** The Galaxy identity chip (Luxia Galaxy icon). */
-function GalaxyMark({ size, strong = false }: { size: number; strong?: boolean }) {
+/** The Galaxy identity chip: the compact Galaxy mark (empty when there is nothing to answer from). */
+function GalaxyMark({ size, strong = false, empty = false }: { size: number; strong?: boolean; empty?: boolean }) {
   return (
     <GlyphChip size={size} tone={strong ? "strong" : "default"}>
-      <LuxiaGalaxyIcon size={Math.round(size * 0.52)} color="currentColor" />
+      <GalaxyMarkArt size={Math.round(size * 0.66)} empty={empty} />
     </GlyphChip>
+  );
+}
+
+/**
+ * Galaxy settings beside Open Galaxy: one icon button with a tooltip. Editable for Project Owner and
+ * Manager, read-only for Analyst and Member (the page itself enforces the same rule).
+ */
+function GalaxySettingsAction({ galaxy }: { galaxy: HomeGalaxyTileItem }) {
+  const onDark = useHomeTileSurface() === "featured";
+  if (!galaxy.settings) return null;
+  const label = galaxy.settings.mode === "edit" ? "Galaxy settings" : "View Galaxy settings (read-only)";
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={galaxy.settings.onOpen}
+          aria-label={`${label}: ${galaxy.title}`}
+          className={`luxia-home-primary-cta relative z-[2] w-10 min-w-10 shrink-0${onDark ? " luxia-button--on-dark" : ""}`}
+          data-home-galaxy-settings={galaxy.settings.mode}
+        >
+          <LuxiaSettingsIcon size={16} color="currentColor" />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** Open Galaxy (the card's primary action) with Galaxy settings beside it, on the footer line. */
+function GalaxyActions({ galaxy, proxy = false }: { galaxy: HomeGalaxyTileItem; proxy?: boolean }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2" data-home-galaxy-actions="">
+      <span className="flex min-w-0 flex-1">
+        <HomeTilePrimaryAction label="Open Galaxy" onClick={proxy ? undefined : galaxy.onOpen} ariaLabel={galaxy.openLabel} proxy={proxy} emphasis="primary" data="data-home-galaxy-open" />
+      </span>
+      <GalaxySettingsAction galaxy={galaxy} />
+    </span>
+  );
+}
+
+/**
+ * The Constellations a Galaxy answers from, by name: up to `max` accessible names on one wrapping
+ * line, then "+N more". Says so in words when there are none, or none the user can access.
+ */
+function GalaxyConstellationNames({ galaxy, max = 2 }: { galaxy: HomeGalaxyTileItem; max?: number }) {
+  const shown = galaxy.constellations.slice(0, max);
+  const more = Math.max(0, galaxy.constellationCount - shown.length);
+  return (
+    <div className="min-w-0" data-home-galaxy-context="">
+      <p className="flex min-w-0 items-center gap-1.5 luxia-type-metadata" style={{ color: galaxy.constellationCount === 0 ? HT.secondary : HT.text }}>
+        <LuxiaConstellationIcon size={13} color="currentColor" aria-hidden className="shrink-0" />
+        <span className="truncate" title={galaxyCountsLabel(galaxy)}>{constellationsText(galaxy)}</span>
+      </p>
+      {shown.length > 0 ? (
+        <p className="mt-1 line-clamp-2 luxia-type-body-dense" style={{ color: HT.secondary }}>
+          <span className="sr-only">Constellations: </span>
+          {shown.map((constellation) => constellation.label).join(" · ")}
+          {more > 0 ? <span className="whitespace-nowrap luxia-type-meta">{` · +${more} more`}</span> : null}
+        </p>
+      ) : galaxy.constellationCount > 0 ? (
+        <p className="mt-1 luxia-type-meta" style={{ color: HT.secondary }}>You don't have access to these Constellations yet.</p>
+      ) : null}
+    </div>
   );
 }
 
@@ -153,34 +232,21 @@ function GalaxyActivity({ galaxy }: { galaxy: HomeGalaxyTileItem }) {
   );
 }
 
-/** The Galaxy's Project: a labelled link to its Project Overview, or plain context. */
-function GalaxyProject({ galaxy, openProject }: { galaxy: HomeGalaxyTileItem; openProject?: { ariaLabel: string; onClick: () => void } }) {
-  const inner = (
-    <>
-      <LuxiaProjectsIcon size={13} color="currentColor" aria-hidden className="shrink-0" />
-      <span className="min-w-0 truncate" onPointerEnter={tooltipIfCut(galaxy.projectName)}>{galaxy.projectName}</span>
-    </>
-  );
-  if (openProject) {
-    return (
-      <button
-        type="button"
-        onClick={openProject.onClick}
-        aria-label={openProject.ariaLabel}
-        className={`relative z-[1] -mx-1 inline-flex max-w-[calc(100%+0.5rem)] min-w-0 items-center gap-1.5 rounded-[8px] px-1 py-0.5 font-semibold transition-colors hover:bg-[var(--home-tile-row-hover)] hover:underline ${HOME_TILE_FOCUS_RING} luxia-type-meta`}
-        style={{ color: HT.link }}
-        data-home-galaxy-project=""
-      >
-        {inner}
-        <ChevronRight size={12} strokeWidth={2} aria-hidden className="shrink-0" />
-      </button>
-    );
-  }
+/** The Galaxy's Project Overview as a quiet link (the card already names the Project). */
+function GalaxyProjectLink({ openProject }: { openProject: { ariaLabel: string; onClick: () => void } }) {
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5 luxia-type-meta" style={{ color: HT.secondary }}>
-      <span className="sr-only">Project: </span>
-      {inner}
-    </span>
+    <button
+      type="button"
+      onClick={openProject.onClick}
+      aria-label={openProject.ariaLabel}
+      className={`relative z-[1] -mx-1 inline-flex min-w-0 items-center gap-1.5 rounded-[8px] px-1 py-0.5 font-semibold transition-colors hover:bg-[var(--home-tile-row-hover)] hover:underline ${HOME_TILE_FOCUS_RING} luxia-type-meta`}
+      style={{ color: HT.link }}
+      data-home-galaxy-project=""
+    >
+      <LuxiaProjectsIcon size={13} color="currentColor" aria-hidden className="shrink-0" />
+      <span className="truncate">Project overview</span>
+      <ChevronRight size={12} strokeWidth={2} aria-hidden className="shrink-0" />
+    </button>
   );
 }
 
@@ -223,9 +289,6 @@ function GalaxyCounts({ galaxy, size = 22 }: { galaxy: HomeGalaxyTileItem; size?
 
 // Specific Galaxy
 
-/** Medium shows up to this many accessible Constellations; the rest are counted. */
-const MEDIUM_CONSTELLATIONS = 3;
-
 export interface GalaxyHomeTileProps {
   density: "small" | "medium";
   galaxy: HomeGalaxyTileItem;
@@ -233,14 +296,15 @@ export interface GalaxyHomeTileProps {
 }
 
 /**
- * Small — the name (two lines when needed) and its last activity beside the Galaxy mark, then
- *   the shared small action. The whole card opens the Galaxy.
- * Medium — the name on the lg step with the Galaxy mark, its Project as a link (Project Overview)
- *   and its last activity; the Constellations it answers from; then Open Galaxy, the one primary
- *   action. No inner eyebrow and no corner badge: the outer header names the family.
+ * Small — the Galaxy's name (its Project, two lines when needed) and its last activity beside the
+ *   Galaxy mark, then the shared small action. The whole card opens the Galaxy.
+ * Medium — the Galaxy illustration on the stage (it takes the card's free height, so there is no
+ *   dead band), the name and activity, the Constellations it answers from by name, then Open Galaxy
+ *   with Galaxy settings beside it on the shared footer line.
  */
 export function GalaxyHomeTile({ density, galaxy, openProject }: GalaxyHomeTileProps) {
   const label = `Galaxy ${galaxy.title}`;
+  const empty = galaxy.constellationCount === 0;
 
   if (density === "small") {
     return (
@@ -251,7 +315,7 @@ export function GalaxyHomeTile({ density, galaxy, openProject }: GalaxyHomeTileP
               <GalaxyTitleLink galaxy={galaxy} size="md" lines={2} />
               <GalaxyActivity galaxy={galaxy} />
             </div>
-            <GalaxyMark size={36} strong />
+            <GalaxyMark size={44} strong empty={empty} />
           </div>
           <HomeTileSmallAction label="Open Galaxy" />
         </div>
@@ -259,52 +323,22 @@ export function GalaxyHomeTile({ density, galaxy, openProject }: GalaxyHomeTileP
     );
   }
 
-  const shown = galaxy.constellations.slice(0, MEDIUM_CONSTELLATIONS);
-  const more = Math.max(0, galaxy.constellationCount - shown.length);
-
   return (
     <HomeTileSurface density="medium" label={label} className={GALAXY_TILE_CLASS}>
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col justify-between gap-3" data-home-galaxy-layout="medium">
-        <div className="min-w-0">
-          <div className="flex min-w-0 items-start gap-3">
-            <div className="min-w-0 flex-1 space-y-1 pt-0.5">
-              <GalaxyTitleLink galaxy={galaxy} size="lg" lines={2} />
-              <div><GalaxyProject galaxy={galaxy} openProject={openProject} /></div>
-              <div><GalaxyActivity galaxy={galaxy} /></div>
-            </div>
-            <GalaxyMark size={48} strong />
-          </div>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3" data-home-galaxy-layout="medium">
+        <HomeTileStage min={72}><GalaxyArt className={HOME_TILE_STAGE_ART} empty={empty} /></HomeTileStage>
+        <div className="min-w-0 space-y-1 pt-0.5">
+          <GalaxyTitleLink galaxy={galaxy} size="lg" lines={2} />
+          <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
+            <GalaxyActivity galaxy={galaxy} />
+            <GalaxyProjectLink openProject={openProject} />
+          </span>
         </div>
-
-        {/* What the Galaxy answers from: the Project's Constellations. */}
-        <div className="min-w-0 border-t pt-2.5" style={{ borderColor: HT.divider }} data-home-galaxy-context="">
-          <p className="truncate" style={{ fontSize: 13, lineHeight: "18px", fontWeight: 600, color: galaxy.constellationCount === 0 ? HT.secondary : HT.text }} title={galaxyCountsLabel(galaxy)}>
-            {galaxyCountsLabel(galaxy)}
-          </p>
-          {shown.length > 0 ? (
-            <ul className="mt-1.5 flex min-w-0 flex-col gap-1" aria-label={`Constellations in ${galaxy.title}`}>
-              {shown.map((constellation) => (
-                <li key={constellation.id} className="flex min-w-0 items-center gap-2">
-                  <KnowledgeGlyph kind={knowledgeKindOf(constellation.typeLabel)} size={22} />
-                  <span className="min-w-0 flex-1 truncate" style={{ fontSize: 13, lineHeight: "18px", color: HT.text }} onPointerEnter={tooltipIfCut(constellation.label)}>
-                    {constellation.label}
-                  </span>
-                  {constellation.typeLabel ? <span className="shrink-0 luxia-type-meta" style={{ color: HT.secondary }}>{constellation.typeLabel}</span> : null}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-1 luxia-type-meta" style={{ color: HT.secondary }}>
-              {galaxy.constellationCount === 0
-                ? `Constellations added to ${galaxy.projectName} appear here.`
-                : "You don't have access to this Project's Constellations yet."}
-            </p>
-          )}
-          {shown.length > 0 && more > 0 ? <p className="mt-1 luxia-type-meta" style={{ color: HT.secondary }}>{`+${more} more`}</p> : null}
+        <div className="border-t pt-2" style={{ borderColor: HT.divider }}>
+          <GalaxyConstellationNames galaxy={galaxy} />
         </div>
-
-        <div className={`flex min-w-0 ${HOME_TILE_CTA_FOOTER}`} data-home-galaxy-actions="">
-          <HomeTilePrimaryAction label="Open Galaxy" onClick={galaxy.onOpen} ariaLabel={galaxy.openLabel} emphasis="primary" data="data-home-galaxy-open" />
+        <div className={`mt-auto ${HOME_TILE_CTA_FOOTER}`}>
+          <GalaxyActions galaxy={galaxy} />
         </div>
       </div>
     </HomeTileSurface>
@@ -347,7 +381,7 @@ function GalaxyRow({ galaxy, variant }: { galaxy: HomeGalaxyTileItem; variant: "
       data-home-galaxy-row=""
       data-home-galaxy-empty={empty ? "" : undefined}
     >
-      <GalaxyMark size={compact ? 20 : narrow ? 30 : 34} />
+      <GalaxyMark size={compact ? 20 : narrow ? 30 : 34} empty={empty} />
       <span className="min-w-0 flex-1">
         <GalaxyTitleLink galaxy={galaxy} size="sm" textClass={compact ? "" : NARROW_WRAP} />
         {!compact ? (
@@ -373,16 +407,16 @@ function GalaxyRow({ galaxy, variant }: { galaxy: HomeGalaxyTileItem; variant: "
   );
 }
 
-/** Stacked card (2–3 Galaxies sharing the height): chip, name, Project, Constellations, chevron. */
+/** Stacked card (2–3 Galaxies sharing the height): mark, name, Constellations and activity, chevron. */
 function GalaxyStackCard({ galaxy }: { galaxy: HomeGalaxyTileItem }) {
   return (
     <div className={`${PANEL} ${STRETCH} items-center gap-3 px-3.5 py-2.5`} data-home-galaxy-card="stack">
-      <GalaxyMark size={36} />
+      <GalaxyMark size={36} empty={galaxy.constellationCount === 0} />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <GalaxyTitleLink galaxy={galaxy} size="md" />
         <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
-          <GalaxyProject galaxy={galaxy} />
           <GalaxyCounts galaxy={galaxy} size={18} />
+          <GalaxyActivity galaxy={galaxy} />
         </span>
       </span>
       <GalaxyChevron size={16} />
@@ -390,18 +424,23 @@ function GalaxyStackCard({ galaxy }: { galaxy: HomeGalaxyTileItem }) {
   );
 }
 
-/** Grid / row card: chip and name, Project, then the Constellations and the chevron at the foot. */
+/**
+ * Grid / row card. Tall cards (one row of 2–3) put the Galaxy illustration on a stage that takes the
+ * card's free height, then the name and activity; compact cards (two rows) lead with the mark. The
+ * Constellations and the chevron sit at the foot.
+ */
 function GalaxyCard({ galaxy, tall = false }: { galaxy: HomeGalaxyTileItem; tall?: boolean }) {
+  const empty = galaxy.constellationCount === 0;
   return (
-    <div className={`${PANEL} ${STRETCH} flex-col justify-between ${tall ? "gap-3 px-4 py-3.5" : "gap-1.5 px-3.5 py-2.5"}`} data-home-galaxy-card={tall ? "tall" : "compact"}>
+    <div className={`${PANEL} ${STRETCH} flex-col justify-between ${tall ? "gap-2.5 px-3.5 pb-3 pt-3.5" : "gap-1.5 px-3.5 py-2.5"}`} data-home-galaxy-card={tall ? "tall" : "compact"}>
+      {tall ? <HomeTileStage inset="card" min={48} max={150}><GalaxyArt className={HOME_TILE_LEAD_STAGE_ART} empty={empty} /></HomeTileStage> : null}
       <span className="flex min-w-0 flex-col gap-1">
         <span className="flex min-w-0 items-start gap-2.5">
-          <GalaxyMark size={tall ? 38 : 28} />
+          {tall ? null : <GalaxyMark size={28} empty={empty} />}
           <span className="min-w-0 flex-1 pt-0.5"><GalaxyTitleLink galaxy={galaxy} size="md" lines={tall ? 2 : 1} /></span>
         </span>
-        <GalaxyProject galaxy={galaxy} />
+        <GalaxyActivity galaxy={galaxy} />
       </span>
-      {tall ? <GalaxyActivity galaxy={galaxy} /> : null}
       <span className="flex min-w-0 items-center justify-between gap-3 border-t pt-2" style={{ borderColor: HT.divider }}>
         <GalaxyCounts galaxy={galaxy} size={20} />
         <GalaxyChevron size={16} />
@@ -411,48 +450,39 @@ function GalaxyCard({ galaxy, tall = false }: { galaxy: HomeGalaxyTileItem; tall
 }
 
 /**
- * The latest Galaxy, vertical (Medium alone, or beside the rows in Large): a collection lead card
- * with Open Galaxy as a secondary action. The name keeps the lead-card step at every width (two
- * lines when needed); a narrow card sets the mark above the name so "<Project> Galaxy" keeps the
- * card's full width.
+ * The latest Galaxy, vertical (Medium alone, or beside the rows in Large): the Galaxy illustration on
+ * the lead stage, the name and activity, its Constellations, then Open Galaxy and Galaxy settings —
+ * the same actions as the Individual tile.
  */
-function FeaturedGalaxy({ galaxy, roomy = true }: { galaxy: HomeGalaxyTileItem; roomy?: boolean }) {
-  const box = useBoxWidth();
-  const narrow = box.w > 0 && box.w < 280;
+function FeaturedGalaxy({ galaxy }: { galaxy: HomeGalaxyTileItem }) {
   return (
-    <div ref={box.ref} className={`${PANEL} ${STRETCH} flex-col gap-2.5 px-3.5 pt-3.5 ${HOME_TILE_CTA_FOOTER}`} data-home-galaxy-lead="">
-      {narrow ? <GalaxyMark size={32} strong /> : null}
-      <span className="flex min-w-0 items-start gap-2">
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <GalaxyTitleLink galaxy={galaxy} size="lg" lines={2} />
-          <GalaxyActivity galaxy={galaxy} />
-        </span>
-        {narrow ? null : <GalaxyMark size={roomy ? 40 : 32} strong />}
+    <div className={`${PANEL} ${STRETCH} flex-col gap-2.5 px-3.5 pt-3.5 ${HOME_TILE_CTA_FOOTER}`} data-home-galaxy-lead="">
+      <HomeTileStage inset="card" min={48} max={140}><GalaxyArt className={HOME_TILE_LEAD_STAGE_ART} empty={galaxy.constellationCount === 0} /></HomeTileStage>
+      <span className="flex min-w-0 flex-col gap-1">
+        <GalaxyTitleLink galaxy={galaxy} size="lg" lines={2} />
+        <GalaxyActivity galaxy={galaxy} />
       </span>
-      <span className="flex min-w-0 flex-col gap-1.5 border-t pt-2" style={{ borderColor: HT.divider }}>
-        <GalaxyProject galaxy={galaxy} />
-        <GalaxyCounts galaxy={galaxy} />
-      </span>
-      <span className="mt-auto flex shrink-0"><HomeTilePrimaryAction label="Open Galaxy" ariaLabel={galaxy.openLabel} proxy emphasis="secondary" data="data-home-galaxy-open" /></span>
+      <span className="block border-t pt-2" style={{ borderColor: HT.divider }}><GalaxyConstellationNames galaxy={galaxy} /></span>
+      <span className="mt-auto flex shrink-0"><span className="min-w-0 flex-1"><GalaxyActions galaxy={galaxy} proxy /></span></span>
     </div>
   );
 }
 
 /**
- * The only Galaxy in a Large / Full width collection: the Galaxy mark beside a top-aligned summary,
- * with Open Galaxy on the footer line. The card is the destination, so the action is primary.
+ * The only Galaxy in a Large / Full width collection: the Galaxy illustration on a start stage beside
+ * the name, activity and Constellations, with Open Galaxy and Galaxy settings on the footer line.
  */
 function GalaxySpotlight({ galaxy, wide }: { galaxy: HomeGalaxyTileItem; wide: boolean }) {
   return (
-    <div className={`${PANEL} ${STRETCH} items-stretch px-6 pt-5 ${HOME_TILE_CTA_FOOTER}`} data-home-galaxy-lead="" data-home-galaxy-card="spotlight">
-      <div className={`flex w-full min-w-0 items-stretch ${wide ? "max-w-[48rem] gap-10" : "gap-6"}`}>
-        <span className="mt-1 shrink-0 self-start"><GalaxyMark size={wide ? 104 : 80} strong /></span>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span className="block"><GalaxyTitleLink galaxy={galaxy} size={wide ? "hero" : "lg"} lines={2} /></span>
-          <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"><GalaxyProject galaxy={galaxy} /><GalaxyActivity galaxy={galaxy} /></span>
-          <span className="mt-2.5 block border-t pt-2.5" style={{ borderColor: HT.divider }}><GalaxyCounts galaxy={galaxy} /></span>
-          <span className={`mt-auto flex pt-3 ${wide ? "max-w-[22rem]" : ""}`}><HomeTilePrimaryAction label="Open Galaxy" ariaLabel={galaxy.openLabel} proxy emphasis="primary" data="data-home-galaxy-open" /></span>
-        </div>
+    <div className={`${PANEL} ${STRETCH} items-stretch gap-6 p-3 ${HOME_TILE_CTA_FOOTER}`} data-home-galaxy-lead="" data-home-galaxy-card="spotlight">
+      <div className="hidden w-[36%] shrink-0 @min-[20rem]:flex">
+        <HomeTileStage placement="start" className="w-full"><GalaxyArt className={HOME_TILE_START_STAGE_ART} empty={galaxy.constellationCount === 0} /></HomeTileStage>
+      </div>
+      <div className={`flex min-w-0 flex-1 flex-col justify-center gap-2 py-2 pr-3 ${wide ? "max-w-[40rem]" : ""}`}>
+        <GalaxyTitleLink galaxy={galaxy} size={wide ? "hero" : "lg"} lines={2} />
+        <GalaxyActivity galaxy={galaxy} />
+        <span className="block border-t pt-2.5" style={{ borderColor: HT.divider }}><GalaxyConstellationNames galaxy={galaxy} max={3} /></span>
+        <span className={`flex pt-2 ${wide ? "max-w-[22rem]" : ""}`}><span className="min-w-0 flex-1"><GalaxyActions galaxy={galaxy} proxy /></span></span>
       </div>
     </div>
   );
@@ -511,7 +541,7 @@ export function GalaxiesCollectionHomeTile({ density: sizeDensity, galaxies, lab
         items={[]}
         summary={summary}
         empty={empty}
-        emptyArt={(className) => <span className={`${className} flex items-center justify-center`} aria-hidden><GalaxyMark size={56} strong /></span>}
+        emptyArt={(className) => <GalaxyArt className={className} empty />}
       />
     );
   }
@@ -551,7 +581,7 @@ export function GalaxiesCollectionHomeTile({ density: sizeDensity, galaxies, lab
     case "single":
       content = (
         <div className={`group/galaxy ${STRETCH} flex min-w-0 flex-1 items-center gap-3 rounded-[10px] bg-[var(--home-tile-panel)] px-3 transition-colors hover:bg-[var(--home-tile-panel-hover)]`} data-home-galaxy-lead="">
-          <GalaxyMark size={34} strong />
+          <GalaxyMark size={40} strong empty={galaxies[0].constellationCount === 0} />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5"><GalaxyTitleLink galaxy={galaxies[0]} size="md" lines={2} /><span className="truncate luxia-type-meta" style={{ color: HT.secondary }}>{constellationsText(galaxies[0])}</span></span>
           <GalaxyChevron size={16} />
         </div>
@@ -583,7 +613,7 @@ export function GalaxiesCollectionHomeTile({ density: sizeDensity, galaxies, lab
       shown = 1 + fitting;
       content = (
         <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-3 @sm:grid-cols-2 @sm:grid-rows-[minmax(0,1fr)]">
-          <div className="flex min-h-0 min-w-0"><FeaturedGalaxy galaxy={galaxies[0]} roomy={false} /></div>
+          <div className="flex min-h-0 min-w-0"><FeaturedGalaxy galaxy={galaxies[0]} /></div>
           <div className="flex min-h-0 min-w-0 flex-col">{list("narrow")}</div>
         </div>
       );

@@ -91,7 +91,7 @@ import {
 import { HS } from "./homeSurfaces";
 import { parseHomeRecentPreviewCount, readHomeRecentPreviewCount, resolveHomeRecentPreviewLimit } from "./homeRecentPreviewCount";
 import { readCollectorViewMode } from "@/app/features/shared/collectorViewMode";
-import { canCreateConstellation } from "@/app/features/permissions/accessGuards";
+import { canCreateConstellation, canEditGalaxySettings } from "@/app/features/permissions/accessGuards";
 import {
   canCreateOrganizationalDataSource,
   canCreateProject,
@@ -209,6 +209,7 @@ export function HomePage({
   onContinueWork,
   onOpenProject,
   onOpenGalaxy,
+  onOpenGalaxySettings,
   onOpenChat,
   onOpenConstellation,
   onNewChat,
@@ -690,6 +691,10 @@ export function HomePage({
       lastOpened: session?.lastOpenedAt ? formatHomeChatActivity(session.lastOpenedAt, undefined) : undefined,
       openLabel: `Open Galaxy for ${project.name}`,
       onOpen: () => onOpenGalaxy(project.id),
+      // Every member may open the Galaxy settings: Owner and Manager edit them, Analyst and Member read them.
+      settings: onOpenGalaxySettings && project.viewerProjectRole
+        ? { mode: canEditGalaxySettings(project.viewerProjectRole) ? "edit" : "view", onOpen: () => onOpenGalaxySettings(project.id) }
+        : undefined,
     };
   }
 
@@ -1768,6 +1773,12 @@ export function HomePage({
     const managesVidget = (entry: (typeof vidgets)[number]) => canManageVidgets(projectById.get(entry.projectId)?.viewerProjectRole);
     const vidget = pickFocusVidget(vidgets, managesVidget);
     const otherVidget = vidget ? pickFocusVidget(vidgets, managesVidget, vidget) : undefined;
+    // The Galaxy the user last opened, else the most recently updated Project with Constellations.
+    const openedGalaxy = workWithPin
+      .filter((item) => item.kind === "galaxySession" && item.lastOpenedAt)
+      .sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0))[0];
+    const galaxyProject = (openedGalaxy && rankedProjects.find((project) => project.id === openedGalaxy.projectId && project.constellationCount > 0))
+      ?? rankedProjects.find((project) => project.constellationCount > 0);
     const ctx: HomePresetContext = {
       hasProjects: rankedProjects.length > 0,
       projectCount: rankedProjects.length,
@@ -1786,6 +1797,7 @@ export function HomePage({
       focusVidget: vidget ? { scope: "vidget", entityId: vidget.id, projectId: vidget.projectId } : undefined,
       vidgetProject: vidget && projectById.has(vidget.projectId) ? { scope: "project", entityId: vidget.projectId } : undefined,
       otherVidget: otherVidget ? { scope: "vidget", entityId: otherVidget.id, projectId: otherVidget.projectId } : undefined,
+      focusGalaxy: galaxyProject ? { scope: "galaxy", entityId: galaxyProject.id, projectId: galaxyProject.id } : undefined,
       constellationCount: onOpenConstellation ? usableConstellations.length : 0,
       pinnedProjectIds: rankedProjects.filter((project) => project.isPinned).map((project) => project.id),
     };
@@ -1815,6 +1827,8 @@ export function HomePage({
       case "project": return id ? { title: projectById.get(id)?.name } : undefined;
       case "dashboard": return id ? { title: accessibleDashboards.find((entry) => entry.id === id)?.name } : undefined;
       case "vidget": return id ? { title: homeVidgets.find((entry) => entry.id === id)?.name } : undefined;
+      case "galaxy": return id ? { title: projectById.get(id)?.name } : undefined;
+      case "galaxies-collection": return { items: galaxyProjects.map((project) => project.name) };
       case "chat": return id ? { title: recentChats.find((entry) => entry.chatId === id)?.title } : undefined;
       case "tool": return id ? { title: homeTools.find((entry) => entry.id === id)?.name } : undefined;
       case "chats-collection": return { items: recentChats.map((entry) => entry.title) };

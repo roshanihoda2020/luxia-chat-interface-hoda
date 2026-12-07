@@ -106,6 +106,8 @@ export interface HomePageProps {
   onOpenShortcut?: (shortcut: HomeShortcutRef) => void;
   onOpenProject: (projectId: string) => void;
   onOpenGalaxy: (projectId: string) => void;
+  /** Galaxy settings of a Project (editable or read-only by Project role; the page enforces both). */
+  onOpenGalaxySettings?: (projectId: string) => void;
   onOpenChat: (chatId: string) => void;
   onOpenConstellation?: (projectId: string, constellationId: string) => void;
   onNewChat: () => void;
