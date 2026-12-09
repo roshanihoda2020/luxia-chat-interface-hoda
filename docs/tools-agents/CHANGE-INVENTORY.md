@@ -1,0 +1,97 @@
+# Tools & Agents — Change inventory
+
+Branch `feature/tools-agentic-workspace` compared with baseline `f1ce174`.
+Status: checkpoint 1 (work in progress). Updated at every checkpoint.
+
+Legend — **Concept-only:** Yes = renders/acts only with the double-locked demo; **No (leak)** = currently
+visible in normal mode, scheduled to be gated; Shared = shared component extended with an optional
+prop that changes nothing when unused.
+
+Not part of the branch: the local `package-lock.json` change (npm removed `"peer": true` flags; unrelated,
+left uncommitted), `.env.development.local` (ignored), local agent folders.
+
+## 1. Concept Demo infrastructure
+
+| File | Change | Why | Surfaces | Concept-only | Status |
+|---|---|---|---|---|---|
+| `src/vite-env.d.ts` (M) | Typed `VITE_TOOLS_CONCEPT_DEMO` | Build-flag half of the gate | — | Yes | Done |
+| `.env.example` (M) | Documents `VITE_TOOLS_CONCEPT_DEMO=false` | Customer builds keep it off | — | Yes | Done |
+| `tools-concept/demoMode.ts` (A) | Double-lock gate, lazy fixture import, Exit | Isolation | All concept UI | Yes | Done |
+| `tools-concept/conceptStore.ts` (A) | v2 state, localStorage namespace, `conceptUserKey`, Reset | Persistence without touching real storage | All concept UI | Yes | Done |
+| `tools-concept/ui/ConceptBanner.tsx` (A) | Demo bar: saved in this browser only, Reset, Exit | Make the demo state obvious | App shell | Yes | Done (copy refresh pending) |
+
+## 2. Tool scope architecture and model
+
+| File | Change | Why | Surfaces | Concept-only | Status |
+|---|---|---|---|---|---|
+| `tools/scope.ts` (A) | Four scopes, effective/Galaxy resolution, permissions, facets (kind, origin, operations, connection, scope status, catalog, evidence, limitations, glyph) | Single model for all Tool surfaces | Catalog, settings, chats | Shared model (no UI by itself) | Done |
+| `tools-concept/behaviour.ts` (A) | Types for operations, recipes, agents, templates, seeds | Demo behaviour contract | — | Yes | Done |
+| `tools-concept/fixtures.concept.ts` (A) | Realistic library (7 observed Tools + Booking + Lead Sync), operations, recipes, agents, templates, demo Home seed, prompts | Replace generic Tool A–D | All concept UI | Yes (lazy chunk) | Done |
+| `tools-concept/conceptActions.ts` (A) | Catalog, availability, acquisition/request, setup request/simulate, removal impact, activation per scope, agents + `resolveAgent`, outputs | Business rules of the demo | Settings, chats, Home | Yes | Done (UI wiring partial) |
+
+## 3. Simulation engine and chat integration
+
+| File | Change | Why | Surfaces | Concept-only | Status |
+|---|---|---|---|---|---|
+| `tools-concept/conceptEngine.ts` (A) | Run state machine: missing-input prompts, confirm, retry/continue without, outcome unknown + Check status, composition, bounded loop, parallel/sequential lanes | Dynamic Tool interactions | Chats, Galaxy | Yes | Done |
+| `tools-concept/conceptChat.ts` (A) | Concept answers (`@tool`, recipes, operations, Galaxy), `toolCommand`, chat keys | Chat integration | Chats | Yes | Done |
+| `tools-concept/useChatToolOptions.ts` (A) | One source for Tools control / "+" / "@" | Consistent entry points | Composer | Yes | Done |
+| `tools-concept/ui/ToolRunCard.tsx` (A) | Run card: action → status → result (chart/table/output) → steps | Execution UI | Chats | Yes | Done |
+| `tools-concept/ui/ChatToolsControl.tsx` (A) | "Tools · N" popover (this chat / inherited / add / not available) | Replaces chips bar | Project, Constellation, Galaxy chat composer | Yes | Done |
+| `tools-concept/ui/ConceptThread.tsx` (A) | Concept turns with real `UserBubble`/`AICard` + run card | No second chat environment | Chats | Yes | Done |
+| `tools-concept/ui/SaveOutputDialog.tsx` (A) | Save output preview (chart or table), concept state only | Limited artifacts | Run card | Yes | Done |
+| `tools-concept/ui/GalaxyConceptActivity.tsx` (A) | Concept orchestration steps | Galaxy activity | Galaxy panel | Yes | Partial (to merge into existing card) |
+| `tools-concept/ui/ConceptToolStatus.tsx` (A) | Availability label | Status display | Catalog/settings | Yes | Done |
+| `app-sections/ChatComposerSection.tsx` (M) | Optional `toolsControl` slot before the voice button | Host the Tools control | Composer | Shared (no change when unused) | Done |
+| `App.tsx` (M) | Concept send path, Tools control in composer, "@" concept entries, concept thread, Galaxy concept activity, banner, Tools page props | Wire concept into real chats | Chats, Galaxy, Tools page | Yes for chat/banner; Tools page props see §6 | Partial |
+| `galaxy/GalaxyActivityPanel.tsx` (M) | Optional `conceptActivity` slot | Galaxy orchestration display | Galaxy | Shared (no change when unused) | Done |
+| `home/HomeStartPanel.tsx` (M) | "+" Tools group (concept) inserts `@tool` into the message | Consistent entry point on Home | Home Ask Luxia | Yes | Partial (no concept answer yet) |
+
+## 4. Agents and Home
+
+| File | Change | Why | Surfaces | Concept-only | Status |
+|---|---|---|---|---|---|
+| `tools-concept/ui/AgentArt.tsx` (A) | Agent illustration family (6 characters × 6 accents), avatar, cluster | Agent visuals | Home tiles, editor | Yes | Done (not yet mounted) |
+| `tools-concept/ui/ToolGlyph.tsx` (A) | Origin-tinted Tool mark | Catalog/standard cards | Catalog, controls | Yes | Done |
+| `home/HomePage.tsx` | Phase 1 "My specialists" mount removed — identical to baseline | Avoid a second Home system | Home | — | Done (agent tiles pending) |
+| Home Builder agent tile types, editor, demo Home seed | — | — | — | — | **Not started** |
+
+## 5. Settings (Organization, Project/Galaxy, Constellation)
+
+| File | Change | Why | Surfaces | Concept-only | Status |
+|---|---|---|---|---|---|
+| `settings/ia.ts`, `settings/AccountSettingsContent.tsx`, `settings/LuxiaSettingsDialog.tsx` (M), `settings/OrganizationToolsSection.tsx` (A) | Organization → Tools section | Org Tools management | Settings dialog | **No (leak)** | Phase 1 layout; to gate + rebuild |
+| `constellation-settings/ia.ts`, `ConstellationSettingsPage.tsx`, `project/projectPaths.ts` (M), `tools/ConstellationToolsTab.tsx` (A) | Constellation → Tools tab | Constellation Tools | Constellation Settings | **No (leak)** | Phase 1 layout; to gate + rebuild |
+| `galaxy-settings/GalaxySettingsPage.tsx` (M), `tools/ProjectToolsPanel.tsx` (A) | Project Tools in Helios tab | Project Tools | Galaxy Settings | **No (leak)** | Phase 1 layout; to gate + integrate |
+| `app-sections/ConstellationSidebarSection.tsx` (M), `tools/InspectorToolsSection.tsx` (A) | Inspector Tools section | Constellation context | Inspector | Yes (returns null outside demo) | Phase 1 layout |
+
+## 6. Tools Catalog
+
+| File | Change | Why | Surfaces | Concept-only | Status |
+|---|---|---|---|---|---|
+| `tools/ToolCard.tsx` (M) | Optional "Details" button | Tool details | Catalog | **No (leak)** when `onDetails` passed | To gate |
+| `tools/ToolsPage.tsx` (M) | Details drawer, concept catalog section | Tool details + concept library | Catalog | Drawer: **No (leak)**; concept section: Yes | To gate + rebuild |
+| `tools/ToolDetailDrawer.tsx` (A) | Details drawer | Tool details | Catalog | See above | Phase 1 layout |
+| `tools-concept/ui/ConceptToolsCatalog.tsx` (A) | Concept library section | Demo catalog | Catalog | Yes | Phase 1 layout; to merge |
+
+## 7. Documentation
+
+| File | Change | Status |
+|---|---|---|
+| `docs/tools-agents/HANDOFF.md` (A) | Continuation document | Maintained per checkpoint |
+| `docs/tools-agents/CHANGE-INVENTORY.md` (A) | This file | Maintained per checkpoint |
+
+## 8. Deleted during Phase 2 (never committed)
+
+`tools-concept/ui/ChatToolsBar.tsx`, `ConceptAskPanel.tsx`, `SpecialistDialog.tsx`, `SpecialistHomeTiles.tsx` — superseded by the Tools control, real Ask Luxia integration (pending), Agent editor (pending) and Home Builder agent tiles (pending).
+
+## Git commands for later inspection
+
+```bash
+git log --oneline f1ce174..feature/tools-agentic-workspace     # commits on the branch
+git diff --stat f1ce174 feature/tools-agentic-workspace        # changed files with line counts
+git diff --name-status f1ce174 feature/tools-agentic-workspace # A/M/D/R per file
+git diff f1ce174 feature/tools-agentic-workspace -- <path>     # one file in detail
+git log --follow -p -- <path>                                  # history of one file
+git show <commit> --stat                                       # one checkpoint
+```

@@ -1,0 +1,218 @@
+# Tools & Agents — Handoff
+
+> Work in progress. This branch is a design prototype checkpoint, **not** an approved design and
+> **not** ready to merge. Never merge into `main` without explicit approval from the project owner.
+
+## Status at a glance
+
+| Item | Value |
+|---|---|
+| Repository | GitHub remote `origin` (`git remote get-url origin`) |
+| Branch | `feature/tools-agentic-workspace` (all Tools & Agents work; never `main`) |
+| Approved baseline | `f1ce174` "Improve Home layouts, resource collections, and navigation" |
+| Latest checkpoint | See `git log -1 feature/tools-agentic-workspace` (this file is updated with every checkpoint) |
+| Build | TypeScript check passes; production build passes (checkpoint 1) |
+| Demo isolation | **Not complete** — see "Strict demo-only requirement" |
+| Review package | V1 delivered earlier (`Luxia-Tools-Agents-UX-Review.zip`); V2 not produced yet |
+
+## Product vision
+
+Luxia lets an Organization use **Tools** (things Luxia can do: read a CRM, check a VAT number,
+create a chart, place an order) inside the places people already work — Ask Luxia, Project
+Chats, Constellation Chats and Galaxy (Helios) — and lets people turn a useful setup into an
+**Agent** they can start again from Home. Everything is shown as a *concept demo* inside the
+existing prototype, using the real surfaces (Home Builder, Ask Luxia, chats, settings) rather
+than parallel copies.
+
+## Strict demo-only requirement (non-negotiable)
+
+- Every Tools & Agents change must appear **only** when BOTH are true:
+  1. build flag `VITE_TOOLS_CONCEPT_DEMO=true` (set in `.env.development.local`, never in customer builds), and
+  2. URL parameter `?tools-demo=concept` (remembered for the tab in sessionStorage `luxia-tools-concept-demo`).
+- Normal customer mode must be visually and functionally identical to `f1ce174`.
+- Concept data lives only in this browser's localStorage under `luxia-tools-concept:` or keys
+  containing `:tools-concept:`. Real Home layouts, conversations, permissions and Dashboard outputs
+  are never written. No real API calls, no backend changes.
+- Gate implementation: `src/app/features/tools-concept/demoMode.ts`
+  (`isToolsConceptDemo`, `useToolsConceptDemo`, `exitToolsConceptDemo`). Demo fixtures are
+  lazy-loaded from `fixtures.concept.ts`, so their text does not ship in normal bundles.
+
+**Current isolation status (checkpoint 1): NOT complete.** These Phase 1 changes are still visible
+in normal mode and must be moved behind the gate (next milestone):
+
+| Surface | File(s) | Normal-mode effect today |
+|---|---|---|
+| Organization Settings → "Tools" section | `settings/ia.ts`, `settings/AccountSettingsContent.tsx`, `settings/LuxiaSettingsDialog.tsx`, `settings/OrganizationToolsSection.tsx` | New nav entry + section |
+| Constellation Settings → "Tools" tab | `constellation-settings/ia.ts`, `ConstellationSettingsPage.tsx`, `project/projectPaths.ts`, `tools/ConstellationToolsTab.tsx` | New tab |
+| Galaxy Settings → Helios & Tools | `galaxy-settings/GalaxySettingsPage.tsx`, `tools/ProjectToolsPanel.tsx` | Extra Project Tools panel |
+| Tools Catalog | `tools/ToolCard.tsx`, `tools/ToolsPage.tsx`, `tools/ToolDetailDrawer.tsx` | "Details" button + drawer |
+
+Already concept-only: chat Tools control, "@" Tool entries, concept chat turns and run cards,
+Galaxy concept activity, Inspector Tools section, concept banner, Home "+" Tools group,
+concept catalog section.
+
+## Confirmed product requirements (summary)
+
+- **Four Tool scopes:** Organization, Project (used directly by Helios), Constellation, Chat (this chat only).
+  Effective Tools = union of the scopes that apply; inherited Tools are read-only where inherited.
+- **Tool facets are independent** (never derived from each other, never from HTTP methods):
+  origin (Luxia / Integration / Custom API / Customer-specific), kind (Workspace / In chat /
+  Automatic / Background), operations with effect (Reads / Creates / Changes / Deletes / Sends,
+  consequential ones ask first), connection (none / Luxia-managed / needs connection), readiness,
+  scope status (verified vs proposed).
+- **Agents:** personal Agents are private saved configurations (name, description, illustration
+  variant, accent, instructions, Tools + per-Tool guidance, authorised context). They never store
+  conversations, results, files or credentials. Constellation Agents are a *reference* to a shared
+  Constellation, resolved live; personal tile appearance never changes the Constellation.
+  Three distinct actions: Edit personal Agent / Configure shared Constellation / Customize Home tile.
+- **Home:** Agent tiles (individual + collection) live in the real Home Builder and are customised
+  only through the existing Customize Home (size, appearance, position, remove). The demo Home is
+  populated on first visit, persisted per Organization + user, never overwriting the real Home.
+- **Search:** in the demo, global Search moves to a compact position near the top, independent of
+  the grid; Search and Ask Luxia stay distinct.
+- **Entry points:** the Tools control, "+" and "@" share one data source
+  (`useChatToolOptions`) and are not three management interfaces. "Use in chat" from the Catalog
+  never bypasses scope, access, activation or readiness.
+- **Execution concepts:** progressive input, confirmation for consequential actions, retry /
+  continue without a failed step, outcome unknown (Check status, no Retry), Tool composition,
+  bounded agent loop (max 3 passes, future concept), Galaxy parallel vs sequential
+  **Constellation** execution (distinct from parallel Tool execution; no real engine claimed).
+- **Out of scope:** Onboarding, Get started, Discover, API self-service, Admin Panel, Access
+  Levels, sharing, payments, full Artifacts.
+
+## Internal Admin Panel findings and actual Tool examples
+
+Observed in the internal Admin Panel (customer-facing facts only; no URLs, methods, auth or
+mappings are reproduced): seven Custom API Tools plus customer-specific and background ones.
+The demo library (`fixtures.concept.ts`) models them:
+
+| Tool | Origin / kind | Notes in the demo |
+|---|---|---|
+| Chart maker | Custom API, automatic | Chart result / artifact |
+| EU VAT check (VIES) | Custom API | Fails on first attempt → Retry demo |
+| Exchange rates (ECB) | Custom API | Runs with no input, table |
+| HubSpot CRM | Integration, needs connection | Search shown as a **read** |
+| Italian company data | Custom API | Asks one missing value |
+| Online shop | Customer-specific, in chat | Operations marked *illustrative*; create order → outcome unknown → Check status |
+| World Bank country data | Custom API | Feeds Chart maker |
+| Booking | Customer-specific, restricted | Never published in the catalog |
+| HubSpot Lead Sync | Integration, background | Separate from HubSpot CRM; no chat entry |
+
+Writing Assistant and VerifAI are the only Tools shown in normal mode (verified facts only).
+All proposed scopes are labelled as proposed.
+
+## Permission rules
+
+- Organization Admin manages Organization Tools; members see them read-only.
+- Organization Admin does **not** inherit Project Owner.
+- Project Tools: Project Owner / Manager. Constellation Tools and shared Agent profile: Owner / Manager.
+- Using a Constellation Agent requires Constellation use access (`evaluateConstellationUseAccess`).
+- Demo users: `user-05` (Org Admin, Owner of `project-05`), `user-04` (Analyst).
+
+## Architecture (code map)
+
+`src/app/features/tools/scope.ts` — scope model, facets, `resolveEffectiveTools`, `resolveGalaxyTools`, permission helpers.
+`src/app/features/tools-concept/`
+- `demoMode.ts` — double-lock gate, lazy fixtures.
+- `behaviour.ts` — types for operations, recipes, agents, templates, seeds.
+- `fixtures.concept.ts` — demo library (lazy).
+- `conceptStore.ts` — v2 state in localStorage (`luxia-tools-concept:v2:org-default:state`), `conceptUserKey(userId)` for namespacing real stores, Reset.
+- `conceptActions.ts` — catalog, availability, activation, removal impact, setup request, agents (`resolveAgent`), outputs.
+- `conceptEngine.ts` — run state machine (inputs, confirm, failed/unknown, composition, loop, orchestration lanes).
+- `conceptChat.ts` — answers in chats (`@tool`, recipes, operations, Galaxy).
+- `useChatToolOptions.ts` — single source for Tools control / "+" / "@".
+- `ui/` — `AgentArt` (6 characters × 6 accents), `ToolGlyph`, `ToolRunCard`, `ChatToolsControl`, `ConceptThread`, `SaveOutputDialog`, `ConceptBanner`, `ConceptToolStatus`, `ConceptToolsCatalog`, `GalaxyConceptActivity`.
+
+## Agent visual direction
+
+"Orbit companion" family: soft rounded character with a calm face on an orbit ring (solid ring =
+personal, dotted constellation path = shared Constellation), satellites for Tools, brand accents
+only (violet, sky, lavender, midnight, ocean, sunlit). Six characters (orbit, prism, bloom,
+beacon, comet, spark) so tiles are related but not identical. Inline SVG, `--home-tile-*`
+variables, featured/soft/default surfaces. Existing illustrations are not changed.
+
+## Completed (checkpoint 1)
+
+- Phase 1 foundation: scopes, permissions, gate, simulation engine, settings panels, catalog section (see isolation caveat).
+- Phase 2 data layer: Tool facets, realistic library, agents/templates/seeds, v2 namespaced store, Reset.
+- Engine: missing-input prompts, confirmation, retry / continue without, outcome unknown + Check status, composition (2 recipes), bounded loop, parallel/sequential orchestration with skipped dependents.
+- UI: AgentArt family, ToolGlyph, restructured run card (action → status → result → steps), chart/table results, output block, Save to Dashboard (concept), Tools control in the chat composer (new optional `toolsControl` slot), "@" explicit Tool use, concept turns rendered with the real `UserBubble` / `AICard`.
+- Home "+" Tools group now inserts "@tool" into the message (old separate Ask panel removed).
+- Removed superseded concept UI: separate "My specialists" Home section, separate Ask panel, chips bar, specialist dialog.
+
+## Partially completed / remaining
+
+1. **Demo isolation of Phase 1 surfaces** (table above) — next milestone.
+2. Home Builder: `agent` / `agents-collection` tile types, Agents library category, concept layout namespace + seeded demo Home, Agents collection destination.
+3. Agent editor (create / edit / template preview / delete), ready-to-use Agents surfaced, Start new chat, Add to Home.
+4. Ask Luxia: namespaced conversations, run cards inside the real conversation, agent start, Tools control beside "+". *Currently the Home Ask composer only inserts "@tool"; the answer is not yet a concept answer.*
+5. Chat ⋯ items (Chat instructions…, Save as agent…), Galaxy concept ⋯.
+6. Galaxy Activity: concept run in the existing activity card with mode + lanes.
+7. Settings rebuilds: Organization management list (setup request, removal impact, background pause, restricted row), integrated Galaxy Helios & Tools with Parallel/Sequential, Constellation tab with guidance + shared agent profile, Inspector accordion.
+8. Catalog concept page (one card system, filters, availability, details drawer with operations/effects/proposed scopes).
+9. Search placement in the demo header.
+10. Responsive pass (1440/1024/768/390/320), validation vs baseline worktree, concept test suite rewrite, V2 ZIP.
+
+## Known issues
+
+- Normal-mode leaks listed above (isolation not complete).
+- Home Ask Luxia does not yet produce concept Tool answers (only "@tool" insertion).
+- `GalaxyConceptActivity` is still a separate dark card (to be merged into the existing activity card).
+- `ConceptToolsCatalog` and `OrganizationToolsSection` still use Phase 1 layouts.
+- The concept browser test script (kept outside this repo) targets the Phase 1 UI and must be rewritten.
+
+## Pending approvals
+
+- Agent illustration family (direction chosen; final review pending).
+- Search placement in the demo header.
+- Request setup / Simulate completed wording.
+- Templates presented as "Future concept".
+
+## Technical dependencies (product, not prototype)
+
+Scope contract per Tool, connection/credential handling, write safety and idempotency (unknown
+outcome), status operations, multi-Constellation routing and execution modes, agent storage
+contract, account-level Home persistence, artifacts library.
+
+## Test results (checkpoint 1)
+
+- `npx tsc --noEmit -p .` — passes.
+- `npm run build` — passes (existing large-chunk warning only).
+- Browser suites and baseline comparison — not run for this checkpoint (planned in the validation milestone).
+
+## Exact next recommended step
+
+Gate the four Phase 1 surfaces listed under "Current isolation status" with
+`useToolsConceptDemo()` (settings IA entries added conditionally; Catalog Details only in the
+demo), then verify normal mode against a `f1ce174` worktree, update this file and push.
+
+## Running the Concept Demo
+
+```bash
+npm ci
+# .env.development.local (not committed):
+#   VITE_TOOLS_CONCEPT_DEMO=true
+npm run dev -- --host 127.0.0.1 --port 5241
+# open http://127.0.0.1:5241/?tools-demo=concept
+```
+Use the concept banner to Reset (clears only concept keys) or Exit (returns to normal mode).
+
+## Continuing on another computer
+
+```bash
+git clone <repository-url>   # see: git remote get-url origin
+cd <repository-folder>
+git fetch origin
+git switch feature/tools-agentic-workspace
+npm ci
+printf "VITE_TOOLS_CONCEPT_DEMO=true\n" > .env.development.local
+npm run dev -- --host 127.0.0.1 --port 5241
+```
+In a new Claude Code conversation, start with: "Read docs/tools-agents/HANDOFF.md and
+docs/tools-agents/CHANGE-INVENTORY.md, then continue from 'Exact next recommended step'."
+
+Working rules: commit and push only to `feature/tools-agentic-workspace`; never push or merge
+`main`; never force-push; keep `.claude/`, `.cursor/` and `docs/agent-council*` local; don't
+commit the unrelated `package-lock.json` change; no personal names in code or docs; no new
+dependencies. After each tested milestone: update this file and CHANGE-INVENTORY.md, commit,
+push, verify sync.
