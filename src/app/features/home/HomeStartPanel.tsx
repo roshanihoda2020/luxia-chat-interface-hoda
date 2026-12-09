@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
-import { BookOpen, Check, ChevronDown, FileText, ChevronLeft, ChevronRight, CircleAlert, Info, Layers, ListChecks, MessageSquare, Minus, MoreHorizontal, PanelRightClose, PanelRightOpen, Paperclip, Pencil, Plus, Sparkles, Trash2, Undo2, X } from "lucide-react";
+import { BookOpen, Check, ChevronDown, FileText, ChevronLeft, ChevronRight, CircleAlert, Info, Layers, ListChecks, MessageSquare, Minus, MoreHorizontal, PanelRightClose, PanelRightOpen, Paperclip, Pencil, Plus, Sparkles, Trash2, Undo2, Wrench, X } from "lucide-react";
 import { ENABLE_HOME_ASK_TOOLS, ENABLE_PERSISTENT_ASK_HEADING, ENABLE_REFINED_HOME_CHAT_CARD, ENABLE_UNIFIED_HOME_HISTORY } from "./homeAskLuxiaFlags";
 import { SearchField } from "@/app/features/shared/SearchField";
 import { formatHomeChatActivity } from "./homeBuilder/chatActivity";
@@ -26,6 +26,10 @@ import {
 import { ChatSendButton } from "@/app/features/shared/ChatSendButton";
 import { LuxiaAiIcon, LuxiaProjectsIcon } from "@/assets/icons";
 import { canCreateConstellation } from "@/app/features/permissions";
+import { useToolsConcept } from "@/app/features/tools-concept/conceptStore";
+import { getConceptTools } from "@/app/features/tools-concept/demoMode";
+import { isConceptToolUsable } from "@/app/features/tools-concept/conceptActions";
+import { toolCommand } from "@/app/features/tools-concept/conceptChat";
 import { HomeAssistantConversation, LuxiaDemoBadge, type HomeAssistantCompactState, type HomeAssistantView } from "./HomeAssistantConversation";
 import {
   LUXIA_ASSISTANT_CONFIG,
@@ -114,7 +118,7 @@ const REFINED_PLUS_ITEM = "items-center gap-2.5 rounded-[10px] px-2.5 py-2";
  * The composer "+" menu (bottom-left, as in other chat apps): Attach file, then the Tools.
  * Built on the app's dropdown menu, so keyboard, Escape and focus return are the standard ones.
  */
-function ComposerPlusMenu({ attachHint, askProject, verifai, onWritingAssistant, refined = false, className = "" }: {
+function ComposerPlusMenu({ attachHint, askProject, verifai, onWritingAssistant, refined = false, className = "", conceptTools, onConceptTool }: {
   attachHint: string;
   /** "Ask Project": choose a Project, then its Galaxy or a Constellation, for this conversation. */
   askProject: PlusMenuAction;
@@ -124,6 +128,9 @@ function ComposerPlusMenu({ attachHint, askProject, verifai, onWritingAssistant,
   refined?: boolean;
   /** Placement classes for the trigger (the narrow composer grid). */
   className?: string;
+  /** [tools concept] Tools that can be added to a concept chat (Tools Concept Demo only). */
+  conceptTools?: ReadonlyArray<{ id: string; name: string; summary: string }>;
+  onConceptTool?: (toolId: string) => void;
 }) {
   const row = (icon: ReactNode, label: string, hint: string, available = true) => refined ? (
     <>
@@ -187,6 +194,19 @@ function ComposerPlusMenu({ attachHint, askProject, verifai, onWritingAssistant,
           <DropdownMenuItem onSelect={onWritingAssistant} className={refined ? REFINED_PLUS_ITEM : PLUS_ITEM} data-home-ask-plus-item="writing-assistant">
             {row(<LuxiaToolIcon toolId="writing-assistant" size={16} />, "Writing Assistant", "Opens the Writing Assistant workspace. Back returns here")}
           </DropdownMenuItem>
+        ) : null}
+        {conceptTools && conceptTools.length > 0 && onConceptTool ? (
+          <>
+            <DropdownMenuSeparator className="my-1" />
+            <DropdownMenuLabel className="px-2.5 pb-1 pt-1.5 luxia-type-caption font-bold uppercase tracking-[0.06em]" style={{ color: "var(--luxia-text-muted)" }} data-home-ask-plus-group="concept">
+              Concept tools · this chat
+            </DropdownMenuLabel>
+            {conceptTools.map((tool) => (
+              <DropdownMenuItem key={tool.id} onSelect={() => onConceptTool(tool.id)} className={refined ? REFINED_PLUS_ITEM : PLUS_ITEM} data-home-ask-plus-item={tool.id}>
+                {row(<Wrench size={16} />, tool.name, tool.summary)}
+              </DropdownMenuItem>
+            ))}
+          </>
         ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -499,6 +519,21 @@ export function HomeStartPanel({
   const plusAskProject: PlusMenuAction = projects.length > 0 && projectChat
     ? { onSelect: () => openPicker("project"), hint: "Choose a Project, then its Galaxy or a Constellation" }
     : { hint: canCreateProject ? "Create a Project first" : "Ask an admin to invite you to a Project" };
+  // [tools concept] Tools Concept Demo: Chat-level concept Tools from "+" start a concept Ask Luxia session.
+  const conceptState = useToolsConcept();
+  const conceptPlusTools = conceptState
+    ? getConceptTools().filter((tool) => tool.supportedScopes.includes("chat") && isConceptToolUsable(conceptState, tool.id))
+    : [];
+  /** "+" → a Tool: ask for it explicitly in the message ("@tool"), the same as typing "@". */
+  const startConceptChatWithTool = (toolId: string) => {
+    const tool = conceptPlusTools.find((entry) => entry.id === toolId);
+    if (!tool) return;
+    const current = pc ? pc.draft : question;
+    const next = `${toolCommand(tool.name)} ${current}`.trimEnd() + " ";
+    if (pc) pc.onDraftChange(next); else setQuestion(next);
+    window.requestAnimationFrame(() => inputRef.current?.focus());
+  };
+
   const plusVerifai: PlusMenuAction | null = aiMode
     ? (canRunVerifai && projects.length > 0 && projectChat ? { onSelect: () => openPicker("project", "verifai"), hint: "Choose a Project and Constellation, then check a document here" } : null)
     : pc && pc.options.length > 0
@@ -951,6 +986,7 @@ export function HomeStartPanel({
           </p>
         ) : null}
 
+        {(
         <HomeAskContextPicker
           open={pickerOpen}
           onOpenChange={onPickerOpenChange}
@@ -1056,6 +1092,8 @@ export function HomeStartPanel({
                 askProject={plusAskProject}
                 verifai={plusVerifai}
                 onWritingAssistant={assistant.actions["writing-assistant"]}
+                conceptTools={conceptPlusTools}
+                onConceptTool={startConceptChatWithTool}
                 className={refined ? "@max-[519px]:mt-2.5 @max-[519px]:[grid-area:plus]" : ""}
               />
             ) : null}
@@ -1144,6 +1182,7 @@ export function HomeStartPanel({
           </div>
         </div>
         </HomeAskContextPicker>
+        )}
 
         {/* Starter questions: below the composer, before the first message only. They wrap on narrow
             screens (never scroll sideways). Follow-ups later sit under each answer. */}

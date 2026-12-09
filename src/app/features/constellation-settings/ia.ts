@@ -13,6 +13,7 @@ import {
 export type ConstellationSettingsSectionId =
   | "general"
   | "configuration"
+  | "tools"
   | "response"
   | "sources"
   | "access"
@@ -22,6 +23,7 @@ export type ConstellationSettingsSectionId =
 export type ConstellationSettingsTabParam =
   | "general"
   | "configuration"
+  | "tools"
   | "response"
   | "connected-data-sources"
   | "access"
@@ -33,6 +35,7 @@ export const CONSTELLATION_SETTINGS_SECTIONS: {
 }[] = [
   { id: "general", label: "General" },
   { id: "configuration", label: "Configuration" },
+  { id: "tools", label: "Tools" },
   { id: "response", label: "Response" },
   { id: "sources", label: "Connected Data Sources" },
   { id: "access", label: "Access" },
@@ -45,6 +48,7 @@ const SECTION_TO_TAB: Record<
 > = {
   general: "general",
   configuration: "configuration",
+  tools: "tools",
   response: "response",
   sources: "connected-data-sources",
   access: "access",
@@ -57,6 +61,7 @@ const TAB_TO_SECTION: Record<
 > = {
   general: "general",
   configuration: "configuration",
+  tools: "tools",
   response: "response",
   "connected-data-sources": "sources",
   access: "access",

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { InspectorToolsSection } from "@/app/features/tools/InspectorToolsSection";
 import ReactDOM from "react-dom";
 import {
   ChevronDown, Plus, X, Search, MoreHorizontal, PanelRightClose, PanelRightOpen,
@@ -1437,6 +1438,7 @@ export function ConstellationSidebar({
 
           return null;
         })}
+        <InspectorToolsSection constellationId={constellation.id} projectId={projectId} />
       </div>
 
       <div className="flex-shrink-0 px-5 py-4" style={{ borderTop: `1px solid ${IC.headerDivider}`, background: IC.shell }}>

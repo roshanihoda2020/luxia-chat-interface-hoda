@@ -363,7 +363,10 @@ export function GalaxyActivityPanel({
   onClearManual,
   onCollapse,
   contentOpacity = 1,
+  conceptActivity,
 }: {
+  /** [tools concept] The latest concept Galaxy task, shown at the top of Activity. */
+  conceptActivity?: React.ReactNode;
   session: GalaxySessionState;
   width: number;
   routeOptions: GalaxyControlRouteOption[];
@@ -1324,6 +1327,7 @@ export function GalaxyActivityPanel({
                       aria-label="Current activity"
                     >
                       <SectionLabel icon={History}>Activity</SectionLabel>
+                      {conceptActivity}
                       <div
                         className="px-3.5 py-3.5"
                         data-galaxy-activity="true"

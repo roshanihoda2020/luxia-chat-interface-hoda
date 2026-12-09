@@ -327,6 +327,16 @@ import {
 import { ToolsPage } from "@/app/features/tools";
 import { connectedTabsClass, ENABLE_CONNECTED_WORKSPACE_TABS } from "@/app/features/chat/connectedWorkspaceTabs"; // [connected-tabs experiment]
 import { ConnectedWorkspaceColumn } from "@/app/features/chat/ConnectedWorkspaceColumn"; // [connected-tabs experiment]
+import { ToolsConceptBanner } from "@/app/features/tools-concept/ui/ConceptBanner"; // [tools concept]
+import { ChatToolsControl } from "@/app/features/tools-concept/ui/ChatToolsControl"; // [tools concept]
+import { ConceptThread } from "@/app/features/tools-concept/ui/ConceptThread"; // [tools concept]
+import { GalaxyConceptActivity } from "@/app/features/tools-concept/ui/GalaxyConceptActivity"; // [tools concept]
+import { useToolsConceptDemo } from "@/app/features/tools-concept/demoMode"; // [tools concept]
+import { useToolsConcept } from "@/app/features/tools-concept/conceptStore"; // [tools concept]
+import { getConceptCatalog, isConceptToolUsable, setChatToolActive } from "@/app/features/tools-concept/conceptActions"; // [tools concept]
+import { chatKeyForChat, sendConceptChatMessage, toolCommand } from "@/app/features/tools-concept/conceptChat"; // [tools concept]
+import { useChatToolOptions } from "@/app/features/tools-concept/useChatToolOptions"; // [tools concept]
+import { resolveGalaxyTools } from "@/app/features/tools/scope"; // [tools concept]
 import { ENABLE_WORKSPACE_DEFAULT_LAYOUT, SHOW_FIND_CHATS_HEADER_ACTION, WORKSPACE_CHATS_PANEL_MIN_VIEWPORT } from "@/app/features/chat/workspaceLayoutDefaults"; // [workspace default layout]
 import { getLuxiaAiConversation, LUXIA_AI_WORKSPACE_AVAILABLE, LuxiaAiWorkspacePage, setHomeLuxiaAiConversation } from "@/app/features/luxia-ai";
 import { ExplorePage } from "@/app/features/explore/ExplorePage";
@@ -425,7 +435,7 @@ import {
 } from "@/app/features/verifai";
 import { VerifaiToolPage, type VerifaiToolConstellation, type VerifaiToolProject } from "@/app/features/verifai/tool/VerifaiToolPage";
 import { getLuxiaAiPath, getVerifaiHistoryPath, getVerifaiReviewPath, getVerifaiToolPath, type VerifaiToolView } from "@/app/features/project/projectPaths";
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheck, Wrench } from "lucide-react";
 import { resolveNewChatKnowledge } from "@/app/features/chat/newChatKnowledge";
 import { ComposerContextRow, type KnowledgeContextOption, type ProjectContextOption } from "@/app/features/chat-context/ComposerContextRow";
 import { FIRST_TIME_DEMO_USER_ID, rememberPrototypeUserId, restorePrototypeUserId } from "@/app/features/permissions/currentUser";
@@ -6228,6 +6238,18 @@ export default function App() {
       openVerifai(activeChat);
       return;
     }
+    // [tools concept] With concept Tools in this Chat, the simulated AI answers in concept state.
+    if (conceptChatHandlesSend && activeData && content) {
+      sendConceptChatMessage({
+        key: conceptChatKey,
+        ownerUserId: prototypeUserId,
+        text: content,
+        tools: conceptToolOptions.effective,
+        galaxyProjectId: activeData.chatType === "galaxy" ? activeData.projectId : undefined,
+      });
+      setChatDraft(activeChat, "");
+      return;
+    }
     sendToChat(activeChat, text, undefined, { reviewContext: true });
   }
 
@@ -7394,6 +7416,58 @@ export default function App() {
     accessLevelsState,
     dataSourcesState,
   ]);
+
+  // [tools concept] Tools in the active Chat (Tools Concept Demo only). Concept exchanges are kept in
+  // concept state, never in this Chat's messages.
+  const toolsConceptOn = useToolsConceptDemo();
+  const conceptState = useToolsConcept();
+  const conceptChatKey = chatKeyForChat(activeChat);
+  const conceptToolOptions = useChatToolOptions({
+    projectId: activeData?.projectId ?? null,
+    constellationId: activeData?.chatType === "constellation" ? activeData.constellationId ?? null : null,
+    chatKey: conceptChatKey,
+  });
+  const conceptGalaxy = useMemo(() => {
+    if (!conceptState || activeData?.chatType !== "galaxy" || !activeData.projectId) return null;
+    const projectConstellations = workingAccessibleOverviewConstellations.filter((item) => item.projectId === activeData.projectId);
+    const { delegated } = resolveGalaxyTools(
+      activeData.projectId,
+      projectConstellations.map((item) => item.id),
+      conceptState.activation,
+      getConceptCatalog(),
+      (id) => isConceptToolUsable(conceptState, id),
+    );
+    const label = (id: string) => projectConstellations.find((item) => item.id === id)?.label ?? "Constellation";
+    const involved = delegated.length > 0
+      ? delegated.map((entry) => ({ id: entry.constellationId, label: label(entry.constellationId) }))
+      : projectConstellations.slice(0, 1).map((item) => ({ id: item.id, label: item.label }));
+    return {
+      constellations: involved,
+      direct: conceptToolOptions.effective.map((entry) => entry.tool),
+      delegated: delegated.map((entry) => ({ constellationLabel: label(entry.constellationId), tools: entry.tools })),
+    };
+  }, [conceptState, activeData, workingAccessibleOverviewConstellations, conceptToolOptions.effective]);
+  const conceptChatHandlesSend = Boolean(toolsConceptOn && activeData && (conceptGalaxy
+    ? conceptGalaxy.direct.length + conceptGalaxy.delegated.length > 0
+    : conceptToolOptions.effective.length > 0));
+  const conceptChatHasMessages = Boolean(conceptState?.conversations[conceptChatKey]?.messages.length);
+  /** Galaxy: the latest concept orchestration in this Chat, mirrored in the Activity panel. */
+  const latestConceptGalaxyRun = conceptState
+    ? Object.values(conceptState.runs).filter((run) => run.chatKey === conceptChatKey && run.kind === "orchestration").sort((a, b) => b.createdAt - a.createdAt)[0]
+    : undefined;
+  /** "@" menu: ask for a concept Tool explicitly (same source as the Tools control). In-chat Tools only. */
+  const conceptComposerTools: ComposerTool[] = toolsConceptOn
+    ? [
+      ...conceptToolOptions.effective.map((entry) => entry.tool).filter((tool) => tool.kind !== "background" && tool.kind !== "workspace" && tool.id !== VERIFAI_COMMAND.id),
+      ...conceptToolOptions.addable,
+    ].map((tool) => ({
+      id: tool.id,
+      trigger: toolCommand(tool.name),
+      label: conceptToolOptions.addable.some((entry) => entry.id === tool.id) ? `${tool.name} · adds it to this chat` : tool.name,
+      description: tool.summary,
+      icon: <Wrench size={16} />,
+    }))
+    : [];
 
   /** Composer context: Projects the user is a member of, with their usable knowledge count. */
   const composerProjectOptions: ProjectContextOption[] = useMemo(
@@ -9302,6 +9376,7 @@ export default function App() {
             <ToolsPage
               onNavigateHome={handleNavigateHome}
               onOpenTool={(tool) => handleOpenTool(tool.id)}
+              currentUserId={prototypeUserId}
             />
           </HomePageShell>
         ) : appView === "verifai-tool" ? (
@@ -9526,7 +9601,7 @@ export default function App() {
               style={{ paddingInline: LUXIA_PAGE_INTRO.padInline }}
             >
               {messages.length === 0 && knowledgeNotice?.chatId === activeChat ? <KnowledgeChangeNotice notice={knowledgeNotice} /> : null}
-              {messages.length === 0
+              {messages.length === 0 && conceptChatHasMessages ? null : messages.length === 0
                 ? (activeData?.chatType === "galaxy"
                   ? (
                     <GalaxyEmptyState
@@ -9560,12 +9635,33 @@ export default function App() {
                   {knowledgeNotice?.chatId === activeChat ? <KnowledgeChangeNotice notice={knowledgeNotice} /> : null}
                   <div ref={messagesEndRef} className="h-2 flex-shrink-0" aria-hidden="true" />
                 </VerifaiChatActionsContext.Provider>}
+              {toolsConceptOn ? (
+                <ConceptThread chatKey={conceptChatKey} userId={prototypeUserId} dashboardProjects={writingAssistantDashboardProjects} />
+              ) : null}
             </div>
             <PromptComposer value={draftsByChatId[activeChat] ?? ""} onChange={(value) => setChatDraft(activeChat, value)} onSend={() => handleSend()}
               fieldContext={<VerifaiComposerIndicator chatId={activeChat} />}
               placeholder={activeVerifaiFollowUp ? "Ask a follow-up question…" : "Ask something"}
-              tools={activeData?.projectId ? composerTools : undefined}
-              onSelectTool={(id) => { if (id === VERIFAI_COMMAND.id) openVerifai(activeChat); }}
+              tools={activeData?.projectId ? [...composerTools, ...conceptComposerTools] : undefined}
+              toolsControl={toolsConceptOn && activeData ? (
+                <ChatToolsControl
+                  compact
+                  context={{
+                    projectId: activeData.projectId ?? null,
+                    constellationId: activeData.chatType === "constellation" ? activeData.constellationId ?? null : null,
+                    chatKey: conceptChatKey,
+                  }}
+                />
+              ) : undefined}
+              onSelectTool={(id) => {
+                if (id === VERIFAI_COMMAND.id) { openVerifai(activeChat); return; }
+                // [tools concept] "@" asks for that Tool explicitly: add it to this chat if needed, keep "@tool" in the text.
+                const conceptTool = conceptComposerTools.find((tool) => tool.id === id);
+                if (conceptTool) {
+                  if (conceptToolOptions.addable.some((tool) => tool.id === id)) setChatToolActive(conceptChatKey, id, true);
+                  setChatDraft(activeChat, (draftsByChatId[activeChat] ?? "").replace(/(^|\s)@[\w-]*$/, `$1${conceptTool.trigger} `));
+                }
+              }}
               contextControls={activeData?.projectId ? (
                 <ComposerContextRow
                   projects={composerProjectOptions}
@@ -9659,6 +9755,7 @@ export default function App() {
               ) : (
                 <GalaxyActivityPanel
                   key={activeData.id}
+                  conceptActivity={latestConceptGalaxyRun ? <GalaxyConceptActivity run={latestConceptGalaxyRun} /> : undefined}
                   session={activeGalaxySession}
                   width={clampedGalaxyWidth}
                   routeOptions={galaxyRouteOptions}
@@ -10045,6 +10142,7 @@ export default function App() {
         onCreate={handleCreateVidgetSubmit}
       />
       <Toaster richColors closeButton position="top-right" />
+      <ToolsConceptBanner />{/* Tools Concept Demo only */}
       <ProjectAssistantHost
         projectId={contextProjectId}
         projectName={contextProjectLabel ?? "Project"}
@@ -10096,6 +10194,7 @@ export default function App() {
           onOpenDataSources={handleSettingsOpenDataSources}
           onOpenUsers={handleSettingsOpenUsers}
           onOpenAccessLevels={handleSettingsOpenAccessLevels}
+          onOpenTools={() => { handleCloseAccountSettings(); handleOpenTools(); }}
           onUpdateProfile={handleUpdateProfile}
           onUpdateProfileMfa={handleUpdateProfileMfa}
         />

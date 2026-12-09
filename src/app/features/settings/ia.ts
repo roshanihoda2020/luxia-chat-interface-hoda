@@ -4,6 +4,7 @@ export type OrganizationSettingsSectionId =
   | "general"
   | "members"
   | "access-data"
+  | "tools"
   | "analytics"
   | "usage";
 
@@ -40,6 +41,7 @@ export const ORGANIZATION_SETTINGS_SECTIONS: readonly {
   { id: "general", label: "General" },
   { id: "members", label: "Members" },
   { id: "access-data", label: "Access & Data" },
+  { id: "tools", label: "Tools" },
   { id: "usage", label: "Usage" },
   { id: "analytics", label: "Analytics" },
 ];
@@ -67,6 +69,7 @@ const ORGANIZATION_TAB_SET = new Set<string>([
   "general",
   "members",
   "access-data",
+  "tools",
   "usage",
   "analytics",
 ]);

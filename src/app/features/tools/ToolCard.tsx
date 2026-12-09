@@ -16,6 +16,8 @@ const STATUS_LABEL: Record<LuxiaToolStatus, string> = {
 type ToolCardProps = {
   tool: LuxiaToolDefinition;
   onOpen: (tool: LuxiaToolDefinition) => void;
+  /** Opens the Tool details (what it does, where it works, scope). */
+  onDetails?: (tool: LuxiaToolDefinition) => void;
 };
 
 /**
@@ -23,7 +25,7 @@ type ToolCardProps = {
  * and Open beside (wide) or below (narrow) its illustration on a soft panel. Same scene as the tool's Home tile
  * (ToolIllustration), so each tool looks the same wherever it appears.
  */
-export function ToolCard({ tool, onOpen }: ToolCardProps) {
+export function ToolCard({ tool, onOpen, onDetails }: ToolCardProps) {
   const titleId = `lx-tool-card-${tool.id}`;
   return (
     <article className="lx-tool-card" data-tool={tool.id} aria-labelledby={titleId} data-tool-card="">
@@ -56,6 +58,11 @@ export function ToolCard({ tool, onOpen }: ToolCardProps) {
               Open {tool.name}
               <LuxiaArrowRightIcon size={13} color="currentColor" aria-hidden />
             </Button>
+            {onDetails ? (
+              <Button type="button" variant="ghost" size="compact" onClick={() => onDetails(tool)} aria-label={`${tool.name} details`} data-tool-details={tool.id}>
+                Details
+              </Button>
+            ) : null}
           </div>
         </div>
       </div>

@@ -8,6 +8,7 @@ import {
   User,
   Users,
   XIcon,
+  Wrench,
 } from "lucide-react";
 import {
   Dialog,
@@ -35,6 +36,7 @@ const SECTION_ICONS: Record<AccountSettingsSectionId, typeof User> = {
   general: Building2,
   members: Users,
   "access-data": Shield,
+  tools: Wrench,
   analytics: Activity,
   usage: BarChart3,
 };

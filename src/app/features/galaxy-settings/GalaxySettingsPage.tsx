@@ -67,6 +67,9 @@ import {
   type GalaxySettingsRecord,
 } from "./types";
 
+import { ProjectToolsPanel } from "@/app/features/tools/ProjectToolsPanel";
+import { canManageProjectTools } from "@/app/features/tools/scope";
+
 const PARENT_SURFACE_CLASS = LUXIA_SETTINGS_CONTENT_SURFACE_CLASS;
 const SETTINGS_TAB_PANEL_CLASS = LUXIA_SETTINGS_TAB_PANEL_CLASS;
 
@@ -1052,6 +1055,14 @@ export function GalaxySettingsPage({
                     </SettingsListSurface>
                   </SectionBlock>
                 </section>
+                {/* Project-level Tools: one store per Project; Helios runs them directly. */}
+                <div className="min-w-0 lg:col-span-2">
+                  <ProjectToolsPanel
+                    projectId={record.projectId}
+                    constellations={constellationItems.map((item) => ({ id: item.id, name: item.name }))}
+                    canManage={canManageProjectTools(currentProjectRole)}
+                  />
+                </div>
               </div>
             </TabsContent>
 

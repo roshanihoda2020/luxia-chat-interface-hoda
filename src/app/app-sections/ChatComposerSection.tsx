@@ -412,6 +412,7 @@ export function PromptComposer({
   tools,
   onSelectTool,
   fieldContext,
+  toolsControl,
   placeholder = "Ask something",
 }: {
   value: string; onChange: (v: string) => void; onSend: () => void;
@@ -440,6 +441,8 @@ export function PromptComposer({
   onSelectTool?: (id: string) => void;
   /** Compact context shown inside the typing field, before the text (e.g. a VerifAI review). */
   fieldContext?: React.ReactNode;
+  /** Optional Tools control beside the voice button (Tools Concept Demo only). Omitted: unchanged. */
+  toolsControl?: React.ReactNode;
   placeholder?: string;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -513,6 +516,7 @@ export function PromptComposer({
           ) : null}
         </div>
 
+        {toolsControl ? <div className="flex flex-shrink-0 items-center" data-composer-tools-slot="">{toolsControl}</div> : null}
         <button
           type="button"
           className="luxia-composer__voice flex-shrink-0 w-[46px] h-[46px] flex items-center justify-center rounded-full transition-all hover:opacity-85 outline-none"

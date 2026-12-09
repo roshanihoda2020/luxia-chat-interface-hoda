@@ -25,6 +25,7 @@ import {
   type OrganizationUsageMetrics,
 } from "./ia";
 import { OrganizationAnalyticsSection } from "./analytics";
+import { OrganizationToolsSection } from "./OrganizationToolsSection";
 import type { AnalyticsSessionState } from "./analytics/sessionState";
 import {
   CompactInfoRow,
@@ -65,6 +66,8 @@ export interface AccountSettingsContentProps {
   organizationalDataSourceCount: number;
   usageMetrics: OrganizationUsageMetrics;
   onOpenDataSources: () => void;
+  /** Organization Settings → Tools: opens the Tools catalog. */
+  onOpenTools?: () => void;
   onOpenUsers: () => void;
   onOpenAccessLevels: () => void;
   onUpdateProfile?: (userId: string, draft: ProfilePersonalDraft) => void;
@@ -84,6 +87,7 @@ export function AccountSettingsContent({
   organizationalDataSourceCount,
   usageMetrics,
   onOpenDataSources,
+  onOpenTools,
   onOpenUsers,
   onOpenAccessLevels,
   onUpdateProfile,
@@ -484,6 +488,9 @@ export function AccountSettingsContent({
           </div>
         </>
       );
+
+    case "tools":
+      return <OrganizationToolsSection userId={user.id} onOpenTools={onOpenTools} />;
 
     case "analytics":
       return (

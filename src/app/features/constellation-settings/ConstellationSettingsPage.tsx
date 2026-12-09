@@ -34,6 +34,8 @@ import {
 } from "@/app/components/ui/dropdown-menu";
 import { Input } from "@/app/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/components/ui/tabs";
+import { ConstellationToolsTab } from "@/app/features/tools/ConstellationToolsTab";
+import { canManageConstellationTools } from "@/app/features/tools/scope";
 import { Textarea } from "@/app/components/ui/textarea";
 import type { CapsuleCapabilityId } from "@/app/features/constellation/capsuleCapabilities";
 import { FilterField } from "@/app/features/home/browserShared";
@@ -628,6 +630,7 @@ export function ConstellationSettingsPage({
             if (
               value !== "general"
               && value !== "configuration"
+              && value !== "tools"
               && value !== "response"
               && value !== "sources"
               && value !== "access"
@@ -872,6 +875,10 @@ export function ConstellationSettingsPage({
                   );
                 })}
               </ul>
+            </TabsContent>
+
+            <TabsContent value="tools" className={SETTINGS_TAB_PANEL_CLASS}>
+              <ConstellationToolsTab constellationId={record.id} projectId={record.projectId} canManage={canManageConstellationTools(currentProjectRole)} />
             </TabsContent>
 
             <TabsContent

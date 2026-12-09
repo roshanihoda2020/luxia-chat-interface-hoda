@@ -63,6 +63,7 @@ export function getConstellationCreatePath(projectId: string): string {
 export type ConstellationSettingsTabQuery =
   | "general"
   | "configuration"
+  | "tools"
   | "response"
   | "connected-data-sources"
   | "access"
