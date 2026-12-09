@@ -1,7 +1,7 @@
 # Tools & Agents — Change inventory
 
 Branch `feature/tools-agentic-workspace` compared with baseline `f1ce174`.
-Status: checkpoint 1 (work in progress). Updated at every checkpoint.
+Status: checkpoint 2 (work in progress). Updated at every checkpoint.
 
 Legend — **Concept-only:** Yes = renders/acts only with the double-locked demo; **No (leak)** = currently
 visible in normal mode, scheduled to be gated; Shared = shared component extended with an optional
@@ -27,7 +27,7 @@ left uncommitted), `.env.development.local` (ignored), local agent folders.
 | `tools/scope.ts` (A) | Four scopes, effective/Galaxy resolution, permissions, facets (kind, origin, operations, connection, scope status, catalog, evidence, limitations, glyph) | Single model for all Tool surfaces | Catalog, settings, chats | Shared model (no UI by itself) | Done |
 | `tools-concept/behaviour.ts` (A) | Types for operations, recipes, agents, templates, seeds | Demo behaviour contract | — | Yes | Done |
 | `tools-concept/fixtures.concept.ts` (A) | Realistic library (7 observed Tools + Booking + Lead Sync), operations, recipes, agents, templates, demo Home seed, prompts | Replace generic Tool A–D | All concept UI | Yes (lazy chunk) | Done |
-| `tools-concept/conceptActions.ts` (A) | Catalog, availability, acquisition/request, setup request/simulate, removal impact, activation per scope, agents + `resolveAgent`, outputs | Business rules of the demo | Settings, chats, Home | Yes | Done (UI wiring partial) |
+| `tools-concept/conceptActions.ts` (A) | Scope guard `canActivateAt` in every activation action; catalog, availability, acquisition/request, setup request/simulate, removal impact, activation per scope, agents + `resolveAgent`, outputs | Business rules of the demo | Settings, chats, Home | Yes | Done (UI wiring partial) |
 
 ## 3. Simulation engine and chat integration
 
@@ -42,10 +42,10 @@ left uncommitted), `.env.development.local` (ignored), local agent folders.
 | `tools-concept/ui/SaveOutputDialog.tsx` (A) | Save output preview (chart or table), concept state only | Limited artifacts | Run card | Yes | Done |
 | `tools-concept/ui/GalaxyConceptActivity.tsx` (A) | Concept orchestration steps | Galaxy activity | Galaxy panel | Yes | Partial (to merge into existing card) |
 | `tools-concept/ui/ConceptToolStatus.tsx` (A) | Availability label | Status display | Catalog/settings | Yes | Done |
-| `app-sections/ChatComposerSection.tsx` (M) | Optional `toolsControl` slot before the voice button | Host the Tools control | Composer | Shared (no change when unused) | Done |
+| `app-sections/ChatComposerSection.tsx` (M) | Optional `toolsControl` slot, right-aligned in the context row under the typing bar | Host the Tools control without crowding the typing bar | Composer | Shared (no change when unused) | Done |
 | `App.tsx` (M) | Concept send path, Tools control in composer, "@" concept entries, concept thread, Galaxy concept activity, banner, Tools page props | Wire concept into real chats | Chats, Galaxy, Tools page | Yes for chat/banner; Tools page props see §6 | Partial |
 | `galaxy/GalaxyActivityPanel.tsx` (M) | Optional `conceptActivity` slot | Galaxy orchestration display | Galaxy | Shared (no change when unused) | Done |
-| `home/HomeStartPanel.tsx` (M) | "+" Tools group (concept) inserts `@tool` into the message | Consistent entry point on Home | Home Ask Luxia | Yes | Partial (no concept answer yet) |
+| `home/HomeStartPanel.tsx` (M) | "+" Tools group inserts `@tool` into the message; Tools control right-aligned in the context row | Consistent entry points on Home | Home Ask Luxia | Yes | Partial (no concept answer yet) |
 
 ## 4. Agents and Home
 
@@ -60,17 +60,17 @@ left uncommitted), `.env.development.local` (ignored), local agent folders.
 
 | File | Change | Why | Surfaces | Concept-only | Status |
 |---|---|---|---|---|---|
-| `settings/ia.ts`, `settings/AccountSettingsContent.tsx`, `settings/LuxiaSettingsDialog.tsx` (M), `settings/OrganizationToolsSection.tsx` (A) | Organization → Tools section | Org Tools management | Settings dialog | **No (leak)** | Phase 1 layout; to gate + rebuild |
-| `constellation-settings/ia.ts`, `ConstellationSettingsPage.tsx`, `project/projectPaths.ts` (M), `tools/ConstellationToolsTab.tsx` (A) | Constellation → Tools tab | Constellation Tools | Constellation Settings | **No (leak)** | Phase 1 layout; to gate + rebuild |
-| `galaxy-settings/GalaxySettingsPage.tsx` (M), `tools/ProjectToolsPanel.tsx` (A) | Project Tools in Helios tab | Project Tools | Galaxy Settings | **No (leak)** | Phase 1 layout; to gate + integrate |
-| `app-sections/ConstellationSidebarSection.tsx` (M), `tools/InspectorToolsSection.tsx` (A) | Inspector Tools section | Constellation context | Inspector | Yes (returns null outside demo) | Phase 1 layout |
+| `settings/ia.ts`, `settings/AccountSettingsContent.tsx`, `settings/LuxiaSettingsDialog.tsx` (M), `settings/OrganizationToolsSection.tsx` (A) | Organization → Tools section; nav entry added only via `getAccountSettingsNavGroups({ toolsConcept })`; `?tab=tools` accepted only in the demo | Org Tools management | Settings dialog | Yes (checkpoint 2) | Phase 1 layout; rebuild pending |
+| `constellation-settings/ia.ts`, `ConstellationSettingsPage.tsx`, `project/projectPaths.ts` (M), `tools/ConstellationToolsTab.tsx` (A) | Constellation → Tools tab, inserted after Configuration only in the demo; `?tab=tools` falls back to General otherwise | Constellation Tools | Constellation Settings | Yes (checkpoint 2) | Phase 1 layout; rebuild pending |
+| `galaxy-settings/GalaxySettingsPage.tsx` (M), `tools/ProjectToolsPanel.tsx` (A) | Project Tools in Helios tab, demo only | Project Tools | Galaxy Settings | Yes (checkpoint 2) | Phase 1 layout; integration pending |
+| `app-sections/ConstellationSidebarSection.tsx` (M), `tools/InspectorToolsSection.tsx` (A) | Capsule → Tools native accordion (count, own / eligible / inherited / needs setup, switches for authorised users, Tool details, Manage Tools); new optional `onOpenConstellationToolsSettings` prop | Constellation Tools in context | Constellation chat Capsule | Yes (returns null outside demo) | Done (checkpoint 2) |
 
 ## 6. Tools Catalog
 
 | File | Change | Why | Surfaces | Concept-only | Status |
 |---|---|---|---|---|---|
-| `tools/ToolCard.tsx` (M) | Optional "Details" button | Tool details | Catalog | **No (leak)** when `onDetails` passed | To gate |
-| `tools/ToolsPage.tsx` (M) | Details drawer, concept catalog section | Tool details + concept library | Catalog | Drawer: **No (leak)**; concept section: Yes | To gate + rebuild |
+| `tools/ToolCard.tsx` (M) | Optional "Details" button | Tool details | Catalog | Yes (only passed in the demo) | Done |
+| `tools/ToolsPage.tsx` (M) | Details drawer and concept catalog section, both demo only | Tool details + concept library | Catalog | Yes (checkpoint 2) | Catalog rebuild pending |
 | `tools/ToolDetailDrawer.tsx` (A) | Details drawer | Tool details | Catalog | See above | Phase 1 layout |
 | `tools-concept/ui/ConceptToolsCatalog.tsx` (A) | Concept library section | Demo catalog | Catalog | Yes | Phase 1 layout; to merge |
 
@@ -80,6 +80,7 @@ left uncommitted), `.env.development.local` (ignored), local agent folders.
 |---|---|---|
 | `docs/tools-agents/HANDOFF.md` (A) | Continuation document | Maintained per checkpoint |
 | `docs/tools-agents/CHANGE-INVENTORY.md` (A) | This file | Maintained per checkpoint |
+| `docs/tools-agents/validation/normal-vs-baseline-checkpoint2.json` (A) | Normal mode vs `f1ce174` evidence | Checkpoint 2 |
 
 ## 8. Deleted during Phase 2 (never committed)
 

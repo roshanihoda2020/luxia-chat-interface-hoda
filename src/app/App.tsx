@@ -9839,6 +9839,7 @@ export default function App() {
               knowledgeHasMessages={messages.length > 0}
               knowledgeChatLabel={activeData?.label}
               knowledgeProjectName={getProjectNameById(activeData?.projectId, homeProjects) || undefined}
+              onOpenConstellationToolsSettings={(projectId, constellationId) => handleOpenConstellationSettings(projectId, constellationId, "tools")}
               onOpenConstellationSettings={(projectId, constellationId) =>
                 handleOpenConstellationSettings(projectId, constellationId, "general")
               }

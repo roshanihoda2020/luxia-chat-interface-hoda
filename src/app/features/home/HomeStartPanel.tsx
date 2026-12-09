@@ -29,7 +29,8 @@ import { canCreateConstellation } from "@/app/features/permissions";
 import { useToolsConcept } from "@/app/features/tools-concept/conceptStore";
 import { getConceptTools } from "@/app/features/tools-concept/demoMode";
 import { isConceptToolUsable } from "@/app/features/tools-concept/conceptActions";
-import { toolCommand } from "@/app/features/tools-concept/conceptChat";
+import { chatKeyForAsk, toolCommand } from "@/app/features/tools-concept/conceptChat";
+import { ChatToolsControl } from "@/app/features/tools-concept/ui/ChatToolsControl";
 import { HomeAssistantConversation, LuxiaDemoBadge, type HomeAssistantCompactState, type HomeAssistantView } from "./HomeAssistantConversation";
 import {
   LUXIA_ASSISTANT_CONFIG,
@@ -1111,6 +1112,19 @@ export function HomeStartPanel({
                   onRemove={removeContext}
                   className={refined ? "@max-[519px]:mt-2.5 @max-[519px]:w-full @max-[519px]:[grid-area:mode]" : ""}
                 />
+              ) : null}
+              {conceptState ? (
+                // [tools concept] Tools for this conversation, right-aligned under the typing bar (shared picker).
+                <span className="ml-auto flex shrink-0 items-center" data-home-ask-tools="">
+                  <ChatToolsControl
+                    compact
+                    context={{
+                      projectId: !aiMode && project ? project.id : null,
+                      constellationId: pc?.knowledge?.kind === "constellation" ? pc.knowledge.id : null,
+                      chatKey: chatKeyForAsk(homeConversation?.id ?? "home"),
+                    }}
+                  />
+                </span>
               ) : null}
             </div>
             </div>

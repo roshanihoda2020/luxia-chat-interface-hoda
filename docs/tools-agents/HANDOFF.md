@@ -11,8 +11,8 @@
 | Branch | `feature/tools-agentic-workspace` (all Tools & Agents work; never `main`) |
 | Approved baseline | `f1ce174` "Improve Home layouts, resource collections, and navigation" |
 | Latest checkpoint | See `git log -1 feature/tools-agentic-workspace` (this file is updated with every checkpoint) |
-| Build | TypeScript check passes; production build passes (checkpoint 1) |
-| Demo isolation | **Not complete** — see "Strict demo-only requirement" |
+| Build | TypeScript check passes; production build passes (checkpoint 2) |
+| Demo isolation | Gated and verified on 7 routes × 2 widths (checkpoint 2); chat screens not yet in the automated comparison |
 | Review package | V1 delivered earlier (`Luxia-Tools-Agents-UX-Review.zip`); V2 not produced yet |
 
 ## Product vision
@@ -37,15 +37,22 @@ than parallel copies.
   (`isToolsConceptDemo`, `useToolsConceptDemo`, `exitToolsConceptDemo`). Demo fixtures are
   lazy-loaded from `fixtures.concept.ts`, so their text does not ship in normal bundles.
 
-**Current isolation status (checkpoint 1): NOT complete.** These Phase 1 changes are still visible
-in normal mode and must be moved behind the gate (next milestone):
+**Isolation status (checkpoint 2): gated.** The Phase 1 surfaces that leaked at checkpoint 1 are now
+behind the gate. They are shown below for reference:
 
-| Surface | File(s) | Normal-mode effect today |
+| Surface | File(s) | Normal mode since checkpoint 2 |
 |---|---|---|
-| Organization Settings → "Tools" section | `settings/ia.ts`, `settings/AccountSettingsContent.tsx`, `settings/LuxiaSettingsDialog.tsx`, `settings/OrganizationToolsSection.tsx` | New nav entry + section |
-| Constellation Settings → "Tools" tab | `constellation-settings/ia.ts`, `ConstellationSettingsPage.tsx`, `project/projectPaths.ts`, `tools/ConstellationToolsTab.tsx` | New tab |
-| Galaxy Settings → Helios & Tools | `galaxy-settings/GalaxySettingsPage.tsx`, `tools/ProjectToolsPanel.tsx` | Extra Project Tools panel |
-| Tools Catalog | `tools/ToolCard.tsx`, `tools/ToolsPage.tsx`, `tools/ToolDetailDrawer.tsx` | "Details" button + drawer |
+| Organization Settings → "Tools" section | `settings/ia.ts`, `settings/AccountSettingsContent.tsx`, `settings/LuxiaSettingsDialog.tsx`, `settings/OrganizationToolsSection.tsx` | Hidden; `?tab=tools` falls back to General |
+| Constellation Settings → "Tools" tab | `constellation-settings/ia.ts`, `ConstellationSettingsPage.tsx`, `project/projectPaths.ts`, `tools/ConstellationToolsTab.tsx` | Hidden; `?tab=tools` falls back to General |
+| Galaxy Settings → Helios & Tools | `galaxy-settings/GalaxySettingsPage.tsx`, `tools/ProjectToolsPanel.tsx` | Hidden |
+| Tools Catalog | `tools/ToolCard.tsx`, `tools/ToolsPage.tsx`, `tools/ToolDetailDrawer.tsx` | Hidden (concept section also gated) |
+
+Evidence: `docs/tools-agents/validation/normal-vs-baseline-checkpoint2.json` — normal mode on the
+branch vs a `f1ce174` worktree (fresh profiles, user-05): Home, Tools, Organization Settings (also
+with `?tab=tools`), Galaxy Settings Helios & Tools, Constellation Settings (also with `?tab=tools`)
+at 1440 and 390 px → identical text, identical navigation, 0 differing pixels, no concept keys,
+no runtime errors. Script: `normal-vs-baseline.mjs` (kept in the local test tools folder, outside
+the repo). Still to add: Project / Constellation / Galaxy chat screens and the Capsule.
 
 Already concept-only: chat Tools control, "@" Tool entries, concept chat turns and run cards,
 Galaxy concept activity, Inspector Tools section, concept banner, Home "+" Tools group,
@@ -140,9 +147,16 @@ variables, featured/soft/default surfaces. Existing illustrations are not change
 - Home "+" Tools group now inserts "@tool" into the message (old separate Ask panel removed).
 - Removed superseded concept UI: separate "My specialists" Home section, separate Ask panel, chips bar, specialist dialog.
 
+## Completed (checkpoint 2)
+
+- Demo-only isolation of all Phase 1 surfaces (settings entries, Galaxy panel, Catalog details) and validated against `f1ce174`.
+- **Tools control position:** in the demo it now sits in the context row under the typing bar, aligned right (Project, Constellation and Galaxy chats through the composer context row; Ask Luxia on Home in its context row). It is no longer beside the microphone. The popover opens upward, aligned to the end, with collision padding.
+- **Constellation Capsule → Tools:** a native accordion with the same card, header, chevron and open icon as Crawler URLs, PDF Files, Knowledge and Instruction. It shows the active count and four groups: On for this Constellation, Can be turned on, From the Project / From the Organization (read-only), and Needs setup. Users who can configure the Constellation get switches. Clicking a Tool name opens Tool details (purpose, operations with effects, source, status, limitations), with **Manage Tools** opening Constellation Settings → Tools. Changes go to concept state only; the real Constellation and its Save workflow are untouched. Concept changes apply immediately, labelled as saved in this browser.
+- **Scope eligibility enforced** in every activation action (`canActivateAt`): a Tool turns on only at a scope it supports, and background integrations (HubSpot Lead Sync) are never executable in Project, Constellation or Chat.
+
 ## Partially completed / remaining
 
-1. **Demo isolation of Phase 1 surfaces** (table above) — next milestone.
+1. Add chat screens and the Capsule to the automated normal-vs-baseline comparison.
 2. Home Builder: `agent` / `agents-collection` tile types, Agents library category, concept layout namespace + seeded demo Home, Agents collection destination.
 3. Agent editor (create / edit / template preview / delete), ready-to-use Agents surfaced, Start new chat, Add to Home.
 4. Ask Luxia: namespaced conversations, run cards inside the real conversation, agent start, Tools control beside "+". *Currently the Home Ask composer only inserts "@tool"; the answer is not yet a concept answer.*
@@ -155,7 +169,6 @@ variables, featured/soft/default surfaces. Existing illustrations are not change
 
 ## Known issues
 
-- Normal-mode leaks listed above (isolation not complete).
 - Home Ask Luxia does not yet produce concept Tool answers (only "@tool" insertion).
 - `GalaxyConceptActivity` is still a separate dark card (to be merged into the existing activity card).
 - `ConceptToolsCatalog` and `OrganizationToolsSection` still use Phase 1 layouts.
@@ -174,6 +187,12 @@ Scope contract per Tool, connection/credential handling, write safety and idempo
 outcome), status operations, multi-Constellation routing and execution modes, agent storage
 contract, account-level Home persistence, artifacts library.
 
+## Test results (checkpoint 2)
+
+- `npx tsc --noEmit -p .` — passes.
+- Normal vs `f1ce174` — 14/14 identical (see evidence above).
+- Demo smoke on Home (user-05): Tools control under the Ask Luxia typing bar ("Tools in this chat: 3"), banner present, 0 runtime errors.
+
 ## Test results (checkpoint 1)
 
 - `npx tsc --noEmit -p .` — passes.
@@ -182,9 +201,10 @@ contract, account-level Home persistence, artifacts library.
 
 ## Exact next recommended step
 
-Gate the four Phase 1 surfaces listed under "Current isolation status" with
-`useToolsConceptDemo()` (settings IA entries added conditionally; Catalog Details only in the
-demo), then verify normal mode against a `f1ce174` worktree, update this file and push.
+Home Builder integration: add the `agent` / `agents-collection` tile types to the shared registry,
+an Agents library category passed only in the demo, a concept layout namespace
+(`useHomeLayout(conceptUserKey(userId))`) seeded from the real layout plus `homeSeed`, and
+`AgentHomeTiles` rendering with `AgentArt`. Then the Agent editor.
 
 ## Running the Concept Demo
 

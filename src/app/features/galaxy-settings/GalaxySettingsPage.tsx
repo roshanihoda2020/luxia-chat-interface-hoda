@@ -69,6 +69,7 @@ import {
 
 import { ProjectToolsPanel } from "@/app/features/tools/ProjectToolsPanel";
 import { canManageProjectTools } from "@/app/features/tools/scope";
+import { useToolsConceptDemo } from "@/app/features/tools-concept/demoMode";
 
 const PARENT_SURFACE_CLASS = LUXIA_SETTINGS_CONTENT_SURFACE_CLASS;
 const SETTINGS_TAB_PANEL_CLASS = LUXIA_SETTINGS_TAB_PANEL_CLASS;
@@ -403,6 +404,7 @@ export function GalaxySettingsPage({
   currentProjectRole = null,
 }: GalaxySettingsPageProps) {
   const headingRef = useRef<HTMLDivElement>(null);
+  const toolsConceptOn = useToolsConceptDemo(); // [tools concept] Project Tools in the demo only
   const [draft, setDraft] = useState<GalaxySettingsDraft>(() =>
     draftFromGalaxySettings(record),
   );
@@ -1055,14 +1057,16 @@ export function GalaxySettingsPage({
                     </SettingsListSurface>
                   </SectionBlock>
                 </section>
-                {/* Project-level Tools: one store per Project; Helios runs them directly. */}
-                <div className="min-w-0 lg:col-span-2">
-                  <ProjectToolsPanel
-                    projectId={record.projectId}
-                    constellations={constellationItems.map((item) => ({ id: item.id, name: item.name }))}
-                    canManage={canManageProjectTools(currentProjectRole)}
-                  />
-                </div>
+                {/* [tools concept] Project-level Tools (Tools Concept Demo only). */}
+                {toolsConceptOn ? (
+                  <div className="min-w-0 lg:col-span-2">
+                    <ProjectToolsPanel
+                      projectId={record.projectId}
+                      constellations={constellationItems.map((item) => ({ id: item.id, name: item.name }))}
+                      canManage={canManageProjectTools(currentProjectRole)}
+                    />
+                  </div>
+                ) : null}
               </div>
             </TabsContent>
 

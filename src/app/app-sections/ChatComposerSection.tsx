@@ -441,7 +441,7 @@ export function PromptComposer({
   onSelectTool?: (id: string) => void;
   /** Compact context shown inside the typing field, before the text (e.g. a VerifAI review). */
   fieldContext?: React.ReactNode;
-  /** Optional Tools control beside the voice button (Tools Concept Demo only). Omitted: unchanged. */
+  /** Optional Tools control, right-aligned in the context row under the typing bar (Tools Concept Demo only). Omitted: unchanged. */
   toolsControl?: React.ReactNode;
   placeholder?: string;
 }) {
@@ -516,7 +516,6 @@ export function PromptComposer({
           ) : null}
         </div>
 
-        {toolsControl ? <div className="flex flex-shrink-0 items-center" data-composer-tools-slot="">{toolsControl}</div> : null}
         <button
           type="button"
           className="luxia-composer__voice flex-shrink-0 w-[46px] h-[46px] flex items-center justify-center rounded-full transition-all hover:opacity-85 outline-none"
@@ -558,6 +557,7 @@ export function PromptComposer({
             <span className="luxia-ctx-label">Assistant:</span>
             <AssistantModeDropdown mode={assistantMode} onChange={onModeChange} variant="context" />
           </span>
+          {toolsControl ? <span className="ml-auto flex flex-shrink-0 items-center" data-composer-tools-slot="">{toolsControl}</span> : null}
         </div>
       ) : isConstellationChat ? (
         <div className="mt-2 min-w-0 max-w-full" style={{ paddingLeft: "calc(2.25rem + 20px + 28px)" }}>

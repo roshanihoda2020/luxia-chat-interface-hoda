@@ -1,3 +1,4 @@
+import { useToolsConceptDemo } from "@/app/features/tools-concept/demoMode";
 import {
   LuxiaBreadcrumb,
   type LuxiaBreadcrumbHandlers,
@@ -27,6 +28,7 @@ type ToolsPageProps = {
 
 export function ToolsPage({ onNavigateHome, onOpenTool, currentUserId }: ToolsPageProps) {
   const [detail, setDetail] = useState<ToolCapability | null>(null);
+  const toolsConceptOn = useToolsConceptDemo(); // [tools concept] Details exist only in the demo
   const breadcrumbItems: LuxiaBreadcrumbItem[] = [
     { id: "home", label: "Home", destination: { kind: "home" } },
     {
@@ -63,19 +65,21 @@ export function ToolsPage({ onNavigateHome, onOpenTool, currentUserId }: ToolsPa
         <div className="grid max-w-[68rem] grid-cols-1 gap-5 md:grid-cols-2" data-tools-grid="">
 
           {LUXIA_TOOLS.map((tool) => (
-            <ToolCard key={tool.id} tool={tool} onOpen={onOpenTool} onDetails={(entry) => setDetail(PUBLISHED_TOOL_CAPABILITIES.find((capability) => capability.id === entry.id) ?? null)} />
+            <ToolCard key={tool.id} tool={tool} onOpen={onOpenTool} onDetails={toolsConceptOn ? (entry) => setDetail(PUBLISHED_TOOL_CAPABILITIES.find((capability) => capability.id === entry.id) ?? null) : undefined} />
           ))}
         </div>
         {/* Tools Concept Demo only (renders nothing otherwise). */}
-        {currentUserId ? <ConceptToolsCatalog userId={currentUserId} /> : null}
-        <ToolDetailDrawer
-          tool={detail}
-          onOpenChange={(open) => { if (!open) setDetail(null); }}
-          actions={detail ? (() => {
-            const tool = LUXIA_TOOLS.find((entry) => entry.id === detail.id);
-            return tool ? <Button type="button" variant="primary" size="compact" onClick={() => { setDetail(null); onOpenTool(tool); }}>Open {tool.name}</Button> : null;
-          })() : null}
-        />
+        {currentUserId && toolsConceptOn ? <ConceptToolsCatalog userId={currentUserId} /> : null}
+        {toolsConceptOn ? (
+          <ToolDetailDrawer
+            tool={detail}
+            onOpenChange={(open) => { if (!open) setDetail(null); }}
+            actions={detail ? (() => {
+              const tool = LUXIA_TOOLS.find((entry) => entry.id === detail.id);
+              return tool ? <Button type="button" variant="primary" size="compact" onClick={() => { setDetail(null); onOpenTool(tool); }}>Open {tool.name}</Button> : null;
+            })() : null}
+          />
+        ) : null}
       </LuxiaPageBody>
     </LuxiaPageFrame>
   );

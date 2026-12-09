@@ -152,11 +152,24 @@ export function setBackgroundPaused(toolId: string, paused: boolean): void {
   updateConcept((s) => ({ ...s, backgroundPaused: { ...s.backgroundPaused, [toolId]: paused } }));
 }
 
+/**
+ * Scope eligibility, enforced by every activation action: a Tool can be turned on only at a scope it
+ * supports, and background integrations are never executable at Project, Constellation or Chat level.
+ * Turning a Tool off is always allowed (clears stale activations).
+ */
+export function canActivateAt(toolId: string, scope: ToolScope): boolean {
+  const tool = getConceptCatalog().get(toolId);
+  if (!tool || !tool.supportedScopes.includes(scope)) return false;
+  return scope === "organization" || tool.kind !== "background";
+}
+
 export function setOrganizationToolActive(toolId: string, on: boolean): void {
+  if (on && !canActivateAt(toolId, "organization")) return;
   updateConcept((s) => ({ ...s, activation: { ...s.activation, organization: toggleId(s.activation.organization, toolId, on) } }));
 }
 
 export function setProjectToolActive(projectId: string, toolId: string, on: boolean): void {
+  if (on && !canActivateAt(toolId, "project")) return;
   updateConcept((s) => ({
     ...s,
     activation: { ...s.activation, project: { ...s.activation.project, [projectId]: toggleId(s.activation.project[projectId], toolId, on) } },
@@ -164,6 +177,7 @@ export function setProjectToolActive(projectId: string, toolId: string, on: bool
 }
 
 export function setConstellationToolActive(constellationId: string, toolId: string, on: boolean): void {
+  if (on && !canActivateAt(toolId, "constellation")) return;
   updateConcept((s) => ({
     ...s,
     activation: {
@@ -186,6 +200,7 @@ export function setGalaxyExecution(projectId: string, mode: "parallel" | "sequen
 
 /** Chat-level only: never touches Project or Constellation activation. */
 export function setChatToolActive(chatKey: string, toolId: string, on: boolean): void {
+  if (on && !canActivateAt(toolId, "chat")) return;
   updateConcept((s) => ({
     ...s,
     activation: { ...s.activation, chat: { ...s.activation.chat, [chatKey]: toggleId(s.activation.chat[chatKey], toolId, on) } },

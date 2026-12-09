@@ -37,7 +37,7 @@ export function ToolsConceptBanner() {
     >
       <FlaskConical size={15} aria-hidden className="shrink-0" />
       <span className="min-w-0 truncate luxia-type-label-small">
-        Tools concept demo <span className="font-normal opacity-80">· simulated, stays in this tab</span>
+        Tools concept demo <span className="font-normal opacity-80">· simulated, saved in this browser only</span>
       </span>
       <button
         type="button"

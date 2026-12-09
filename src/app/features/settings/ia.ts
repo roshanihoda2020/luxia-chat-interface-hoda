@@ -1,3 +1,4 @@
+import { isToolsConceptDemo } from "@/app/features/tools-concept/demoMode";
 export type PersonalSettingsSectionId = "profile" | "my-data";
 
 export type OrganizationSettingsSectionId =
@@ -41,7 +42,6 @@ export const ORGANIZATION_SETTINGS_SECTIONS: readonly {
   { id: "general", label: "General" },
   { id: "members", label: "Members" },
   { id: "access-data", label: "Access & Data" },
-  { id: "tools", label: "Tools" },
   { id: "usage", label: "Usage" },
   { id: "analytics", label: "Analytics" },
 ];
@@ -69,13 +69,17 @@ const ORGANIZATION_TAB_SET = new Set<string>([
   "general",
   "members",
   "access-data",
-  "tools",
   "usage",
   "analytics",
 ]);
 
+/** Tools Concept Demo only: Organization → Tools. Never listed in normal mode. */
+const ORGANIZATION_TOOLS_SECTION = { id: "tools", label: "Tools" } as const;
+
 export function getAccountSettingsNavGroups(input: {
   canViewOrganizationAnalytics: boolean;
+  /** Tools Concept Demo on: adds Organization → Tools after Access & Data. */
+  toolsConcept?: boolean;
 }): Array<{
   label: string;
   items: readonly { id: AccountSettingsSectionId; label: string }[];
@@ -84,9 +88,10 @@ export function getAccountSettingsNavGroups(input: {
     if (group.label !== "Organization") return group;
     return {
       ...group,
-      items: group.items.filter(
-        (item) => item.id !== "analytics" || input.canViewOrganizationAnalytics,
-      ),
+      items: group.items.flatMap((item) => {
+        if (item.id === "analytics" && !input.canViewOrganizationAnalytics) return [];
+        return item.id === "access-data" && input.toolsConcept ? [item, ORGANIZATION_TOOLS_SECTION] : [item];
+      }),
     };
   });
 }
@@ -101,6 +106,7 @@ export function parsePersonalSettingsTabParam(
 export function parseOrganizationSettingsTabParam(
   raw: string | null | undefined,
 ): OrganizationSettingsSectionId {
+  if (raw === "tools" && isToolsConceptDemo()) return "tools";
   if (!raw || !ORGANIZATION_TAB_SET.has(raw)) return "general";
   return raw as OrganizationSettingsSectionId;
 }

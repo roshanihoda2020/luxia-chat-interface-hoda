@@ -1,3 +1,4 @@
+import { useToolsConceptDemo } from "@/app/features/tools-concept/demoMode";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
@@ -65,9 +66,10 @@ export function LuxiaSettingsDialog({
   const identityLine = `${user.name} · ${user.email}`;
   const contentViewportRef = useRef<HTMLDivElement>(null);
   const [analyticsSession, setAnalyticsSession] = useState(createAnalyticsSession);
+  const toolsConcept = useToolsConceptDemo(); // [tools concept] Organization → Tools in the demo only
   const navGroups = useMemo(
-    () => getAccountSettingsNavGroups({ canViewOrganizationAnalytics }),
-    [canViewOrganizationAnalytics],
+    () => getAccountSettingsNavGroups({ canViewOrganizationAnalytics, toolsConcept }),
+    [canViewOrganizationAnalytics, toolsConcept],
   );
 
   useEffect(() => {

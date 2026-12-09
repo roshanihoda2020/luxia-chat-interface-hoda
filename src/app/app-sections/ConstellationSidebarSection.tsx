@@ -800,6 +800,7 @@ export function ConstellationSidebar({
   allConstellations,
   onConstellationChange,
   onOpenConstellationSettings,
+  onOpenConstellationToolsSettings,
   projectId,
   allowConstellationChange,
   isGalaxyChat,
@@ -836,6 +837,8 @@ export function ConstellationSidebar({
   allConstellations: Constellation[];
   onConstellationChange: (id: string) => void;
   onOpenConstellationSettings?: (projectId: string, constellationId: string) => void;
+  /** Tools Concept Demo only: Capsule → Tools → Manage opens Constellation Settings → Tools. */
+  onOpenConstellationToolsSettings?: (projectId: string, constellationId: string) => void;
   projectId: string;
   allowConstellationChange: boolean;
   isGalaxyChat: boolean;
@@ -1438,7 +1441,12 @@ export function ConstellationSidebar({
 
           return null;
         })}
-        <InspectorToolsSection constellationId={constellation.id} projectId={projectId} />
+        <InspectorToolsSection
+          constellationId={constellation.id}
+          projectId={projectId}
+          canManage={canConfigure}
+          onManage={projectId && onOpenConstellationToolsSettings ? () => onOpenConstellationToolsSettings(projectId, constellation.id) : undefined}
+        />
       </div>
 
       <div className="flex-shrink-0 px-5 py-4" style={{ borderTop: `1px solid ${IC.headerDivider}`, background: IC.shell }}>

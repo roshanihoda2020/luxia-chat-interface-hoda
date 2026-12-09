@@ -1,3 +1,4 @@
+import { isToolsConceptDemo } from "@/app/features/tools-concept/demoMode";
 /**
  * Constellation Settings tabs. Instruction lives in Configuration, not as its own overview tab.
  */
@@ -35,7 +36,6 @@ export const CONSTELLATION_SETTINGS_SECTIONS: {
 }[] = [
   { id: "general", label: "General" },
   { id: "configuration", label: "Configuration" },
-  { id: "tools", label: "Tools" },
   { id: "response", label: "Response" },
   { id: "sources", label: "Connected Data Sources" },
   { id: "access", label: "Access" },
@@ -89,6 +89,7 @@ export function parseConstellationSettingsTabParam(
   if (!raw) return "general";
   if (raw in LEGACY_TAB_ALIASES) return LEGACY_TAB_ALIASES[raw]!;
   if (!TAB_PARAM_SET.has(raw)) return "general";
+  if (raw === "tools" && !isToolsConceptDemo()) return "general"; // Tools Concept Demo only
   return TAB_TO_SECTION[raw as ConstellationSettingsTabParam];
 }
 

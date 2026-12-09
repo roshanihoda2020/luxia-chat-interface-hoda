@@ -35,6 +35,7 @@ import {
 import { Input } from "@/app/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/components/ui/tabs";
 import { ConstellationToolsTab } from "@/app/features/tools/ConstellationToolsTab";
+import { useToolsConceptDemo } from "@/app/features/tools-concept/demoMode";
 import { canManageConstellationTools } from "@/app/features/tools/scope";
 import { Textarea } from "@/app/components/ui/textarea";
 import type { CapsuleCapabilityId } from "@/app/features/constellation/capsuleCapabilities";
@@ -234,6 +235,11 @@ export function ConstellationSettingsPage({
   currentProjectRole = null,
 }: ConstellationSettingsPageProps) {
   const headingRef = useRef<HTMLDivElement>(null);
+  // [tools concept] the Tools tab exists only in the Tools Concept Demo.
+  const toolsConceptOn = useToolsConceptDemo();
+  const settingsSections = toolsConceptOn
+    ? CONSTELLATION_SETTINGS_SECTIONS.flatMap((section) => (section.id === "configuration" ? [section, { id: "tools" as const, label: "Tools" }] : [section]))
+    : CONSTELLATION_SETTINGS_SECTIONS;
   const [generalDraft, setGeneralDraft] = useState(() =>
     draftFromSettings(record),
   );
@@ -630,7 +636,7 @@ export function ConstellationSettingsPage({
             if (
               value !== "general"
               && value !== "configuration"
-              && value !== "tools"
+              && (value !== "tools" || !toolsConceptOn)
               && value !== "response"
               && value !== "sources"
               && value !== "access"
@@ -651,7 +657,7 @@ export function ConstellationSettingsPage({
                 boxSizing: "border-box",
               }}
             >
-              {CONSTELLATION_SETTINGS_SECTIONS.map((section) => (
+              {settingsSections.map((section) => (
                 <TabsTrigger
                   key={section.id}
                   value={section.id}
@@ -877,9 +883,11 @@ export function ConstellationSettingsPage({
               </ul>
             </TabsContent>
 
-            <TabsContent value="tools" className={SETTINGS_TAB_PANEL_CLASS}>
-              <ConstellationToolsTab constellationId={record.id} projectId={record.projectId} canManage={canManageConstellationTools(currentProjectRole)} />
-            </TabsContent>
+            {toolsConceptOn ? (
+              <TabsContent value="tools" className={SETTINGS_TAB_PANEL_CLASS}>
+                <ConstellationToolsTab constellationId={record.id} projectId={record.projectId} canManage={canManageConstellationTools(currentProjectRole)} />
+              </TabsContent>
+            ) : null}
 
             <TabsContent
               value="response"

@@ -56,7 +56,7 @@ export function ChatToolsControl({ context, compact = false }: { context: ToolCo
         <button
           type="button"
           aria-label={`Tools in this chat: ${count}`}
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 luxia-type-label-small outline-none transition-colors hover:bg-[var(--luxia-opacity-brand-secondary-08)] focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 luxia-type-label-small outline-none transition-colors hover:bg-[var(--luxia-opacity-brand-secondary-08)] focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]"
           style={{ borderColor: "var(--luxia-opacity-brand-secondary-24)", color: "var(--luxia-purple-70)", background: "var(--luxia-surface)" }}
           data-chat-tools-control=""
         >
@@ -67,7 +67,7 @@ export function ChatToolsControl({ context, compact = false }: { context: ToolCo
           ) : null}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" side="top" sideOffset={8} className="w-[min(22rem,calc(100vw-24px))] p-0" data-chat-tools-panel="">
+      <PopoverContent align="end" side="top" sideOffset={8} collisionPadding={12} className="w-[min(22rem,calc(100vw-24px))] p-0" data-chat-tools-panel="">
         <div className="border-b px-3.5 py-2.5" style={{ borderColor: "var(--luxia-border-default)" }}>
           <p className="luxia-type-body-dense-strong" style={{ color: "var(--luxia-text-primary)" }}>Tools in this chat</p>
           <p className="luxia-type-caption" style={{ color: "var(--luxia-text-secondary)" }}>Luxia uses them when relevant. Type @ to name one. Concept demo.</p>

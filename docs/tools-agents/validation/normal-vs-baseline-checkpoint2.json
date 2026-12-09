@@ -1,0 +1,105 @@
+[
+  {
+    "route": "home",
+    "width": 1440,
+    "sameText": true,
+    "sameNav": true,
+    "diffPixels": 0
+  },
+  {
+    "route": "home",
+    "width": 390,
+    "sameText": true,
+    "sameNav": true,
+    "diffPixels": 0
+  },
+  {
+    "route": "tools",
+    "width": 1440,
+    "sameText": true,
+    "sameNav": true,
+    "diffPixels": 0
+  },
+  {
+    "route": "tools",
+    "width": 390,
+    "sameText": true,
+    "sameNav": true,
+    "diffPixels": 0
+  },
+  {
+    "route": "org-settings",
+    "width": 1440,
+    "sameText": true,
+    "sameNav": true,
+    "diffPixels": 0
+  },
+  {
+    "route": "org-settings",
+    "width": 390,
+    "sameText": true,
+    "sameNav": true,
+    "diffPixels": 0
+  },
+  {
+    "route": "org-settings-tools-param",
+    "width": 1440,
+    "sameText": true,
+    "sameNav": true,
+    "diffPixels": 0
+  },
+  {
+    "route": "org-settings-tools-param",
+    "width": 390,
+    "sameText": true,
+    "sameNav": true,
+    "diffPixels": 0
+  },
+  {
+    "route": "galaxy-settings-helios",
+    "width": 1440,
+    "sameText": true,
+    "sameNav": true,
+    "diffPixels": 0
+  },
+  {
+    "route": "galaxy-settings-helios",
+    "width": 390,
+    "sameText": true,
+    "sameNav": true,
+    "diffPixels": 0
+  },
+  {
+    "route": "constellation-settings",
+    "width": 1440,
+    "sameText": true,
+    "sameNav": true,
+    "diffPixels": 0
+  },
+  {
+    "route": "constellation-settings",
+    "width": 390,
+    "sameText": true,
+    "sameNav": true,
+    "diffPixels": 0
+  },
+  {
+    "route": "constellation-settings-tools-param",
+    "width": 1440,
+    "sameText": true,
+    "sameNav": true,
+    "diffPixels": 0
+  },
+  {
+    "route": "constellation-settings-tools-param",
+    "width": 390,
+    "sameText": true,
+    "sameNav": true,
+    "diffPixels": 0
+  },
+  {
+    "conceptKeysInNormalMode": "none",
+    "branchErrors": 0,
+    "baselineErrors": 0
+  }
+]
