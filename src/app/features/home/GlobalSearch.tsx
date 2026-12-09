@@ -27,6 +27,9 @@ interface GlobalSearchProps {
     type: "database" | "csv" | "pdf";
   }>;
   onSelect: (result: HomeSearchResult) => void;
+  /** [tools concept] "header": compact field in the Home header row (demo only). Omitted: unchanged. */
+  variant?: "header";
+  autoFocus?: boolean;
 }
 
 export function GlobalSearch({
@@ -34,7 +37,10 @@ export function GlobalSearch({
   recentWork,
   constellations,
   onSelect,
+  variant,
+  autoFocus,
 }: GlobalSearchProps) {
+  const header = variant === "header";
   const [compactPlaceholder, setCompactPlaceholder] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 519px)").matches);
   useEffect(() => {
     const query = window.matchMedia("(max-width: 519px)");
@@ -174,7 +180,7 @@ export function GlobalSearch({
   }, [highlightIndex]);
 
   return (
-    <div className="relative mb-7 w-full">
+    <div className={header ? "relative w-full" : "relative mb-7 w-full"} data-home-search={header ? "header" : undefined}>
       {/* The focus ring lives on this wrapper: the app's global input:focus-visible rule (theme.css,
           !important) would cancel a ring on the input itself, and must stay as is for other pages. */}
       <div className="relative rounded-[12px] has-[input:focus-visible]:shadow-[0_0_0_2px_var(--luxia-border-focus),0_0_0_5px_var(--luxia-opacity-brand-secondary-16)]">
@@ -193,8 +199,9 @@ export function GlobalSearch({
           onFocus={() => setOpen(true)}
           onBlur={() => window.setTimeout(() => setOpen(false), 120)}
           onKeyDown={onKeyDown}
+          autoFocus={autoFocus}
           // Phones get a shorter placeholder so it isn't cut; the accessible name stays complete.
-          placeholder={compactPlaceholder ? "Search Projects, Chats and more" : "Search Projects, Galaxies, Chats, and Constellations"}
+          placeholder={header ? "Search Projects, Chats and more" : compactPlaceholder ? "Search Projects, Chats and more" : "Search Projects, Galaxies, Chats, and Constellations"}
           aria-label="Search Projects, Galaxies, Chats, and Constellations"
           aria-autocomplete="list"
           aria-expanded={open && Boolean(query.trim())}
@@ -203,14 +210,14 @@ export function GlobalSearch({
           aria-activedescendant={open && query.trim() && results.length > 0 ? `luxia-home-search-option-${highlightIndex}` : undefined}
           role="combobox"
           // Border via classes; the visible keyboard-focus ring is drawn by the wrapper above.
-          className="h-11 rounded-[12px] border-[var(--luxia-border-default)] pl-10 luxia-type-body-default"
+          className={header ? "h-10 rounded-[12px] border-[var(--luxia-border-default)] pl-10 luxia-type-body-dense" : "h-11 rounded-[12px] border-[var(--luxia-border-default)] pl-10 luxia-type-body-default"}
           style={{ background: HS.searchBg }}
         />
       </div>
 
       {open && query.trim() ? (
         <div
-          className="absolute z-20 mt-2 w-full overflow-hidden rounded-[12px] border shadow-md"
+          className={header ? "absolute right-0 z-30 mt-2 w-[min(28rem,calc(100vw-24px))] overflow-hidden rounded-[12px] border shadow-md" : "absolute z-20 mt-2 w-full overflow-hidden rounded-[12px] border shadow-md"}
           style={{ background: HS.menuBg, borderColor: HS.menuBorder }}
         >
           {results.length === 0 ? (

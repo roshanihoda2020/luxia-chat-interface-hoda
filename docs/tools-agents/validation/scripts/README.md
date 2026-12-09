@@ -33,8 +33,9 @@ cd ../luxia-baseline && npm ci && npx vite --host 127.0.0.1 --port 5781 --strict
 | `demo-galaxy-activity.mjs <out>` | Simulated Helios steps inside the existing Galaxy Activity card |
 | `demo-reuse.mjs <out>` | Shortcut tiles (no Tool chips, no "Agent" wording, face-free art), manager and editor wording, Constellation Add to Home from Settings and chat ⋯, normal mode without it |
 | `demo-settings.mjs <out>` | Organization management list (setup request → simulate ready, background pause, removal impact, member read-only), unified Catalog + filters, Galaxy Helios & Tools, Constellation Tools + guidance, Capsule details, one details drawer everywhere, execution mode in the Galaxy panel |
+| `demo-visuals.mjs <out>` | Illustration studies A/B/C (3 surfaces × 4 tiles), no art/text overlap at every tile size and surface, Search in the Home header at 1440/1024/768/390/320 without horizontal overflow, normal Home unchanged |
 
-Ports used: 9791–9806.
+Ports used: 9791–9807.
 
 **Parity tip:** run parity on a warm dev server. The first capture right after source edits can show
 small anti-aliasing differences while Vite recompiles; re-run the affected route with `ROUTES=` (text and

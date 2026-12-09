@@ -11,7 +11,7 @@
 | Branch | `feature/tools-agentic-workspace` (all Tools & Agents work; never `main`) |
 | Approved baseline | `f1ce174` "Improve Home layouts, resource collections, and navigation" |
 | Latest checkpoint | See `git log -1 feature/tools-agentic-workspace` (this file is updated with every checkpoint) |
-| Build | TypeScript check passes (checkpoint 7); production build verified at checkpoint 5 |
+| Build | TypeScript check passes (checkpoint 8); production build verified at checkpoint 5 |
 | Demo isolation | Gated and verified on 12 screens × 2 widths, including Galaxy chat, Constellation chat (Capsule), Project, Project chats and Luxia AI (checkpoint 4) |
 | Review package | V1 delivered earlier (`Luxia-Tools-Agents-UX-Review.zip`); V2 not produced yet |
 
@@ -155,6 +155,23 @@ or OPEN ENGINEERING QUESTION. Unconfirmed behaviour is documented as a question,
 approved. Not built for that reason: AI-suggested instructions. Kept but not expanded: Agent loop,
 templates (future concepts).
 
+## Completed (checkpoint 8) — Visual refinement: illustration studies, Search in the Home header
+
+- **Illustration studies (review screen, demo only):** the banner's "Studies" button opens a full-screen
+  review of the three face-free directions — A Orbital geometry, B Layered forms, C Connected capability
+  structure — each rendered with real Home tiles at Home sizes (small, medium, large Constellation,
+  collection) on Default, Soft and Featured surfaces. C is marked "Provisional default"; the choice is
+  reversible through one constant (`DEFAULT_ART_STUDY` in `AgentArt.tsx`). No editor pickers.
+- **Search in the Home header (demo):** Global Search moves from below the Ask Luxia hero into the header
+  actions (~22rem at ≥1024 px, 17rem at 768 px). Below 768 px a Search icon expands a full-width field
+  under the header. Search and Ask Luxia remain separate controls. Normal Home is unchanged.
+- **Copy:** collection summary pluralises Constellation correctly.
+- **Validation:** typecheck passes; normal vs `f1ce174` 24/24 identical, 0 px
+  (`validation/normal-vs-baseline-checkpoint8.json`); `demo-visuals` 23/23 (new: no art/text overlap at
+  every size and surface, studies 3 × 3 × 4 tiles, Search at 1440/1024/768/390/320 without horizontal
+  overflow, normal Home unchanged); `demo-settings` 32/32 + 3/3; `demo-reuse` 22/22; `demo-composer`
+  15/15; `demo-home-agents` 10/10; `demo-galaxy-activity` 5/5.
+
 ## Completed (checkpoint 7) — Tool management surfaces and Catalog
 
 - **One details view:** `ToolDetailDrawer` now shows the Tool's facets (kind, origin), each operation
@@ -282,7 +299,7 @@ templates (future concepts).
 
 7. Settings rebuilds: Organization management list (setup request, removal impact, background pause, restricted row), integrated Galaxy Helios & Tools with Parallel/Sequential, Constellation tab with guidance + shared agent profile, Inspector accordion.
 8. Catalog concept page (one card system, filters, availability, details drawer with operations/effects/proposed scopes).
-9. Search placement in the demo header.
+9. ~~Search placement in the demo header~~ (checkpoint 8).
 10. Responsive pass (1440/1024/768/390/320), validation vs baseline worktree, concept test suite rewrite, V2 ZIP.
 
 ## Known issues
@@ -292,8 +309,8 @@ templates (future concepts).
 
 ## Pending approvals
 
-- Agent illustration family (direction chosen; final review pending).
-- Search placement in the demo header.
+- Illustration family: C is the provisional default; choose A, B or C on the Studies screen.
+- Search placement in the Home header (demo, checkpoint 8).
 - Request setup / Simulate completed wording.
 - Templates presented as "Future concept".
 
@@ -319,16 +336,15 @@ contract, account-level Home persistence, artifacts library.
 
 1. ~~Phase 3 — saved configurations~~ (checkpoint 6).
 2. ~~Phase 4 — settings, Catalog, execution mode~~ (checkpoint 7).
-3. Phase 5 — review screen rendering studies A/B/C (individual + collection, sizes, Default / Soft /
-   Featured); Search in the Home header. (Face-free family and C default landed in checkpoint 6.)
+3. ~~Phase 5 — illustration studies A/B/C and Search in the Home header~~ (checkpoint 8).
 4. Phase 6 — outputs: types, preview, Save output / Not now; Project Outputs (simulated); Ask Luxia
    preview only.
 5. Phase 7 — responsive (1440/1024/768/390/320); 14 Home suites vs baseline; journeys; V2 ZIP.
 
 ## Exact next recommended step
 
-Settings rebuilds (Organization Tools management list, integrated Galaxy Helios & Tools,
-Constellation Tools tab), then the Catalog and Tool details, then Search placement.
+Phase 6 — outputs (types, progressive preview, Save output / Not now, simulated Project Outputs, Ask
+Luxia preview only), then the responsive pass, Home suites and the V2 package.
 
 ## Running the Concept Demo
 

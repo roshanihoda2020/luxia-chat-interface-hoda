@@ -3,7 +3,7 @@ import { HT, HomeTileStatus, HomeTileSurface } from "@/app/features/home/homeBui
 import { HomeTilePrimaryAction, HomeTileSmallAction } from "@/app/features/home/homeBuilder/homeTileVisuals";
 import type { ResolvedAgent } from "../conceptActions";
 import { REUSE_COPY } from "../copy";
-import { AgentArt, AgentAvatar, AgentsClusterArt } from "./AgentArt";
+import { AgentArt, AgentAvatar, AgentsClusterArt, type ArtStudy } from "./AgentArt";
 
 /**
  * Chat shortcut Home Tiles (Tools Concept Demo only). Rendered by the real Home Builder, so size,
@@ -41,9 +41,12 @@ export function AgentHomeTile({
   density,
   onStart,
   onManage,
+  study,
 }: {
   agent: ResolvedAgent;
   density: "small" | "medium" | "large";
+  /** Illustration study (review screen only); omitted = the provisional default. */
+  study?: ArtStudy;
   onStart: () => void;
   /** Edit configuration / Constellation settings (only for users who may). */
   onManage?: () => void;
@@ -64,7 +67,7 @@ export function AgentHomeTile({
     return (
       <HomeTileSurface density="small" label={label}>
         <div className="flex h-full min-w-0 items-center gap-3" data-agent-tile="small" data-agent-key={agent.key}>
-          <AgentAvatar character={agent.character} accent={agent.accent} kind={agent.kind} seed={agent.key} size={52} />
+          <AgentAvatar character={agent.character} accent={agent.accent} kind={agent.kind} seed={agent.key} study={study} size={52} />
           <span className="flex min-w-0 flex-1 flex-col justify-between gap-1 self-stretch">
             <span className="min-w-0">
               <span className="block truncate font-bold" style={{ color: HT.title, fontSize: 16, lineHeight: "22px" }} title={agent.name}>{agent.name}</span>
@@ -82,7 +85,7 @@ export function AgentHomeTile({
       <div className={`flex h-full min-h-0 min-w-0 overflow-hidden ${density === "large" ? "flex-row gap-5" : "flex-col gap-3"}`} data-agent-tile={density} data-agent-key={agent.key} data-agent-kind={agent.kind}>
         <div className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-[14px] ${density === "large" ? "w-[40%] self-stretch" : "h-[84px]"}`}
           style={{ background: HT.panel }} aria-hidden>
-          <AgentArt character={agent.character} accent={agent.accent} kind={agent.kind} satellites={Math.min(3, agent.tools.length)} seed={agent.key} className={density === "large" ? "h-auto w-[92%] max-h-full" : "h-full w-auto"} />
+          <AgentArt character={agent.character} accent={agent.accent} kind={agent.kind} satellites={Math.min(3, agent.tools.length)} seed={agent.key} study={study} className={density === "large" ? "h-auto w-[92%] max-h-full" : "h-full w-auto"} />
         </div>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
           <div className="flex min-w-0 items-start gap-2">
@@ -110,9 +113,11 @@ export function AgentsCollectionHomeTile({
   density,
   onStart,
   onViewAll,
+  study,
 }: {
   agents: readonly ResolvedAgent[];
   density: "medium" | "large" | "wide";
+  study?: ArtStudy;
   onStart: (agent: ResolvedAgent) => void;
   onViewAll: () => void;
 }) {
@@ -124,8 +129,8 @@ export function AgentsCollectionHomeTile({
       <div className={`flex h-full min-h-0 min-w-0 overflow-hidden ${density === "wide" ? "flex-row gap-5" : "flex-col gap-3"}`} data-agents-collection={density}>
         {density !== "medium" ? (
           <div className={`flex shrink-0 items-center gap-3 overflow-hidden rounded-[14px] px-3 py-2 ${density === "wide" ? "w-[30%] flex-col justify-center" : ""}`} style={{ background: HT.panel }}>
-            <AgentsClusterArt className={`aspect-[140/104] shrink-0 ${density === "wide" ? "w-full max-w-[170px]" : "w-[104px]"}`} agents={shown.slice(0, 3).map((agent) => ({ character: agent.character, accent: agent.accent, kind: agent.kind, seed: agent.key }))} />
-            <p className="mt-1 luxia-type-caption" style={{ color: HT.secondary }}>{personal} saved · {agents.length - personal} Constellations</p>
+            <AgentsClusterArt className={`aspect-[140/104] shrink-0 ${density === "wide" ? "w-full max-w-[170px]" : "w-[104px]"}`} study={study} agents={shown.slice(0, 3).map((agent) => ({ character: agent.character, accent: agent.accent, kind: agent.kind, seed: agent.key }))} />
+            <p className="mt-1 luxia-type-caption" style={{ color: HT.secondary }}>{personal} saved · {agents.length - personal} Constellation{agents.length - personal === 1 ? "" : "s"}</p>
           </div>
         ) : null}
         <div className="flex min-w-0 flex-1 flex-col">
@@ -135,7 +140,7 @@ export function AgentsCollectionHomeTile({
             <ul className={`grid min-w-0 gap-0.5 ${density === "wide" ? "grid-cols-2" : ""}`}>
               {shown.map((agent) => (
                 <li key={agent.key} className="flex min-w-0 items-center gap-2.5 rounded-[10px] px-1.5 py-1.5" data-agents-collection-row={agent.key}>
-                  <AgentAvatar character={agent.character} accent={agent.accent} kind={agent.kind} seed={agent.key} size={36} />
+                  <AgentAvatar character={agent.character} accent={agent.accent} kind={agent.kind} seed={agent.key} study={study} size={36} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold luxia-type-body-dense" style={{ color: HT.title }} title={agent.name}>{agent.name}</span>
                     <SourceLine agent={agent} />

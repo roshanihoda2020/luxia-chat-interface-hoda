@@ -105,6 +105,19 @@ left uncommitted), `.env.development.local` (ignored), local agent folders.
 | `docs/tools-agents/validation/scripts/demo-settings.mjs` (A), `normal-vs-baseline.mjs` (M, `ROUTES` / `WIDTHS`), `README.md` (M) | Management journeys; subset parity | — |
 | `docs/tools-agents/validation/normal-vs-baseline-checkpoint7.json` (A) | Parity evidence | — |
 
+### Checkpoint 8 additions (visual refinement)
+
+| File | Change | Concept-only |
+|---|---|---|
+| `tools-concept/ui/IllustrationStudies.tsx` (A) | Review screen: studies A/B/C × Default/Soft/Featured with real tiles at Home sizes | Yes (lazy, opened from the banner) |
+| `tools-concept/ui/ConceptBanner.tsx` (M) | "Studies" button | Yes |
+| `tools-concept/ui/AgentHomeTiles.tsx` (M) | Optional `study` prop for the review screen; singular/plural copy | Yes |
+| `home/GlobalSearch.tsx` (M) | Optional `variant="header"` and `autoFocus` | Props omitted in normal mode |
+| `home/HomeHeader.tsx` (M) | Optional `search` slot: inline at ≥768 px, icon + full-width field below | Prop omitted in normal mode |
+| `home/HomePage.tsx` (M) | Passes `search` only in the demo; standalone Search unchanged otherwise | Gated by `toolsConceptOn` |
+| `docs/tools-agents/validation/scripts/demo-visuals.mjs` (A), `README.md` (M) | Overlap, studies and Search checks | — |
+| `docs/tools-agents/validation/normal-vs-baseline-checkpoint8.json` (A) | Parity evidence | — |
+
 ## 4. Agents and Home
 
 | File | Change | Why | Surfaces | Concept-only | Status |

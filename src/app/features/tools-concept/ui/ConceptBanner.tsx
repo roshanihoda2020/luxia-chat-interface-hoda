@@ -1,15 +1,18 @@
-import { useEffect } from "react";
-import { FlaskConical, RotateCcw, X } from "lucide-react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { FlaskConical, Palette, RotateCcw, X } from "lucide-react";
 import { exitToolsConceptDemo, TOOLS_CONCEPT_DEMO_PARAM, useToolsConceptDemo } from "../demoMode";
 import { resetConceptState } from "../conceptStore";
 import { resumeConceptRuns } from "../conceptEngine";
 
+const IllustrationStudies = lazy(() => import("./IllustrationStudies").then((module) => ({ default: module.IllustrationStudies })));
+
 /**
  * Always visible while the Tools Concept Demo is on: says what it is, and offers Reset and Exit.
- * Floats at the bottom centre so it never changes page layout.
+ * A slim tab on the top edge so it never changes page layout. "Studies" opens the illustration review.
  */
 export function ToolsConceptBanner() {
   const on = useToolsConceptDemo();
+  const [studiesOpen, setStudiesOpen] = useState(false);
   useEffect(() => {
     if (on) resumeConceptRuns();
   }, [on]);
@@ -29,6 +32,7 @@ export function ToolsConceptBanner() {
   };
 
   return (
+    <>
     <div
       role="region"
       aria-label="Tools concept demo"
@@ -52,6 +56,15 @@ export function ToolsConceptBanner() {
       </button>
       <button
         type="button"
+        onClick={() => setStudiesOpen(true)}
+        className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-2.5 luxia-type-label-small outline-none transition-colors hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white/70"
+        data-tools-concept-studies=""
+      >
+        <Palette size={13} aria-hidden />
+        <span className="max-[599px]:sr-only">Studies</span>
+      </button>
+      <button
+        type="button"
         onClick={exit}
         className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-white/15 px-2.5 luxia-type-label-small outline-none transition-colors hover:bg-white/25 focus-visible:ring-2 focus-visible:ring-white/70"
         data-tools-concept-exit=""
@@ -60,5 +73,7 @@ export function ToolsConceptBanner() {
         <span className="max-[599px]:sr-only">Exit concept</span>
       </button>
     </div>
+    {studiesOpen ? <Suspense fallback={null}><IllustrationStudies onClose={() => setStudiesOpen(false)} /></Suspense> : null}
+    </>
   );
 }

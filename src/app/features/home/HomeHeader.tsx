@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { LayoutGrid, ListChecks } from "lucide-react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { LayoutGrid, ListChecks, Search } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/components/ui/tooltip";
 import {
@@ -26,10 +26,16 @@ interface HomeHeaderProps {
   firstVisit?: boolean;
   /** While setup is unfinished: jumps to the Get started checklist. */
   getStarted?: { done: number; total: number; onClick: () => void };
+  /**
+   * [tools concept] Global Search in the header row (demo only). Wide screens show the field; from
+   * 767px down a Search button expands it under the header. Omitted: unchanged.
+   */
+  search?: (options: { autoFocus: boolean }) => ReactNode;
 }
 
 /** Home header. Starting a Chat lives in the Start panel below it, so the header keeps New Project and Customize Home. */
-export function HomeHeader({ userName, onNewProject, onCustomize, customizing, firstVisit = false, getStarted, customizeBar }: HomeHeaderProps) {
+export function HomeHeader({ userName, onNewProject, onCustomize, customizing, firstVisit = false, getStarted, customizeBar, search }: HomeHeaderProps) {
+  const [searchOpen, setSearchOpen] = useState(false);
   const greeting = firstVisit ? "Welcome to Luxia" : "Welcome back";
   // The normal header's footprint, kept for the Customize toolbar that replaces it.
   const footprintRef = useRef<number | null>(null);
@@ -84,6 +90,16 @@ export function HomeHeader({ userName, onNewProject, onCustomize, customizing, f
       }
       actions={
         <>
+        {search ? (
+          <>
+            <div className="w-[17rem] lg:w-[22rem] max-md:hidden" data-home-header-search="">{search({ autoFocus: false })}</div>
+            <span className="md:hidden">
+              <Button type="button" {...LUXIA_PAGE_HEADER_ACTION.tertiary} onClick={() => setSearchOpen((open) => !open)} aria-expanded={searchOpen} aria-label="Search" className="luxia-home-touch-target" data-home-header-search-toggle="">
+                <Search size={16} strokeWidth={2} aria-hidden />
+              </Button>
+            </span>
+          </>
+        ) : null}
         {getStarted ? (
           <Button
             type="button"
@@ -119,6 +135,7 @@ export function HomeHeader({ userName, onNewProject, onCustomize, customizing, f
         </>
       }
     />
+    {search && searchOpen ? <div className="mb-5 md:hidden" data-home-header-search-mobile="">{search({ autoFocus: true })}</div> : null}
     </>
   );
 }

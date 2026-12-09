@@ -2084,6 +2084,10 @@ export function HomePage({
           else homeBuilder.startEditing();
         }}
         customizing={editing}
+        // [tools concept] Search moves into the header row in the demo; normal Home keeps it below the hero.
+        search={toolsConceptOn ? ({ autoFocus }) => (
+          <GlobalSearch variant="header" autoFocus={autoFocus} projects={activeProjects} recentWork={workWithPin} constellations={constellations} onSelect={handleSearchSelect} />
+        ) : undefined}
         // Customize Home: the toolbar takes the header's place (where Customize Home was chosen).
         customizeBar={(placement) => (
           <HomeBuilderToolbar
@@ -2167,12 +2171,14 @@ export function HomePage({
         onNewProject={onNewProject}
       />
 
-      <GlobalSearch
-        projects={activeProjects}
-        recentWork={workWithPin}
-        constellations={constellations}
-        onSelect={handleSearchSelect}
-      />
+      {toolsConceptOn ? null : (
+        <GlobalSearch
+          projects={activeProjects}
+          recentWork={workWithPin}
+          constellations={constellations}
+          onSelect={handleSearchSelect}
+        />
+      )}
 
       {/* Outside the tile grid; hidden while customizing or when a What's New tile already shows the updates. */}
       {!editing && onOpenExplore && !hasWhatsNewTile ? (
