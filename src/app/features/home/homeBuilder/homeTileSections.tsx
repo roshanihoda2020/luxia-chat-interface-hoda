@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Bot, History, ListChecks, Megaphone, Pin, Sparkles } from "lucide-react";
+import { Bot, History, ListChecks, Megaphone, MessageSquarePlus, Pin, Sparkles } from "lucide-react";
 import {
   LuxiaChatIcon,
   LuxiaConstellationIcon,
@@ -156,15 +156,15 @@ export const HOME_TILE_SECTIONS: Record<HomeTileType, HomeTileSection> = {
   },
   // Tools Concept Demo only.
   agent: {
-    title: "Agent",
-    subtitle: "Start a new chat with this Agent.",
-    icon: <Bot size={ICON_SIZE} strokeWidth={1.75} />,
+    title: "Chat shortcut",
+    subtitle: "Start a fresh chat with this configuration.",
+    icon: <MessageSquarePlus size={ICON_SIZE} strokeWidth={1.75} />,
   },
   "agents-collection": {
-    title: "Agents",
-    subtitle: "Your Agents and shared Constellation Agents.",
-    shortSubtitle: "Personal and shared.",
-    icon: <Bot size={ICON_SIZE} strokeWidth={1.75} />,
+    title: "Chat shortcuts",
+    subtitle: "Your saved configurations and the Constellations you can use.",
+    shortSubtitle: "Saved and shared.",
+    icon: <MessageSquarePlus size={ICON_SIZE} strokeWidth={1.75} />,
   },
 };
 

@@ -11,7 +11,7 @@
 | Branch | `feature/tools-agentic-workspace` (all Tools & Agents work; never `main`) |
 | Approved baseline | `f1ce174` "Improve Home layouts, resource collections, and navigation" |
 | Latest checkpoint | See `git log -1 feature/tools-agentic-workspace` (this file is updated with every checkpoint) |
-| Build | TypeScript check and production build pass (checkpoint 5) |
+| Build | TypeScript check passes (checkpoint 6); production build verified at checkpoint 5 |
 | Demo isolation | Gated and verified on 12 screens × 2 widths, including Galaxy chat, Constellation chat (Capsule), Project, Project chats and Luxia AI (checkpoint 4) |
 | Review package | V1 delivered earlier (`Luxia-Tools-Agents-UX-Review.zip`); V2 not produced yet |
 
@@ -155,14 +155,47 @@ or OPEN ENGINEERING QUESTION. Unconfirmed behaviour is documented as a question,
 approved. Not built for that reason: AI-suggested instructions. Kept but not expanded: Agent loop,
 templates (future concepts).
 
+## Completed (checkpoint 6) — Saved configurations, Home shortcuts, engineering boundaries
+
+- **Engineering-boundary review** (user instruction after checkpoint 5). Two existing demo behaviours were
+  not backed by verified functionality or confirmed requirements and were reduced:
+  - **"@"** now offers only Tools already in effect in the chat (ready, permitted, not background). It
+    never adds a Tool and cannot reach an inactive Tool. Whether "@" may use a not-yet-active Tool once
+    is an open question.
+  - **Update the shared Constellation** stays visible to people who may already configure the
+    Constellation, but is labelled "Proposed concept · not a confirmed product feature". Propagation,
+    audit and concurrency are open questions.
+  - All open questions are collected in **`ENGINEERING-QUESTIONS.md`** (separate document).
+- **Saved configurations** (customer wording from `copy.ts`; "Agent" stays internal): the editor is
+  "New configuration / Edit configuration / Save for reuse" with Name, What it's for, Instructions,
+  Tools with guidance and Context. The illustration and accent pickers are removed (Home appearance
+  owns styling). The footer says what is saved and what never is.
+- **Home shortcuts:** tiles show only identity, name, one-line purpose, source ("Your saved
+  configuration" or the Constellation's Project) and **Start chat**. No Tool chips, no instructions.
+  Library category, section headings and labels read "Chat shortcut(s)". The manager is "Chat shortcuts"
+  (Your saved configurations / Constellations you can use). Demo fixture names no longer end in "Agent".
+- **Constellation → Home:** "Add to Home" in the Constellation Settings header and in the Constellation
+  chat ⋯ menu (demo only, active Constellations). Shows "On Home" once added. Writes only the
+  namespaced concept Home layout; arranging stays in Customize Home. No copy, no new entity.
+- **Illustration family rewritten without faces** (`AgentArt.tsx`): three studies A Orbital / B Layered /
+  C Connected capability in the approved Home language; **C provisional default**, reversible through
+  `DEFAULT_ART_STUDY`. Variation is deterministic from the shortcut id; personal = person badge,
+  Constellation = dotted links + tertiary ring. Halo follows Featured via `agentArt.css`. The review
+  screen comparing A/B/C follows in the visuals milestone.
+- **Demo banner** is now a slim tab on the top edge (it covered page overlines).
+- **Validation:** typecheck passes; normal vs `f1ce174` 24/24 identical
+  (`validation/normal-vs-baseline-checkpoint6.json`); `demo-reuse` 22/22 (new); `demo-composer` 15/15;
+  `demo-home-agents` 10/10 and `demo-galaxy-activity` 5/5 (both ported to the shared `lib.mjs`;
+  the old fixed-sleep versions were flaky after the composer change); 0 runtime errors.
+
 ## Completed (checkpoint 5) — V3 Phase 1 + Universal Composer
 
 - **Galaxy execution (VERIFIED):** the original product (`frontend-v2 … GalaxyPanel.tsx`) has "Constellation
   execution: Parallel (All at once) / Sequential (One by one)" in the Galaxy chat panel under Routing,
   per conversation, default Parallel, sent with each question. Concept state now keys it per Galaxy chat
   (not per Project). UI placement in the Galaxy panel: pending (Phase 4).
-- **"@" is a one-time invocation:** an eligible Tool (chat scope, ready, not background) named with "@"
-  is used for that message only (`withExplicitInvocation`); it is never added to the chat as a side effect.
+- **"@" is a one-time invocation:** named Tools are used for that message only and never added to the
+  chat. (Narrowed in checkpoint 6 to Tools already in effect; see ENGINEERING-QUESTIONS.md §1.)
 - **Universal composer (Option C), demo only:** Project, all Constellation types, Galaxy and Home Ask
   Luxia share one pattern. Bar = this message (language, typing, response mode, mic, send). "+" inside
   the bar = secondary actions (Attach, Ask Project on Home, VerifAI, Writing Assistant, Tools in this
@@ -255,13 +288,12 @@ contract, account-level Home persistence, artifacts library.
 
 ## Remaining (V3 plan, in order)
 
-1. Phase 3 — saved configurations: copy applied to tiles/editor/manager; editor without illustration and
-   accent pickers; simplified tiles (name, purpose, source, Start chat); Add to Home from Constellation
-   Settings and Constellation chat.
+1. ~~Phase 3 — saved configurations~~ (checkpoint 6).
 2. Phase 4 — Organization Tools management, integrated Galaxy Helios & Tools, Constellation Tools tab
    with guidance, one shared Tool details view, unified Catalog with filters, Constellation execution in
    the Galaxy panel.
-3. Phase 5 — three illustration studies (A/B/C, rendered), C provisional; Search in the Home header.
+3. Phase 5 — review screen rendering studies A/B/C (individual + collection, sizes, Default / Soft /
+   Featured); Search in the Home header. (Face-free family and C default landed in checkpoint 6.)
 4. Phase 6 — outputs: types, preview, Save output / Not now; Project Outputs (simulated); Ask Luxia
    preview only.
 5. Phase 7 — responsive (1440/1024/768/390/320); 14 Home suites vs baseline; journeys; V2 ZIP.

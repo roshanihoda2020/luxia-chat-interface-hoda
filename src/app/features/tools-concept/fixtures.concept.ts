@@ -459,7 +459,7 @@ export const CONCEPT_BEHAVIOUR: ConceptBehaviour = {
   recipes,
   agents: [
     {
-      id: "market-research", ownerUserId: "user-05", name: "Market Research Agent",
+      id: "market-research", ownerUserId: "user-05", name: "Market Research",
       description: "Country briefs with growth, currency and a chart.",
       character: "orbit", accent: "violet", createdFrom: "template",
       instructions: "Start with the headline, then the numbers. Always say which years the data covers.",
@@ -471,7 +471,7 @@ export const CONCEPT_BEHAVIOUR: ConceptBehaviour = {
       starters: ["Market brief for Italy", "Compare inflation in Spain and France"],
     },
     {
-      id: "company-verification", ownerUserId: "user-05", name: "Company Verification Agent",
+      id: "company-verification", ownerUserId: "user-05", name: "Company Verification",
       description: "Registry and VAT checks before onboarding a supplier.",
       character: "prism", accent: "ocean", createdFrom: "project",
       contextRef: { projectId: "project-05", kind: "galaxy", id: "project-05", label: "Project name 05 Galaxy" },
@@ -483,7 +483,7 @@ export const CONCEPT_BEHAVIOUR: ConceptBehaviour = {
       starters: ["Verify Aurora Componenti before we onboard them", "Is IT01234567890 a valid VAT number?"],
     },
     {
-      id: "financial-data", ownerUserId: "user-05", name: "Financial Data Agent",
+      id: "financial-data", ownerUserId: "user-05", name: "Financial Data",
       description: "Rates and quick charts for finance questions.",
       character: "comet", accent: "sunlit", createdFrom: "ask-luxia",
       instructions: "Answer with numbers first. Round rates to four decimals.",
@@ -494,7 +494,7 @@ export const CONCEPT_BEHAVIOUR: ConceptBehaviour = {
       starters: ["What's the euro to dollar rate today?", "Chart our sales by quarter as a line"],
     },
     {
-      id: "document-review", ownerUserId: "user-05", name: "Document Review Agent",
+      id: "document-review", ownerUserId: "user-05", name: "Document Review",
       description: "Checks contracts against your review checklist.",
       character: "bloom", accent: "lavender", createdFrom: "constellation",
       contextRef: { projectId: "project-05", kind: "constellation", id: "con16", label: "Constellation name 16" },
@@ -513,7 +513,7 @@ export const CONCEPT_BEHAVIOUR: ConceptBehaviour = {
   ],
   constellationAgents: [
     {
-      constellationId: "con15", projectId: "project-05", name: "Sales Intelligence Agent",
+      constellationId: "con15", projectId: "project-05", name: "Sales Intelligence",
       description: "Account research from the Project's data and company registries.",
       character: "beacon", accent: "midnight",
       starters: ["Prepare a brief on Aurora Componenti", "Show their contacts in the CRM"],
@@ -527,7 +527,7 @@ export const CONCEPT_BEHAVIOUR: ConceptBehaviour = {
   ],
   templates: [
     {
-      id: "tpl-market", name: "Market data agent", character: "orbit", accent: "violet",
+      id: "tpl-market", name: "Market data research", character: "orbit", accent: "violet",
       purpose: "Country and market briefs with charts.",
       instructions: "Start with the headline, then the numbers. Say which years the data covers.",
       tools: [
@@ -539,7 +539,7 @@ export const CONCEPT_BEHAVIOUR: ConceptBehaviour = {
       configuration: "No setup needed.",
     },
     {
-      id: "tpl-company", name: "Company verification agent", character: "prism", accent: "ocean",
+      id: "tpl-company", name: "Company verification", character: "prism", accent: "ocean",
       purpose: "Check a company before you work with it.",
       instructions: "Registry first, then VAT. Flag mismatches.",
       tools: [
@@ -550,7 +550,7 @@ export const CONCEPT_BEHAVIOUR: ConceptBehaviour = {
       configuration: "No setup needed.",
     },
     {
-      id: "tpl-sales", name: "Sales research agent", character: "beacon", accent: "midnight",
+      id: "tpl-sales", name: "Sales research", character: "beacon", accent: "midnight",
       purpose: "Prepare customer calls with CRM and registry data.",
       instructions: "Summarise the account in five lines, then the open deals.",
       tools: [

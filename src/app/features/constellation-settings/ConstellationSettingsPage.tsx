@@ -36,6 +36,7 @@ import { Input } from "@/app/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/components/ui/tabs";
 import { ConstellationToolsTab } from "@/app/features/tools/ConstellationToolsTab";
 import { useToolsConceptDemo } from "@/app/features/tools-concept/demoMode";
+import { ConstellationAddToHomeButton } from "@/app/features/tools-concept/ui/ConstellationAddToHome"; // [tools concept]
 import { canManageConstellationTools } from "@/app/features/tools/scope";
 import { Textarea } from "@/app/components/ui/textarea";
 import type { CapsuleCapabilityId } from "@/app/features/constellation/capsuleCapabilities";
@@ -615,10 +616,16 @@ export function ConstellationSettingsPage({
                 </Button>
               ) : null;
 
-            if (!chatAction && !vidgetAction) return null;
+            // [tools concept] Add this Constellation to Home as a chat shortcut (demo only).
+            const conceptHomeAction = toolsConceptOn && record.status === "active"
+              ? <ConstellationAddToHomeButton userId={currentUserId} projectId={record.projectId} constellationId={record.id} />
+              : null;
+
+            if (!chatAction && !vidgetAction && !conceptHomeAction) return null;
 
             return (
               <div className="flex flex-nowrap items-center justify-end gap-2">
+                {conceptHomeAction}
                 {chatAction}
                 {vidgetAction}
               </div>

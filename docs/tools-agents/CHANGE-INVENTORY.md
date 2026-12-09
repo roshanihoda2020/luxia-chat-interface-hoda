@@ -66,6 +66,27 @@ left uncommitted), `.env.development.local` (ignored), local agent folders.
 | `docs/tools-agents/validation/scripts/*` (A) | Portable validation scripts + README | — |
 | `docs/tools-agents/validation/normal-vs-baseline-checkpoint5.json` (A) | Parity evidence | — |
 
+### Checkpoint 6 additions (saved configurations, Home shortcuts, engineering boundaries)
+
+| File | Change | Concept-only |
+|---|---|---|
+| `tools-concept/conceptChat.ts`, `App.tsx` (M) | "@" limited to Tools already in effect; never adds Tools | Yes (gated) |
+| `tools-concept/ui/UpdateSharedConstellationDialog.tsx` (M) | Labelled as a proposal; propagation stated as an open question | Yes |
+| `tools-concept/ui/AgentDialog.tsx` (M) | Configuration wording; illustration / accent pickers and preview art removed | Yes |
+| `tools-concept/ui/AgentHomeTiles.tsx` (M) | Shortcut tiles: identity, name, purpose, source, Start chat; no Tool chips | Yes |
+| `tools-concept/ui/AgentsManagerDialog.tsx` (M) | "Chat shortcuts" manager wording | Yes |
+| `tools-concept/ui/AgentArt.tsx` (M), `agentArt.css` (A) | Face-free family, studies A/B/C, C provisional default (`DEFAULT_ART_STUDY`) | Yes |
+| `tools-concept/conceptHome.ts` (M) | `isShortcutOnConceptHome`, `addShortcutToConceptHome` (namespaced layout only) | Yes |
+| `tools-concept/ui/ConstellationAddToHome.tsx` (A) | Add to Home button / hook | Yes |
+| `constellation-settings/ConstellationSettingsPage.tsx` (M) | Add to Home in the header actions | Gated by `toolsConceptOn` |
+| `App.tsx` (M) | Constellation chat ⋯ › Add to Home; prefill name without "agent" | Gated (empty item list in normal mode) |
+| `home/homeBuilder/registry.ts`, `homeTileSections.tsx`, `home/HomePage.tsx` (M) | Labels "Chat shortcut(s)"; neutral icon instead of a robot | Demo-only tile types |
+| `tools-concept/fixtures.concept.ts`, `conceptActions.ts` (M) | Names / reasons without "Agent" | Yes |
+| `tools-concept/ui/ConceptBanner.tsx` (M) | Slim tab on the top edge | Yes |
+| `docs/tools-agents/ENGINEERING-QUESTIONS.md` (A) | Separate open engineering questions | — |
+| `docs/tools-agents/validation/scripts/demo-reuse.mjs` (A); `demo-home-agents.mjs`, `demo-galaxy-activity.mjs` (M) | New reuse journey; two scripts ported to `lib.mjs` | — |
+| `docs/tools-agents/validation/normal-vs-baseline-checkpoint6.json` (A) | Parity evidence | — |
+
 ## 4. Agents and Home
 
 | File | Change | Why | Surfaces | Concept-only | Status |

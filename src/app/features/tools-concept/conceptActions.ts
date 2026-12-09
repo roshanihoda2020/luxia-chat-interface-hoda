@@ -372,7 +372,7 @@ export function resolveAgent(
     if (!agent) {
       return {
         key: `personal:${ref.agentId}`, ref, kind: "personal", name: "Agent removed", description: "", character: "orbit", accent: "lavender",
-        sourceLabel: "Personal", tools: [], starters: [], status: "deleted", reason: "This agent was deleted.", canManage: false,
+        sourceLabel: "Personal", tools: [], starters: [], status: "deleted", reason: "This saved configuration was deleted.", canManage: false,
       };
     }
     const tools = agent.tools.map((toolRef) => {

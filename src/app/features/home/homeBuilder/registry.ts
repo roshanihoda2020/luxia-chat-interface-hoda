@@ -350,15 +350,15 @@ export const HOME_TILE_DEFINITIONS: Record<HomeTileType, HomeTileDefinition> = {
     ),
     quickAppearance: true,
   },
-  // Tools Concept Demo only (the Library offers them only when the demo passes its Agents category).
+  // Tools Concept Demo only (the Library offers them only when the demo passes its chat-shortcut category; "agent" is the internal id).
   agent: {
-    ...itemTile("agent", "Agent", "One of your Agents, ready to start a new chat.", "agents", "agent", "medium", ["small", "medium", "large"]),
+    ...itemTile("agent", "Chat shortcut", "A saved configuration or Constellation, ready to start a fresh chat.", "agents", "agent", "medium", ["small", "medium", "large"]),
     quickAppearance: true,
   },
   "agents-collection": collectionTile(
     "agents-collection",
-    "Agents",
-    "Your Agents and the shared Constellation Agents you can use.",
+    "Chat shortcuts",
+    "Your saved configurations and the Constellations you can use.",
     "agents",
     { allowedSizes: ["medium", "large", "wide"], defaultSize: "large", layeredSurface: true, quickAppearance: true },
   ),
@@ -406,7 +406,7 @@ export const HOME_TILE_CATEGORY_LABELS: Record<HomeTileCategory, string> = {
   updates: "Updates",
   guide: "Getting started",
   vidgets: "Vidgets",
-  agents: "Agents",
+  agents: "Chat shortcuts",
 };
 
 export const HOME_TILE_MODEL_LABELS: Record<HomeTileModel, string> = {

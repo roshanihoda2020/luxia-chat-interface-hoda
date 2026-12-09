@@ -335,6 +335,8 @@ import { REUSE_COPY } from "@/app/features/tools-concept/copy"; // [tools concep
 import { ConceptThread } from "@/app/features/tools-concept/ui/ConceptThread"; // [tools concept]
 import { useToolsConceptDemo } from "@/app/features/tools-concept/demoMode"; // [tools concept]
 import { conceptUserKey, useToolsConcept } from "@/app/features/tools-concept/conceptStore"; // [tools concept]
+import { addShortcutToConceptHome, isShortcutOnConceptHome } from "@/app/features/tools-concept/conceptHome"; // [tools concept]
+import { luxiaToast as conceptToast } from "@/app/features/shared/luxiaToast"; // [tools concept]
 import { applyAgentToChat, getConceptCatalog, isConceptToolUsable, setChatInstructions, setChatToolActive, type ResolvedAgent } from "@/app/features/tools-concept/conceptActions"; // [tools concept]
 import { chatKeyForChat, sendConceptChatMessage, toolCommand, withExplicitInvocation } from "@/app/features/tools-concept/conceptChat"; // [tools concept]
 import { useChatToolOptions } from "@/app/features/tools-concept/useChatToolOptions"; // [tools concept]
@@ -437,7 +439,7 @@ import {
 } from "@/app/features/verifai";
 import { VerifaiToolPage, type VerifaiToolConstellation, type VerifaiToolProject } from "@/app/features/verifai/tool/VerifaiToolPage";
 import { getLuxiaAiPath, getVerifaiHistoryPath, getVerifaiReviewPath, getVerifaiToolPath, type VerifaiToolView } from "@/app/features/project/projectPaths";
-import { ShieldCheck, Wrench } from "lucide-react";
+import { House, ShieldCheck, Wrench } from "lucide-react";
 import { AgentDialog } from "@/app/features/tools-concept/ui/AgentDialog"; // [tools concept]
 import { ChatInstructionsDialog } from "@/app/features/tools-concept/ui/ChatInstructionsDialog"; // [tools concept]
 import { resolveNewChatKnowledge } from "@/app/features/chat/newChatKnowledge";
@@ -7495,8 +7497,25 @@ export default function App() {
   })();
   const conceptCanUpdateShared = Boolean(activeData?.chatType === "constellation" && activeData.constellationId
     && canAdministerProjectConfiguration(prototypeUserId, prototypeProjectRole));
+  /** Constellation chat ⋯ › Add to Home (a chat shortcut on the concept Home; no copy, no new entity). */
+  const [conceptHomeTick, setConceptHomeTick] = useState(0);
+  const conceptConstellationRef = toolsConceptOn && conceptState && activeData?.chatType === "constellation" && activeData.projectId && activeData.constellationId
+    ? { kind: "constellation" as const, projectId: activeData.projectId, constellationId: activeData.constellationId }
+    : null;
+  const conceptConstellationOnHome = conceptConstellationRef !== null && conceptHomeTick >= 0 && isShortcutOnConceptHome(prototypeUserId, conceptConstellationRef);
+  const conceptHeaderMenuItems = conceptConstellationRef ? [{
+    id: "concept-add-home",
+    label: conceptConstellationOnHome ? REUSE_COPY.onHome : REUSE_COPY.addToHome,
+    icon: <House size={15} strokeWidth={1.8} aria-hidden />,
+    onSelect: () => {
+      if (conceptConstellationOnHome) { conceptToast.success({ title: "Already on Home" }); return; }
+      addShortcutToConceptHome(prototypeUserId, conceptConstellationRef);
+      setConceptHomeTick((tick) => tick + 1);
+      conceptToast.success({ title: "Added to Home", description: "Arrange or restyle it in Customize Home." });
+    },
+  }] : [];
   const conceptAgentPrefill = conceptState && activeData?.projectId ? {
-    name: activeData.label ? `${activeData.label} agent` : "New agent",
+    name: activeData.label || REUSE_COPY.newConfiguration,
     tools: (conceptState.activation.chat[conceptChatKey] ?? []).map((toolId) => ({ toolId, guidance: conceptState.chatToolGuidance[conceptChatKey]?.[toolId] ?? "" })),
     instructions: conceptState.chatInstructions[conceptChatKey] ?? "",
     context: activeData.chatType === "galaxy"
@@ -7510,11 +7529,10 @@ export default function App() {
   const conceptComposerTools: ComposerTool[] = toolsConceptOn
     ? [
       ...conceptToolOptions.effective.map((entry) => entry.tool).filter((tool) => tool.kind !== "background" && tool.kind !== "workspace" && tool.id !== VERIFAI_COMMAND.id),
-      ...conceptToolOptions.addable,
     ].map((tool) => ({
       id: tool.id,
       trigger: toolCommand(tool.name),
-      label: conceptToolOptions.addable.some((entry) => entry.id === tool.id) ? `${tool.name} · this message only` : tool.name,
+      label: tool.name,
       description: tool.summary,
       icon: <Wrench size={16} />,
     }))
@@ -9621,8 +9639,8 @@ export default function App() {
               )
             }
             leadingMenuItems={SHOW_FIND_CHATS_HEADER_ACTION && chatHeaderCompact && activeData?.chatType !== "galaxy"
-              ? [{ id: "find-chats", label: "Find chats", icon: <SearchIcon size={15} strokeWidth={1.8} aria-hidden />, onSelect: () => window.setTimeout(openChatFinder, 0) }]
-              : []}
+              ? [{ id: "find-chats", label: "Find chats", icon: <SearchIcon size={15} strokeWidth={1.8} aria-hidden />, onSelect: () => window.setTimeout(openChatFinder, 0) }, ...conceptHeaderMenuItems]
+              : conceptHeaderMenuItems}
             onOpenGalaxySettings={
               activeData?.chatType === "galaxy" && activeData.projectId
                 ? () => handleOpenGalaxySettingsFromOverview(activeData.projectId)

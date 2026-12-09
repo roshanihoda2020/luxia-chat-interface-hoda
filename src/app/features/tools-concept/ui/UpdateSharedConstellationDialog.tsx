@@ -71,12 +71,13 @@ export function UpdateSharedConstellationDialog({ open, onClose, chatKey, conste
       <div className="flex flex-col gap-4 py-4" data-update-shared-dialog="">
         {done ? (
           <p className="luxia-type-body-dense" role="status" style={{ color: "var(--luxia-text-primary)" }}>
-            {constellationLabel} is updated. Everyone who uses it gets these Tools in new and existing chats. Concept demo: saved in this browser only.
+            {constellationLabel} now has these Tools on in this concept demo (saved in this browser only). How changes reach people already chatting with it is an open engineering question.
           </p>
         ) : (
           <>
+            <p className="luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }} data-proposal-label="">Proposed concept · not a confirmed product feature</p>
             <p className="luxia-type-body-dense" style={{ color: "var(--luxia-text-secondary)" }}>
-              This changes the shared Constellation for everyone who can use it. Nothing changes until you confirm.
+              This would change the shared Constellation for everyone who can use it. Nothing changes until you confirm.
             </p>
             <section>
               <h3 className="luxia-type-label-small" style={{ color: "var(--luxia-text-primary)" }}>Tools to turn on for {constellationLabel}</h3>

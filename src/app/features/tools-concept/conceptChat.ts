@@ -1,5 +1,5 @@
 import type { EffectiveTool } from "@/app/features/tools/scope";
-import { chatAddableTools, constellationsOfProject, effectiveConceptTools, getConceptCatalog } from "./conceptActions";
+import { constellationsOfProject, effectiveConceptTools, getConceptCatalog } from "./conceptActions";
 import { startOperationRun, startOrchestrationRun, startRecipeRun } from "./conceptEngine";
 import { getConceptBehaviour } from "./demoMode";
 import { getConceptState, newConceptId, updateConcept, type ConceptMessage } from "./conceptStore";
@@ -16,17 +16,14 @@ export const chatKeyForAsk = (conversationId: string) => `ask:${conversationId}`
 export const toolCommand = (name: string) => `@${name.toLowerCase().replace(/\(.*?\)/g, "").trim().replace(/[^a-z0-9]+/g, "-").replace(/-$/, "")}`;
 
 /**
- * "@" is a one-time, explicit invocation: a Tool named in this message that this person could add to
- * the chat (eligible scope, ready, not background) is used for this message only. It is never added
- * to the chat as a side effect; the Tools control is where Tools are added and removed.
+ * "@" names a Tool explicitly, and only among the Tools already in effect in this conversation (from
+ * the Organization, Project, Constellation or this chat). It never adds a Tool and never uses one that
+ * isn't active here: activation, scope, readiness and permissions are not bypassed. Tools are added in
+ * the Tools control. Whether "@" may ever use a Tool that isn't active yet is an open engineering
+ * question (see the handoff), so it is not simulated.
  */
-export function withExplicitInvocation(tools: readonly EffectiveTool[], text: string): EffectiveTool[] {
-  const state = getConceptState();
-  const lower = text.toLowerCase();
-  if (!state || !lower.includes("@")) return [...tools];
-  const present = new Set(tools.map((entry) => entry.tool.id));
-  const named = chatAddableTools(state, present).filter((tool) => lower.includes(toolCommand(tool.name)));
-  return [...tools, ...named.map((tool) => ({ tool, source: "chat" as const }))];
+export function withExplicitInvocation(tools: readonly EffectiveTool[], _text: string): EffectiveTool[] {
+  return [...tools];
 }
 
 const scoreTriggers =(text: string, triggers: readonly string[]) =>

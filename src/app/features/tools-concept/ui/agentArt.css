@@ -1,0 +1,5 @@
+/* Tools Concept Demo only: chat-shortcut illustration halo follows the Home tile surface,
+   like the approved Project / Chat / Dashboard art (lighter halo on Featured). */
+[data-home-tile-surface="featured"] [data-config-art] {
+  --config-art-halo: rgba(198, 177, 245, 0.14);
+}

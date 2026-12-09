@@ -1346,7 +1346,7 @@ export function HomePage({
     if (!tile.target) return definition.label;
     if (tile.type === "agent") {
       const name = conceptAgents.find((entry) => entry.key === tile.target?.entityId)?.name;
-      return name ? `Agent · ${name}` : definition.label;
+      return name ? `${definition.label} · ${name}` : definition.label;
     }
     const title = tile.type === "project"
       ? projectById.get(tile.target.entityId)?.name
@@ -1475,7 +1475,7 @@ export function HomePage({
 
   const targetOptions: Partial<Record<HomeTileType, HomeTileTargetOption[]>> = {
     ...(conceptState ? {
-      agent: conceptAgents.map((agent) => ({ target: agentTileTarget(agent.ref), label: agent.name, detail: agent.kind === "personal" ? "Personal Agent" : `Shared · ${agent.sourceLabel}` })),
+      agent: conceptAgents.map((agent) => ({ target: agentTileTarget(agent.ref), label: agent.name, detail: agent.kind === "personal" ? "Your saved configuration" : agent.sourceLabel })),
     } : {}),
     project: activeProjects.map((project) => ({
       target: { scope: "project", entityId: project.id },
@@ -2285,12 +2285,12 @@ export function HomePage({
         }}
         extraCategories={conceptState ? [{
           id: "agents",
-          label: "Agents",
-          one: "Agent",
-          many: "Agents",
+          label: "Chat shortcuts",
+          one: "Chat shortcut",
+          many: "Chat shortcuts",
           collection: "agents-collection",
           item: "agent",
-          allHint: "Your Agents and the shared Constellation Agents you can use.",
+          allHint: "Your saved configurations and the Constellations you can use.",
         }] : undefined}
       />
       {conceptState ? (

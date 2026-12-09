@@ -34,7 +34,7 @@ export function ToolsConceptBanner() {
       aria-label="Tools concept demo"
       data-tools-concept-banner=""
       // Top centre, compact: never over the composer, its context row or page actions.
-      className="fixed left-1/2 top-1.5 z-[70] flex max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-1.5 rounded-full border py-1 pl-2.5 pr-1 shadow-[var(--luxia-shadow-md)]"
+      className="fixed left-1/2 top-0 z-[70] flex max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-1.5 rounded-b-[12px] border border-t-0 py-0.5 pl-2.5 pr-1 shadow-[var(--luxia-shadow-md)]"
       style={{ background: "var(--luxia-brand-primary)", borderColor: "rgba(255,255,255,0.16)", color: "var(--luxia-text-inverse)" }}
     >
       <FlaskConical size={15} aria-hidden className="shrink-0" />
@@ -44,7 +44,7 @@ export function ToolsConceptBanner() {
       <button
         type="button"
         onClick={resetConceptState}
-        className="inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2.5 luxia-type-label-small outline-none transition-colors hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white/70"
+        className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-2.5 luxia-type-label-small outline-none transition-colors hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white/70"
         data-tools-concept-reset=""
       >
         <RotateCcw size={13} aria-hidden />
@@ -53,7 +53,7 @@ export function ToolsConceptBanner() {
       <button
         type="button"
         onClick={exit}
-        className="inline-flex h-6 shrink-0 items-center gap-1 rounded-full bg-white/15 px-2.5 luxia-type-label-small outline-none transition-colors hover:bg-white/25 focus-visible:ring-2 focus-visible:ring-white/70"
+        className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-white/15 px-2.5 luxia-type-label-small outline-none transition-colors hover:bg-white/25 focus-visible:ring-2 focus-visible:ring-white/70"
         data-tools-concept-exit=""
       >
         <X size={13} aria-hidden />

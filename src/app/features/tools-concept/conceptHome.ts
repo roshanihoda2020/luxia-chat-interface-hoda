@@ -49,3 +49,26 @@ export function agentTileTarget(ref: AgentRef): { scope: "agent"; entityId: stri
     ? { scope: "agent", entityId: `personal:${ref.agentId}` }
     : { scope: "agent", entityId: `constellation:${ref.constellationId}`, projectId: ref.projectId };
 }
+
+/** Is this shortcut already on the user's concept Home? (Reads the namespaced layout only.) */
+export function isShortcutOnConceptHome(userId: string, ref: AgentRef): boolean {
+  const key = ensureConceptHomeSeed(userId);
+  const target = agentTileTarget(ref);
+  return readHomeLayout(key).layout.tiles.some((tile) => tile.type === "agent" && tile.target?.entityId === target.entityId);
+}
+
+/**
+ * Add a shortcut tile to the concept Home from outside Home (Constellation Settings / Constellation
+ * chat). Appended at the bottom in the default medium size; arranging it stays in Customize Home.
+ * Writes only the namespaced concept layout. Returns false when it was already there or storage failed.
+ */
+export function addShortcutToConceptHome(userId: string, ref: AgentRef): boolean {
+  const key = ensureConceptHomeSeed(userId);
+  const { layout } = readHomeLayout(key);
+  const target = agentTileTarget(ref);
+  if (layout.tiles.some((tile) => tile.type === "agent" && tile.target?.entityId === target.entityId)) return false;
+  const preset = HOME_TILE_SIZE_PRESETS.medium;
+  const bottom = layout.tiles.reduce((max, tile) => Math.max(max, tile.y + tile.h), 0);
+  const tile: HomeTile = { id: `concept-agent-${Date.now().toString(36)}`, type: "agent", target, x: 0, y: bottom, w: preset.w, h: preset.h, config: {} };
+  return writeHomeLayout(key, { ...layout, tiles: [...layout.tiles, tile] });
+}
