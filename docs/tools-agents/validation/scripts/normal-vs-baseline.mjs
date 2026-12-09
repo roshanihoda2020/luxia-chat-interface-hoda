@@ -38,7 +38,9 @@ const ROUTES = [
   // Opens the sidebar Chat "Chat name 13" (Constellation Chat with the Inspector Capsule).
   ["constellation-chat", "/projects/project-05/galaxy", `[...document.querySelectorAll("button,a")].find(e=>e.textContent.trim()==="Chat name 13")?.click()`],
 ];
-const WIDTHS = [1440, 390];
+const WIDTHS = process.env.WIDTHS ? process.env.WIDTHS.split(",").map(Number) : [1440, 390];
+// Optional: ROUTES=home,tools to compare a subset.
+if (process.env.ROUTES) { const keep = new Set(process.env.ROUTES.split(",")); for (let i = ROUTES.length - 1; i >= 0; i--) if (!keep.has(ROUTES[i][0])) ROUTES.splice(i, 1); }
 
 async function capture(b, base, route, width, act) {
   await b.send("Emulation.setDeviceMetricsOverride", { width, height: 950, deviceScaleFactor: 1, mobile: width < 600 });

@@ -3,7 +3,6 @@ import { ChevronDown, Info, SquareArrowOutUpRight, Wrench } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import { Switch } from "@/app/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/components/ui/tooltip";
-import { LuxiaDialog } from "@/app/app-sections/ChatDialogs";
 import { IC, IC_BTN_ICON, IC_BTN_OPEN, IC_CARD_HEADER, icCardStyle, icHoverOff, icHoverOn, icOpenActiveOn } from "@/app/features/active-data-tables/inspectorTheme";
 import {
   AVAILABILITY_LABEL,
@@ -14,7 +13,9 @@ import {
   setConstellationToolActive,
 } from "@/app/features/tools-concept/conceptActions";
 import { useToolsConcept } from "@/app/features/tools-concept/conceptStore";
-import { TOOL_EFFECT_LABEL, TOOL_KIND_LABEL, TOOL_ORIGIN_LABEL, TOOL_SCOPE_LABEL, type ToolCapability, type ToolScope } from "./scope";
+import { AvailabilityBadge } from "@/app/features/tools-concept/ui/ToolManagement";
+import { TOOL_SCOPE_LABEL, type ToolCapability, type ToolScope } from "./scope";
+import { ToolDetailDrawer } from "./ToolDetailDrawer";
 
 type Detail = { tool: ToolCapability; source: string; readiness: string };
 
@@ -150,44 +151,15 @@ export function InspectorToolsSection({
         </div>
       ) : null}
 
-      <LuxiaDialog
-        open={Boolean(detail)}
-        onClose={() => setDetail(null)}
-        title={detail?.tool.name ?? "Tool"}
-        footer={<>
-          <Button type="button" variant="secondary" onClick={() => setDetail(null)}>Close</Button>
-          {onManage ? <Button type="button" variant="primary" onClick={() => { setDetail(null); onManage(); }} data-inspector-tool-manage="">{manageLabel}</Button> : null}
-        </>}
-      >
-        {detail ? (
-          <div className="flex flex-col gap-3 py-4" data-inspector-tool-detail={detail.tool.id}>
-            <p className="luxia-type-body-dense" style={{ color: "var(--luxia-text-secondary)" }}>{detail.tool.summary}</p>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 luxia-type-body-dense">
-              <dt style={{ color: "var(--luxia-text-muted)" }}>Comes from</dt><dd>{detail.source}</dd>
-              <dt style={{ color: "var(--luxia-text-muted)" }}>Status</dt><dd>{detail.readiness}</dd>
-              {detail.tool.kind ? <><dt style={{ color: "var(--luxia-text-muted)" }}>How it works</dt><dd>{TOOL_KIND_LABEL[detail.tool.kind]}</dd></> : null}
-              {detail.tool.originKind ? <><dt style={{ color: "var(--luxia-text-muted)" }}>Type</dt><dd>{TOOL_ORIGIN_LABEL[detail.tool.originKind]}</dd></> : null}
-            </dl>
-            {detail.tool.operations?.length ? (
-              <div>
-                <p className="mb-1 luxia-type-label-small">What it can do</p>
-                <ul className="flex flex-col gap-1">
-                  {detail.tool.operations.map((op) => (
-                    <li key={op.id} className="flex items-baseline justify-between gap-3 luxia-type-body-dense">
-                      <span>{op.label}{op.illustrative ? <span style={{ color: "var(--luxia-text-muted)" }}> · illustrative</span> : null}</span>
-                      <span className="shrink-0 luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{TOOL_EFFECT_LABEL[op.effect]}{op.consequential ? " · asks first" : ""}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-            {detail.tool.limitations?.length ? (
-              <p className="luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>Limitations: {detail.tool.limitations.join(" ")}</p>
-            ) : null}
-            <p className="luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>When to use it in this Constellation is set in Constellation Settings → Tools.</p>
-          </div>
-        ) : null}
-      </LuxiaDialog>
+      {/* The one Tool details view, shared with the Catalog and every Settings surface. */}
+      <ToolDetailDrawer
+        tool={detail?.tool ?? null}
+        onOpenChange={(open) => { if (!open) setDetail(null); }}
+        status={detail ? <AvailabilityBadge state={concept} tool={detail.tool} /> : null}
+        source={detail ? `${detail.source} · ${detail.readiness}` : undefined}
+        activationHint="When to use it in this Constellation is set in Constellation Settings → Tools."
+        actions={onManage && detail ? <Button type="button" variant="primary" size="compact" onClick={() => { setDetail(null); onManage(); }} data-inspector-tool-manage="">{manageLabel}</Button> : null}
+      />
     </div>
   );
 }

@@ -87,6 +87,24 @@ left uncommitted), `.env.development.local` (ignored), local agent folders.
 | `docs/tools-agents/validation/scripts/demo-reuse.mjs` (A); `demo-home-agents.mjs`, `demo-galaxy-activity.mjs` (M) | New reuse journey; two scripts ported to `lib.mjs` | — |
 | `docs/tools-agents/validation/normal-vs-baseline-checkpoint6.json` (A) | Parity evidence | — |
 
+### Checkpoint 7 additions (Tool management surfaces and Catalog)
+
+| File | Change | Concept-only |
+|---|---|---|
+| `tools/ToolDetailDrawer.tsx` (M) | The one details view: facets, operations with effects, connection, proposed scope, limitations | Only rendered in the demo |
+| `tools-concept/ui/ToolManagement.tsx` (A) | Availability badge, row, group, guidance field, activation places | Yes |
+| `tools-concept/ui/ConceptOrganizationTools.tsx` (A) | Organization management list + removal impact dialog | Yes |
+| `settings/OrganizationToolsSection.tsx` (M) | Demo branch renders the management list; published list unchanged | Gated by concept state |
+| `tools/ProjectToolsPanel.tsx` (M), `galaxy-settings/GalaxySettingsPage.tsx` (M) | "Tools Helios can use" hierarchy, placed under Helios capabilities | Gated by `toolsConceptOn` |
+| `galaxy/GalaxyActivityPanel.tsx` (M), `App.tsx` (M) | Optional `conceptExecution` (Parallel / Sequential under Routing) | Prop omitted in normal mode |
+| `tools/ConstellationToolsTab.tsx` (M) | Groups + per-Tool guidance | Demo only |
+| `tools/InspectorToolsSection.tsx` (M) | Details via the shared drawer | Demo only |
+| `tools-concept/ui/ConceptToolsCatalog.tsx` (M), `tools/ToolsPage.tsx` (M) | Unified Catalog with filters replaces the grid + concept section in the demo | Normal grid unchanged |
+| `tools/ToolCard.tsx` | Restored to the baseline (details now come from the Catalog) | — |
+| `tools-concept/ui/ConceptToolStatus.tsx` (D) | Replaced by `AvailabilityBadge` | — |
+| `docs/tools-agents/validation/scripts/demo-settings.mjs` (A), `normal-vs-baseline.mjs` (M, `ROUTES` / `WIDTHS`), `README.md` (M) | Management journeys; subset parity | — |
+| `docs/tools-agents/validation/normal-vs-baseline-checkpoint7.json` (A) | Parity evidence | — |
+
 ## 4. Agents and Home
 
 | File | Change | Why | Surfaces | Concept-only | Status |

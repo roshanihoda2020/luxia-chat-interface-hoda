@@ -7,12 +7,8 @@ import {
 import { LuxiaPageBody, LuxiaPageFrame } from "@/app/components/LuxiaPageFrame";
 import { LuxiaPageHeader } from "@/app/components/LuxiaPageHeader";
 import { HS } from "@/app/features/home/homeSurfaces";
-import { Button } from "@/app/components/ui/button";
-import { useState } from "react";
 import { ConceptToolsCatalog } from "@/app/features/tools-concept/ui/ConceptToolsCatalog";
 import { LUXIA_TOOLS } from "./data";
-import { PUBLISHED_TOOL_CAPABILITIES, type ToolCapability } from "./scope";
-import { ToolDetailDrawer } from "./ToolDetailDrawer";
 import { ToolCard } from "./ToolCard";
 import type { LuxiaToolDefinition } from "./types";
 
@@ -27,8 +23,7 @@ type ToolsPageProps = {
 };
 
 export function ToolsPage({ onNavigateHome, onOpenTool, currentUserId }: ToolsPageProps) {
-  const [detail, setDetail] = useState<ToolCapability | null>(null);
-  const toolsConceptOn = useToolsConceptDemo(); // [tools concept] Details exist only in the demo
+  const toolsConceptOn = useToolsConceptDemo(); // [tools concept] unified Catalog only in the demo
   const breadcrumbItems: LuxiaBreadcrumbItem[] = [
     { id: "home", label: "Home", destination: { kind: "home" } },
     {
@@ -61,25 +56,25 @@ export function ToolsPage({ onNavigateHome, onOpenTool, currentUserId }: ToolsPa
       />
 
       <LuxiaPageBody>
-        {/* Showcase cards: two per row from tablet width, one per row below. */}
-        <div className="grid max-w-[68rem] grid-cols-1 gap-5 md:grid-cols-2" data-tools-grid="">
-
-          {LUXIA_TOOLS.map((tool) => (
-            <ToolCard key={tool.id} tool={tool} onOpen={onOpenTool} onDetails={toolsConceptOn ? (entry) => setDetail(PUBLISHED_TOOL_CAPABILITIES.find((capability) => capability.id === entry.id) ?? null) : undefined} />
-          ))}
-        </div>
-        {/* Tools Concept Demo only (renders nothing otherwise). */}
-        {currentUserId && toolsConceptOn ? <ConceptToolsCatalog userId={currentUserId} /> : null}
-        {toolsConceptOn ? (
-          <ToolDetailDrawer
-            tool={detail}
-            onOpenChange={(open) => { if (!open) setDetail(null); }}
-            actions={detail ? (() => {
-              const tool = LUXIA_TOOLS.find((entry) => entry.id === detail.id);
-              return tool ? <Button type="button" variant="primary" size="compact" onClick={() => { setDetail(null); onOpenTool(tool); }}>Open {tool.name}</Button> : null;
-            })() : null}
+        {/* [tools concept] The demo shows the unified Catalog (one card system, filters, availability, one details view). */}
+        {toolsConceptOn && currentUserId ? (
+          <ConceptToolsCatalog
+            userId={currentUserId}
+            onOpenWorkspace={(toolId) => {
+              const tool = LUXIA_TOOLS.find((entry) => entry.id === toolId);
+              if (tool) onOpenTool(tool);
+              return Boolean(tool);
+            }}
           />
-        ) : null}
+        ) : (
+          /* Showcase cards: two per row from tablet width, one per row below. */
+          <div className="grid max-w-[68rem] grid-cols-1 gap-5 md:grid-cols-2" data-tools-grid="">
+
+            {LUXIA_TOOLS.map((tool) => (
+              <ToolCard key={tool.id} tool={tool} onOpen={onOpenTool} />
+            ))}
+          </div>
+        )}
       </LuxiaPageBody>
     </LuxiaPageFrame>
   );

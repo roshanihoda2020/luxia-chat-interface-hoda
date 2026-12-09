@@ -380,7 +380,13 @@ export function GalaxyActivityPanel({
   onCollapse,
   contentOpacity = 1,
   conceptSteps,
+  conceptExecution,
 }: {
+  /**
+   * [tools concept] Constellation execution for this Galaxy conversation (demo only). Mirrors the
+   * original product's Galaxy panel: under Routing, Parallel (all at once) or Sequential (one by one).
+   */
+  conceptExecution?: { mode: "parallel" | "sequential"; onChange: (mode: "parallel" | "sequential") => void };
   /** [tools concept] The latest simulated Galaxy task (demo only), listed in the Activity card. */
   conceptSteps?: ReadonlyArray<GalaxyConceptStep>;
   session: GalaxySessionState;
@@ -1333,6 +1339,31 @@ export function GalaxyActivityPanel({
                           </div>
                         ) : null}
                       </div>
+                      {conceptExecution ? (
+                        <div className="mt-3" data-galaxy-concept-execution={conceptExecution.mode}>
+                          <p className="mb-1.5 luxia-type-caption" style={{ color: GC.textSecondary, fontWeight: 500 }}>Constellation execution</p>
+                          <div role="radiogroup" aria-label="Constellation execution" className="grid grid-cols-2 gap-1 p-1" style={{ borderRadius: R.control, background: GC.segmentTrack }}>
+                            {([["parallel", "Parallel", "All at once"], ["sequential", "Sequential", "One by one"]] as const).map(([mode, title, hint]) => {
+                              const selected = conceptExecution.mode === mode;
+                              return (
+                                <button
+                                  key={mode}
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={selected}
+                                  onClick={() => conceptExecution.onChange(mode)}
+                                  className="px-2.5 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-[rgba(142,99,235,0.35)]"
+                                  style={{ borderRadius: R.chip, background: selected ? GC.selected : "transparent", color: selected ? "#FFFFFF" : GC.textInactiveTitle, transition: TRANSITION }}
+                                  data-galaxy-execution-option={mode}
+                                >
+                                  <span className="block luxia-type-body-dense-strong" style={{ fontWeight: 600 }}>{title}</span>
+                                  <span className="mt-0.5 block luxia-type-caption" style={{ color: selected ? "rgba(255,255,255,0.76)" : GC.textInactiveDesc, fontWeight: 400 }}>{hint}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ) : null}
                     </InsightsGroup>
 
                     <InsightsGroup

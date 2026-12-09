@@ -1056,17 +1056,17 @@ export function GalaxySettingsPage({
                       ))}
                     </SettingsListSurface>
                   </SectionBlock>
+                  {/* [tools concept] Helios's Tools, integrated under its capabilities (Tools Concept Demo only). */}
+                  {toolsConceptOn ? (
+                    <div className="mt-6 min-w-0">
+                      <ProjectToolsPanel
+                        projectId={record.projectId}
+                        constellations={constellationItems.map((item) => ({ id: item.id, name: item.name }))}
+                        canManage={canManageProjectTools(currentProjectRole)}
+                      />
+                    </div>
+                  ) : null}
                 </section>
-                {/* [tools concept] Project-level Tools (Tools Concept Demo only). */}
-                {toolsConceptOn ? (
-                  <div className="min-w-0 lg:col-span-2">
-                    <ProjectToolsPanel
-                      projectId={record.projectId}
-                      constellations={constellationItems.map((item) => ({ id: item.id, name: item.name }))}
-                      canManage={canManageProjectTools(currentProjectRole)}
-                    />
-                  </div>
-                ) : null}
               </div>
             </TabsContent>
 

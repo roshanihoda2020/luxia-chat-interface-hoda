@@ -11,7 +11,7 @@
 | Branch | `feature/tools-agentic-workspace` (all Tools & Agents work; never `main`) |
 | Approved baseline | `f1ce174` "Improve Home layouts, resource collections, and navigation" |
 | Latest checkpoint | See `git log -1 feature/tools-agentic-workspace` (this file is updated with every checkpoint) |
-| Build | TypeScript check passes (checkpoint 6); production build verified at checkpoint 5 |
+| Build | TypeScript check passes (checkpoint 7); production build verified at checkpoint 5 |
 | Demo isolation | Gated and verified on 12 screens × 2 widths, including Galaxy chat, Constellation chat (Capsule), Project, Project chats and Luxia AI (checkpoint 4) |
 | Review package | V1 delivered earlier (`Luxia-Tools-Agents-UX-Review.zip`); V2 not produced yet |
 
@@ -155,6 +155,35 @@ or OPEN ENGINEERING QUESTION. Unconfirmed behaviour is documented as a question,
 approved. Not built for that reason: AI-suggested instructions. Kept but not expanded: Agent loop,
 templates (future concepts).
 
+## Completed (checkpoint 7) — Tool management surfaces and Catalog
+
+- **One details view:** `ToolDetailDrawer` now shows the Tool's facets (kind, origin), each operation
+  with its effect ("Deletes · asks first"; illustrative operations labelled), connection, proposed scope,
+  limitations and the example's basis. Used by the Catalog, Organization Settings, Galaxy Settings,
+  Constellation Settings and the Capsule (the Capsule's own dialog is gone).
+- **Shared management parts** (`tools-concept/ui/ToolManagement.tsx`): availability badge, row, group,
+  guidance field, "where to turn it on" copy — one anatomy on every surface.
+- **Organization Settings → Tools (demo):** management list grouped In your Organization / Needs setup /
+  Background integrations / Customer-specific / Requested by members. Admins: Make available, Request
+  setup → "Simulate: Luxia completed setup" (labelled demo control), Organization-wide switch, Pause /
+  Resume background integrations, Remove… with an impact preview (Organization, Projects, Constellations,
+  conversations, saved configurations; "Illustrative: counted from this demo"). Members: read-only.
+- **Galaxy Settings → Helios & Tools (demo):** integrated under Helios capabilities as "Tools Helios can
+  use": Project Tools (direct, switches), Organization-wide (inherited), through Constellations
+  (delegated). A note points to the execution choice in the Galaxy panel.
+- **Constellation execution (VERIFIED placement):** Parallel (All at once) / Sequential (One by one) in
+  the Galaxy panel under Routing, per Galaxy conversation (`conceptExecution` prop on
+  `GalaxyActivityPanel`, omitted in normal mode). The simulated run already uses it.
+- **Constellation Settings → Tools (demo):** On for this Constellation (with "When to use it here"
+  guidance), Can be turned on, Inherited, Not ready yet. The Capsule keeps quick switches on the same store.
+- **Unified Catalog (demo):** one card system for published and concept Tools, filters (Used in chats /
+  Workspaces / Background; availability), one contextual action (Open / Make available / Request),
+  customer-specific Tools never listed. The separate "Concept tools" section and `ConceptToolStatus` are
+  removed; `ToolCard` is back to the baseline.
+- **Validation:** typecheck passes; normal vs `f1ce174` 24/24 identical
+  (`validation/normal-vs-baseline-checkpoint7.json`); `demo-settings` 32/32 + member 3/3 (new);
+  `demo-reuse` 22/22; `demo-composer` 15/15; `demo-home-agents` 10/10; `demo-galaxy-activity` 5/5.
+
 ## Completed (checkpoint 6) — Saved configurations, Home shortcuts, engineering boundaries
 
 - **Engineering-boundary review** (user instruction after checkpoint 5). Two existing demo behaviours were
@@ -289,9 +318,7 @@ contract, account-level Home persistence, artifacts library.
 ## Remaining (V3 plan, in order)
 
 1. ~~Phase 3 — saved configurations~~ (checkpoint 6).
-2. Phase 4 — Organization Tools management, integrated Galaxy Helios & Tools, Constellation Tools tab
-   with guidance, one shared Tool details view, unified Catalog with filters, Constellation execution in
-   the Galaxy panel.
+2. ~~Phase 4 — settings, Catalog, execution mode~~ (checkpoint 7).
 3. Phase 5 — review screen rendering studies A/B/C (individual + collection, sizes, Default / Soft /
    Featured); Search in the Home header. (Face-free family and C default landed in checkpoint 6.)
 4. Phase 6 — outputs: types, preview, Save output / Not now; Project Outputs (simulated); Ask Luxia

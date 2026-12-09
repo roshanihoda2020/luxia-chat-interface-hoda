@@ -337,7 +337,7 @@ import { useToolsConceptDemo } from "@/app/features/tools-concept/demoMode"; // 
 import { conceptUserKey, useToolsConcept } from "@/app/features/tools-concept/conceptStore"; // [tools concept]
 import { addShortcutToConceptHome, isShortcutOnConceptHome } from "@/app/features/tools-concept/conceptHome"; // [tools concept]
 import { luxiaToast as conceptToast } from "@/app/features/shared/luxiaToast"; // [tools concept]
-import { applyAgentToChat, getConceptCatalog, isConceptToolUsable, setChatInstructions, setChatToolActive, type ResolvedAgent } from "@/app/features/tools-concept/conceptActions"; // [tools concept]
+import { applyAgentToChat, getConceptCatalog, isConceptToolUsable, setChatInstructions, setChatToolActive, setGalaxyExecution, type ResolvedAgent } from "@/app/features/tools-concept/conceptActions"; // [tools concept]
 import { chatKeyForChat, sendConceptChatMessage, toolCommand, withExplicitInvocation } from "@/app/features/tools-concept/conceptChat"; // [tools concept]
 import { useChatToolOptions } from "@/app/features/tools-concept/useChatToolOptions"; // [tools concept]
 import { resolveGalaxyTools } from "@/app/features/tools/scope"; // [tools concept]
@@ -9878,6 +9878,7 @@ export default function App() {
                     detail: step.actor,
                     state: step.status === "active" && (step.kind === "input" || step.kind === "confirm") ? step.kind : step.status,
                   }))}
+                  conceptExecution={toolsConceptOn && conceptState ? { mode: conceptState.galaxyExecution[conceptChatKey] ?? "parallel", onChange: (mode) => setGalaxyExecution(conceptChatKey, mode) } : undefined}
                   session={activeGalaxySession}
                   width={clampedGalaxyWidth}
                   routeOptions={galaxyRouteOptions}
