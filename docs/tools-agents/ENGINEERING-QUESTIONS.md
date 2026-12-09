@@ -127,6 +127,25 @@ Project required, no personal library).
 5. Dashboards: which output types are compatible with Dashboards, and is adding one a copy or a link?
 6. Ask Luxia: are outputs from Ask Luxia ever saved anywhere (the demo offers preview and download
    only)?
+7. Save permission: the demo reuses the existing rule for creating saved outputs (Owner, Manager and
+   Analyst may; Member may not). Is that the rule for outputs produced by Tools, too?
+8. Output types: chart, table and report exist as saved-output types today. Are document (PDF),
+   presentation and code new saved-output types, or only downloadable files?
+9. Identity: is a saved output a copy of the result at save time, or a live link to the run? What
+   happens when the same run is saved twice, or from a re-run?
+10. Download: which formats does each type download as (for example PDF, PPTX, .py, CSV), and is the
+    file generated on demand or stored?
+11. "Not now": the demo remembers the choice per run and keeps the output in the conversation. Should
+    the offer reappear later (for example from the conversation's outputs), and is there a list of a
+    conversation's unsaved outputs?
+
+**What the demo does (UX proposal, simulated):** the output appears inline at the end of the run with
+a progressive preview (first slide / first section / first lines; Expand shows everything, no modal).
+In a Project, Constellation or Galaxy chat: Save output → "Saved to <Project> outputs" with View;
+Not now → "Kept in this conversation." with Save still available. Chart, table and report can then be
+added to a Dashboard (optional step). Saved outputs appear on the Project's Dashboards page under
+"Saved in this demo"; the real saved outputs and Dashboards are never written. Ask Luxia: preview,
+Copy (code) and a simulated Download only.
 
 ## 8. Luxia AI workspace
 

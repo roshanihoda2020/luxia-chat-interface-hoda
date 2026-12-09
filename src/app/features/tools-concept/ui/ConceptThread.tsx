@@ -1,8 +1,7 @@
-import { useState } from "react";
 import { AICard, UserBubble } from "@/app/app-sections/ChatContentSection";
 import type { Message } from "@/app/app-sections/appSectionShared";
-import { useToolsConcept, type ConceptRun } from "../conceptStore";
-import { SaveOutputDialog } from "./SaveOutputDialog";
+import { useToolsConcept } from "../conceptStore";
+import type { OutputContext } from "./OutputBlock";
 import { ToolRunCard } from "./ToolRunCard";
 
 function toTime(at: number): string {
@@ -16,15 +15,14 @@ function toTime(at: number): string {
  */
 export function ConceptThread({
   chatKey,
-  userId,
-  dashboardProjects,
+  output,
 }: {
   chatKey: string;
-  userId: string;
-  dashboardProjects: ReadonlyArray<{ id: string; name: string }>;
+  userId?: string;
+  /** Where outputs of this chat can be saved (the chat's Project), or how they behave. */
+  output?: OutputContext;
 }) {
   const state = useToolsConcept();
-  const [saving, setSaving] = useState<ConceptRun | null>(null);
   const conversation = state?.conversations[chatKey];
   if (!state || !conversation || conversation.messages.length === 0) return null;
 
@@ -37,11 +35,10 @@ export function ConceptThread({
         return (
           <div key={entry.id} className="min-w-0" data-concept-message="assistant">
             <AICard message={message} />
-            {run ? <div className="-mt-4 mb-7 max-w-[720px]"><ToolRunCard run={run} onSaveOutput={setSaving} /></div> : null}
+            {run ? <div className="-mt-4 mb-7 max-w-[720px]"><ToolRunCard run={run} output={output} /></div> : null}
           </div>
         );
       })}
-      <SaveOutputDialog run={saving} projects={dashboardProjects} userId={userId} onClose={() => setSaving(null)} />
     </div>
   );
 }

@@ -437,6 +437,16 @@ export function saveConceptOutput(input: Omit<ConceptOutput, "id" | "savedAt">):
   return id;
 }
 
+/** "Not now": the offer closes; the output stays in the conversation (nothing is deleted). */
+export function dismissOutputOffer(runId: string) {
+  updateConcept((s) => ({ ...s, outputOffersDismissed: { ...(s.outputOffersDismissed ?? {}), [runId]: true } }));
+}
+
+/** Adds a saved demo output to a Dashboard (by name). Real Dashboards are never changed. */
+export function addConceptOutputToDashboard(outputId: string, dashboardName: string) {
+  updateConcept((s) => ({ ...s, outputs: s.outputs.map((output) => (output.id === outputId ? { ...output, dashboardName } : output)) }));
+}
+
 export function currentConcept(): ToolsConceptState | null {
   return getConceptState();
 }

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { EMPTY_ACTIVATION, type ToolActivationState, type ToolEffect, type ToolInputSpec, type ToolScope } from "@/app/features/tools/scope";
-import type { AgentAccent, AgentCharacter, ConceptResult } from "./behaviour";
+import type { ConceptOutputType, AgentAccent, AgentCharacter, ConceptResult } from "./behaviour";
 import { getConceptBehaviour, isToolsConceptDemo, useToolsConceptDemo } from "./demoMode";
 
 export type { ConceptTable, ConceptChart, ConceptResult } from "./behaviour";
@@ -155,12 +155,19 @@ export type AgentRef =
   | { kind: "personal"; agentId: string }
   | { kind: "constellation"; projectId: string; constellationId: string };
 
+/**
+ * An output saved in the demo (never written to the real saved outputs). Destination: the chat's
+ * Project, shown on its Dashboards page under "Saved in this demo". Optionally on a Dashboard.
+ */
 export interface ConceptOutput {
   id: string;
   ownerUserId: string;
   title: string;
   runId: string;
-  destination: { kind: "dashboard"; projectId: string; projectName: string };
+  type?: ConceptOutputType;
+  destination: { kind: "project-outputs" | "dashboard"; projectId: string; projectName: string };
+  /** The Dashboard it was added to (an existing Dashboard's name or a new one), demo only. */
+  dashboardName?: string;
   savedAt: number;
 }
 
@@ -187,6 +194,8 @@ export interface ToolsConceptState {
   constellationAgents: Record<string, ConstellationAgentProfile>;
   conversationAgents: Record<string, ConversationAgentLink>;
   outputs: ConceptOutput[];
+  /** Runs whose "Save output" offer was answered with "Not now" (the output stays in the chat). */
+  outputOffersDismissed: Record<string, true>;
 }
 
 function initialState(): ToolsConceptState {
@@ -220,6 +229,7 @@ function initialState(): ToolsConceptState {
     constellationAgents: Object.fromEntries(behaviour.constellationAgents.map((entry) => [entry.constellationId, { ...entry, starters: [...entry.starters] }])),
     conversationAgents: {},
     outputs: [],
+    outputOffersDismissed: {},
   };
 }
 

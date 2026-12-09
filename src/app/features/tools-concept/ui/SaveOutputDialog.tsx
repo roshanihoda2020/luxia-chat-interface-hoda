@@ -1,90 +1,76 @@
 import { useEffect, useState } from "react";
-import { LayoutDashboard } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import { LuxiaDialog } from "@/app/app-sections/ChatDialogs";
-import { saveConceptOutput } from "../conceptActions";
-import type { ConceptRun } from "../conceptStore";
-import { ResultChart, ResultTable } from "./ToolRunCard";
+import { listProjectDashboards } from "@/app/features/project-overview/projectDashboardStore";
+import { addConceptOutputToDashboard } from "../conceptActions";
+import type { ConceptOutput } from "../conceptStore";
+
+const NEW = "__new__";
 
 /**
- * Save output (concept boundary). Shows where a structured result could go: a Project Dashboard
- * (supported result types, Projects where the user can create Dashboards) or personal outputs
- * (future). Saves only into concept state; real Dashboards are never written.
+ * Add a saved output to a Dashboard (optional step, Tools Concept Demo). Dashboards are selections
+ * of a Project's saved outputs (existing product). The Project's Dashboards are read for their
+ * names only; the choice is kept in concept state and real Dashboards are never changed.
  */
-export function SaveOutputDialog({
-  run,
-  projects,
-  userId,
-  onClose,
-}: {
-  run: ConceptRun | null;
-  /** Projects where this user can create Dashboards (existing rule). */
-  projects: ReadonlyArray<{ id: string; name: string }>;
-  userId: string;
-  onClose: () => void;
-}) {
-  const [title, setTitle] = useState("");
-  const [projectId, setProjectId] = useState("");
-  const [saved, setSaved] = useState<{ projectName: string } | null>(null);
+export function AddToDashboardDialog({ output, onClose }: { output: ConceptOutput | null; onClose: () => void }) {
+  const [choice, setChoice] = useState("");
+  const [newName, setNewName] = useState("");
+  const dashboards = output ? listProjectDashboards(output.destination.projectId) : [];
   useEffect(() => {
-    if (!run) return;
-    setTitle(`${run.title} result`);
-    setProjectId(projects[0]?.id ?? "");
-    setSaved(null);
-  }, [run, projects]);
-  if (!run?.result || (!run.result.table && !run.result.chart)) return null;
-  const { table, chart } = run.result;
-  const project = projects.find((entry) => entry.id === projectId);
-
-  const save = () => {
-    if (!project || !title.trim()) return;
-    saveConceptOutput({ ownerUserId: userId, title: title.trim(), runId: run.id, destination: { kind: "dashboard", projectId: project.id, projectName: project.name } });
-    setSaved({ projectName: project.name });
-  };
+    if (!output) return;
+    setChoice(listProjectDashboards(output.destination.projectId)[0]?.name ?? NEW);
+    setNewName("");
+  }, [output]);
+  if (!output) return null;
+  const name = choice === NEW ? newName.trim() : choice;
 
   return (
     <LuxiaDialog
       open
       onClose={onClose}
-      title={saved ? "Output saved (concept)" : "Save output"}
-      footer={saved ? <Button type="button" variant="primary" onClick={onClose}>Done</Button> : <>
+      title="Add to a Dashboard"
+      footer={<>
         <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
-        <Button type="button" variant="primary" onClick={save} disabled={!project || !title.trim()} data-save-output-confirm="">Save output</Button>
+        <Button
+          type="button"
+          variant="primary"
+          disabled={!name}
+          onClick={() => { addConceptOutputToDashboard(output.id, name); onClose(); }}
+          data-output-dashboard-confirm=""
+        >
+          Add
+        </Button>
       </>}
     >
-      <div className="flex flex-col gap-4 py-4" data-save-output-dialog="">
-        {saved ? (
-          <p className="luxia-type-body-dense" style={{ color: "var(--luxia-text-secondary)" }}>
-            In the product, this output would appear on a Dashboard in <strong>{saved.projectName}</strong>, as shown below. In this demo it is kept only in this browser; real Dashboards are unchanged.
-          </p>
-        ) : (
-          <>
-            <div>
-              <label htmlFor="output-title" className="mb-1 block luxia-type-label-small">Name</label>
-              <input id="output-title" value={title} onChange={(e) => setTitle(e.target.value)} className="w-full rounded-[8px] border px-3 py-2 luxia-type-body-dense outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]" style={{ borderColor: "var(--luxia-border-default)" }} />
-            </div>
-            <fieldset className="flex flex-col gap-2">
-              <legend className="mb-1 luxia-type-label-small">Where</legend>
-              <label className="flex items-center gap-2 luxia-type-body-dense">
-                <input type="radio" name="output-destination" defaultChecked />
-                Dashboard in
-                <select aria-label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)} disabled={projects.length === 0} className="rounded-[8px] border px-2 py-1 luxia-type-body-dense" style={{ borderColor: "var(--luxia-border-default)" }}>
-                  {projects.length === 0 ? <option>No Project where you can create Dashboards</option> : projects.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
-                </select>
-              </label>
-              <label className="flex items-center gap-2 luxia-type-body-dense" style={{ color: "var(--luxia-text-muted)" }}>
-                <input type="radio" name="output-destination" disabled />
-                My outputs <span className="luxia-type-caption">(planned, not available yet)</span>
-              </label>
-            </fieldset>
-          </>
-        )}
-        <div className="rounded-[12px] border p-3" style={{ borderColor: "var(--luxia-border-default)" }} aria-label="Dashboard preview">
-          <p className="mb-2 flex items-center gap-1.5 luxia-type-label-small" style={{ color: "var(--luxia-text-secondary)" }}>
-            <LayoutDashboard size={13} aria-hidden /> Dashboard preview · {title || "Untitled"}
-          </p>
-          {chart ? <ResultChart chart={chart} /> : table ? <ResultTable table={table} /> : null}
-        </div>
+      <div className="flex flex-col gap-3 py-4" data-output-dashboard-dialog="">
+        <p className="luxia-type-body-dense" style={{ color: "var(--luxia-text-secondary)" }}>
+          “{output.title}” is saved in {output.destination.projectName}. Choose a Dashboard to show it on. Demo only: real Dashboards are unchanged.
+        </p>
+        <fieldset className="flex flex-col gap-1.5">
+          <legend className="sr-only">Dashboard</legend>
+          {dashboards.map((dashboard) => (
+            <label key={dashboard.id} className="flex min-h-9 items-center gap-2 rounded-[8px] px-2 luxia-type-body-dense hover:bg-[var(--luxia-opacity-brand-primary-04)]">
+              <input type="radio" name="output-dashboard" checked={choice === dashboard.name} onChange={() => setChoice(dashboard.name)} />
+              {dashboard.name}
+            </label>
+          ))}
+          <label className="flex min-h-9 flex-wrap items-center gap-2 rounded-[8px] px-2 luxia-type-body-dense hover:bg-[var(--luxia-opacity-brand-primary-04)]">
+            <input type="radio" name="output-dashboard" checked={choice === NEW} onChange={() => setChoice(NEW)} />
+            New Dashboard
+            {choice === NEW ? (
+              <input
+                aria-label="New Dashboard name"
+                value={newName}
+                onChange={(event) => setNewName(event.target.value)}
+                placeholder="Name"
+                autoFocus
+                className="min-w-[10rem] flex-1 rounded-[8px] border px-2 py-1 luxia-type-body-dense outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]"
+                style={{ borderColor: "var(--luxia-border-default)" }}
+                data-output-dashboard-new=""
+              />
+            ) : null}
+          </label>
+        </fieldset>
       </div>
     </LuxiaDialog>
   );

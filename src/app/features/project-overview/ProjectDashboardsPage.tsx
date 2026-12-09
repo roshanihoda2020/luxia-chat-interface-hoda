@@ -631,6 +631,8 @@ export interface ProjectDashboardsPageProps {
   viewResetKey?: number;
   onViewOutputIdChange?: (outputId: string | null) => void;
   onOpenGalaxy?: (projectId: string) => void;
+  /** Tools Concept Demo only: outputs saved in the demo, shown below the existing sections. */
+  conceptOutputs?: ReactNode;
 }
 
 /** A tab panel's first row: what it holds on the left, its one action on the right. */
@@ -731,6 +733,7 @@ function DashboardsCollectionPage(props: ProjectDashboardsPageProps & { projectI
           />
         </section>
       ) : null}
+      {props.conceptOutputs ?? null}
     </div>
   );
 }

@@ -11,7 +11,7 @@
 | Branch | `feature/tools-agentic-workspace` (all Tools & Agents work; never `main`) |
 | Approved baseline | `f1ce174` "Improve Home layouts, resource collections, and navigation" |
 | Latest checkpoint | See `git log -1 feature/tools-agentic-workspace` (this file is updated with every checkpoint) |
-| Build | TypeScript check passes (checkpoint 8); production build verified at checkpoint 5 |
+| Build | TypeScript check passes (checkpoint 9); production build verified at checkpoint 5 |
 | Demo isolation | Gated and verified on 12 screens × 2 widths, including Galaxy chat, Constellation chat (Capsule), Project, Project chats and Luxia AI (checkpoint 4) |
 | Review package | V1 delivered earlier (`Luxia-Tools-Agents-UX-Review.zip`); V2 not produced yet |
 
@@ -154,6 +154,29 @@ tagged as VERIFIED (existing Luxia or original product), CONFIRMED (product requ
 or OPEN ENGINEERING QUESTION. Unconfirmed behaviour is documented as a question, never simulated as
 approved. Not built for that reason: AI-suggested instructions. Kept but not expanded: Agent loop,
 templates (future concepts).
+
+## Completed (checkpoint 9) — Outputs
+
+- **Output types (simulated):** chart, table, report, document (PDF), presentation and code, each with
+  its own icon and a progressive preview inline under the run: first slide / first section / first
+  lines, Expand shows everything (no modal). Chart and table keep the result view above.
+- **Project, Constellation and Galaxy chats (CONFIRMED destination):** Save output → "Saved to
+  <Project> outputs" with View; Not now → "Kept in this conversation." (nothing deleted, Save stays
+  available). Who may save follows the existing rule (Owner, Manager, Analyst; Member may not).
+  Chart, table and report (today's saved-output types) can then be added to a Dashboard — an optional
+  step that lists the Project's Dashboards by name or takes a new name.
+- **Project Dashboards page (demo):** "Saved in this demo" group below the existing sections, with
+  preview and the Dashboard each output was added to. The real saved outputs and Dashboards are never
+  written.
+- **Ask Luxia:** preview, Copy (code) and a simulated Download only; no Project required, no personal
+  library.
+- **Engineering questions** added to §7 (save rule for Tool outputs, new types, copy vs link, download
+  formats, Not now).
+- **Validation:** typecheck passes; normal vs `f1ce174` 26/26 identical, 0 px, now including the Project
+  Dashboards page (`validation/normal-vs-baseline-checkpoint9.json`); `demo-outputs` 21/21 (new);
+  all other suites unchanged and passing (`demo-visuals` 23, `demo-settings` 32 + 3, `demo-reuse` 22,
+  `demo-composer` 15, `demo-home-agents` 10, `demo-galaxy-activity` 5).
+- **Not browser-tested:** the read-only state for Members (every member of the demo Project may save).
 
 ## Completed (checkpoint 8) — Visual refinement: illustration studies, Search in the Home header
 
@@ -337,14 +360,13 @@ contract, account-level Home persistence, artifacts library.
 1. ~~Phase 3 — saved configurations~~ (checkpoint 6).
 2. ~~Phase 4 — settings, Catalog, execution mode~~ (checkpoint 7).
 3. ~~Phase 5 — illustration studies A/B/C and Search in the Home header~~ (checkpoint 8).
-4. Phase 6 — outputs: types, preview, Save output / Not now; Project Outputs (simulated); Ask Luxia
-   preview only.
+4. ~~Phase 6 — outputs~~ (checkpoint 9).
 5. Phase 7 — responsive (1440/1024/768/390/320); 14 Home suites vs baseline; journeys; V2 ZIP.
 
 ## Exact next recommended step
 
-Phase 6 — outputs (types, progressive preview, Save output / Not now, simulated Project Outputs, Ask
-Luxia preview only), then the responsive pass, Home suites and the V2 package.
+Phase 7 — responsive pass (1440/1024/768/390/320), the 14 Home suites against the baseline, bundle
+scan and production build, then the V2 review package.
 
 ## Running the Concept Demo
 

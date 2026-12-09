@@ -18,13 +18,27 @@ export interface ConceptChart {
   points: ReadonlyArray<{ label: string; value: number; missing?: boolean }>;
 }
 
+/** Output types shown in the demo. Chart, Table and Report exist as saved-output types today. */
+export type ConceptOutputType = "Chart" | "Table" | "Report" | "Document" | "Presentation" | "Code";
+
+/** An output (artifact) a run produced: a file-like result with its own identity. Mock content. */
+export interface ConceptArtifact {
+  title: string;
+  type: ConceptOutputType;
+  summary: string;
+  /** File format label for documents, e.g. "PDF". */
+  format?: string;
+  sections?: ReadonlyArray<{ heading: string; text: string }>;
+  slides?: ReadonlyArray<{ title: string; points: readonly string[] }>;
+  code?: { language: string; source: string };
+}
+
 /** What a finished simulated step or run gives back. Always mock data. */
 export interface ConceptResult {
   text: string;
   table?: ConceptTable;
   chart?: ConceptChart;
-  /** An output (artifact) the run produced: a file-like result with its own identity. */
-  artifact?: { title: string; type: "Table" | "Chart" | "Document" | "Summary"; summary: string };
+  artifact?: ConceptArtifact;
 }
 
 export interface ConceptStepSpec {

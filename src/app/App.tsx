@@ -333,6 +333,7 @@ import { ConceptComposerChips, ConceptComposerPlus } from "@/app/features/tools-
 import { UpdateSharedConstellationDialog } from "@/app/features/tools-concept/ui/UpdateSharedConstellationDialog"; // [tools concept]
 import { REUSE_COPY } from "@/app/features/tools-concept/copy"; // [tools concept]
 import { ConceptThread } from "@/app/features/tools-concept/ui/ConceptThread"; // [tools concept]
+import { ConceptProjectOutputs } from "@/app/features/tools-concept/ui/ConceptProjectOutputs"; // [tools concept]
 import { useToolsConceptDemo } from "@/app/features/tools-concept/demoMode"; // [tools concept]
 import { conceptUserKey, useToolsConcept } from "@/app/features/tools-concept/conceptStore"; // [tools concept]
 import { addShortcutToConceptHome, isShortcutOnConceptHome } from "@/app/features/tools-concept/conceptHome"; // [tools concept]
@@ -8265,6 +8266,7 @@ export default function App() {
                 onOpenGalaxy={handleOpenGalaxyFromHome}
                 onOpenDashboard={handleOpenProjectDashboard}
                 onOpenAllOutputs={(projectId) => handleOpenProjectOutputs(projectId)}
+                conceptOutputs={toolsConceptOn && activeProjectId ? <ConceptProjectOutputs projectId={activeProjectId} /> : undefined}
               />
             ) : projectBrowseMode === "constellations" && activeProjectId ? (
               <ConstellationsLibrary
@@ -9731,7 +9733,16 @@ export default function App() {
                   <div ref={messagesEndRef} className="h-2 flex-shrink-0" aria-hidden="true" />
                 </VerifaiChatActionsContext.Provider>}
               {toolsConceptOn ? (
-                <ConceptThread chatKey={conceptChatKey} userId={prototypeUserId} dashboardProjects={writingAssistantDashboardProjects} />
+                <ConceptThread
+                  chatKey={conceptChatKey}
+                  output={activeData?.projectId ? {
+                    kind: "project",
+                    project: { id: activeData.projectId, name: homeProjects.find((project) => project.id === activeData.projectId)?.name ?? "this Project" },
+                    canSave: writingAssistantDashboardProjects.some((project) => project.id === activeData.projectId),
+                    userId: prototypeUserId,
+                    onOpenProjectOutputs: (projectId) => handleOpenProjectOutputs(projectId),
+                  } : undefined}
+                />
               ) : null}
             </div>
             <PromptComposer value={draftsByChatId[activeChat] ?? ""} onChange={(value) => setChatDraft(activeChat, value)} onSend={() => handleSend()}

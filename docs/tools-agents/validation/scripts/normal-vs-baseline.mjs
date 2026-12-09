@@ -34,6 +34,7 @@ const ROUTES = [
   ["galaxy-chat", "/projects/project-05/galaxy"],
   ["project-overview", "/projects/project-05"],
   ["project-chats", "/projects/project-05/chats"],
+  ["project-dashboards", "/projects/project-05/dashboard"],
   ["luxia-ai", "/luxia-ai"],
   // Opens the sidebar Chat "Chat name 13" (Constellation Chat with the Inspector Capsule).
   ["constellation-chat", "/projects/project-05/galaxy", `[...document.querySelectorAll("button,a")].find(e=>e.textContent.trim()==="Chat name 13")?.click()`],

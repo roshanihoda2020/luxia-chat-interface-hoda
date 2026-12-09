@@ -118,6 +118,22 @@ left uncommitted), `.env.development.local` (ignored), local agent folders.
 | `docs/tools-agents/validation/scripts/demo-visuals.mjs` (A), `README.md` (M) | Overlap, studies and Search checks | — |
 | `docs/tools-agents/validation/normal-vs-baseline-checkpoint8.json` (A) | Parity evidence | — |
 
+### Checkpoint 9 additions (outputs)
+
+| File | Change | Concept-only |
+|---|---|---|
+| `tools-concept/ui/OutputBlock.tsx` (A) | Output block: type icon, progressive preview, Save output / Not now / View, Copy, simulated Download, Ask Luxia variant | Yes |
+| `tools-concept/ui/SaveOutputDialog.tsx` (M) | Now "Add to a Dashboard" (optional step; reads Dashboard names, writes concept state) | Yes |
+| `tools-concept/ui/ConceptProjectOutputs.tsx` (A) | "Saved in this demo" group for the Project Dashboards page | Yes |
+| `tools-concept/ui/ToolRunCard.tsx` (M), `ConceptThread.tsx` (M), `ConceptRunById.tsx` (M) | Output context prop (Project chat vs Ask Luxia) replaces the old save callback | Yes |
+| `tools-concept/behaviour.ts` (M), `conceptStore.ts` (M), `conceptActions.ts` (M) | Output types and preview content; saved-output record; Not now; Add to a Dashboard | Yes |
+| `tools-concept/fixtures.concept.ts` (M) | Examples per type; illustrative "Chart code" operation | Yes (lazy) |
+| `project-overview/ProjectDashboardsPage.tsx` (M) | Optional `conceptOutputs` slot | Prop omitted in normal mode |
+| `App.tsx` (M) | Passes the chat's Project and the existing save rule to the thread; demo outputs group | Gated by `toolsConceptOn` |
+| `docs/tools-agents/ENGINEERING-QUESTIONS.md` (M) | §7 output questions | — |
+| `validation/scripts/demo-outputs.mjs` (A), `normal-vs-baseline.mjs` (M, Dashboards route), `README.md` (M) | Output journeys; parity on the Dashboards page | — |
+| `docs/tools-agents/validation/normal-vs-baseline-checkpoint9.json` (A) | Parity evidence | — |
+
 ## 4. Agents and Home
 
 | File | Change | Why | Surfaces | Concept-only | Status |

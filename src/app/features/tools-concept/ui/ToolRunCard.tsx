@@ -7,6 +7,7 @@ import type { ConceptChart, ConceptTable } from "../behaviour";
 import { getConceptCatalog } from "../conceptActions";
 import { cancelRun, checkRunStatus, confirmRun, continueWithoutFailed, retryRun, submitRunInput } from "../conceptEngine";
 import type { ConceptRun, ConceptRunStep } from "../conceptStore";
+import { OutputBlock, type OutputContext } from "./OutputBlock";
 import { ToolGlyph } from "./ToolGlyph";
 
 /**
@@ -226,36 +227,6 @@ export function ResultChart({ chart }: { chart: ConceptChart }) {
   );
 }
 
-function OutputBlock({ run, onSaveOutput }: { run: ConceptRun; onSaveOutput?: (run: ConceptRun) => void }) {
-  const artifact = run.result?.artifact;
-  if (!artifact) return null;
-  return (
-    <div className="mt-3 flex min-w-0 flex-wrap items-center gap-3 rounded-[12px] border px-3 py-2.5" style={{ borderColor: "var(--luxia-opacity-brand-secondary-24)", background: "var(--luxia-opacity-brand-secondary-04)" }} data-tool-run-output="">
-      <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-[10px]" style={{ background: "var(--luxia-surface)", color: "var(--luxia-purple-60)" }}>
-        <LayoutDashboard size={16} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block luxia-type-caption font-semibold uppercase tracking-[0.06em]" style={{ color: "var(--luxia-text-muted)" }}>Output · {artifact.type}</span>
-        <span className="block truncate luxia-type-body-dense-strong" style={{ color: "var(--luxia-text-primary)" }}>{artifact.title}</span>
-        <span className="block truncate luxia-type-caption" style={{ color: "var(--luxia-text-secondary)" }}>{artifact.summary}</span>
-      </span>
-      <span className="flex shrink-0 gap-1.5">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span tabIndex={0} className="inline-flex rounded-[8px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]">
-              <Button type="button" variant="ghost" size="compact" disabled aria-label="Download (simulated, no file generated)"><Download size={14} aria-hidden />Download</Button>
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>Simulated — no file is generated in the demo.</TooltipContent>
-        </Tooltip>
-        {onSaveOutput && (run.result?.table || run.result?.chart) ? (
-          <Button type="button" variant="secondary" size="compact" onClick={() => onSaveOutput(run)} data-tool-run-save-output="">Save to Dashboard…</Button>
-        ) : null}
-      </span>
-    </div>
-  );
-}
-
 function StepList({ run }: { run: ConceptRun }) {
   const lanes = [...new Set(run.steps.map((step) => step.lane).filter((lane): lane is string => Boolean(lane)))];
   const renderStep = (step: ConceptRunStep) => (
@@ -292,7 +263,7 @@ function StepList({ run }: { run: ConceptRun }) {
   );
 }
 
-export function ToolRunCard({ run, onSaveOutput }: { run: ConceptRun; onSaveOutput?: (run: ConceptRun) => void }) {
+export function ToolRunCard({ run, output }: { run: ConceptRun; output?: OutputContext }) {
   const active = run.steps.find((step) => step.status === "active");
   const failed = run.steps.find((step) => step.status === "failed");
   const unknown = run.steps.find((step) => step.status === "unknown");
@@ -368,7 +339,7 @@ export function ToolRunCard({ run, onSaveOutput }: { run: ConceptRun; onSaveOutp
           <p className="luxia-type-body-dense" style={{ color: "var(--luxia-text-primary)" }}>{run.result.text}</p>
           {run.result.chart ? <ResultChart chart={run.result.chart} /> : null}
           {run.result.table ? <ResultTable table={run.result.table} /> : null}
-          <OutputBlock run={run} onSaveOutput={onSaveOutput} />
+          <OutputBlock run={run} context={output} />
         </div>
       ) : null}
       {run.status === "cancelled" ? (

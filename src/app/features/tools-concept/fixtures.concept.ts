@@ -39,6 +39,7 @@ export const CONCEPT_TOOLS: readonly ToolCapability[] = [
     whenUseful: "Show a trend or a comparison at a glance.",
     operations: [
       op({ id: "create-chart", label: "Create chart", purpose: "Draws a chart from a series of values.", effect: "creates", result: "chart", inputs: [choice("chartType", "Chart type", ["Bar", "Line"])] }),
+      op({ id: "chart-code", label: "Chart code", purpose: "Writes the code that draws a chart, to reuse elsewhere.", effect: "creates", illustrative: true, result: "file" }),
     ],
     limitations: ["Charts are created in the conversation only."],
     evidence: ADMIN_EVIDENCE,
@@ -297,6 +298,7 @@ const operations: ConceptOperationBehaviour[] = [
     result: (values) => ({
       text: `Euro to US dollar, ${values.period?.toLowerCase() ?? "last 12 months"} (simulated).`,
       table: { columns: ["Period", "EUR → USD"], rows: [["Q1", "1.0791"], ["Q2", "1.0812"], ["Q3", "1.0957"], ["Q4", "1.0842"]] },
+      artifact: { title: "Euro to US dollar history", type: "Table", summary: `${values.period ?? "Last 12 months"} · 4 rows` },
     }),
   },
   {
@@ -321,6 +323,33 @@ const operations: ConceptOperationBehaviour[] = [
       text: "Here is the chart (simulated data).",
       chart: { title: "Sales by quarter", kind: values.chartType === "Line" ? "line" : "bar", unit: "k€", points: [{ label: "Q1", value: 42 }, { label: "Q2", value: 51 }, { label: "Q3", value: 47 }, { label: "Q4", value: 63 }] },
       artifact: { title: "Sales by quarter", type: "Chart", summary: `${values.chartType ?? "Bar"} chart, 4 values` },
+    }),
+  },
+  {
+    toolId: "chart-maker", opId: "chart-code",
+    triggers: ["chart code", "code for the chart", "python", "script for"],
+    steps: [{ id: "draw", label: "Writing the chart code" }],
+    result: () => ({
+      text: "Here is the code that draws the chart (simulated, not run).",
+      artifact: {
+        title: "sales_by_quarter.py",
+        type: "Code",
+        summary: "Python · 9 lines",
+        code: {
+          language: "Python",
+          source: [
+            "import matplotlib.pyplot as plt",
+            "",
+            "quarters = [\"Q1\", \"Q2\", \"Q3\", \"Q4\"]",
+            "sales_k_eur = [42, 51, 47, 63]",
+            "",
+            "plt.bar(quarters, sales_k_eur, color=\"#6b4fd8\")",
+            "plt.title(\"Sales by quarter (k€)\")",
+            "plt.tight_layout()",
+            "plt.savefig(\"sales_by_quarter.png\")",
+          ].join("\n"),
+        },
+      },
     }),
   },
   {
@@ -402,7 +431,17 @@ const operations: ConceptOperationBehaviour[] = [
     result: (values) => ({
       text: `Review of ${values.document || "the document"} (simulated): 2 points need attention.`,
       table: { columns: ["Check", "Finding"], rows: [["Payment terms", "60 days; policy says 30"], ["Liability cap", "Missing"], ["Governing law", "OK"]] },
-      artifact: { title: "Document review", type: "Summary", summary: "3 checks, 2 to follow up" },
+      artifact: {
+        title: "Contract review",
+        type: "Report",
+        summary: "3 checks · 2 to follow up",
+        sections: [
+          { heading: "Summary", text: "Two clauses differ from the Project's contract checklist; one clause matches." },
+          { heading: "Payment terms", text: "The contract sets 60 days. The checklist asks for 30 days. Suggest renegotiating." },
+          { heading: "Liability cap", text: "No cap is stated. The checklist requires one. Add a cap before signing." },
+          { heading: "Governing law", text: "Italian law, as required." },
+        ],
+      },
     }),
   },
 ];
@@ -424,7 +463,17 @@ const recipes: ConceptRecipe[] = [
       return {
         text: `${country}: growth recovered after 2020 and has been steady since 2023; the euro is stable against the dollar (simulated values).`,
         chart: { title: `GDP growth, ${country} 2019–2024`, kind: "bar", unit: "%", points: gdpSeries(country, true) },
-        artifact: { title: `Market brief — ${country}`, type: "Chart", summary: "GDP growth chart and exchange rates" },
+        artifact: {
+          title: `Market brief — ${country}`,
+          type: "Presentation",
+          summary: "4 slides · growth chart and exchange rates",
+          slides: [
+            { title: `Market brief — ${country}`, points: ["Economic outlook, 2019–2024", "Simulated values for review"] },
+            { title: "Growth", points: ["Contraction in 2020", "Recovery in 2021–2022", "Steady since 2023"] },
+            { title: "Currency", points: ["Euro stable against the dollar", "Low volatility in the last quarter"] },
+            { title: "What it means", points: ["Demand outlook: stable", "Pricing in euro: low currency risk"] },
+          ],
+        },
       };
     },
   },
@@ -440,7 +489,17 @@ const recipes: ConceptRecipe[] = [
     result: (values) => ({
       text: `${values.company ?? "The company"} is active and its VAT number is valid. Ready to onboard (fictional data).`,
       table: { columns: ["Check", "Result"], rows: [["Registry status", "Active"], ["VAT number", "IT01234567890 · valid"], ["Registered name matches", "Yes"]] },
-      artifact: { title: `Verification — ${values.company ?? "company"}`, type: "Summary", summary: "Registry and VAT checks" },
+      artifact: {
+        title: `Verification — ${values.company ?? "company"}`,
+        type: "Document",
+        format: "PDF",
+        summary: "PDF · 2 pages · registry and VAT checks",
+        sections: [
+          { heading: "Company", text: `${values.company ?? "The company"} — registered and active (fictional data).` },
+          { heading: "VAT number", text: "IT01234567890 — valid in VIES on the day of the check." },
+          { heading: "Outcome", text: "No blocking findings. Ready to onboard." },
+        ],
+      },
     }),
   },
 ];
