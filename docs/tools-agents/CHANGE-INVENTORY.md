@@ -40,12 +40,13 @@ left uncommitted), `.env.development.local` (ignored), local agent folders.
 | `tools-concept/ui/ChatToolsControl.tsx` (A) | "Tools · N" popover (this chat / inherited / add / not available) | Replaces chips bar | Project, Constellation, Galaxy chat composer | Yes | Done |
 | `tools-concept/ui/ConceptThread.tsx` (A) | Concept turns with real `UserBubble`/`AICard` + run card | No second chat environment | Chats | Yes | Done |
 | `tools-concept/ui/SaveOutputDialog.tsx` (A) | Save output preview (chart or table), concept state only | Limited artifacts | Run card | Yes | Done |
-| `tools-concept/ui/GalaxyConceptActivity.tsx` (A) | Concept orchestration steps | Galaxy activity | Galaxy panel | Yes | Partial (to merge into existing card) |
 | `tools-concept/ui/ConceptToolStatus.tsx` (A) | Availability label | Status display | Catalog/settings | Yes | Done |
 | `app-sections/ChatComposerSection.tsx` (M) | Optional `toolsControl` slot, right-aligned in the context row under the typing bar | Host the Tools control without crowding the typing bar | Composer | Shared (no change when unused) | Done |
-| `App.tsx` (M) | Concept send path, Tools control in composer, "@" concept entries, concept thread, Galaxy concept activity, banner, Tools page props | Wire concept into real chats | Chats, Galaxy, Tools page | Yes for chat/banner; Tools page props see §6 | Partial |
-| `galaxy/GalaxyActivityPanel.tsx` (M) | Optional `conceptActivity` slot | Galaxy orchestration display | Galaxy | Shared (no change when unused) | Done |
-| `home/HomeStartPanel.tsx` (M) | "+" Tools group inserts `@tool` into the message; Tools control right-aligned in the context row | Consistent entry points on Home | Home Ask Luxia | Yes | Partial (no concept answer yet) |
+| `App.tsx` (M) | Concept send path, Tools control in composer, "@" concept entries, concept thread, Galaxy concept steps, Chat options items (Chat instructions…, Save as agent…) appended to `leadingMenuItems` in the demo only, banner, Tools page props | Wire concept into real chats | Chats, Galaxy, Tools page | Yes for chat/banner; Tools page props see §6 | Done for chats (checkpoint 4) |
+| `galaxy/GalaxyActivityPanel.tsx` (M) | Optional `conceptSteps` prop: the simulated Helios task listed inside the existing Activity card, same row style; "Ready to search" hidden while a task is shown | Galaxy orchestration display without a second card | Galaxy | Shared (no change when unused) | Done (checkpoint 4) |
+| `app-sections/ChatHeaderSection.tsx` (M) | Galaxy shows a ⋯ only when items are passed (demo only); Project/Constellation menu unchanged | Chat options in Galaxy | Chat header | Shared (no Galaxy menu when no items, as baseline) | Done (checkpoint 4) |
+| `tools-concept/ui/ChatInstructionsDialog.tsx` (A) | Chat-only instructions dialog | Chat options | Chat header ⋯ | Yes | Done (checkpoint 4) |
+| `home/HomeStartPanel.tsx` (M) | "+" Tools group inserts `@tool` into the message; Tools control right-aligned in the context row | Consistent entry points on Home | Home Ask Luxia | Yes | Done (answers: see §4) |
 
 ## 4. Agents and Home
 
@@ -63,7 +64,7 @@ left uncommitted), `.env.development.local` (ignored), local agent folders.
 | `home/luxiaAssistant.ts` (M), `luxia-ai/conversationStore.ts` (M) | Optional `toolRunId` on messages; optional `answer` hook in `askLuxiaAi`; `startLuxiaAiConversation` | Tool answers inside Ask Luxia | Ask Luxia | Shared; unchanged when unused | Done |
 | `home/HomeStartPanel.tsx` (M) | Demo: concept answer hook, run card under the answer | Same | Home Ask Luxia | Yes | Done |
 | `tools-concept/conceptHome.ts` (A) | Seed and target helpers for the demo Home | Same | Home | Yes | Done |
-| `tools-concept/ui/AgentHomeTiles.tsx`, `AgentDialog.tsx`, `AgentsManagerDialog.tsx`, `ConceptRunById.tsx` (A) | Agent tiles, editor, manager, run under an answer | Agents | Home, Ask Luxia | Yes | Done |
+| `tools-concept/ui/AgentHomeTiles.tsx`, `AgentDialog.tsx` (with `prefill` for Save as agent, checkpoint 4), `AgentsManagerDialog.tsx`, `ConceptRunById.tsx` (A) | Agent tiles, editor, manager, run under an answer | Agents | Home, Ask Luxia | Yes | Done |
 | `App.tsx` (M) | `handleStartConceptAgentChat` (draft Constellation chat / Galaxy), props to HomePage | Start new chat | Chats | Yes | Done |
 
 ## 5. Settings (Organization, Project/Galaxy, Constellation)
@@ -92,10 +93,13 @@ left uncommitted), `.env.development.local` (ignored), local agent folders.
 | `docs/tools-agents/CHANGE-INVENTORY.md` (A) | This file | Maintained per checkpoint |
 | `docs/tools-agents/validation/normal-vs-baseline-checkpoint2.json` (A) | Normal mode vs `f1ce174` evidence | Checkpoint 2 |
 | `docs/tools-agents/validation/normal-vs-baseline-checkpoint3.json` (A) | Same, after the Home Builder work | Checkpoint 3 |
+| `docs/tools-agents/validation/normal-vs-baseline-checkpoint4.json` (A) | Same, 12 screens incl. chats; the runner now waits for each page to render (`rendered` column) | Checkpoint 4 |
 
 ## 8. Deleted during Phase 2 (never committed)
 
-`tools-concept/ui/ChatToolsBar.tsx`, `ConceptAskPanel.tsx`, `SpecialistDialog.tsx`, `SpecialistHomeTiles.tsx` — superseded by the Tools control, real Ask Luxia integration (pending), Agent editor (pending) and Home Builder agent tiles (pending).
+`tools-concept/ui/ChatToolsBar.tsx`, `ConceptAskPanel.tsx`, `SpecialistDialog.tsx`, `SpecialistHomeTiles.tsx` — superseded by the Tools control, real Ask Luxia integration, Agent editor and Home Builder agent tiles.
+
+`tools-concept/ui/GalaxyConceptActivity.tsx` — deleted in checkpoint 4 (committed earlier); replaced by `conceptSteps` in the existing Galaxy Activity card.
 
 ## Git commands for later inspection
 

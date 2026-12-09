@@ -42,6 +42,7 @@ export function AgentDialog({
   agent,
   projects,
   onSaved,
+  prefill,
 }: {
   open: boolean;
   onClose: () => void;
@@ -51,6 +52,8 @@ export function AgentDialog({
   /** Projects this user is a member of (authorised context choices). */
   projects: ReadonlyArray<{ id: string; name: string }>;
   onSaved?: (agentId: string) => void;
+  /** Save as agent from a chat: starting values (Tools, instructions, context), never the conversation. */
+  prefill?: { name: string; tools: AgentToolRef[]; instructions: string; context?: ConceptContextRef; createdFrom: PersonalAgent["createdFrom"] };
 }) {
   const state = useToolsConcept();
   const [draft, setDraft] = useState<Draft>(BLANK);
@@ -71,7 +74,15 @@ export function AgentDialog({
       tools: agent.tools.map((entry) => ({ ...entry })),
       contextKey: contextKeyOf(agent.contextRef),
       createdFrom: agent.createdFrom,
+    } : prefill ? {
+      ...BLANK,
+      name: prefill.name,
+      instructions: prefill.instructions,
+      tools: prefill.tools.map((entry) => ({ ...entry })),
+      contextKey: contextKeyOf(prefill.context),
+      createdFrom: prefill.createdFrom,
     } : BLANK);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset each time it opens
   }, [open, agent]);
 
   const contextOptions = useMemo(() => projects
@@ -135,14 +146,14 @@ export function AgentDialog({
     <LuxiaDialog
       open={open}
       onClose={onClose}
-      title={agent ? "Edit Agent" : "New Agent"}
+      title={agent ? "Edit Agent" : prefill ? "Save as agent" : "New Agent"}
       footer={<>
         <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
         <Button type="button" variant="primary" onClick={save} data-agent-save="">{agent ? "Save changes" : "Save Agent"}</Button>
       </>}
     >
       <div className="flex flex-col gap-5 py-4" data-agent-dialog={agent ? "edit" : "create"}>
-        {!agent && templates.length ? (
+        {!agent && !prefill && templates.length ? (
           <fieldset className="flex flex-col gap-2" data-agent-templates="">
             <legend className="mb-1 flex items-center gap-2 luxia-type-label-small">
               Start from

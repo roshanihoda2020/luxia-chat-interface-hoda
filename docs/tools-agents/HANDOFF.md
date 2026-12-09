@@ -11,8 +11,8 @@
 | Branch | `feature/tools-agentic-workspace` (all Tools & Agents work; never `main`) |
 | Approved baseline | `f1ce174` "Improve Home layouts, resource collections, and navigation" |
 | Latest checkpoint | See `git log -1 feature/tools-agentic-workspace` (this file is updated with every checkpoint) |
-| Build | TypeScript check passes; production build passes (checkpoint 3) |
-| Demo isolation | Gated and verified on 7 routes × 2 widths (checkpoint 2); chat screens not yet in the automated comparison |
+| Build | TypeScript check and production build pass (checkpoint 4) |
+| Demo isolation | Gated and verified on 12 screens × 2 widths, including Galaxy chat, Constellation chat (Capsule), Project, Project chats and Luxia AI (checkpoint 4) |
 | Review package | V1 delivered earlier (`Luxia-Tools-Agents-UX-Review.zip`); V2 not produced yet |
 
 ## Product vision
@@ -147,6 +147,14 @@ variables, featured/soft/default surfaces. Existing illustrations are not change
 - Home "+" Tools group now inserts "@tool" into the message (old separate Ask panel removed).
 - Removed superseded concept UI: separate "My specialists" Home section, separate Ask panel, chips bar, specialist dialog.
 
+## Completed (checkpoint 4)
+
+- **Chat options (demo only):** the chat header ⋯ gains **Chat instructions…** (guidance for this chat only; the Constellation's instructions are unchanged) and **Save as agent…** (opens the Agent editor pre-filled with the chat's chat-level Tools, its instructions and its Galaxy / Constellation context; never the conversation). Galaxy chats get the same two items through a ⋯ that only appears when the demo passes items (`ChatHeaderSection` shows no Galaxy menu otherwise, as in the baseline).
+- **Galaxy Activity:** the separate dark "Concept task" card is removed. The latest simulated Helios task is listed inside the existing Activity card with the same rows as a Galaxy search (title, actor, state: Done / Running / Needs your input / Waiting for confirmation / Failed / Outcome unknown). The normal Galaxy search steps are unchanged. New optional prop `conceptSteps` on `GalaxyActivityPanel`.
+- Run card question copy keeps acronyms ("Which VAT number?").
+- Normal-vs-baseline comparison now waits for each page to render and also covers Galaxy chat, Constellation chat, Project overview, Project chats and Luxia AI.
+- Browser scripts (local tools folder): `demo-chat-options.mjs` 10/10, `demo-galaxy-activity.mjs` 4/4, 0 runtime errors.
+
 ## Completed (checkpoint 3)
 
 - **Home Builder:** new tile types `agent` (Small / Medium / Large) and `agents-collection` (Medium / Large / Full width, layered), target scope `agent`, category "Agents". They are offered by the Library only through the new optional `extraCategories` prop, which HomePage passes in the demo only. Size, appearance, position, Undo and removal all come from the existing Customize Home.
@@ -167,10 +175,6 @@ variables, featured/soft/default surfaces. Existing illustrations are not change
 
 ## Partially completed / remaining
 
-1. Add chat screens and the Capsule to the automated normal-vs-baseline comparison.
-1a. Chat ⋯ items (Chat instructions…, Save as agent…) and Galaxy Activity merge.
-5. Chat ⋯ items (Chat instructions…, Save as agent…), Galaxy concept ⋯.
-6. Galaxy Activity: concept run in the existing activity card with mode + lanes.
 7. Settings rebuilds: Organization management list (setup request, removal impact, background pause, restricted row), integrated Galaxy Helios & Tools with Parallel/Sequential, Constellation tab with guidance + shared agent profile, Inspector accordion.
 8. Catalog concept page (one card system, filters, availability, details drawer with operations/effects/proposed scopes).
 9. Search placement in the demo header.
@@ -178,8 +182,6 @@ variables, featured/soft/default surfaces. Existing illustrations are not change
 
 ## Known issues
 
-- Home Ask Luxia does not yet produce concept Tool answers (only "@tool" insertion).
-- `GalaxyConceptActivity` is still a separate dark card (to be merged into the existing activity card).
 - `ConceptToolsCatalog` and `OrganizationToolsSection` still use Phase 1 layouts.
 - The concept browser test script (kept outside this repo) targets the Phase 1 UI and must be rewritten.
 
@@ -210,9 +212,8 @@ contract, account-level Home persistence, artifacts library.
 
 ## Exact next recommended step
 
-Chat options (⋯ → Chat instructions…, Save as agent… via `leadingMenuItems`), then Galaxy Activity
-(concept run inside the existing activity card), then the settings rebuilds (Organization, Galaxy,
-Constellation tab) and the Catalog.
+Settings rebuilds (Organization Tools management list, integrated Galaxy Helios & Tools,
+Constellation Tools tab), then the Catalog and Tool details, then Search placement.
 
 ## Running the Concept Demo
 

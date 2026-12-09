@@ -119,7 +119,7 @@ function InputPrompt({ run, step }: { run: ConceptRun; step: ConceptRunStep }) {
   return (
     <form onSubmit={submit} className="flex flex-col gap-2.5" data-tool-run-form="" data-input-style={step.inputStyle}>
       <p className="luxia-type-body-dense-strong" style={{ color: "var(--luxia-text-primary)" }}>
-        {who}{step.inputStyle === "question" && fields[0] ? `Which ${fields[0].label.toLowerCase()}?` : step.inputStyle === "file" ? "Add the document to continue." : "A few details before this continues."}
+        {who}{step.inputStyle === "question" && fields[0] ? `Which ${fields[0].label.replace(/^[A-Z][a-z]/, (m) => m.toLowerCase())}?` : step.inputStyle === "file" ? "Add the document to continue." : "A few details before this continues."}
       </p>
       {known.length ? (
         <p className="luxia-type-caption" style={{ color: "var(--luxia-text-secondary)" }}>From your message: {known.map(([, value]) => value).join(" · ")}</p>

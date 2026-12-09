@@ -17,6 +17,22 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, forwardRef, type CSSProperties, type HTMLAttributes } from "react";
+
+/**
+ * [tools concept] One step of the latest simulated Galaxy task (Tools Concept Demo only), shown in the
+ * existing Activity card with the same rows as a Galaxy search. Task steps only, never model reasoning.
+ */
+export interface GalaxyConceptStep {
+  id: string;
+  title: string;
+  /** Who does it: Helios, a Project Tool, or "Via <Constellation>". */
+  detail?: string;
+  state: "pending" | "active" | "input" | "confirm" | "done" | "failed" | "skipped" | "unknown";
+}
+const CONCEPT_STATE_LABEL: Record<GalaxyConceptStep["state"], string> = {
+  pending: "Waiting", active: "Running", input: "Needs your input", confirm: "Waiting for confirmation",
+  done: "Done", failed: "Failed", skipped: "Skipped", unknown: "Outcome unknown",
+};
 import {
   GALAXY_DEFAULT_DESCRIPTION,
   GALAXY_DEFAULT_INSTRUCTION,
@@ -363,10 +379,10 @@ export function GalaxyActivityPanel({
   onClearManual,
   onCollapse,
   contentOpacity = 1,
-  conceptActivity,
+  conceptSteps,
 }: {
-  /** [tools concept] The latest concept Galaxy task, shown at the top of Activity. */
-  conceptActivity?: React.ReactNode;
+  /** [tools concept] The latest simulated Galaxy task (demo only), listed in the Activity card. */
+  conceptSteps?: ReadonlyArray<GalaxyConceptStep>;
   session: GalaxySessionState;
   width: number;
   routeOptions: GalaxyControlRouteOption[];
@@ -1327,7 +1343,6 @@ export function GalaxyActivityPanel({
                       aria-label="Current activity"
                     >
                       <SectionLabel icon={History}>Activity</SectionLabel>
-                      {conceptActivity}
                       <div
                         className="px-3.5 py-3.5"
                         data-galaxy-activity="true"
@@ -1340,7 +1355,46 @@ export function GalaxyActivityPanel({
                       >
                         <p className="sr-only" aria-live="polite">{session.activityLabel}</p>
 
-                        {session.status === "ready" ? (
+                        {conceptSteps?.length ? (
+                          <div data-galaxy-concept-activity="">
+                            <p className="mb-2 luxia-type-caption" style={{ color: GC.textSecondary, fontWeight: 500 }}>
+                              Helios task · simulated
+                            </p>
+                            <ul className="flex flex-col" style={{ gap: 8 }}>
+                              {conceptSteps.map((step) => {
+                                const waiting = step.state === "pending";
+                                const live = step.state === "active" || step.state === "input" || step.state === "confirm";
+                                return (
+                                  <li key={step.id} className="flex items-start gap-2.5 rounded-[10px] px-2.5 py-2.5" data-galaxy-concept-step={step.state} style={{ background: GC.activityRow }}>
+                                    <span className="mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center" aria-hidden>
+                                      {step.state === "done" ? (
+                                        <Check size={12} style={{ color: GC.stepComplete }} strokeWidth={2.5} />
+                                      ) : (
+                                        <span
+                                          className={`h-1.5 w-1.5 rounded-full${live ? " motion-safe:animate-pulse" : ""}`}
+                                          style={{ background: step.state === "failed" || step.state === "unknown" ? "#d4183d" : live ? GC.idle : GC.textMuted }}
+                                        />
+                                      )}
+                                    </span>
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-baseline justify-between gap-2">
+                                        <p className="luxia-type-body-dense-strong" style={{ color: waiting ? GC.textSecondary : GC.textPrimary, fontWeight: 600 }}>{step.title}</p>
+                                        <span className="flex-shrink-0 luxia-type-caption" style={{ color: step.state === "done" ? GC.stepDoneLabel : GC.textSecondary, fontWeight: 400 }}>
+                                          {CONCEPT_STATE_LABEL[step.state]}
+                                        </span>
+                                      </div>
+                                      {step.detail ? (
+                                        <p className="mt-0.5 luxia-type-caption" style={{ color: GC.stepDetail, fontWeight: 400 }}>{step.detail}</p>
+                                      ) : null}
+                                    </div>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          </div>
+                        ) : null}
+
+                        {session.status === "ready" && !conceptSteps?.length ? (
                           <div className="flex items-start gap-2.5">
                             <span
                               className="mt-[3px] flex h-4 w-4 flex-shrink-0 items-center justify-center"

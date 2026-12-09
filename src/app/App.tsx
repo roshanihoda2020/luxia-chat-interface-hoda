@@ -330,7 +330,6 @@ import { ConnectedWorkspaceColumn } from "@/app/features/chat/ConnectedWorkspace
 import { ToolsConceptBanner } from "@/app/features/tools-concept/ui/ConceptBanner"; // [tools concept]
 import { ChatToolsControl } from "@/app/features/tools-concept/ui/ChatToolsControl"; // [tools concept]
 import { ConceptThread } from "@/app/features/tools-concept/ui/ConceptThread"; // [tools concept]
-import { GalaxyConceptActivity } from "@/app/features/tools-concept/ui/GalaxyConceptActivity"; // [tools concept]
 import { useToolsConceptDemo } from "@/app/features/tools-concept/demoMode"; // [tools concept]
 import { useToolsConcept } from "@/app/features/tools-concept/conceptStore"; // [tools concept]
 import { getConceptCatalog, isConceptToolUsable, setChatInstructions, setChatToolActive, type ResolvedAgent } from "@/app/features/tools-concept/conceptActions"; // [tools concept]
@@ -435,7 +434,9 @@ import {
 } from "@/app/features/verifai";
 import { VerifaiToolPage, type VerifaiToolConstellation, type VerifaiToolProject } from "@/app/features/verifai/tool/VerifaiToolPage";
 import { getLuxiaAiPath, getVerifaiHistoryPath, getVerifaiReviewPath, getVerifaiToolPath, type VerifaiToolView } from "@/app/features/project/projectPaths";
-import { ShieldCheck, Wrench } from "lucide-react";
+import { ShieldCheck, Wrench, NotebookPen, Bot } from "lucide-react";
+import { AgentDialog } from "@/app/features/tools-concept/ui/AgentDialog"; // [tools concept]
+import { ChatInstructionsDialog } from "@/app/features/tools-concept/ui/ChatInstructionsDialog"; // [tools concept]
 import { resolveNewChatKnowledge } from "@/app/features/chat/newChatKnowledge";
 import { ComposerContextRow, type KnowledgeContextOption, type ProjectContextOption } from "@/app/features/chat-context/ComposerContextRow";
 import { FIRST_TIME_DEMO_USER_ID, rememberPrototypeUserId, restorePrototypeUserId } from "@/app/features/permissions/currentUser";
@@ -7478,6 +7479,25 @@ export default function App() {
   const latestConceptGalaxyRun = conceptState
     ? Object.values(conceptState.runs).filter((run) => run.chatKey === conceptChatKey && run.kind === "orchestration").sort((a, b) => b.createdAt - a.createdAt)[0]
     : undefined;
+  /** Chat options (concept only): chat instructions and Save as agent. Never shown outside the demo. */
+  const [conceptChatDialog, setConceptChatDialog] = useState<"instructions" | "agent" | null>(null);
+  const conceptChatMenuItems = toolsConceptOn && conceptState && activeData?.projectId
+    ? [
+      { id: "concept-chat-instructions", label: "Chat instructions…", icon: <NotebookPen size={15} strokeWidth={1.8} aria-hidden />, onSelect: () => window.setTimeout(() => setConceptChatDialog("instructions"), 0) },
+      { id: "concept-save-agent", label: "Save as agent…", icon: <Bot size={15} strokeWidth={1.8} aria-hidden />, onSelect: () => window.setTimeout(() => setConceptChatDialog("agent"), 0) },
+    ]
+    : [];
+  const conceptAgentPrefill = conceptState && activeData?.projectId ? {
+    name: activeData.label ? `${activeData.label} agent` : "New agent",
+    tools: (conceptState.activation.chat[conceptChatKey] ?? []).map((toolId) => ({ toolId, guidance: "" })),
+    instructions: conceptState.chatInstructions[conceptChatKey] ?? "",
+    context: activeData.chatType === "galaxy"
+      ? { projectId: activeData.projectId, kind: "galaxy" as const, id: activeData.projectId, label: "Galaxy" }
+      : activeData.chatType === "constellation" && activeData.constellationId
+        ? { projectId: activeData.projectId, kind: "constellation" as const, id: activeData.constellationId, label: workingAccessibleOverviewConstellations.find((item) => item.id === activeData.constellationId)?.label ?? "Constellation" }
+        : undefined,
+    createdFrom: (activeData.chatType === "galaxy" ? "galaxy" : activeData.chatType === "constellation" ? "constellation" : "project") as "galaxy" | "constellation" | "project",
+  } : undefined;
   /** "@" menu: ask for a concept Tool explicitly (same source as the Tools control). In-chat Tools only. */
   const conceptComposerTools: ComposerTool[] = toolsConceptOn
     ? [
@@ -9590,9 +9610,9 @@ export default function App() {
                 </Button>
               )
             }
-            leadingMenuItems={SHOW_FIND_CHATS_HEADER_ACTION && chatHeaderCompact && activeData?.chatType !== "galaxy"
+            leadingMenuItems={(SHOW_FIND_CHATS_HEADER_ACTION && chatHeaderCompact && activeData?.chatType !== "galaxy"
               ? [{ id: "find-chats", label: "Find chats", icon: <SearchIcon size={15} strokeWidth={1.8} aria-hidden />, onSelect: () => window.setTimeout(openChatFinder, 0) }]
-              : []}
+              : []).concat(conceptChatMenuItems)}
             onOpenGalaxySettings={
               activeData?.chatType === "galaxy" && activeData.projectId
                 ? () => handleOpenGalaxySettingsFromOverview(activeData.projectId)
@@ -9611,6 +9631,18 @@ export default function App() {
             // [connected-tabs experiment] with the experiment on, the strip sits above the workspace instead.
             tabs={ENABLE_CONNECTED_WORKSPACE_TABS ? undefined : chatTabBar}
           />
+          {toolsConceptOn && conceptState ? (
+            <>
+              <ChatInstructionsDialog open={conceptChatDialog === "instructions"} onClose={() => setConceptChatDialog(null)} chatKey={conceptChatKey} />
+              <AgentDialog
+                open={conceptChatDialog === "agent"}
+                onClose={() => setConceptChatDialog(null)}
+                userId={prototypeUserId}
+                projects={sidebarSwitchableProjects.map((project) => ({ id: project.id, name: project.label }))}
+                prefill={conceptAgentPrefill}
+              />
+            </>
+          ) : null}
 
           <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
             {/* [connected-tabs experiment] one column owns the tab strip AND the workspace, so their left and
@@ -9780,7 +9812,12 @@ export default function App() {
               ) : (
                 <GalaxyActivityPanel
                   key={activeData.id}
-                  conceptActivity={latestConceptGalaxyRun ? <GalaxyConceptActivity run={latestConceptGalaxyRun} /> : undefined}
+                  conceptSteps={latestConceptGalaxyRun?.steps.map((step) => ({
+                    id: step.id,
+                    title: step.label,
+                    detail: step.actor,
+                    state: step.status === "active" && (step.kind === "input" || step.kind === "confirm") ? step.kind : step.status,
+                  }))}
                   session={activeGalaxySession}
                   width={clampedGalaxyWidth}
                   routeOptions={galaxyRouteOptions}

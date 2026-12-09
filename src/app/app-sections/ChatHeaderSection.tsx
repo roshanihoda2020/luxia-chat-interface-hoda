@@ -163,7 +163,16 @@ export function PageHeader({
           ) : null
         }
         options={
-          isGalaxy ? null : (
+          // Galaxy has no Chat options; only the Tools Concept Demo passes items here for a Galaxy.
+          isGalaxy ? (leadingMenuItems.length > 0 ? (
+            <LuxiaEntityOptionsMenu
+              entityType={entityType}
+              entityLabel={chatLabel}
+              ariaLabel="Galaxy chat options"
+              triggerVariant={LUXIA_PAGE_HEADER_ACTION.menuTrigger}
+              items={leadingMenuItems}
+            />
+          ) : null) : (
             <LuxiaEntityOptionsMenu
               entityType={entityType}
               entityLabel={chatLabel}
