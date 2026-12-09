@@ -28,7 +28,9 @@ export type HomeTileCategory =
   | "tools"
   | "updates"
   | "guide"
-  | "vidgets";
+  | "vidgets"
+  /** Tools Concept Demo only. */
+  | "agents";
 
 export interface HomeTileDefinition {
   type: HomeTileType;
@@ -348,6 +350,18 @@ export const HOME_TILE_DEFINITIONS: Record<HomeTileType, HomeTileDefinition> = {
     ),
     quickAppearance: true,
   },
+  // Tools Concept Demo only (the Library offers them only when the demo passes its Agents category).
+  agent: {
+    ...itemTile("agent", "Agent", "One of your Agents, ready to start a new chat.", "agents", "agent", "medium", ["small", "medium", "large"]),
+    quickAppearance: true,
+  },
+  "agents-collection": collectionTile(
+    "agents-collection",
+    "Agents",
+    "Your Agents and the shared Constellation Agents you can use.",
+    "agents",
+    { allowedSizes: ["medium", "large", "wide"], defaultSize: "large", layeredSurface: true, quickAppearance: true },
+  ),
   "get-started": {
     type: "get-started",
     model: "guide",
@@ -392,6 +406,7 @@ export const HOME_TILE_CATEGORY_LABELS: Record<HomeTileCategory, string> = {
   updates: "Updates",
   guide: "Getting started",
   vidgets: "Vidgets",
+  agents: "Agents",
 };
 
 export const HOME_TILE_MODEL_LABELS: Record<HomeTileModel, string> = {

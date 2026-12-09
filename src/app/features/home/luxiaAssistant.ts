@@ -77,6 +77,8 @@ export interface LuxiaAssistantMessage {
   text: string;
   actions?: LuxiaAssistantActionId[];
   followUps?: string[];
+  /** Tools Concept Demo only: the simulated Tool run shown under this answer. */
+  toolRunId?: string;
 }
 
 interface Topic {

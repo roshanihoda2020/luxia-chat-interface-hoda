@@ -11,7 +11,7 @@
 | Branch | `feature/tools-agentic-workspace` (all Tools & Agents work; never `main`) |
 | Approved baseline | `f1ce174` "Improve Home layouts, resource collections, and navigation" |
 | Latest checkpoint | See `git log -1 feature/tools-agentic-workspace` (this file is updated with every checkpoint) |
-| Build | TypeScript check passes; production build passes (checkpoint 2) |
+| Build | TypeScript check passes; production build passes (checkpoint 3) |
 | Demo isolation | Gated and verified on 7 routes × 2 widths (checkpoint 2); chat screens not yet in the automated comparison |
 | Review package | V1 delivered earlier (`Luxia-Tools-Agents-UX-Review.zip`); V2 not produced yet |
 
@@ -147,6 +147,17 @@ variables, featured/soft/default surfaces. Existing illustrations are not change
 - Home "+" Tools group now inserts "@tool" into the message (old separate Ask panel removed).
 - Removed superseded concept UI: separate "My specialists" Home section, separate Ask panel, chips bar, specialist dialog.
 
+## Completed (checkpoint 3)
+
+- **Home Builder:** new tile types `agent` (Small / Medium / Large) and `agents-collection` (Medium / Large / Full width, layered), target scope `agent`, category "Agents". They are offered by the Library only through the new optional `extraCategories` prop, which HomePage passes in the demo only. Size, appearance, position, Undo and removal all come from the existing Customize Home.
+- **Demo Home layout:** `useHomeLayout(conceptUserKey(userId))`, seeded once (`conceptHome.ts`: demo Agent tiles on top, then a copy of the user's real Home), never re-seeded, never written to the real layout. Verified in the browser: real `luxia-home-layout` and Ask Luxia keys are byte-identical before and after a demo session.
+- **Agent tiles** (`ui/AgentHomeTiles.tsx`): AgentArt family, source line (Personal / Shared · Project · Constellation), Tool chips, **Start new chat** at every size, Edit / Configure action only for users who may.
+- **Agents manager** (`ui/AgentsManagerDialog.tsx`, opened from "View all Agents"): personal and shared groups, Start new chat, Add to Home, Edit, Delete (with confirmation), Configure Constellation.
+- **Agent editor** (`ui/AgentDialog.tsx`): name, short description, illustration (6 characters), accent (6), instructions, Tools with per-Tool guidance, authorised context (Projects the user belongs to). Templates (Market data, Company verification, Sales research) are marked "Future concept", preview purpose / needs / setup / limitations, and leave unavailable Tools off with the reason.
+- **Start new chat:** a personal Agent without a context starts a fresh Ask Luxia conversation (namespaced history) with its Tools and instructions for that conversation only. A Constellation Agent, or a personal Agent with a Constellation context, opens a new draft Constellation Chat. Drafts are in memory and hidden until the first message; the Agent's Tools apply at chat level only. A Galaxy context opens the Galaxy.
+- **Ask Luxia in place:** in the demo the Home Ask Luxia store uses the namespaced key. `askLuxiaAi` gained an optional `answer` hook (demo only), so a question matching the conversation's Tools runs a simulated Tool, and `ToolRunCard` renders under that answer in the real `LuxiaAiMessageList` (`renderAnswerFooter`). `LuxiaAssistantMessage.toolRunId` is optional. The Luxia AI workspace page still reads the real history (known limitation).
+- Browser journey script `demo-home-agents.mjs` (local tools folder): 10/10 checks pass, 0 runtime errors.
+
 ## Completed (checkpoint 2)
 
 - Demo-only isolation of all Phase 1 surfaces (settings entries, Galaxy panel, Catalog details) and validated against `f1ce174`.
@@ -157,9 +168,7 @@ variables, featured/soft/default surfaces. Existing illustrations are not change
 ## Partially completed / remaining
 
 1. Add chat screens and the Capsule to the automated normal-vs-baseline comparison.
-2. Home Builder: `agent` / `agents-collection` tile types, Agents library category, concept layout namespace + seeded demo Home, Agents collection destination.
-3. Agent editor (create / edit / template preview / delete), ready-to-use Agents surfaced, Start new chat, Add to Home.
-4. Ask Luxia: namespaced conversations, run cards inside the real conversation, agent start, Tools control beside "+". *Currently the Home Ask composer only inserts "@tool"; the answer is not yet a concept answer.*
+1a. Chat ⋯ items (Chat instructions…, Save as agent…) and Galaxy Activity merge.
 5. Chat ⋯ items (Chat instructions…, Save as agent…), Galaxy concept ⋯.
 6. Galaxy Activity: concept run in the existing activity card with mode + lanes.
 7. Settings rebuilds: Organization management list (setup request, removal impact, background pause, restricted row), integrated Galaxy Helios & Tools with Parallel/Sequential, Constellation tab with guidance + shared agent profile, Inspector accordion.
@@ -201,10 +210,9 @@ contract, account-level Home persistence, artifacts library.
 
 ## Exact next recommended step
 
-Home Builder integration: add the `agent` / `agents-collection` tile types to the shared registry,
-an Agents library category passed only in the demo, a concept layout namespace
-(`useHomeLayout(conceptUserKey(userId))`) seeded from the real layout plus `homeSeed`, and
-`AgentHomeTiles` rendering with `AgentArt`. Then the Agent editor.
+Chat options (⋯ → Chat instructions…, Save as agent… via `leadingMenuItems`), then Galaxy Activity
+(concept run inside the existing activity card), then the settings rebuilds (Organization, Galaxy,
+Constellation tab) and the Catalog.
 
 ## Running the Concept Demo
 

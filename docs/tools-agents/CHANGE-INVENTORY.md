@@ -1,7 +1,7 @@
 # Tools & Agents — Change inventory
 
 Branch `feature/tools-agentic-workspace` compared with baseline `f1ce174`.
-Status: checkpoint 2 (work in progress). Updated at every checkpoint.
+Status: checkpoint 3 (work in progress). Updated at every checkpoint.
 
 Legend — **Concept-only:** Yes = renders/acts only with the double-locked demo; **No (leak)** = currently
 visible in normal mode, scheduled to be gated; Shared = shared component extended with an optional
@@ -54,7 +54,17 @@ left uncommitted), `.env.development.local` (ignored), local agent folders.
 | `tools-concept/ui/AgentArt.tsx` (A) | Agent illustration family (6 characters × 6 accents), avatar, cluster | Agent visuals | Home tiles, editor | Yes | Done (not yet mounted) |
 | `tools-concept/ui/ToolGlyph.tsx` (A) | Origin-tinted Tool mark | Catalog/standard cards | Catalog, controls | Yes | Done |
 | `home/HomePage.tsx` | Phase 1 "My specialists" mount removed — identical to baseline | Avoid a second Home system | Home | — | Done (agent tiles pending) |
-| Home Builder agent tile types, editor, demo Home seed | — | — | — | — | **Not started** |
+| `home/homeBuilder/types.ts` (M) | `HomeConceptTileType` (`agent`, `agents-collection`) added to `HomeTileType`; target scope `agent` | Agent tiles in the real Home Builder | Home | Shared types; never offered outside the demo | Done |
+| `home/homeBuilder/registry.ts` (M) | Definitions for `agent` / `agents-collection`, category `agents` | Same | Home, Customize Home | Shared registry; Library lists them only via `extraCategories` | Done |
+| `home/homeBuilder/homeTileSections.tsx` (M) | Section headings for the two Agent types | Same | Home | Only rendered when such tiles exist (demo) | Done |
+| `home/homeBuilder/HomeTileLibrary.tsx` (M) | Optional `extraCategories` prop; exported `LibraryCategory` | Agents category in Add tile | Customize Home | Shared; unchanged when omitted | Done |
+| `home/HomePage.tsx` (M) | Demo: namespaced layout + seed, Agent tile rendering, Agents category / targets / collection availability, Agents manager, Start new chat, namespaced Ask Luxia key | Agents on Home | Home | Yes (all branches gated) | Done |
+| `home/types.ts` (M) | Optional `onStartAgentChat`, `onConfigureAgentConstellation` props | Agent actions | Home | Yes | Done |
+| `home/luxiaAssistant.ts` (M), `luxia-ai/conversationStore.ts` (M) | Optional `toolRunId` on messages; optional `answer` hook in `askLuxiaAi`; `startLuxiaAiConversation` | Tool answers inside Ask Luxia | Ask Luxia | Shared; unchanged when unused | Done |
+| `home/HomeStartPanel.tsx` (M) | Demo: concept answer hook, run card under the answer | Same | Home Ask Luxia | Yes | Done |
+| `tools-concept/conceptHome.ts` (A) | Seed and target helpers for the demo Home | Same | Home | Yes | Done |
+| `tools-concept/ui/AgentHomeTiles.tsx`, `AgentDialog.tsx`, `AgentsManagerDialog.tsx`, `ConceptRunById.tsx` (A) | Agent tiles, editor, manager, run under an answer | Agents | Home, Ask Luxia | Yes | Done |
+| `App.tsx` (M) | `handleStartConceptAgentChat` (draft Constellation chat / Galaxy), props to HomePage | Start new chat | Chats | Yes | Done |
 
 ## 5. Settings (Organization, Project/Galaxy, Constellation)
 
@@ -81,6 +91,7 @@ left uncommitted), `.env.development.local` (ignored), local agent folders.
 | `docs/tools-agents/HANDOFF.md` (A) | Continuation document | Maintained per checkpoint |
 | `docs/tools-agents/CHANGE-INVENTORY.md` (A) | This file | Maintained per checkpoint |
 | `docs/tools-agents/validation/normal-vs-baseline-checkpoint2.json` (A) | Normal mode vs `f1ce174` evidence | Checkpoint 2 |
+| `docs/tools-agents/validation/normal-vs-baseline-checkpoint3.json` (A) | Same, after the Home Builder work | Checkpoint 3 |
 
 ## 8. Deleted during Phase 2 (never committed)
 

@@ -333,7 +333,7 @@ import { ConceptThread } from "@/app/features/tools-concept/ui/ConceptThread"; /
 import { GalaxyConceptActivity } from "@/app/features/tools-concept/ui/GalaxyConceptActivity"; // [tools concept]
 import { useToolsConceptDemo } from "@/app/features/tools-concept/demoMode"; // [tools concept]
 import { useToolsConcept } from "@/app/features/tools-concept/conceptStore"; // [tools concept]
-import { getConceptCatalog, isConceptToolUsable, setChatToolActive } from "@/app/features/tools-concept/conceptActions"; // [tools concept]
+import { getConceptCatalog, isConceptToolUsable, setChatInstructions, setChatToolActive, type ResolvedAgent } from "@/app/features/tools-concept/conceptActions"; // [tools concept]
 import { chatKeyForChat, sendConceptChatMessage, toolCommand } from "@/app/features/tools-concept/conceptChat"; // [tools concept]
 import { useChatToolOptions } from "@/app/features/tools-concept/useChatToolOptions"; // [tools concept]
 import { resolveGalaxyTools } from "@/app/features/tools/scope"; // [tools concept]
@@ -5527,6 +5527,29 @@ export default function App() {
     handleOpenConstellationSettings(projectId, constellationId);
   }
 
+  /**
+   * [tools concept] Start new chat with an Agent (Tools Concept Demo only). A Constellation Agent (or
+   * a personal Agent with a Constellation context) opens a new draft Constellation Chat — hidden from
+   * every list until its first message, like any draft. A personal Agent's Tools and instructions
+   * apply to that chat only (concept state), never to the shared Constellation. Access is checked by
+   * the usual Chat creation rule. A Galaxy context opens the Project's Galaxy.
+   */
+  function handleStartConceptAgentChat(agent: ResolvedAgent) {
+    const context = agent.ref.kind === "constellation"
+      ? { kind: "constellation" as const, projectId: agent.ref.projectId, id: agent.ref.constellationId }
+      : agent.contextRef ? { kind: agent.contextRef.kind, projectId: agent.contextRef.projectId, id: agent.contextRef.id } : null;
+    if (!context) return;
+    if (context.kind === "galaxy") { handleOpenGalaxyFromHome(context.projectId); return; }
+    const created = createChatRecord({ chatType: "constellation", projectId: context.projectId, constellationId: context.id }, { draft: true });
+    if (!created) return;
+    if (agent.kind === "personal") {
+      const key = chatKeyForChat(created.id);
+      agent.tools.filter((tool) => tool.available).forEach((tool) => setChatToolActive(key, tool.toolId, true));
+      if (agent.instructions) setChatInstructions(key, agent.instructions);
+    }
+    focusChat(created);
+  }
+
   function handleCreateChatForConstellation(projectId: string, constellationId: string) {
     const constellation = allConstellations.find(
       (entry) => entry.id === constellationId && entry.projectId === projectId,
@@ -8162,6 +8185,8 @@ export default function App() {
               onOpenTool={handleOpenTool}
               onOpenTools={handleOpenTools}
               onOpenLuxiaAi={(conversationId) => handleOpenLuxiaAi(conversationId)}
+              onStartAgentChat={handleStartConceptAgentChat}
+              onConfigureAgentConstellation={(projectId, constellationId) => handleOpenConstellationSettings(projectId, constellationId, "tools")}
             />
             {/* Home "+" → VerifAI in a Project chat: the same Verify Review dialog as Project Chat. */}
             <VerifyReviewModal

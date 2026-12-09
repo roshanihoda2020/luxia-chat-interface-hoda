@@ -66,8 +66,14 @@ export type HomeItemTileType =
 /** Getting-started guidance. Dismissible: hidden with `config.hidden`, never removed by hiding. */
 export type HomeGuideTileType = "get-started" | "try-example";
 
+/**
+ * Tools Concept Demo only: one Agent (personal or Constellation-based) and the Agents collection.
+ * Offered by the Library only when the demo passes its Agents category; normal mode never adds them.
+ */
+export type HomeConceptTileType = "agent" | "agents-collection";
+
 /** Extend these unions (and the registry) to add tile types. */
-export type HomeTileType = HomeCollectionTileType | HomeItemTileType | HomeGuideTileType;
+export type HomeTileType = HomeCollectionTileType | HomeItemTileType | HomeGuideTileType | HomeConceptTileType;
 
 /**
  * Projects collection views. "updated" is ordered by Project activity
@@ -100,7 +106,9 @@ export type HomeTileTargetScope =
   | "dashboard"
   | "output"
   | "vidget"
-  | "tool";
+  | "tool"
+  /** Tools Concept Demo only: entityId is an agent reference key (personal or Constellation). */
+  | "agent";
 
 /**
  * Reference to one specific Luxia item. Stores IDs only — names, counts and

@@ -99,6 +99,15 @@ import {
   getOrganizationUserById,
 } from "@/app/features/permissions";
 import { HomeStartPanel, type HomeContinueItem } from "./HomeStartPanel";
+import { useToolsConceptDemo } from "@/app/features/tools-concept/demoMode"; // [tools concept]
+import { conceptUserKey, useToolsConcept } from "@/app/features/tools-concept/conceptStore"; // [tools concept]
+import { setChatInstructions, setChatToolActive } from "@/app/features/tools-concept/conceptActions"; // [tools concept]
+import { chatKeyForAsk } from "@/app/features/tools-concept/conceptChat"; // [tools concept]
+import { startLuxiaAiConversation } from "@/app/features/luxia-ai/conversationStore"; // [tools concept]
+import { accessibleAgentRefs, resolveAgent, type ResolvedAgent } from "@/app/features/tools-concept/conceptActions"; // [tools concept]
+import { agentTileTarget, ensureConceptHomeSeed } from "@/app/features/tools-concept/conceptHome"; // [tools concept]
+import { AgentHomeTile, AgentsCollectionHomeTile } from "@/app/features/tools-concept/ui/AgentHomeTiles"; // [tools concept]
+import { AgentsManagerDialog } from "@/app/features/tools-concept/ui/AgentsManagerDialog"; // [tools concept]
 import { useLuxiaAiConversations } from "@/app/features/luxia-ai/conversationStore";
 import { LUXIA_AI_WORKSPACE_AVAILABLE } from "@/app/features/luxia-ai/availability";
 import { readUserHomePreference, writeUserHomePreference } from "./homePreferenceScope";
@@ -234,6 +243,8 @@ export function HomePage({
   onOpenExplore,
   canRunVerifaiReview = false,
   onOpenLuxiaAi,
+  onStartAgentChat,
+  onConfigureAgentConstellation,
 }: HomePageProps) {
   const [homeVisit, setHomeVisit] = useState(() => ({ userId: homeLayoutUserId, first: isFirstHomeVisit(homeLayoutUserId) }));
   /** Discover: the Project choice shown when an action fits more than one Project. */
@@ -430,7 +441,10 @@ export function HomePage({
       vidget: vidget ? { scope: "vidget" as const, entityId: vidget.id, projectId: vidget.projectId } : undefined,
     };
   })();
-  const homeBuilder = useHomeLayout(homeLayoutUserId, homeStage, {
+  // [tools concept] The demo Home is the real Home Builder under a namespaced key, seeded once.
+  const toolsConceptOn = useToolsConceptDemo();
+  const homeLayoutKey = toolsConceptOn ? ensureConceptHomeSeed(homeLayoutUserId) : homeLayoutUserId;
+  const homeBuilder = useHomeLayout(homeLayoutKey, homeStage, {
     hasProjects: activeProjects.length > 0,
     canRunVerifai: canRunVerifaiReview,
     // Dashboards in Projects this user can open (same rule as the Dashboards collection).
@@ -444,7 +458,9 @@ export function HomePage({
     targets: defaultTargets,
   });
   /** This user's saved Luxia AI conversations (the standalone assistant; never Project content). */
-  const luxiaAi = useLuxiaAiConversations(homeLayoutUserId);
+  // [tools concept] Ask Luxia conversations of the demo live under the namespaced key (real history untouched).
+  const luxiaAiKey = toolsConceptOn ? conceptUserKey(homeLayoutUserId) : homeLayoutUserId;
+  const luxiaAi = useLuxiaAiConversations(luxiaAiKey);
   /** Updates section visibility = the existing per-user "Show updates on Home" preference. */
   const exploreUser = useExploreUserState(homeLayoutUserId);
 
@@ -502,6 +518,33 @@ export function HomePage({
   // Home Tiles: every tile resolves on each render from data the user can already access
 
   const projectById = new Map(activeProjects.map((project) => [project.id, project]));
+  // [tools concept] Agents this user can use (personal + shared Constellation Agents), resolved live.
+  const conceptState = useToolsConcept();
+  const [agentsManagerOpen, setAgentsManagerOpen] = useState(false);
+  const conceptAgents: ResolvedAgent[] = conceptState
+    ? accessibleAgentRefs(conceptState, homeLayoutUserId).map((ref) => resolveAgent(conceptState, ref, homeLayoutUserId, (id) => projectById.get(id)?.name ?? "Project"))
+    : [];
+  /**
+   * Start new chat with an Agent. A personal Agent without a context starts a fresh Ask Luxia
+   * conversation here (its own history), with the Agent's Tools and instructions for that
+   * conversation only; every other Agent opens its Constellation or Galaxy (App).
+   */
+  const startAgentChat = (agent: ResolvedAgent) => {
+    if (agent.kind === "personal" && !agent.contextRef) {
+      const conversationId = startLuxiaAiConversation(luxiaAiKey, agent.name);
+      const key = chatKeyForAsk(conversationId);
+      agent.tools.filter((tool) => tool.available).forEach((tool) => setChatToolActive(key, tool.toolId, true));
+      if (agent.instructions) setChatInstructions(key, agent.instructions);
+      document.querySelector("[data-home-start-panel]")?.scrollIntoView({ block: "start", behavior: "smooth" });
+      window.requestAnimationFrame(() => document.getElementById("home-ask-input")?.focus());
+      return;
+    }
+    onStartAgentChat?.(agent);
+  };
+  const manageAgent = (agent: ResolvedAgent) => {
+    if (agent.ref.kind === "constellation") onConfigureAgentConstellation?.(agent.ref.projectId, agent.ref.constellationId);
+    else setAgentsManagerOpen(true);
+  };
 
   /**
    * Project Quick access counts (ENABLE_PROJECT_QUICK_ACCESS), from the same authorized data as the
@@ -943,9 +986,32 @@ export function HomePage({
     }
   }
 
+  /** [tools concept] Agent tiles; outside the demo they show as unavailable (never created there). */
+  function renderAgentTile(tile: HomeTile) {
+    const definition = getHomeTileDefinition(tile.type);
+    if (!conceptState) return <HomeUnavailableTile typeLabel={definition.label} />;
+    if (tile.type === "agents-collection") {
+      const size = getHomeTileSizeId(tile);
+      return (
+        <AgentsCollectionHomeTile
+          agents={conceptAgents}
+          density={size === "wide" ? "wide" : size === "large" || size === "two-thirds" ? "large" : "medium"}
+          onStart={startAgentChat}
+          onViewAll={() => setAgentsManagerOpen(true)}
+        />
+      );
+    }
+    const agent = conceptAgents.find((entry) => entry.key === tile.target?.entityId);
+    if (!agent) return <HomeUnavailableTile typeLabel={definition.label} />;
+    return <AgentHomeTile agent={agent} density={densityOf(tile)} onStart={() => startAgentChat(agent)} onManage={() => manageAgent(agent)} />;
+  }
+
   function renderHomeTile(tile: HomeTile) {
     const size = getHomeTileSizeId(tile);
     switch (tile.type) {
+      case "agent":
+      case "agents-collection":
+        return renderAgentTile(tile);
       case "projects-collection":
         return renderProjectsCollection(tile);
       case "chats-collection":
@@ -1280,6 +1346,10 @@ export function HomePage({
     if (tile.type === "projects-collection") return HOME_PROJECTS_VIEW_COPY[getHomeProjectsView(tile)].title;
     if (definition.model === "collection") return getHomeTileHeading(tile).title;
     if (!tile.target) return definition.label;
+    if (tile.type === "agent") {
+      const name = conceptAgents.find((entry) => entry.key === tile.target?.entityId)?.name;
+      return name ? `Agent · ${name}` : definition.label;
+    }
     const title = tile.type === "project"
       ? projectById.get(tile.target.entityId)?.name
       : tile.type === "tool"
@@ -1402,9 +1472,13 @@ export function HomePage({
     "whats-new": { available: Boolean(onOpenExplore), count: explore.updates.length },
     "vidgets-collection": { available: Boolean(onOpenProjectVidgets), count: vidgetItems().length },
     "tools-collection": { available: Boolean(onOpenTool) && ENABLE_REFINED_HOME_TOOL_TILES, count: homeTools.length },
+    ...(conceptState ? { "agents-collection": { available: true, count: conceptAgents.length } } : {}),
   };
 
   const targetOptions: Partial<Record<HomeTileType, HomeTileTargetOption[]>> = {
+    ...(conceptState ? {
+      agent: conceptAgents.map((agent) => ({ target: agentTileTarget(agent.ref), label: agent.name, detail: agent.kind === "personal" ? "Personal Agent" : `Shared · ${agent.sourceLabel}` })),
+    } : {}),
     project: activeProjects.map((project) => ({
       target: { scope: "project", entityId: project.id },
       label: project.name,
@@ -2065,7 +2139,7 @@ export function HomePage({
         selectedProjectId={startProject?.id ?? null}
         onSelectProject={chooseStartProject}
         assistant={{
-          sessionKey: homeLayoutUserId,
+          sessionKey: luxiaAiKey,
           abilities: { canCreateProject: mayCreateProject, canAddDataSources: mayAddDataSource, hasProjects: galaxyProjects.length > 0 },
           actions: {
             projects: () => onBrowseModeChange("projects"),
@@ -2210,7 +2284,29 @@ export function HomePage({
         onAdd={(type, target, config) => {
           homeBuilder.addTile(type, target, config);
         }}
+        extraCategories={conceptState ? [{
+          id: "agents",
+          label: "Agents",
+          one: "Agent",
+          many: "Agents",
+          collection: "agents-collection",
+          item: "agent",
+          allHint: "Your Agents and the shared Constellation Agents you can use.",
+        }] : undefined}
       />
+      {conceptState ? (
+        <AgentsManagerDialog
+          open={agentsManagerOpen}
+          onOpenChange={setAgentsManagerOpen}
+          userId={homeLayoutUserId}
+          agents={conceptAgents}
+          projects={activeProjects.map((project) => ({ id: project.id, name: project.name }))}
+          isOnHome={(agent) => homeBuilder.layout.tiles.some((tile) => tile.type === "agent" && tile.target?.entityId === agent.key)}
+          onAddToHome={(agent) => homeBuilder.addTile("agent", agentTileTarget(agent.ref))}
+          onStart={(agent) => { setAgentsManagerOpen(false); startAgentChat(agent); }}
+          onConfigureConstellation={(agent) => { if (agent.ref.kind === "constellation") { setAgentsManagerOpen(false); onConfigureAgentConstellation?.(agent.ref.projectId, agent.ref.constellationId); } }}
+        />
+      ) : null}
     </>
   );
 }

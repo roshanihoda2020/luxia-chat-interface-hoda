@@ -247,7 +247,14 @@ export function askLuxiaAi(
   conversationId: string | null,
   question: string,
   abilities: LuxiaAssistantAbilities,
-  options: { forHome?: boolean } = {},
+  options: {
+    forHome?: boolean;
+    /**
+     * Tools Concept Demo only: an answer that replaces the usual one (e.g. a simulated Tool run).
+     * Returning null keeps the usual answer. Normal mode never passes it.
+     */
+    answer?: (question: string, conversationId: string) => { text: string; toolRunId?: string } | null;
+  } = {},
 ): string | null {
   const text = question.trim();
   if (!text) return null;
@@ -280,11 +287,26 @@ export function askLuxiaAi(
       emit(userId);
       return;
     }
-    const answer: LuxiaAssistantMessage = { id: newId("a"), role: "assistant", ...answerLuxiaAssistant(text, abilities) };
+    const custom = options.answer?.(text, conversation.id) ?? null;
+    const answer: LuxiaAssistantMessage = custom
+      ? { id: newId("a"), role: "assistant", text: custom.text, ...(custom.toolRunId ? { toolRunId: custom.toolRunId } : {}) }
+      : { id: newId("a"), role: "assistant", ...answerLuxiaAssistant(text, abilities) };
     save(userId, current.map((entry) =>
       entry.id === target.id ? { ...entry, updatedAt: Date.now(), messages: [...entry.messages, answer] } : entry));
   }, LUXIA_AI_ANSWER_DELAY_MS);
   timers.set(conversation.id, timer);
+  return conversation.id;
+}
+
+/**
+ * Tools Concept Demo only: a new, empty conversation shown in the Home box (an Agent's new chat).
+ * Empty conversations stay out of history until their first question, as usual.
+ */
+export function startLuxiaAiConversation(userId: string, title: string): string {
+  const now = Date.now();
+  const conversation: LuxiaAiConversation = { id: newId("lxai"), title, titleEdited: true, createdAt: now, updatedAt: now, messages: [] };
+  homeConversation.set(userId, conversation.id);
+  save(userId, [conversation, ...load(userId)]);
   return conversation.id;
 }
 

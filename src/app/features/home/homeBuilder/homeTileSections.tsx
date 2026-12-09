@@ -154,6 +154,18 @@ export const HOME_TILE_SECTIONS: Record<HomeTileType, HomeTileSection> = {
     subtitle: "Explore what you can do with Luxia.",
     icon: <Sparkles size={ICON_SIZE} strokeWidth={1.75} />,
   },
+  // Tools Concept Demo only.
+  agent: {
+    title: "Agent",
+    subtitle: "Start a new chat with this Agent.",
+    icon: <Bot size={ICON_SIZE} strokeWidth={1.75} />,
+  },
+  "agents-collection": {
+    title: "Agents",
+    subtitle: "Your Agents and shared Constellation Agents.",
+    shortSubtitle: "Personal and shared.",
+    icon: <Bot size={ICON_SIZE} strokeWidth={1.75} />,
+  },
 };
 
 const PROJECTS_VIEW_SHORT_SUBTITLES: Record<HomeProjectsView, string> = {

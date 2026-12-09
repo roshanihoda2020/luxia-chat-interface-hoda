@@ -51,7 +51,7 @@ export interface HomeCollectionAvailability {
  * "Show my …" (a collection that stays up to date) or "Choose a …" (one
  * specific item). Your focus and Tools are added or chosen directly.
  */
-interface LibraryCategory {
+export interface LibraryCategory {
   id: HomeTileCategory;
   label: string;
   /** Plain-language nouns used in the choices ("Show my chats", "Choose a chat"). */
@@ -136,6 +136,8 @@ interface HomeTileLibraryProps {
   /** Availability and item counts per collection tile type. */
   collections: Partial<Record<HomeTileType, HomeCollectionAvailability>>;
   onAdd: (type: HomeTileType, target?: HomeTileTarget, config?: HomeTileConfig) => void;
+  /** Extra categories after the standard ones (Tools Concept Demo: Agents). Omitted: unchanged. */
+  extraCategories?: readonly LibraryCategory[];
 }
 
 export function sameHomeTileTarget(a: HomeTileTarget | null | undefined, b: HomeTileTarget): boolean {
@@ -149,7 +151,9 @@ export function HomeTileLibrary({
   targetOptions,
   collections,
   onAdd,
+  extraCategories,
 }: HomeTileLibraryProps) {
+  const categories = extraCategories?.length ? [...CATEGORIES, ...extraCategories] : CATEGORIES;
   const [categoryId, setCategoryId] = useState<HomeTileCategory | null>(null);
   const [pickType, setPickType] = useState<HomeTileType | null>(null);
   const [query, setQuery] = useState("");
@@ -174,7 +178,7 @@ export function HomeTileLibrary({
     handleOpenChange(false);
   }
 
-  const category = categoryId ? CATEGORIES.find((entry) => entry.id === categoryId) ?? null : null;
+  const category = categoryId ? categories.find((entry) => entry.id === categoryId) ?? null : null;
   const pickDefinition = pickType ? HOME_TILE_DEFINITIONS[pickType] : null;
   const title = pickDefinition && category
     ? `Choose a ${category.one}`
@@ -245,6 +249,7 @@ export function HomeTileLibrary({
             />
           ) : (
             <CategoryGrid
+              categories={categories}
               layout={layout}
               targetOptions={targetOptions}
               collections={collections}
@@ -266,11 +271,13 @@ export function HomeTileLibrary({
 
 /** First step: one card per kind of content, with how much of it the user can access. */
 function CategoryGrid({
+  categories,
   layout,
   targetOptions,
   collections,
   onOpenCategory,
 }: {
+  categories: readonly LibraryCategory[];
   layout: HomeLayout;
   targetOptions: HomeTileLibraryProps["targetOptions"];
   collections: HomeTileLibraryProps["collections"];
@@ -279,7 +286,7 @@ function CategoryGrid({
   return (
     <div className="space-y-4">
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="What to add">
-        {CATEGORIES.map((category) => {
+        {categories.map((category) => {
           const icon = HOME_TILE_SECTIONS[category.collection ?? category.item ?? "tool"].icon;
           const collection = category.collection ? collections[category.collection] : undefined;
           const items = category.item ? targetOptions[category.item]?.length ?? 0 : 0;

@@ -29,7 +29,11 @@ import { canCreateConstellation } from "@/app/features/permissions";
 import { useToolsConcept } from "@/app/features/tools-concept/conceptStore";
 import { getConceptTools } from "@/app/features/tools-concept/demoMode";
 import { isConceptToolUsable } from "@/app/features/tools-concept/conceptActions";
-import { chatKeyForAsk, toolCommand } from "@/app/features/tools-concept/conceptChat";
+import { answerWithTools, chatKeyForAsk, toolCommand } from "@/app/features/tools-concept/conceptChat";
+import { effectiveConceptTools } from "@/app/features/tools-concept/conceptActions";
+import { getConceptState } from "@/app/features/tools-concept/conceptStore";
+import { ConceptRunById } from "@/app/features/tools-concept/ui/ConceptRunById";
+import { canCreateDashboard } from "@/app/features/project-overview/dashboardAccess";
 import { ChatToolsControl } from "@/app/features/tools-concept/ui/ChatToolsControl";
 import { HomeAssistantConversation, LuxiaDemoBadge, type HomeAssistantCompactState, type HomeAssistantView } from "./HomeAssistantConversation";
 import {
@@ -614,13 +618,32 @@ export function HomeStartPanel({
     window.requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
   }
 
+  /** [tools concept] The conversation's Tools (its own, plus ones added before it started) answer when they match. */
+  function conceptAskAnswer(question: string, conversationId: string): { text: string; toolRunId?: string } | null {
+    const state = getConceptState();
+    if (!state) return null;
+    const context = { projectId: !aiMode && project ? project.id : null, constellationId: pc?.knowledge?.kind === "constellation" ? pc.knowledge.id : null };
+    const seen = new Set<string>();
+    const tools = [
+      ...effectiveConceptTools(state, { ...context, chatKey: chatKeyForAsk(conversationId) }),
+      ...effectiveConceptTools(state, { ...context, chatKey: chatKeyForAsk("home") }),
+    ].filter((entry) => (seen.has(entry.tool.id) ? false : (seen.add(entry.tool.id), true)));
+    if (tools.length === 0) return null;
+    const answer = answerWithTools({ chatKey: chatKeyForAsk(conversationId), text: question, tools });
+    return answer.runId ? { text: answer.text, toolRunId: answer.runId } : null;
+  }
+
   function askAssistant(text: string) {
     const trimmed = text.trim();
     if (!trimmed || pending) return;
     // A new question (typed or a follow-up) moves on from a failed compaction: its message no longer applies.
     setCompactState((state) => (state === "error" || state === "error-again" ? "idle" : state));
     // Continues the Home box's conversation (a fresh box starts a new one).
-    askLuxiaAi(assistant.sessionKey, luxiaAi.homeConversationId, trimmed, assistant.abilities, { forHome: true });
+    askLuxiaAi(assistant.sessionKey, luxiaAi.homeConversationId, trimmed, assistant.abilities, {
+      forHome: true,
+      // [tools concept] With Tools in this conversation, a matching question runs a simulated Tool here.
+      ...(conceptState ? { answer: conceptAskAnswer } : {}),
+    });
     setQuestion("");
     setView((current) => (current === "collapsed" ? "open" : current));
     inputRef.current?.focus();
@@ -1045,7 +1068,19 @@ export function HomeStartPanel({
               refined={refined}
               title={persistentHeading ? homeConversation?.title || "New conversation" : null}
               // Project Chat's answer action (same button, label and eligibility rule); only this answer's text.
-              renderAnswerFooter={onOpenInWritingAssistant ? (message) => (isEligibleWritingAssistantContent(message.text) ? (
+              renderAnswerFooter={conceptState
+                // [tools concept] the Tool run card sits under its answer, inside the real conversation.
+                ? (message) => (
+                  <>
+                    {message.toolRunId ? <ConceptRunById runId={message.toolRunId} userId={assistant.sessionKey} dashboardProjects={projects.filter((entry) => canCreateDashboard(entry.viewerProjectRole)).map((entry) => ({ id: entry.id, name: entry.name }))} /> : null}
+                    {onOpenInWritingAssistant && isEligibleWritingAssistantContent(message.text) ? (
+                      <span className="-ml-2 mt-1.5 flex" data-home-ai-open-wa={message.id}>
+                        <ResponseActionButton icon={FileText} label="Open in Writing Assistant" showLabel onClick={() => onOpenInWritingAssistant(message.text)} />
+                      </span>
+                    ) : null}
+                  </>
+                )
+                : onOpenInWritingAssistant ? (message) => (isEligibleWritingAssistantContent(message.text) ? (
                 <span className="-ml-2 mt-1.5 flex" data-home-ai-open-wa={message.id}>
                   <ResponseActionButton icon={FileText} label="Open in Writing Assistant" showLabel onClick={() => onOpenInWritingAssistant(message.text)} />
                 </span>

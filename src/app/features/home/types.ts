@@ -179,4 +179,8 @@ export interface HomePageProps {
   onOpenTools?: () => void;
   /** Opens the Luxia AI workspace, on one saved conversation or a new one (null). */
   onOpenLuxiaAi?: (conversationId: string | null) => void;
+  /** Tools Concept Demo only: start a new chat with an Agent (opens its context). */
+  onStartAgentChat?: (agent: import("@/app/features/tools-concept/conceptActions").ResolvedAgent) => void;
+  /** Tools Concept Demo only: Configure the shared Constellation behind an Agent. */
+  onConfigureAgentConstellation?: (projectId: string, constellationId: string) => void;
 }
