@@ -48,6 +48,24 @@ left uncommitted), `.env.development.local` (ignored), local agent folders.
 | `tools-concept/ui/ChatInstructionsDialog.tsx` (A) | Chat-only instructions dialog | Chat options | Chat header ⋯ | Yes | Done (checkpoint 4) |
 | `home/HomeStartPanel.tsx` (M) | "+" Tools group inserts `@tool` into the message; Tools control right-aligned in the context row | Consistent entry points on Home | Home Ask Luxia | Yes | Done (answers: see §4) |
 
+### Checkpoint 5 additions (universal composer, V3 Phase 1)
+
+| File | Change | Concept-only |
+|---|---|---|
+| `app-sections/ChatComposerSection.tsx` (M) | Optional `conceptLayout` (+ inside the bar, state chips beside Tools; Assistant group hidden when given); `ASSISTANT_MODES` exported | Shared; unchanged when omitted |
+| `tools-concept/ui/ConceptComposerPlus.tsx`, `conceptComposer.css` (A) | Universal "+" and active-state chips | Yes |
+| `tools-concept/ui/UpdateSharedConstellationDialog.tsx` (A) | Apply chat Tools + guidance to the shared Constellation (manager, preview, confirm) | Yes |
+| `tools-concept/ui/useConceptAskComposer.tsx` (A) | Composer parts for the Luxia AI workspace | Yes |
+| `tools-concept/copy.ts` (A) | Customer-facing wording constants | Yes |
+| `tools-concept/ui/ChatToolsControl.tsx` (M) | Per-Tool guidance, controlled open | Yes |
+| `tools-concept/ui/ConceptBanner.tsx` (M) | Top centre, compact; Exit reloads | Yes |
+| `tools-concept/conceptStore.ts`, `conceptActions.ts`, `conceptChat.ts` (M) | `chatToolGuidance`; execution per Galaxy chat; `chatAddableTools`, `applyAgentToChat`, `linkChatToAgent`, `moveChatConfig`, `setChatToolGuidance`; `withExplicitInvocation`, `answerAskWithTools` | Yes |
+| `App.tsx` (M) | Composer `conceptLayout`, dialogs, Tools control open state; header ⋯ demo items removed; "@" one-time; workspace namespaced user (demo) | Yes (gated) |
+| `home/HomeStartPanel.tsx`, `home/HomePage.tsx` (M) | Universal "+" and state row on Home Ask Luxia; `conceptUserId` | Yes (gated) |
+| `luxia-ai/LuxiaAiWorkspacePage.tsx` (M) | Optional `concept` prop: composer parts and Tool answers (page inactive in baseline) | Yes (prop omitted in normal mode) |
+| `docs/tools-agents/validation/scripts/*` (A) | Portable validation scripts + README | — |
+| `docs/tools-agents/validation/normal-vs-baseline-checkpoint5.json` (A) | Parity evidence | — |
+
 ## 4. Agents and Home
 
 | File | Change | Why | Surfaces | Concept-only | Status |

@@ -15,6 +15,10 @@ import { LuxiaDialog } from "@/app/app-sections/ChatDialogs";
 import { ChatSendButton } from "@/app/features/shared/ChatSendButton";
 import { HS } from "@/app/features/home/homeSurfaces";
 import { LuxiaAiMessageList, LuxiaDemoBadge } from "@/app/features/home/HomeAssistantConversation";
+import { answerAskWithTools, chatKeyForAsk } from "@/app/features/tools-concept/conceptChat"; // [tools concept]
+import { moveChatConfig } from "@/app/features/tools-concept/conceptActions"; // [tools concept]
+import { useConceptAskComposer } from "@/app/features/tools-concept/ui/useConceptAskComposer"; // [tools concept]
+import { ConceptRunById } from "@/app/features/tools-concept/ui/ConceptRunById"; // [tools concept]
 import { luxiaToast } from "@/app/features/shared/luxiaToast";
 import { formatHomeChatActivity } from "@/app/features/home/homeBuilder/chatActivity";
 import {
@@ -75,7 +79,15 @@ export interface LuxiaAiWorkspacePageProps {
   onSelectComposerTool?: (toolId: string) => void;
   /** Project Chat's "Open in Writing Assistant" for one answer (existing Chat → Writing Assistant handoff). */
   onOpenInWritingAssistant?: (content: string) => void;
+  /**
+   * [tools concept] Tools Concept Demo only: the signed-in user (for saving a reusable configuration)
+   * and their Projects. Given only in the demo, where `userId` is the namespaced concept key.
+   */
+  concept?: { ownerUserId: string; projects: ReadonlyArray<{ id: string; name: string }> };
 }
+
+/** [tools concept] Provisional key of a conversation that has no id yet. */
+const NEW_CONCEPT_CONVERSATION = "luxia-ai-new";
 
 function activityLabel(conversation: LuxiaAiConversation): string {
   return formatHomeChatActivity(conversation.updatedAt, undefined)?.short ?? "";
@@ -100,6 +112,7 @@ export function LuxiaAiWorkspacePage({
   composerTools,
   onSelectComposerTool,
   onOpenInWritingAssistant,
+  concept,
 }: LuxiaAiWorkspacePageProps) {
   const { conversations, pendingIds } = useLuxiaAiConversations(userId);
   const active = conversationId ? conversations.find((entry) => entry.id === conversationId) ?? null : null;
@@ -115,6 +128,16 @@ export function LuxiaAiWorkspacePage({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
   const toolMenu = useComposerToolMenu({ value: draft, onChange: setDraft, tools: composerTools, onSelectTool: onSelectComposerTool, inputRef });
+  // [tools concept] Universal composer in the demo: "+", origin / instructions / Tools row, Tool answers.
+  const conceptKey = chatKeyForAsk(active?.id ?? NEW_CONCEPT_CONVERSATION);
+  const conceptComposer = useConceptAskComposer({
+    chatKey: conceptKey,
+    ownerUserId: concept?.ownerUserId,
+    projects: concept?.projects,
+    title: active?.title,
+    onWritingAssistant: actions["writing-assistant"],
+    verifai: actions.verifai ? { onSelect: actions.verifai, hint: "Opens VerifAI in its own workspace" } : null,
+  });
 
   const visible = useMemo(
     () => conversations.filter((conversation) => matchesLuxiaAiConversation(conversation, query)),
@@ -148,7 +171,12 @@ export function LuxiaAiWorkspacePage({
   function ask(text: string) {
     const trimmed = text.trim();
     if (!trimmed || pending) return;
-    const id = askLuxiaAi(userId, active?.id ?? null, trimmed, abilities);
+    const id = askLuxiaAi(userId, active?.id ?? null, trimmed, abilities, conceptComposer ? {
+      answer: (question, newId) => {
+        if (!active) moveChatConfig(chatKeyForAsk(NEW_CONCEPT_CONVERSATION), chatKeyForAsk(newId));
+        return answerAskWithTools(chatKeyForAsk(newId), question);
+      },
+    } : {});
     setDraft("");
     if (id && id !== active?.id) onOpenConversation(id, { replace: true });
     inputRef.current?.focus();
@@ -411,7 +439,16 @@ export function LuxiaAiWorkspacePage({
               window.requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
             }}
             // Project Chat's answer action (same button, icon, label and eligibility rule); only this answer's text.
-            renderAnswerFooter={onOpenInWritingAssistant ? (message) => (isEligibleWritingAssistantContent(message.text) ? (
+            renderAnswerFooter={conceptComposer ? (message) => (
+              <>
+                {message.toolRunId ? <ConceptRunById runId={message.toolRunId} userId={userId} dashboardProjects={concept?.projects ?? []} /> : null}
+                {onOpenInWritingAssistant && isEligibleWritingAssistantContent(message.text) ? (
+                  <span className="-ml-2 mt-1.5 flex" data-luxia-ai-open-wa={message.id}>
+                    <ResponseActionButton icon={FileText} label="Open in Writing Assistant" showLabel onClick={() => onOpenInWritingAssistant(message.text)} />
+                  </span>
+                ) : null}
+              </>
+            ) : onOpenInWritingAssistant ? (message) => (isEligibleWritingAssistantContent(message.text) ? (
               <span className="-ml-2 mt-1.5 flex" data-luxia-ai-open-wa={message.id}>
                 <ResponseActionButton
                   icon={FileText}
@@ -456,6 +493,7 @@ export function LuxiaAiWorkspacePage({
             style={{ borderColor: SOFT_BORDER }}
             data-luxia-ai-composer=""
           >
+            {conceptComposer ? <span className="self-end pb-[3px]">{conceptComposer.plus}</span> : null}
             <label htmlFor="luxia-ai-input" className="sr-only">Your question for {LUXIA_ASSISTANT_CONFIG.displayName}</label>
             <textarea
               id="luxia-ai-input"
@@ -478,9 +516,17 @@ export function LuxiaAiWorkspacePage({
               className="h-10 w-10 shrink-0"
             />
           </div>
+          {conceptComposer ? (
+            <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-2 px-1">
+              <p className="min-w-0 flex-1 luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{LUXIA_ASSISTANT_CONFIG.disclosure}</p>
+              {conceptComposer.row}
+              {conceptComposer.dialogs}
+            </div>
+          ) : (
           <p className="mt-1.5 px-1 luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>
             {LUXIA_ASSISTANT_CONFIG.disclosure}
           </p>
+          )}
         </div>
       )}
     </section>

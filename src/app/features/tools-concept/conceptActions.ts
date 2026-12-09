@@ -40,6 +40,14 @@ export function conceptCatalogList(): ToolCapability[] {
   return [...getConceptCatalog().values()];
 }
 
+/**
+ * Tools a person may add to one chat: chat scope supported, never a background integration, ready
+ * for the Organization, and not already in effect. Same rule for the Tools control and "@".
+ */
+export function chatAddableTools(state: ToolsConceptState, presentIds: ReadonlySet<string>): ToolCapability[] {
+  return conceptCatalogList().filter((tool) => tool.supportedScopes.includes("chat") && tool.kind !== "background" && isConceptToolUsable(state, tool.id) && !presentIds.has(tool.id));
+}
+
 export function isConceptToolUsable(state: ToolsConceptState, toolId: string): boolean {
   if (state.acquisition[toolId] !== "acquired") return false;
   if ((state.readiness[toolId] ?? "ready") !== "ready") return false;
@@ -194,8 +202,9 @@ export function setConstellationGuidance(constellationId: string, toolId: string
   }));
 }
 
-export function setGalaxyExecution(projectId: string, mode: "parallel" | "sequential"): void {
-  updateConcept((s) => ({ ...s, galaxyExecution: { ...s.galaxyExecution, [projectId]: mode } }));
+/** Constellation execution for one Galaxy chat (conversation-level, as in the original product). */
+export function setGalaxyExecution(chatKey: string, mode: "parallel" | "sequential"): void {
+  updateConcept((s) => ({ ...s, galaxyExecution: { ...s.galaxyExecution, [chatKey]: mode } }));
 }
 
 /** Chat-level only: never touches Project or Constellation activation. */
@@ -205,6 +214,37 @@ export function setChatToolActive(chatKey: string, toolId: string, on: boolean):
     ...s,
     activation: { ...s.activation, chat: { ...s.activation.chat, [chatKey]: toggleId(s.activation.chat[chatKey], toolId, on) } },
   }));
+}
+
+export function setChatToolGuidance(chatKey: string, toolId: string, text: string): void {
+  updateConcept((s) => ({ ...s, chatToolGuidance: { ...s.chatToolGuidance, [chatKey]: { ...(s.chatToolGuidance[chatKey] ?? {}), [toolId]: text } } }));
+}
+
+/** Records which saved configuration (or Constellation) a fresh chat was started from. */
+export function linkChatToAgent(chatKey: string, ref: AgentRef, ownerUserId: string): void {
+  updateConcept((s) => ({ ...s, conversationAgents: { ...s.conversationAgents, [chatKey]: { ref, ownerUserId } } }));
+}
+
+/**
+ * A conversation that gets its id only when the first message is sent: moves what was set before
+ * (Tools, guidance, instructions, origin) from its provisional key to its real key.
+ */
+export function moveChatConfig(fromKey: string, toKey: string): void {
+  if (fromKey === toKey) return;
+  updateConcept((s) => {
+    const take = <T,>(record: Record<string, T>): Record<string, T> => {
+      if (!(fromKey in record)) return record;
+      const { [fromKey]: moved, ...rest } = record;
+      return { ...rest, [toKey]: moved };
+    };
+    return {
+      ...s,
+      activation: { ...s.activation, chat: take({ ...s.activation.chat }) },
+      chatToolGuidance: take(s.chatToolGuidance),
+      chatInstructions: take(s.chatInstructions),
+      conversationAgents: take(s.conversationAgents),
+    };
+  });
 }
 
 export function setChatInstructions(chatKey: string, text: string): void {
@@ -303,6 +343,21 @@ export interface ResolvedAgent {
   /** Why it isn't ready, in plain words. */
   reason?: string;
   canManage: boolean;
+}
+
+/**
+ * Starts a fresh chat from a saved configuration or a Constellation: records where it came from and,
+ * for a saved configuration, applies its usable Tools (with their guidance) and instructions to this
+ * chat only. A Constellation brings its own current Tools; nothing is copied. Never copies messages.
+ */
+export function applyAgentToChat(chatKey: string, agent: ResolvedAgent, ownerUserId: string): void {
+  linkChatToAgent(chatKey, agent.ref, ownerUserId);
+  if (agent.kind !== "personal") return;
+  agent.tools.filter((tool) => tool.available).forEach((tool) => {
+    setChatToolActive(chatKey, tool.toolId, true);
+    if (tool.guidance?.trim()) setChatToolGuidance(chatKey, tool.toolId, tool.guidance.trim());
+  });
+  if (agent.instructions) setChatInstructions(chatKey, agent.instructions);
 }
 
 export function resolveAgent(

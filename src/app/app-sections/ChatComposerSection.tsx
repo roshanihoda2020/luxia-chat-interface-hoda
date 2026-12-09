@@ -41,7 +41,7 @@ function FlagCircle({ flagUrl, label, size = 24 }: { flagUrl: string; label: str
   );
 }
 
-const ASSISTANT_MODES = ["Luxia", "Knowledge Base", "Luxia / AI"];
+export const ASSISTANT_MODES = ["Luxia", "Knowledge Base", "Luxia / AI"];
 
 function AssistantModeDropdown({ mode, onChange, variant = "field" }: {
   mode: string; onChange: (m: string) => void;
@@ -413,6 +413,7 @@ export function PromptComposer({
   onSelectTool,
   fieldContext,
   toolsControl,
+  conceptLayout,
   placeholder = "Ask something",
 }: {
   value: string; onChange: (v: string) => void; onSend: () => void;
@@ -443,6 +444,12 @@ export function PromptComposer({
   fieldContext?: React.ReactNode;
   /** Optional Tools control, right-aligned in the context row under the typing bar (Tools Concept Demo only). Omitted: unchanged. */
   toolsControl?: React.ReactNode;
+  /**
+   * [tools concept] Universal composer (Tools Concept Demo only): "+" inside the typing bar for
+   * secondary actions, and active-state chips beside Tools in the row below. The Assistant choice
+   * moves into "+". Omitted: the composer renders exactly as before.
+   */
+  conceptLayout?: { plus: React.ReactNode; state?: React.ReactNode };
   placeholder?: string;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -486,12 +493,13 @@ export function PromptComposer({
         <LanguageSelector lang={language} onChange={onLanguageChange} />
 
         <div
-          className="luxia-chat-composer"
+          className={conceptLayout ? "luxia-chat-composer luxia-chat-composer--concept-plus" : "luxia-chat-composer"}
           style={isGalaxyChat ? {
             borderColor: "#E8EAF2",
             background: "#FFFFFF",
           } : undefined}
         >
+          {conceptLayout ? conceptLayout.plus : null}
           <div className="luxia-chat-composer__text-safe">
             {fieldContext}
             <textarea
@@ -552,12 +560,16 @@ export function PromptComposer({
               />
             </>
           ) : null}
-          <span className="luxia-ctx-group luxia-ctx-group--assistant" data-luxia-ctx-group="assistant">
-            <span className="luxia-ctx-divider" aria-hidden />
-            <span className="luxia-ctx-label">Assistant:</span>
-            <AssistantModeDropdown mode={assistantMode} onChange={onModeChange} variant="context" />
-          </span>
-          {toolsControl ? <span className="ml-auto flex flex-shrink-0 items-center" data-composer-tools-slot="">{toolsControl}</span> : null}
+          {conceptLayout ? null : (
+            <span className="luxia-ctx-group luxia-ctx-group--assistant" data-luxia-ctx-group="assistant">
+              <span className="luxia-ctx-divider" aria-hidden />
+              <span className="luxia-ctx-label">Assistant:</span>
+              <AssistantModeDropdown mode={assistantMode} onChange={onModeChange} variant="context" />
+            </span>
+          )}
+          {conceptLayout ? (
+            <span className="luxia-composer-context__state" data-composer-tools-slot="">{conceptLayout.state}{toolsControl}</span>
+          ) : toolsControl ? <span className="ml-auto flex flex-shrink-0 items-center" data-composer-tools-slot="">{toolsControl}</span> : null}
         </div>
       ) : isConstellationChat ? (
         <div className="mt-2 min-w-0 max-w-full" style={{ paddingLeft: "calc(2.25rem + 20px + 28px)" }}>

@@ -1,5 +1,5 @@
 import type { EffectiveTool } from "@/app/features/tools/scope";
-import { constellationsOfProject, effectiveConceptTools, getConceptCatalog } from "./conceptActions";
+import { chatAddableTools, constellationsOfProject, effectiveConceptTools, getConceptCatalog } from "./conceptActions";
 import { startOperationRun, startOrchestrationRun, startRecipeRun } from "./conceptEngine";
 import { getConceptBehaviour } from "./demoMode";
 import { getConceptState, newConceptId, updateConcept, type ConceptMessage } from "./conceptStore";
@@ -14,6 +14,20 @@ export const chatKeyForAsk = (conversationId: string) => `ask:${conversationId}`
 
 /** The "@" command of a Tool ("@exchange-rates"). */
 export const toolCommand = (name: string) => `@${name.toLowerCase().replace(/\(.*?\)/g, "").trim().replace(/[^a-z0-9]+/g, "-").replace(/-$/, "")}`;
+
+/**
+ * "@" is a one-time, explicit invocation: a Tool named in this message that this person could add to
+ * the chat (eligible scope, ready, not background) is used for this message only. It is never added
+ * to the chat as a side effect; the Tools control is where Tools are added and removed.
+ */
+export function withExplicitInvocation(tools: readonly EffectiveTool[], text: string): EffectiveTool[] {
+  const state = getConceptState();
+  const lower = text.toLowerCase();
+  if (!state || !lower.includes("@")) return [...tools];
+  const present = new Set(tools.map((entry) => entry.tool.id));
+  const named = chatAddableTools(state, present).filter((tool) => lower.includes(toolCommand(tool.name)));
+  return [...tools, ...named.map((tool) => ({ tool, source: "chat" as const }))];
+}
 
 const scoreTriggers =(text: string, triggers: readonly string[]) =>
   triggers.reduce((best, word) => (text.includes(word) ? Math.max(best, word.length) : best), 0);
@@ -92,7 +106,7 @@ export function answerInGalaxy(input: { chatKey: string; projectId: string; text
   const runId = startOrchestrationRun({
     chatKey: input.chatKey,
     text: input.text,
-    mode: state.galaxyExecution[input.projectId] ?? "parallel",
+    mode: state.galaxyExecution[input.chatKey] ?? "parallel",
     direct: pick(projectTools),
     lanes,
   });
@@ -124,4 +138,18 @@ export function sendConceptChatMessage(input: { key: string; ownerUserId: string
 export function samplePrompts(toolIds: readonly string[]): string[] {
   const prompts = getConceptBehaviour().prompts;
   return toolIds.map((id) => prompts[id]).filter((prompt): prompt is string => Boolean(prompt));
+}
+
+/**
+ * Ask Luxia / Luxia AI workspace (concept): when this conversation has Tools (or "@" names one it may
+ * use), a matching question runs a simulated Tool and its answer replaces the usual one. Null keeps
+ * the usual answer.
+ */
+export function answerAskWithTools(chatKey: string, text: string): { text: string; toolRunId?: string } | null {
+  const state = getConceptState();
+  if (!state) return null;
+  const tools = withExplicitInvocation(effectiveConceptTools(state, { chatKey }), text);
+  if (tools.length === 0) return null;
+  const answer = answerWithTools({ chatKey, text, tools });
+  return answer.runId ? { text: answer.text, toolRunId: answer.runId } : null;
 }

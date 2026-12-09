@@ -1,0 +1,33 @@
+# Tools & Agents validation scripts
+
+Headless Chrome checks for the Tools Concept Demo and normal-mode parity. Node 20+ (built-in
+`fetch` / `WebSocket`), Google Chrome, no npm dependencies. Each run uses a fresh temporary Chrome
+profile. Screenshots go to the output folder you pass (keep it outside the repo).
+
+## Environment
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `CHROME_PATH` | `C:/Program Files/Google/Chrome/Application/chrome.exe` | Chrome executable |
+| `BASE_URL` | `http://127.0.0.1:5241` | Feature branch dev server |
+
+Feature branch server (demo flag on): `.env.development.local` with `VITE_TOOLS_CONCEPT_DEMO=true`, then
+`npx vite --host 127.0.0.1 --port 5241 --strictPort`.
+
+Baseline server for parity (`f1ce174`, separate worktree, never the working tree):
+
+```bash
+git worktree add ../luxia-baseline f1ce174
+cd ../luxia-baseline && npm ci && npx vite --host 127.0.0.1 --port 5781 --strictPort
+```
+
+## Scripts
+
+| Script | Checks |
+|---|---|
+| `normal-vs-baseline.mjs <out> <branchUrl> <baselineUrl>` | Normal mode (no `?tools-demo`) vs `f1ce174`: 12 screens × 1440/390, waits for render; text, navigation, pixels; no concept keys |
+| `demo-composer.mjs <out>` | Universal composer on Constellation, Galaxy and Home Ask Luxia; "+" items; instructions chip; "@" one-time invocation; header ⋯ unchanged; Exit returns the baseline composer; real storage unchanged |
+| `demo-home-agents.mjs <out>` | Chat shortcut tiles on the demo Home, start from a saved configuration, Tool run in Ask Luxia, manager, ready-to-use preview, real Home keys unchanged |
+| `demo-galaxy-activity.mjs <out>` | Simulated Helios steps inside the existing Galaxy Activity card |
+
+Ports used: 9791–9801. Remove the baseline worktree afterwards: `git worktree remove ../luxia-baseline`.

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { EffectiveTool, ToolCapability, ToolContext } from "@/app/features/tools/scope";
-import { blockedConceptTools, conceptCatalogList, effectiveConceptTools, isConceptToolUsable } from "./conceptActions";
+import { blockedConceptTools, chatAddableTools, effectiveConceptTools } from "./conceptActions";
 import { useToolsConcept } from "./conceptStore";
 
 export interface ChatToolOptions {
@@ -24,9 +24,7 @@ export function useChatToolOptions(context: ToolContext): ChatToolOptions {
     if (!state) return EMPTY;
     const effective = effectiveConceptTools(state, context);
     const present = new Set(effective.map((entry) => entry.tool.id));
-    const addable = context.chatKey
-      ? conceptCatalogList().filter((tool) => tool.supportedScopes.includes("chat") && tool.kind !== "background" && isConceptToolUsable(state, tool.id) && !present.has(tool.id))
-      : [];
+    const addable = context.chatKey ? chatAddableTools(state, present) : [];
     const blocked = blockedConceptTools(state, "chat").filter((entry) => !present.has(entry.tool.id));
     return { effective, addable, blocked };
   }, [state, context.chatKey, context.constellationId, context.projectId]);

@@ -28,8 +28,11 @@ import { LuxiaAiIcon, LuxiaProjectsIcon } from "@/assets/icons";
 import { canCreateConstellation } from "@/app/features/permissions";
 import { useToolsConcept } from "@/app/features/tools-concept/conceptStore";
 import { getConceptTools } from "@/app/features/tools-concept/demoMode";
-import { isConceptToolUsable } from "@/app/features/tools-concept/conceptActions";
-import { answerWithTools, chatKeyForAsk, toolCommand } from "@/app/features/tools-concept/conceptChat";
+import { isConceptToolUsable, setChatInstructions } from "@/app/features/tools-concept/conceptActions";
+import { ConceptComposerChips, ConceptComposerPlus } from "@/app/features/tools-concept/ui/ConceptComposerPlus";
+import { ChatInstructionsDialog } from "@/app/features/tools-concept/ui/ChatInstructionsDialog";
+import { AgentDialog } from "@/app/features/tools-concept/ui/AgentDialog";
+import { answerWithTools, chatKeyForAsk, toolCommand, withExplicitInvocation } from "@/app/features/tools-concept/conceptChat";
 import { effectiveConceptTools } from "@/app/features/tools-concept/conceptActions";
 import { getConceptState } from "@/app/features/tools-concept/conceptStore";
 import { ConceptRunById } from "@/app/features/tools-concept/ui/ConceptRunById";
@@ -111,6 +114,8 @@ interface HomeStartPanelProps {
   canRunVerifai?: boolean;
   /** Project Chat's "Open in Writing Assistant" for Ask Luxia answers (the answer becomes a document). */
   onOpenInWritingAssistant?: (content: string) => void;
+  /** [tools concept] The signed-in user, for saving a reusable configuration (Tools Concept Demo only). */
+  conceptUserId?: string;
 }
 
 /** One "+" menu entry: runs `onSelect`, or shows why it isn't available (`hint` only = disabled). */
@@ -372,6 +377,7 @@ export function HomeStartPanel({
   onOpenLuxiaAiWorkspace,
   canRunVerifai = false,
   onOpenInWritingAssistant,
+  conceptUserId,
 }: HomeStartPanelProps) {
   const project = projects.find((entry) => entry.id === selectedProjectId) ?? projects[0] ?? null;
   const [mode, setMode] = useState<"luxia-ai" | "project">("luxia-ai");
@@ -529,6 +535,25 @@ export function HomeStartPanel({
   const conceptPlusTools = conceptState
     ? getConceptTools().filter((tool) => tool.supportedScopes.includes("chat") && isConceptToolUsable(conceptState, tool.id))
     : [];
+  // [tools concept] Universal composer (demo only): the same "+" and active-state chips as every chat.
+  const conceptAskKey = chatKeyForAsk(homeConversation?.id ?? "home");
+  const [conceptDialog, setConceptDialog] = useState<"instructions" | "save" | null>(null);
+  const [conceptToolsOpen, setConceptToolsOpen] = useState(false);
+  const conceptOriginName = (() => {
+    const link = conceptState?.conversationAgents[conceptAskKey];
+    if (!link || link.ref.kind !== "personal") return null;
+    const agentId = link.ref.agentId;
+    return conceptState?.agents.find((agent) => agent.id === agentId)?.name ?? null;
+  })();
+  const conceptSavePrefill = conceptState ? {
+    name: homeConversation?.title ? `${homeConversation.title}` : "Ask Luxia configuration",
+    tools: (conceptState.activation.chat[conceptAskKey] ?? []).map((toolId) => ({ toolId, guidance: conceptState.chatToolGuidance[conceptAskKey]?.[toolId] ?? "" })),
+    instructions: conceptState.chatInstructions[conceptAskKey] ?? "",
+    context: !aiMode && project && pc?.knowledge
+      ? { projectId: project.id, kind: pc.knowledge.kind === "galaxy" ? "galaxy" as const : "constellation" as const, id: pc.knowledge.kind === "galaxy" ? project.id : pc.knowledge.id, label: pc.knowledge.label }
+      : undefined,
+    createdFrom: "ask-luxia" as const,
+  } : undefined;
   /** "+" → a Tool: ask for it explicitly in the message ("@tool"), the same as typing "@". */
   const startConceptChatWithTool = (toolId: string) => {
     const tool = conceptPlusTools.find((entry) => entry.id === toolId);
@@ -628,8 +653,9 @@ export function HomeStartPanel({
       ...effectiveConceptTools(state, { ...context, chatKey: chatKeyForAsk(conversationId) }),
       ...effectiveConceptTools(state, { ...context, chatKey: chatKeyForAsk("home") }),
     ].filter((entry) => (seen.has(entry.tool.id) ? false : (seen.add(entry.tool.id), true)));
-    if (tools.length === 0) return null;
-    const answer = answerWithTools({ chatKey: chatKeyForAsk(conversationId), text: question, tools });
+    const turnTools = withExplicitInvocation(tools, question);
+    if (turnTools.length === 0) return null;
+    const answer = answerWithTools({ chatKey: chatKeyForAsk(conversationId), text: question, tools: turnTools });
     return answer.runId ? { text: answer.text, toolRunId: answer.runId } : null;
   }
 
@@ -1122,7 +1148,17 @@ export function HomeStartPanel({
             <div className={refined ? "mt-2.5 flex min-w-0 items-center gap-2 justify-self-stretch [grid-area:context] @max-[519px]:contents [&_[data-context-kind]]:h-9 [&_[data-context-kind]]:flex-none [&_[data-context-kind]]:px-3 [&_[data-home-ask-contexts]]:flex-wrap [&_[data-home-ask-contexts]]:gap-y-2" : "mt-1 flex min-w-0 items-center gap-2 justify-self-stretch [grid-area:context] @[520px]:justify-self-start"}>
             {/* "+" menu: Attach (not available yet), Ask Project and the Tools. */}
             {inputEnabled && (!aiMode || ENABLE_HOME_ASK_TOOLS) ? (
-              <ComposerPlusMenu
+              conceptState ? (
+                <ConceptComposerPlus
+                  askProject={plusAskProject}
+                  verifai={plusVerifai}
+                  onWritingAssistant={assistant.actions["writing-assistant"]}
+                  onManageTools={() => setConceptToolsOpen(true)}
+                  onInstructions={() => setConceptDialog("instructions")}
+                  onSaveForReuse={conceptUserId ? { onSelect: () => setConceptDialog("save"), hint: "Context, instructions and Tools; never messages" } : undefined}
+                  className={refined ? "@max-[519px]:mt-2.5 @max-[519px]:[grid-area:plus]" : ""}
+                />
+              ) : <ComposerPlusMenu
                 refined={refined}
                 attachHint="Not available in chat yet"
                 askProject={plusAskProject}
@@ -1150,15 +1186,33 @@ export function HomeStartPanel({
               ) : null}
               {conceptState ? (
                 // [tools concept] Tools for this conversation, right-aligned under the typing bar (shared picker).
-                <span className="ml-auto flex shrink-0 items-center" data-home-ask-tools="">
+                <span className="ml-auto flex min-w-0 shrink-0 flex-wrap items-center justify-end gap-1.5" data-home-ask-tools="">
+                  <ConceptComposerChips
+                    origin={conceptOriginName}
+                    instructions={conceptState.chatInstructions[conceptAskKey] || null}
+                    onEditInstructions={() => setConceptDialog("instructions")}
+                    onClearInstructions={() => setChatInstructions(conceptAskKey, "")}
+                  />
                   <ChatToolsControl
                     compact
+                    open={conceptToolsOpen}
+                    onOpenChange={setConceptToolsOpen}
                     context={{
                       projectId: !aiMode && project ? project.id : null,
                       constellationId: pc?.knowledge?.kind === "constellation" ? pc.knowledge.id : null,
-                      chatKey: chatKeyForAsk(homeConversation?.id ?? "home"),
+                      chatKey: conceptAskKey,
                     }}
                   />
+                  <ChatInstructionsDialog open={conceptDialog === "instructions"} onClose={() => setConceptDialog(null)} chatKey={conceptAskKey} />
+                  {conceptUserId ? (
+                    <AgentDialog
+                      open={conceptDialog === "save"}
+                      onClose={() => setConceptDialog(null)}
+                      userId={conceptUserId}
+                      projects={projects.map((entry) => ({ id: entry.id, name: entry.name }))}
+                      prefill={conceptSavePrefill}
+                    />
+                  ) : null}
                 </span>
               ) : null}
             </div>

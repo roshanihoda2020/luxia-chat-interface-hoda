@@ -11,7 +11,7 @@
 | Branch | `feature/tools-agentic-workspace` (all Tools & Agents work; never `main`) |
 | Approved baseline | `f1ce174` "Improve Home layouts, resource collections, and navigation" |
 | Latest checkpoint | See `git log -1 feature/tools-agentic-workspace` (this file is updated with every checkpoint) |
-| Build | TypeScript check and production build pass (checkpoint 4) |
+| Build | TypeScript check and production build pass (checkpoint 5) |
 | Demo isolation | Gated and verified on 12 screens × 2 widths, including Galaxy chat, Constellation chat (Capsule), Project, Project chats and Luxia AI (checkpoint 4) |
 | Review package | V1 delivered earlier (`Luxia-Tools-Agents-UX-Review.zip`); V2 not produced yet |
 
@@ -147,6 +147,49 @@ variables, featured/soft/default surfaces. Existing illustrations are not change
 - Home "+" Tools group now inserts "@tool" into the message (old separate Ask panel removed).
 - Removed superseded concept UI: separate "My specialists" Home section, separate Ask panel, chips bar, specialist dialog.
 
+## Design-scope rule (from V3 approval)
+
+This prototype designs the experience; it does not define engineering contracts. Every behaviour is
+tagged as VERIFIED (existing Luxia or original product), CONFIRMED (product requirement), UX PROPOSAL,
+or OPEN ENGINEERING QUESTION. Unconfirmed behaviour is documented as a question, never simulated as
+approved. Not built for that reason: AI-suggested instructions. Kept but not expanded: Agent loop,
+templates (future concepts).
+
+## Completed (checkpoint 5) — V3 Phase 1 + Universal Composer
+
+- **Galaxy execution (VERIFIED):** the original product (`frontend-v2 … GalaxyPanel.tsx`) has "Constellation
+  execution: Parallel (All at once) / Sequential (One by one)" in the Galaxy chat panel under Routing,
+  per conversation, default Parallel, sent with each question. Concept state now keys it per Galaxy chat
+  (not per Project). UI placement in the Galaxy panel: pending (Phase 4).
+- **"@" is a one-time invocation:** an eligible Tool (chat scope, ready, not background) named with "@"
+  is used for that message only (`withExplicitInvocation`); it is never added to the chat as a side effect.
+- **Universal composer (Option C), demo only:** Project, all Constellation types, Galaxy and Home Ask
+  Luxia share one pattern. Bar = this message (language, typing, response mode, mic, send). "+" inside
+  the bar = secondary actions (Attach, Ask Project on Home, VerifAI, Writing Assistant, Tools in this
+  chat…, Chat instructions…, Assistant, Save for reuse…, Update the shared Constellation… for people who
+  may configure it). Row below = context (left) and active state (right: "From …", Instructions chip with
+  edit/×, Tools · N). The Assistant choice moves into "+" (same state; it remains presentational, as in
+  the baseline). The chat header ⋯ is back to chat management only. New optional `conceptLayout` prop
+  on `PromptComposer`; omitted in normal mode.
+- **Per-Tool guidance in chats** (Tools control → guidance per added Tool), carried by Save for reuse,
+  prefill and Start chat (`applyAgentToChat`). Origin of a chat started from a saved configuration is
+  recorded (`conversationAgents`) and shown as "From …".
+- **Update the shared Constellation** (CONFIRMED concept): managers only, impact preview, explicit
+  confirmation; turns on eligible Tools with their guidance. Shared instructions are never changed from
+  a chat (link to Constellation Settings → Configuration).
+- **Isolation:** Exit concept now reloads the page, so in-memory chats/drafts/messages created in the
+  demo can never appear in normal mode. Demo banner moved to the top centre (it covered the composer row).
+- **Luxia AI workspace — exact blocker:** the standalone page is inactive in the approved baseline
+  (`LUXIA_AI_WORKSPACE_AVAILABLE = false`; `/luxia-ai` opens Home Ask Luxia). The workspace is wired for
+  the demo (namespaced history, universal composer, Tool answers) but is not reachable without changing
+  product scope; Home Ask Luxia is the live Luxia AI surface and has the full composer.
+- **Copy constants** (`tools-concept/copy.ts`): Save for reuse, Saved configurations, Ready to use,
+  Start chat, Chat shortcuts. Applied to the composer; tiles/editor follow in Phase 3.
+- **Portable validation:** scripts now in `docs/tools-agents/validation/scripts/` (README with commands,
+  env vars, baseline worktree). Results: normal vs `f1ce174` 24/24 identical
+  (`validation/normal-vs-baseline-checkpoint5.json`); `demo-composer` 15/15; `demo-home-agents` 10/10;
+  `demo-galaxy-activity` 4/4; 0 runtime errors.
+
 ## Completed (checkpoint 4)
 
 - **Chat options (demo only):** the chat header ⋯ gains **Chat instructions…** (guidance for this chat only; the Constellation's instructions are unchanged) and **Save as agent…** (opens the Agent editor pre-filled with the chat's chat-level Tools, its instructions and its Galaxy / Constellation context; never the conversation). Galaxy chats get the same two items through a ⋯ that only appears when the demo passes items (`ChatHeaderSection` shows no Galaxy menu otherwise, as in the baseline).
@@ -209,6 +252,19 @@ contract, account-level Home persistence, artifacts library.
 - `npx tsc --noEmit -p .` — passes.
 - `npm run build` — passes (existing large-chunk warning only).
 - Browser suites and baseline comparison — not run for this checkpoint (planned in the validation milestone).
+
+## Remaining (V3 plan, in order)
+
+1. Phase 3 — saved configurations: copy applied to tiles/editor/manager; editor without illustration and
+   accent pickers; simplified tiles (name, purpose, source, Start chat); Add to Home from Constellation
+   Settings and Constellation chat.
+2. Phase 4 — Organization Tools management, integrated Galaxy Helios & Tools, Constellation Tools tab
+   with guidance, one shared Tool details view, unified Catalog with filters, Constellation execution in
+   the Galaxy panel.
+3. Phase 5 — three illustration studies (A/B/C, rendered), C provisional; Search in the Home header.
+4. Phase 6 — outputs: types, preview, Save output / Not now; Project Outputs (simulated); Ask Luxia
+   preview only.
+5. Phase 7 — responsive (1440/1024/768/390/320); 14 Home suites vs baseline; journeys; V2 ZIP.
 
 ## Exact next recommended step
 

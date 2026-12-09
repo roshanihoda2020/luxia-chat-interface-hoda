@@ -101,7 +101,7 @@ import {
 import { HomeStartPanel, type HomeContinueItem } from "./HomeStartPanel";
 import { useToolsConceptDemo } from "@/app/features/tools-concept/demoMode"; // [tools concept]
 import { conceptUserKey, useToolsConcept } from "@/app/features/tools-concept/conceptStore"; // [tools concept]
-import { setChatInstructions, setChatToolActive } from "@/app/features/tools-concept/conceptActions"; // [tools concept]
+import { applyAgentToChat } from "@/app/features/tools-concept/conceptActions"; // [tools concept]
 import { chatKeyForAsk } from "@/app/features/tools-concept/conceptChat"; // [tools concept]
 import { startLuxiaAiConversation } from "@/app/features/luxia-ai/conversationStore"; // [tools concept]
 import { accessibleAgentRefs, resolveAgent, type ResolvedAgent } from "@/app/features/tools-concept/conceptActions"; // [tools concept]
@@ -532,9 +532,7 @@ export function HomePage({
   const startAgentChat = (agent: ResolvedAgent) => {
     if (agent.kind === "personal" && !agent.contextRef) {
       const conversationId = startLuxiaAiConversation(luxiaAiKey, agent.name);
-      const key = chatKeyForAsk(conversationId);
-      agent.tools.filter((tool) => tool.available).forEach((tool) => setChatToolActive(key, tool.toolId, true));
-      if (agent.instructions) setChatInstructions(key, agent.instructions);
+      applyAgentToChat(chatKeyForAsk(conversationId), agent, homeLayoutUserId);
       document.querySelector("[data-home-start-panel]")?.scrollIntoView({ block: "start", behavior: "smooth" });
       window.requestAnimationFrame(() => document.getElementById("home-ask-input")?.focus());
       return;
@@ -2135,6 +2133,7 @@ export function HomePage({
       />
 
       <HomeStartPanel
+        conceptUserId={toolsConceptOn ? homeLayoutUserId : undefined}
         projects={galaxyProjects}
         selectedProjectId={startProject?.id ?? null}
         onSelectProject={chooseStartProject}

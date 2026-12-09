@@ -1,0 +1,16 @@
+/* Tools Concept Demo only: the universal composer ("+" inside the typing bar). These selectors match
+   only elements the demo renders, so the normal product is unaffected. */
+.luxia-chat-composer--concept-plus { padding-left: 6px; }
+.luxia-chat-composer--concept-plus .luxia-chat-composer__text-safe { padding-left: 8px; }
+.luxia-composer-context__state {
+  margin-left: auto;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+@container luxiacomposer (max-width: 600px) {
+  .luxia-composer-context__state { margin-left: 0; flex: 1 1 100%; justify-content: flex-start; }
+}

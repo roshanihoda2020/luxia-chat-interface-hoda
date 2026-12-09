@@ -171,10 +171,16 @@ export interface ToolsConceptState {
   activation: ToolActivationState;
   /** "When to use it in this Constellation" (proposed context-level guidance). */
   constellationGuidance: Record<string, Record<string, string>>;
+  /**
+   * Galaxy Constellation execution per Galaxy chat ("parallel" | "sequential"). As in the original
+   * product, a conversation-level choice in the Galaxy panel, not a Project setting.
+   */
   galaxyExecution: Record<string, "parallel" | "sequential">;
   /** Background integrations paused by an Admin. */
   backgroundPaused: Record<string, boolean>;
   chatInstructions: Record<string, string>;
+  /** Per-Tool usage guidance for one chat (chat key → Tool id → text). */
+  chatToolGuidance: Record<string, Record<string, string>>;
   conversations: Record<string, ConceptConversation>;
   runs: Record<string, ConceptRun>;
   agents: PersonalAgent[];
@@ -198,9 +204,10 @@ function initialState(): ToolsConceptState {
       constellation: { ...seed.activation.constellation },
     },
     constellationGuidance: JSON.parse(JSON.stringify(seed.constellationGuidance)) as Record<string, Record<string, string>>,
-    galaxyExecution: { ...seed.galaxyExecution },
+    galaxyExecution: {},
     backgroundPaused: {},
     chatInstructions: {},
+    chatToolGuidance: {},
     conversations: {},
     runs: {},
     agents: behaviour.agents.map((agent, index) => ({

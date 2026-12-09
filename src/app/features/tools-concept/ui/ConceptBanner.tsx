@@ -17,13 +17,14 @@ export function ToolsConceptBanner() {
 
   const exit = () => {
     exitToolsConceptDemo();
-    // Drop the URL switch too, so a reload stays in the normal product.
+    // Drop the URL switch and reload: chats, drafts and messages created during the demo live only in
+    // this page's memory, so a full reload guarantees none of them reach the normal product.
     try {
       const url = new URL(window.location.href);
       url.searchParams.delete(TOOLS_CONCEPT_DEMO_PARAM);
-      window.history.replaceState(window.history.state, "", url);
+      window.location.replace(url.toString());
     } catch {
-      /* ignore */
+      window.location.reload();
     }
   };
 
@@ -32,30 +33,31 @@ export function ToolsConceptBanner() {
       role="region"
       aria-label="Tools concept demo"
       data-tools-concept-banner=""
-      className="fixed bottom-4 left-1/2 z-[70] flex max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-2 rounded-full border py-1.5 pl-3 pr-1.5 shadow-[var(--luxia-shadow-md)]"
+      // Top centre, compact: never over the composer, its context row or page actions.
+      className="fixed left-1/2 top-1.5 z-[70] flex max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-1.5 rounded-full border py-1 pl-2.5 pr-1 shadow-[var(--luxia-shadow-md)]"
       style={{ background: "var(--luxia-brand-primary)", borderColor: "rgba(255,255,255,0.16)", color: "var(--luxia-text-inverse)" }}
     >
       <FlaskConical size={15} aria-hidden className="shrink-0" />
       <span className="min-w-0 truncate luxia-type-label-small">
-        Tools concept demo <span className="font-normal opacity-80">· simulated, saved in this browser only</span>
+        Tools concept demo <span className="font-normal opacity-80 max-[899px]:hidden">· simulated, saved in this browser only</span>
       </span>
       <button
         type="button"
         onClick={resetConceptState}
-        className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 luxia-type-label-small outline-none transition-colors hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white/70"
+        className="inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2.5 luxia-type-label-small outline-none transition-colors hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white/70"
         data-tools-concept-reset=""
       >
         <RotateCcw size={13} aria-hidden />
-        Reset demo
+        <span className="max-[599px]:sr-only">Reset demo</span>
       </button>
       <button
         type="button"
         onClick={exit}
-        className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-white/15 px-2.5 luxia-type-label-small outline-none transition-colors hover:bg-white/25 focus-visible:ring-2 focus-visible:ring-white/70"
+        className="inline-flex h-6 shrink-0 items-center gap-1 rounded-full bg-white/15 px-2.5 luxia-type-label-small outline-none transition-colors hover:bg-white/25 focus-visible:ring-2 focus-visible:ring-white/70"
         data-tools-concept-exit=""
       >
         <X size={13} aria-hidden />
-        Exit concept
+        <span className="max-[599px]:sr-only">Exit concept</span>
       </button>
     </div>
   );
