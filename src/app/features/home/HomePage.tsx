@@ -2020,6 +2020,15 @@ export function HomePage({
       />
     );
   }
+  const globalSearch = (
+      <GlobalSearch
+        projects={activeProjects}
+        recentWork={workWithPin}
+        constellations={constellations}
+        onSelect={handleSearchSelect}
+      />
+  );
+
   return (
     <>
       <HomeHeader
@@ -2078,13 +2087,9 @@ export function HomePage({
           : undefined}
       />
 
-      {/* Search sits right under the page header in every Home state, so it is always in the same place. */}
-      <GlobalSearch
-        projects={activeProjects}
-        recentWork={workWithPin}
-        constellations={constellations}
-        onSelect={handleSearchSelect}
-      />
+      {/* Simplified Core UX: Search sits right under the page header in every Home state. The original
+          experience keeps it below Ask Luxia. */}
+      {coreUxPreview ? globalSearch : null}
 
       {renderSystemSections("lead")}
 
@@ -2122,6 +2127,8 @@ export function HomePage({
         canCreateProject={mayCreateProject}
         onNewProject={onNewProject}
       />
+
+      {coreUxPreview ? null : globalSearch}
 
       {/* Outside the tile grid; hidden while customizing or when a What's New tile already shows the updates. */}
       {!editing && onOpenExplore && !hasWhatsNewTile ? (
