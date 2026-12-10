@@ -112,14 +112,15 @@ export function useHomeLayout(userId: string, stage: HomeDefaultStage = "returni
   const hasDashboards = Boolean(facts.hasDashboards);
   const hasChats = Boolean(facts.hasChats);
   const hasVidgets = Boolean(facts.hasVidgets);
+  const minimal = Boolean(facts.minimal);
   // Targets as one stable key, so the default is rebuilt only when a chosen entity changes.
   const targetsKey = JSON.stringify(facts.targets ?? {});
   const [state, setState] = useState(() => ({ userId, layout: readSavedLayout(userId) }));
   const storedLayout = useMemo(() => readSavedLayout(userId), [userId]);
   const savedLayout = state.userId === userId ? state.layout : storedLayout;
   const defaultLayout = useMemo(
-    () => createDefaultHomeLayout(stage, { hasProjects, canRunVerifai, hasDashboards, hasChats, hasVidgets, targets: JSON.parse(targetsKey) }),
-    [stage, hasProjects, canRunVerifai, hasDashboards, hasChats, hasVidgets, targetsKey],
+    () => createDefaultHomeLayout(stage, { hasProjects, canRunVerifai, hasDashboards, hasChats, hasVidgets, targets: JSON.parse(targetsKey), minimal }),
+    [stage, hasProjects, canRunVerifai, hasDashboards, hasChats, hasVidgets, targetsKey, minimal],
   );
   const layout = savedLayout ?? defaultLayout;
 

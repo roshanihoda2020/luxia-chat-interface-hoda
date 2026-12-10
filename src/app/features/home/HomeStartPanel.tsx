@@ -968,6 +968,7 @@ export function HomeStartPanel({
           canAddKnowledge={(projectId) => Boolean(onOpenConstellations && canCreateConstellation(projects.find((entry) => entry.id === projectId)?.viewerProjectRole))}
           onAddKnowledge={onOpenConstellations}
           onCommit={commitContext}
+          anchorSelector={coreUxPreview ? "[data-core-ux-home-context], [data-home-ask-context-indicator]" : undefined}
           general={coreUxPreview ? { label: "Luxia help", description: "Questions about using Luxia", selected: aiMode, onSelect: removeContext } : undefined}
           guidance={coreUxPreview ? () => (
             <p className="px-2.5 pb-1.5 pt-0.5 luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }} data-core-ux-context-guidance="">{KNOWLEDGE_EXPLANATION}</p>

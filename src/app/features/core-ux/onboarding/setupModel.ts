@@ -34,14 +34,14 @@ export function buildSetupSteps(facts: SetupFacts, progress: SetupProgress): Set
     {
       id: "orientation",
       title: "Get to know Luxia",
-      description: "A short tour of navigation, asking, search and your Home.",
+      description: "A one-minute tour of the essentials.",
       optional: true,
       minutes: 1,
       state: progress.orientationDone ? "done" : skipped("orientation") ? "skipped" : "todo",
     },
     {
       id: "project",
-      title: facts.hasProject ? "Open your Project" : "Create your first Project",
+      title: facts.hasProject ? "Open your Project" : "Create a Project",
       description: "A Project holds the documents and data Luxia answers from.",
       optional: false,
       minutes: 1,
@@ -50,8 +50,8 @@ export function buildSetupSteps(facts: SetupFacts, progress: SetupProgress): Set
     },
     {
       id: "knowledge",
-      title: "Add knowledge your team can ask about",
-      description: "Upload documents or connect data as a Constellation.",
+      title: "Add knowledge",
+      description: "Upload documents or connect data for your team to ask about.",
       optional: false,
       minutes: 3,
       state: facts.usableKnowledge ? "done" : knowledgePossible ? "todo" : "not-applicable",
@@ -59,7 +59,7 @@ export function buildSetupSteps(facts: SetupFacts, progress: SetupProgress): Set
     },
     {
       id: "question",
-      title: "Ask your first question",
+      title: "Ask a question",
       description: "Start a chat and ask about your knowledge.",
       optional: false,
       minutes: 1,

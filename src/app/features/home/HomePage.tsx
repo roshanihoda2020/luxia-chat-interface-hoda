@@ -1,6 +1,6 @@
 import { useMemo, useEffect, useRef, useState, type ReactNode } from "react";
 import { useCoreUxPreview } from "@/app/features/core-ux/previewMode";
-import { GuidedSetupPanel, useSetupChip } from "@/app/features/core-ux/onboarding/GuidedSetup";
+import { useSetupChip, useSetupSection } from "@/app/features/core-ux/onboarding/GuidedSetup";
 import { Button } from "@/app/components/ui/button";
 import {
   LuxiaPageFrame,
@@ -434,6 +434,7 @@ export function HomePage({
   })();
   const coreUxPreview = useCoreUxPreview();
   const setupChip = useSetupChip();
+  const setupSection = useSetupSection();
   const homeBuilder = useHomeLayout(homeLayoutUserId, homeStage, {
     hasProjects: activeProjects.length > 0,
     canRunVerifai: canRunVerifaiReview,
@@ -446,6 +447,7 @@ export function HomePage({
       return canManageVidgets(role) || canReviewVidgetInbox(role);
     }),
     targets: defaultTargets,
+    minimal: coreUxPreview,
   });
   /** This user's saved Luxia AI conversations (the standalone assistant; never Project content). */
   const luxiaAi = useLuxiaAiConversations(homeLayoutUserId);
@@ -1776,6 +1778,18 @@ export function HomePage({
     };
     return (
       <>
+        {placement === "before" && coreUxPreview && setupSection
+          ? section("get-started", "soft", (
+            <GetStartedHomeTile
+              density={densityOf(sectionTile("get-started"))}
+              steps={setupSection.steps}
+              onHide={setupSection.onHide}
+              progressText={setupSection.progressText}
+              completeText={setupSection.completeText}
+              footer={setupSection.footer}
+            />
+          ))
+          : null}
         {placement === "before" && showGetStarted && !coreUxPreview
           ? section("get-started", "soft", (
             <GetStartedHomeTile
@@ -2064,7 +2078,6 @@ export function HomePage({
           : undefined}
       />
 
-      {coreUxPreview && !editing ? <GuidedSetupPanel /> : null}
       <HomeStartPanel
         projects={galaxyProjects}
         selectedProjectId={startProject?.id ?? null}
@@ -2119,7 +2132,8 @@ export function HomePage({
 
       {renderSystemSections("before")}
 
-      {layoutIsEmpty ? (
+      {/* Simplified Core UX: the minimal default has no tiles before there is anything to list. */}
+      {layoutIsEmpty && !(coreUxPreview && homeBuilder.isDefaultLayout && !editing) ? (
         <div
           className="flex flex-col items-center gap-3 rounded-[var(--luxia-radius-16)] border border-dashed px-6 py-10 text-center"
           style={{ borderColor: "var(--luxia-opacity-brand-primary-24)", background: "var(--luxia-surface)" }}

@@ -28,7 +28,7 @@ export interface HomeGuideStep {
   detail: string;
   /** Reflects the user's real data (e.g. they already have a Project). */
   done: boolean;
-  action?: { label: string; ariaLabel?: string; onClick: () => void };
+  action?: { label: string; ariaLabel?: string; onClick: () => void; primary?: boolean };
   /** Not done yet and not fully in the user's hands: waiting for an earlier step, or for an admin. */
   note?: { kind: "waiting" | "admin"; text: string };
 }
@@ -91,13 +91,13 @@ function SetupProgressIcon({ complete }: { complete: boolean }) {
   );
 }
 
-function SetupProgress({ done, total }: { done: number; total: number }) {
+function SetupProgress({ done, total, text }: { done: number; total: number; text?: string }) {
   const percent = total > 0 ? Math.round((done / total) * 100) : 0;
   return (
     <div className="flex min-w-0 flex-1 items-center gap-3" data-home-guide-progress={done}>
       <SetupProgressIcon complete={false} />
       <div className="min-w-0 w-full max-w-[320px]">
-        <p className="luxia-type-body-dense-strong" style={{ color: "var(--luxia-purple-70)" }}>{done} of {total} completed</p>
+        <p className="luxia-type-body-dense-strong" style={{ color: "var(--luxia-purple-70)" }}>{text ?? `${done} of ${total} completed`}</p>
         <div
           role="progressbar"
           aria-label="Get started progress"
@@ -122,10 +122,17 @@ export function GetStartedHomeTile({
   density,
   steps,
   onHide,
+  progressText,
+  completeText,
+  footer,
 }: {
   density: HomeTileDensity;
   steps: HomeGuideStep[];
   onHide: () => void;
+  /** Optional progress wording (default "N of M completed"). */
+  progressText?: string;
+  completeText?: ReactNode;
+  footer?: ReactNode;
 }) {
   const done = steps.filter((step) => step.done).length;
   if (steps.length > 0 && done === steps.length) {
@@ -138,8 +145,8 @@ export function GetStartedHomeTile({
         <div className={`flex min-w-0 flex-wrap items-center gap-3 ${HOME_TILE_CORNER_CLEARANCE[density]}`} data-home-guide-complete="">
           <SetupProgressIcon complete />
           <p className="min-w-[12rem] flex-1 luxia-type-body-dense" style={{ color: HT.secondary }}>
-            <span className="font-semibold" style={{ color: "var(--luxia-purple-70)" }}>You've covered the basics.</span>{" "}
-            Your data, a Project, a Constellation and a Chat are all set up.
+            {completeText ?? (<><span className="font-semibold" style={{ color: "var(--luxia-purple-70)" }}>You've covered the basics.</span>{" "}
+            Your data, a Project, a Constellation and a Chat are all set up.</>)}
           </p>
           <HideGuideButton label="Get started" onHide={onHide} />
         </div>
@@ -153,7 +160,7 @@ export function GetStartedHomeTile({
       corner={{ icon: (size) => <ListChecks size={size} strokeWidth={2} /> }}
     >
       <div className={`flex min-w-0 items-center justify-between gap-3 ${HOME_TILE_CORNER_CLEARANCE[density]}`}>
-        <SetupProgress done={done} total={steps.length} />
+        <SetupProgress done={done} total={steps.length} text={progressText} />
         <HideGuideButton label="Get started" onHide={onHide} />
       </div>
       <ol className="mt-3 grid min-w-0 gap-2.5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))" }}>
@@ -195,7 +202,7 @@ export function GetStartedHomeTile({
             {step.action ? (
               <Button
                 type="button"
-                variant="secondary"
+                variant={step.action.primary ? "primary" : "secondary"}
                 size="compact"
                 onClick={step.action.onClick}
                 aria-label={step.action.ariaLabel ?? step.action.label}
@@ -207,6 +214,7 @@ export function GetStartedHomeTile({
           </li>
         ))}
       </ol>
+      {footer}
     </HomeTileSurface>
   );
 }

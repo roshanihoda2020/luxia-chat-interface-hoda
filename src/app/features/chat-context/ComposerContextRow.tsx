@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight, Search } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/app/components/ui/popover";
 import { LuxiaConstellationIcon, LuxiaGalaxyIcon, LuxiaProjectsIcon } from "@/assets/icons";
+import { useCoreUxPreview } from "@/app/features/core-ux/previewMode";
 import "./composerContext.css";
 
 /** A Project the user can switch to (already filtered by membership by the caller). */
@@ -184,10 +185,21 @@ function CompactKnowledgeList({ options, value, onSelect, onDismiss }: {
   const [highlight, setHighlight] = useState(selectedIndex);
   const listRef = useRef<HTMLDivElement>(null);
   const listId = useId();
+  const coreUxPreview = useCoreUxPreview();
   const safe = Math.min(highlight, Math.max(0, filtered.length - 1));
   useEffect(() => { setHighlight(q ? 0 : selectedIndex); }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    listRef.current?.querySelector<HTMLElement>(`[data-index="${safe}"]`)?.scrollIntoView({ block: "nearest" });
+    const list = listRef.current;
+    const item = list?.querySelector<HTMLElement>(`[data-index="${safe}"]`);
+    if (!list || !item) return;
+    if (coreUxPreview) {
+      // Scroll the list only: scrollIntoView would also scroll the page while the menu is being positioned.
+      const top = item.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
+      if (top < list.scrollTop) list.scrollTop = top;
+      else if (top + item.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top + item.offsetHeight - list.clientHeight;
+      return;
+    }
+    item.scrollIntoView({ block: "nearest" });
   }, [safe]);
   const choose = (o: KnowledgeContextOption | undefined) => {
     if (!o) return;

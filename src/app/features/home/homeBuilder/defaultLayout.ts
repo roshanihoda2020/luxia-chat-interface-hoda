@@ -90,6 +90,8 @@ export interface HomeDefaultFacts {
   hasVidgets?: boolean;
   /** The entities shown as Individual tiles (ENABLE_REFINED_LUXIA_DEFAULT); a missing one is left out. */
   targets?: Partial<Record<"project" | "galaxy" | "chat" | "dashboard" | "vidget", HomeTileTarget>>;
+  /** Simplified Core UX preview: the minimal default (see createMinimalDefaultHomeLayout). */
+  minimal?: boolean;
 }
 
 /**
@@ -130,6 +132,7 @@ export function createDefaultHomeLayout(
   stage: HomeDefaultStage = "returning",
   facts: HomeDefaultFacts = {},
 ): HomeLayout {
+  if (facts.minimal) return createMinimalDefaultHomeLayout(facts);
   if (ENABLE_REFINED_LUXIA_DEFAULT) return createRefinedDefaultHomeLayout(facts);
   const tiles: HomeTile[] = [];
   let y = 0;
@@ -158,6 +161,29 @@ export function createDefaultHomeLayout(
     work();
   }
   return { schemaVersion: HOME_LAYOUT_SCHEMA_VERSION, tiles, sections: { ...DEFAULT_HOME_SECTIONS } };
+}
+
+/**
+ * Simplified Core UX preview · minimal default for new or reset users (saved layouts are never
+ * replaced). Below the setup guide, Ask Luxia and Search: Your Projects beside Recent chats, with no
+ * Individual tile repeating an item of its collection. Everything else (Galaxies, tools, Dashboards,
+ * Vidgets, Discover) stays one click away in Customize Home.
+ *
+ *   ┌────────── 6 ───────────┬────────── 6 ───────────┐
+ *   │ Projects (updated)     │ Recent chats           │
+ *   └────────────────────────┴────────────────────────┘
+ */
+function createMinimalDefaultHomeLayout(facts: HomeDefaultFacts): HomeLayout {
+  const tiles: HomeTile[] = [];
+  const both = Boolean(facts.hasProjects && facts.hasChats);
+  const alone = (type: HomeTileType): HomeTileSize => (getHomeTileDefinition(type).allowedSizes.includes("wide") ? "wide" : "large");
+  if (facts.hasProjects) {
+    tiles.push(defaultTile(DEFAULT_HOME_TILE_IDS.projects, "projects-collection", 0, 0, both ? "large" : alone("projects-collection"), { view: "updated", surface: "default" }));
+  }
+  if (facts.hasChats) {
+    tiles.push(defaultTile(DEFAULT_HOME_TILE_IDS.chats, "chats-collection", both ? 6 : 0, 0, both ? "large" : alone("chats-collection"), { surface: "default" }));
+  }
+  return { schemaVersion: HOME_LAYOUT_SCHEMA_VERSION, tiles, sections: { ...DEFAULT_HOME_SECTIONS, discover: "hidden" } };
 }
 
 /**

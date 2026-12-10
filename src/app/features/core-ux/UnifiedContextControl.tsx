@@ -46,7 +46,7 @@ export function UnifiedContextControl({
         open={open}
         onOpenChange={setOpen}
         initialStep="knowledge"
-        side="top"
+        anchorSelector="[data-core-ux-context-trigger]"
         projects={projects}
         activeProjectId={projectId}
         activeKnowledgeId={knowledge?.id ?? null}

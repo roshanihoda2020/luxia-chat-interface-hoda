@@ -1,73 +1,247 @@
 # Simplified Core UX — handoff
 
-Branch `feature/simplified-core-ux`, created from `main` at `f1ce174`. Not merged into `main`.
-Tools & Agents work is not part of this branch.
+This document lets any computer and any new session continue the work without earlier
+conversation history. Keep it current: update it with every checkpoint.
 
-## Preview gate (two locks)
+## 1. Where the work lives
 
-1. Build flag `VITE_CORE_UX_PREVIEW=true` (for example in `.env.development.local`, never committed).
-2. URL parameter per browser tab: `?core-ux=preview` switches the simplified experience on (remembered
-   for the tab in sessionStorage); `?core-ux=original` switches it off.
+| | |
+|---|---|
+| Repository | https://github.com/roshanihoda2020/luxia-chat-interface-hoda |
+| Branch | `feature/simplified-core-ux` (all Simplified Core UX work; nothing else) |
+| Remote branch | https://github.com/roshanihoda2020/luxia-chat-interface-hoda/tree/feature/simplified-core-ux |
+| Started from | `main` at `f1ce174` ("Improve Home layouts, resource collections, and navigation") |
+| Latest checkpoint | see `git log -1 origin/feature/simplified-core-ux` (this file is updated with each checkpoint) |
 
-Without the build flag the app is identical to `main`. A slim banner at the top shows when the preview
-is on, with "Show original".
+Rules for this branch:
 
-Code: `src/app/features/core-ux/previewMode.ts` (`useCoreUxPreview()`), `CoreUxPreviewBanner.tsx`.
-Every simplified behaviour checks `useCoreUxPreview()` and keeps the original path untouched.
+- Commit and push only to `feature/simplified-core-ux`. Never merge into `main`, never push to `main`, never force-push, never deploy.
+- Do not touch `feature/tools-agentic-workspace` (paused Tools & Agents concept, with uncommitted local work on the original computer). Do not cherry-pick from it.
+- Never commit `.env*` files (except `.env.example`), `package-lock.json` changes, screenshots, `.claude/`, `.cursor/`, `docs/agent-council*`, credentials or personal data. Check `git diff --cached --name-only` before every commit.
+- No new dependencies. No personal names in code, docs or commit messages.
+- Commit author e-mail: the GitHub no-reply address of the account. Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- After every completed and tested milestone: commit, push, update this file, verify `git rev-parse HEAD` equals `git rev-parse origin/feature/simplified-core-ux`. When pausing mid-milestone, push a commit marked `WIP checkpoint`.
 
-## Milestones
+## 2. Resume on another computer (Windows or macOS)
+
+Requirements: Git, Node.js 20+ (npm), Google Chrome (only for the browser test scripts).
+
+```bash
+git clone https://github.com/roshanihoda2020/luxia-chat-interface-hoda.git luxia-core-ux
+cd luxia-core-ux
+git checkout feature/simplified-core-ux        # tracks origin/feature/simplified-core-ux
+npm ci                                          # installs from the lock file; do not commit lock changes
+printf "VITE_CORE_UX_PREVIEW=true\n" > .env.development.local   # local only, gitignored
+npx vite --port 5300 --strictPort
+```
+
+On an existing clone: `git fetch origin && git checkout feature/simplified-core-ux && git pull --ff-only`.
+
+Environment variables (names only; no secrets are needed):
+
+| Name | Purpose |
+|---|---|
+| `VITE_CORE_UX_PREVIEW` | `true` enables the Simplified Core UX preview gate (local / review builds only) |
+| `VITE_EXPLORE_CONCEPT_DEMO` | existing, unrelated; leave `false` |
+| `VITE_TURNSTILE_SITE_KEY` | existing, optional; leave unset locally |
+| `VITE_LUXIA_DEMO_ACCESS` | existing, optional; demo sign-in is on automatically for the dev server |
+
+Open the two experiences (same build):
+
+- Simplified: `http://127.0.0.1:5300/?core-ux=preview` (remembered for the tab; a banner says "Simplified Core UX · preview" with "Show original")
+- Original: `http://127.0.0.1:5300/?core-ux=original`
+
+Demo identities (Test accounts on the sign-in screen, or the account menu): `user-05` Org Admin and Owner of Project 05 (experienced); `user-04` Analyst (experienced); `user-06` first-time member with no Projects (onboarding).
+
+Browser tests (headless Chrome over the DevTools protocol, no dependencies), with the dev server running:
+
+```bash
+cd docs/simplified-core-ux/validation
+node m1.mjs ./shots                       # context selector, Capsule, Home "+" (expects 23 pass)
+node m2.mjs ./shots ./sample.pdf          # full first-time journey as user-06 (expects 30 pass); pass an absolute path to sample.pdf on Windows if needed
+node m2c.mjs ./shots user-05              # per-identity setup visibility (prints, no asserts)
+node m3.mjs ./shots user-05               # Home tiles, preview vs original (prints)
+```
+
+Env: `BASE_URL` (default `http://127.0.0.1:5300`), `CHROME_PATH` (default Windows path; on macOS set `CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`). Screenshots go to the folder you pass and must not be committed.
+
+## 3. Preview gate
+
+Two locks: build flag `VITE_CORE_UX_PREVIEW=true` and URL `?core-ux=preview|original` (sessionStorage per tab).
+Without the flag the app is identical to `main`. Code: `src/app/features/core-ux/previewMode.ts`
+(`useCoreUxPreview()`), `CoreUxPreviewBanner.tsx`. Every simplified behaviour checks
+`useCoreUxPreview()`; the original path stays untouched.
+
+## 4. Approved plan (summary of the approved v2 plan and its adjustments)
+
+Goal: simplify the existing Luxia experience for first-time, non-technical users (less cognitive
+load, fewer redundant decisions and controls, no dead ends) without a visual redesign and without
+removing features. Design the experience; do not redesign the underlying system (no new backend,
+permissions, persistence, ownership or conversation lifecycle; document open questions instead).
+
+Protected, unchanged: Home Builder (tiles, Tile Library, collections, saved layouts, never
+overwrite personalized layouts), design system, page heading system and breadcrumbs, Chat heading
+(option H0: CHAT/GALAXY label, title, rename, breadcrumb, Chat Tabs), Project Chat workspace and
+tabs, the Constellation Capsule (dimensions, layout, sections, accordions, settings, editing), the
+Galaxy panel, permission models.
+
+Approved decisions:
+
+1. Unified Context Selector (Project → Constellation / Galaxy) using the existing Home picker, one
+   interaction pattern in Home and Project Chat, replacing the two selectors under the Project Chat
+   composer. Unsent drafts stay in their original Project when switching Projects. Keep the Galaxy
+   and Constellation terms with simple explanatory text. Remove "Ask Project" from the Home "+".
+2. Capsule option C3: remove only the Capsule's Constellation switcher; keep the Project and
+   Constellation identity, Open Constellation and Save Constellation; Galaxy panel unchanged; reversible.
+3. Interactive onboarding, five adaptive steps: profile, interactive orientation, open or create a
+   Project, add knowledge (PDF / CSV / Database flows), first question. Guidance continues inside
+   the real interfaces (coach marks; persistent guidance for multi-step forms). Progress
+   percentage; Skip, Pause, Resume, Back, Hide. Onboarding progress is separate from workspace
+   readiness. Anyone with access to usable knowledge gets credit for the knowledge step. Profile and
+   orientation are optional and never block work. No forced resource creation. Mock persistence only.
+4. Simplified default Home (new or reset users only): guided setup when relevant, one conversation
+   entry, Your Projects, Recent conversations, Search, no visual competition. No standalone Project
+   tile beside the Projects collection, no standalone Chat tile beside Recent chats. Everything else
+   stays in the Home Builder / Tile Library.
+5. Project experience: task-first Overview with "Start a conversation", previous conversations,
+   understandable knowledge management, compact Galaxy information with progressive disclosure,
+   guided empty Project, clear next actions after creating a Constellation, no misleading
+   permission messages, no dead-end actions, no extra chat composer on Overview.
+6. Product-wide: reduce repetition, consolidate duplicate controls, reduce excessive space where
+   appropriate, obvious primary actions, contextual explanations, better empty states. No new
+   visual design system.
+7. Tools & Agents: keep compatible; do not implement, merge or expose.
+
+Milestones: M0 setup · M1 context selector + Capsule · M2 onboarding · M3 minimal Home ·
+M4 Project experience · M5 product-wide · M6 validation and review.
+
+## 5. Later requirements (binding)
+
+Design quality (feedback on the first onboarding version): the guide must feel like a natural part
+of Luxia, not extra UI on top. Care for hierarchy, typography, spacing, alignment, clear primary and
+secondary actions, concise instructions, consistency with the design system, relation between guide
+and real interface, low cognitive load, clear progression. No excess cards, nested containers,
+competing buttons, labels or repeated explanations. No separate visual language. Review the rendered
+UI in the browser.
+
+Floating elements (pickers, menus, coach marks, popovers, tooltips): stay connected to the trigger;
+prefer below, flip above only when needed; respect the viewport; collision detection; internal
+scroll for long content; no clipping; no page scroll or layout shift on open; keyboard and Escape;
+reposition on viewport change. Reuse Radix / design-system positioning; no fixed-offset hacks,
+global overflow hacks, zoom detection or CSS scaling. Test at desktop and mobile sizes, triggers near
+top and bottom, long lists, scrolled pages.
+
+Final deliverable: `Luxia_Simplified_Core_UX_Complete_Audit.zip` (visual and interaction audit,
+not source), folders `00 Audit Overview` (README, branch, final commit, URLs, changes, known
+issues, screenshot index, review sequence), `01 First-Time Experience`, `02 Home`,
+`03 Project Experience`, `04 Project Chat`, `05 Capsule and Galaxy`, `06 Product-Wide
+Simplification`, `07 Responsive and Interaction Quality`, `08 Validation and Handoff`.
+Screenshots: real rendered app, full viewport, menus actually open, every meaningful transition,
+consistent viewport for before/after, numbered descriptive file names, index with viewport, role
+and scenario, no fabricated mockups, no duplicates, no credentials or real personal data.
+Capture progressively; the final ZIP must reflect the latest version.
+
+## 6. Status
 
 | | Scope | Status |
 |---|---|---|
 | M0 | Branch, worktree, preview gate | Done |
 | M1 | Unified context selector + Capsule (C3) | Done |
-| M2 | Guided onboarding + scoring | Done |
-| M3 | Minimal default Home | — |
-| M4 | Simplified Project experience | — |
-| M5 | Product-wide simplification | — |
-| M6 | Validation and review | — |
+| M2 | Guided onboarding + scoring | Done; redesigned after feedback (this checkpoint) |
+| M3 | Minimal default Home | Done (this checkpoint) |
+| — | Floating-element positioning audit | In progress |
+| M4 | Simplified Project experience | Next |
+| M5 | Product-wide simplification | To do |
+| M6 | Validation, audit ZIP and review | To do |
 
-## M1 · Unified context selection
+### M1 · Unified context selection (done)
 
-- Project Chat: the separate Project and Constellation selectors under the message box become one
-  control, `Project / Constellation ▾` (`features/core-ux/UnifiedContextControl.tsx`). It opens the
-  Home picker (`HomeAskContextPicker`) at the current Project's knowledge; "Change Project" goes to
-  step 1. Short text explains Galaxy and Constellation.
-- Same Project: the existing rule (`handleComposerSelectKnowledge`): empty chat changes in place,
-  a chat with messages starts a new chat and the unsent text moves; Galaxy opens the Galaxy chat.
-- Another Project (`handleComposerSelectContext`): opens that Project's chat with the chosen
-  knowledge (an existing one, else a new chat). The current chat and its unsent text stay in their
-  Project.
-- Capsule (C3): the Constellation switcher becomes read-only identity; Project name, Read more,
-  Open Constellation, all sections and Save Constellation are unchanged. Galaxy panel unchanged.
-- Home: "Ask Project" is removed from the "+" menu; a visible `Luxia help ▾` control opens the
-  same picker, with "Luxia help" as the first choice to return to general Ask Luxia.
+- Project Chat: one control `Project / Constellation ▾` (`features/core-ux/UnifiedContextControl.tsx`)
+  replaces the two selectors. It opens `HomeAskContextPicker` at the current Project's knowledge;
+  "Change Project" goes to step 1. Short text explains Galaxy and Constellation and the draft rule.
+- Same Project: existing rule (`handleComposerSelectKnowledge` in `App.tsx`). Another Project:
+  `handleComposerSelectContext` opens that Project's chat with the chosen knowledge (existing chat,
+  else a new one); the current chat and its unsent text stay in their Project.
+- Capsule C3 (`app-sections/ConstellationSidebarSection.tsx`, `AnswersFromHeading`): read-only
+  Constellation identity in the preview.
+- Home (`features/home/HomeStartPanel.tsx`): "Ask Project" removed from "+"; visible `Luxia help ▾`
+  control; the picker offers "Luxia help" first.
 
-## M2 · Guided setup
+### M2 · Guided setup (done, redesigned)
 
-- Code: `features/core-ux/onboarding/` (`onboardingStore.ts` mock progress per user in
-  localStorage `luxia-core-ux-setup:v1:user:<id>`; `setupModel.ts` steps and score;
-  `GuidedSetup.tsx` Home panel, header chip, coach marks). App publishes real facts.
-- Five steps: profile (optional), Get to know Luxia (optional, 4 marks), open or create a Project,
-  add knowledge (docked guide follows Constellation create: Basics, Add data, Review; PDF, CSV and
-  Database), ask your first question (marks on the context control, Capsule and message box).
-- Completion only from real data or actions: profile save, tour Done, an active Project, a usable
-  Constellation (anyone with access gets credit, whatever their permission to create), a sent
-  question. Score = done ÷ counted steps; not-applicable and skipped optional steps do not count.
-- Controls: Start, Continue, Skip for now, Pause (card or Escape), Resume (header chip
-  "Setup N%"), Back, Skip step (optional steps), Hide. Never modal; hidden while a dialog is open.
-- Setup progress is shown separately from workspace readiness ("Workspace: Ready / Not ready").
-- Experienced users (Project, knowledge and a question already in place) never see it. With the
-  preview off the original Get started section is unchanged.
+- Code: `features/core-ux/onboarding/` — `onboardingStore.ts` (mock progress per user in
+  localStorage `luxia-core-ux-setup:v1:user:<id>`; App publishes real facts and actions via
+  `publishSetupEnv`), `setupModel.ts` (steps, score), `GuidedSetup.tsx` (Home section data, header
+  chip, coach marks, inline create guide), `guidedSetup.css` (target outline).
+- Home: the existing Get started section design (`GetStartedHomeTile`) shows the five steps with
+  "N% complete · X of Y steps", one primary next action, waiting notes and a workspace-readiness line.
+- Coach marks use the app Popover anchored to the real element (Radix collision handling), never
+  modal; the target gets an outline (`data-core-ux-guide-target`); off-screen targets scroll into
+  view. Constellation create shows an inline guide under the step indicator (Basics, Add data,
+  Review; PDF, CSV, Database). Hidden while any dialog is open.
+- Completion only from real data or actions. Score = done ÷ counted steps (not-applicable and
+  skipped optional steps excluded). Pause (card or Escape), Hide (section) → header chip "Setup N%".
+- Experienced users never see it; preview off keeps the original Get started.
 
-## Protected (unchanged by design)
+### M3 · Minimal default Home (done)
 
-Home Builder (tiles, Library, saved layouts), page heading system and breadcrumbs, Chat heading (H0),
-Chat Tabs, the Constellation Capsule (layout, sections, settings, editing), the Galaxy panel,
-permission models, conversation lifecycle.
+- `homeBuilder/defaultLayout.ts` `createMinimalDefaultHomeLayout` (preview only via
+  `facts.minimal`): Your Projects (recently updated) beside Recent chats; Discover hidden by default
+  (available in Customize Home › sections). Saved layouts are never replaced. No "Your Home has no
+  tiles" box for a brand-new user on the default layout.
 
-## Open questions for Product / Engineering
+### Positioning work done so far
 
-- Production storage for onboarding progress and a real first-login signal (prototype uses mock
-  localStorage).
-- Profile persistence; account-setup name and job title are not kept today.
+- Context pickers anchor to their own control (`anchorSelector` on `HomeAskContextPicker`), open
+  below by default and flip when needed, cap height to the available viewport with internal scroll,
+  and focus without scrolling the page. The compact knowledge list scrolls itself instead of
+  `scrollIntoView` (preview only).
+
+## 7. Remaining tasks
+
+1. Finish the positioning audit: test pickers, "+" menu, coach marks at 1440×1000, 1280×720 and
+   390×844, triggers near top/bottom, scrolled pages, long Project lists; fix findings.
+2. M4 Project Overview (preview only): "Start working" card (Start a conversation → picker at step 2,
+   Continue list, View all chats) with `data-core-ux-start-conversation`; compact Galaxy card with
+   details on demand; empty Project "Get this Project ready" card with `data-core-ux-add-knowledge`;
+   correct empty-state copy (`ProjectModules.tsx`: "No available Constellations / … Data Source
+   permissions" only when Constellations exist but are inaccessible); no dead-end Galaxy or New Chat
+   in an empty Project; toast action "Start a chat" after Constellation create.
+3. M5: "View all conversations" links (History footer, Chats panel), wording ("Open in Project"),
+   empty states, spacing; before/after captures.
+4. M6: typecheck and build; preview-off parity vs `f1ce174`; journeys for user-06, user-05, user-04;
+   the audit ZIP (section 5); final URLs.
+
+## 8. Known issues and open questions
+
+- No reopen entry for experienced users who never started setup (by design for now).
+- No seeded identity is "invited to a Project with knowledge but no questions yet"; scoring for that
+  case is covered by the model only.
+- The Organizational ownership option appears in Constellation create for an Org Member (existing
+  behaviour, not changed).
+- Product / Engineering: production storage for setup progress and a first-login signal; profile
+  persistence (account-setup name and job title are discarded today); "complete profile"
+  definition; whether first-question completion means "a message sent"; whether Constellation
+  create should land in a chat; whether mic, language and assistant controls are real; whether the
+  heading system will get a compact density.
+
+## 9. Files changed on this branch
+
+`src/app/App.tsx`, `src/vite-env.d.ts`, `.env.example`,
+`src/app/features/core-ux/*` (new), `src/app/features/core-ux/onboarding/*` (new),
+`src/app/app-sections/ConstellationSidebarSection.tsx`,
+`src/app/features/chat-context/ComposerContextRow.tsx`,
+`src/app/features/constellation-settings/ConstellationCreatePage.tsx`,
+`src/app/features/home/HomeAskContextPicker.tsx`, `HomeStartPanel.tsx`, `HomePage.tsx`,
+`HomeHeader.tsx`, `homeBuilder/GuideHomeTiles.tsx`, `homeBuilder/defaultLayout.ts`,
+`homeBuilder/useHomeLayout.ts`, `docs/simplified-core-ux/*`.
+
+## 10. Test results (latest checkpoint)
+
+- `npx tsc --noEmit -p .`: pass.
+- `m1.mjs`: 23 / 23 pass. `m2.mjs`: 30 / 30 pass (profile, 4-step tour with Back, Pause, Hide →
+  chip → restore, Project create, PDF Constellation create with inline guide, three chat marks,
+  first question, completion, no setup afterwards). Cards verified inside the viewport.
+- Identities: user-05 and user-04 see no setup (experienced); user-06 sees it; original mode keeps
+  the original Get started.
+- Pending: positioning matrix (viewports), M4–M6 tests, build, parity.

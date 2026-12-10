@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronLeft, CircleAlert, X } from "lucide-react";
 import { Popover, PopoverAnchor, PopoverContent } from "@/app/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/app/components/ui/command";
@@ -42,6 +42,7 @@ export function HomeAskContextPicker({
   guidance,
   general,
   side = "bottom",
+  anchorSelector,
   children,
 }: {
   open: boolean;
@@ -62,9 +63,16 @@ export function HomeAskContextPicker({
   /** Optional first row in step 1 for general Ask Luxia (no Project). */
   general?: { label: string; description: string; selected: boolean; onSelect: () => void };
   side?: "top" | "bottom";
+  /** Simplified Core UX: anchor to this element (the context control) instead of the whole composer. */
+  anchorSelector?: string;
   /** The anchor the picker opens against (the composer). */
   children: ReactNode;
 }) {
+  const virtualAnchor = useMemo(() => ({
+    current: anchorSelector
+      ? { getBoundingClientRect: () => (document.querySelector(anchorSelector) ?? document.body).getBoundingClientRect() }
+      : null,
+  }), [anchorSelector, open]); // eslint-disable-line react-hooks/exhaustive-deps
   const [step, setStep] = useState<HomeAskPickerStep>(initialStep);
   const [projectId, setProjectId] = useState<string | null>(activeProjectId);
   // Each opening starts where the caller asked (a fresh "Ask Project" never preselects a Project).
@@ -111,13 +119,18 @@ export function HomeAskContextPicker({
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverAnchor asChild>{children}</PopoverAnchor>
+      {anchorSelector ? (
+        <>
+          <PopoverAnchor virtualRef={virtualAnchor as React.RefObject<{ getBoundingClientRect: () => DOMRect }>} />
+          {children}
+        </>
+      ) : <PopoverAnchor asChild>{children}</PopoverAnchor>}
       <PopoverContent
         align="start"
         side={side}
         sideOffset={8}
         collisionPadding={12}
-        className="w-[min(360px,calc(100vw-24px))] rounded-[16px] p-1.5"
+        className={`w-[min(360px,calc(100vw-24px))] rounded-[16px] p-1.5${anchorSelector ? " max-h-[var(--radix-popover-content-available-height)] overflow-y-auto" : ""}`}
         style={{ background: "var(--luxia-surface)", borderColor: "var(--luxia-border-default)", boxShadow: "var(--luxia-shadow-lg)" }}
         aria-label="Ask Project: choose the conversation context"
         data-home-ask-context-menu=""
@@ -125,7 +138,7 @@ export function HomeAskContextPicker({
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           const menu = event.currentTarget as HTMLElement | null;
-          window.requestAnimationFrame(() => menu?.querySelector<HTMLElement>("[cmdk-input], [data-luxia-knowledge-search], [data-home-ask-picker-focus]")?.focus());
+          window.requestAnimationFrame(() => menu?.querySelector<HTMLElement>("[cmdk-input], [data-luxia-knowledge-search], [data-home-ask-picker-focus]")?.focus({ preventScroll: true }));
         }}
       >
         {step === "project" || !chosen ? (

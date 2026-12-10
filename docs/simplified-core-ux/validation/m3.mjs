@@ -1,0 +1,12 @@
+import { openBrowser, sleep } from "./lib.mjs";
+const user = process.argv[3];
+const b = await openBrowser({ port: 9437, outDir: process.argv[2], user });
+const tiles = () => b.ev(`[...document.querySelectorAll("[data-home-tile-type], [data-tile-type]")].map(e=>e.getAttribute("data-home-tile-type")||e.getAttribute("data-tile-type")).join(",")`);
+const sections = () => b.ev(`[...document.querySelectorAll("[data-home-section]")].map(e=>e.dataset.homeSection).join(",")`);
+await b.go("/?core-ux=preview");
+const tp = await tiles(); console.log(user, "preview tiles:", tp, "| sections:", await sections());
+await b.shot("m3-home-preview-" + user, true);
+await b.go("/?core-ux=original");
+console.log(user, "original tiles:", await tiles(), "| sections:", await sections());
+await b.shot("m3-home-original-" + user, true);
+process.exit(b.done());
