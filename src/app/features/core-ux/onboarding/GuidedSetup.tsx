@@ -209,11 +209,44 @@ interface Mark {
   primary?: { label: string; run: () => void };
   /** The step completes by a real action, not by Next. */
   waitForAction?: boolean;
+  /**
+   * Shown only when the real control is not on screen (another page): a way to get there. When the
+   * control is spotlighted the user uses it directly, so the card never repeats it.
+   */
+  fallbackPrimary?: { label: string; run: () => void };
 }
 
 /** A whole component when it fits on screen; otherwise its most relevant part (phones, short windows). */
 const fitting = (whole: Element | null | undefined, part: Element | null | undefined): Element | null =>
   whole && whole.getBoundingClientRect().height <= window.innerHeight * 0.6 ? whole : part ?? whole ?? null;
+
+/**
+ * Home tour · "Your workspace": the Projects and Recent chats tiles when the user's Home shows them
+ * (the whole region, or the Projects tile on small screens). A brand-new user has none yet, so the
+ * mark frames Search instead and says what will appear, never pointing at an empty area.
+ */
+function workspaceMark(): Mark {
+  const tiles = Array.from(document.querySelectorAll<HTMLElement>("[data-home-tile-id]"))
+    .filter((tile) => !tile.hidden && /^(projects|chats)/.test(tile.getAttribute("data-home-tile-type") ?? ""));
+  if (tiles.length > 0) {
+    return {
+      anchor: () => {
+        const current = Array.from(document.querySelectorAll<HTMLElement>("[data-home-tile-id]"))
+          .filter((tile) => !tile.hidden && /^(projects|chats)/.test(tile.getAttribute("data-home-tile-type") ?? ""));
+        return current.length ? fitting(current[0].parentElement, current[0]) : null;
+      },
+      side: "top",
+      title: "Your workspace",
+      body: "Your Projects and recent chats, one click away. Customize Home changes what you see here.",
+    };
+  }
+  return {
+    anchor: () => document.querySelector('input[aria-label^="Search Projects"]'),
+    side: "top",
+    title: "Your workspace",
+    body: "Your Projects and chats appear on Home once you create them. Search finds any Project, Chat or Constellation.",
+  };
+}
 
 const byText = (selector: string, text: string) => () =>
   Array.from(document.querySelectorAll(selector)).find((element) => (element as HTMLElement).innerText?.trim() === text) ?? null;
@@ -265,14 +298,16 @@ function marksFor(step: SetupStepId, env: SetupEnv): Mark[] {
           ? { anchor: () => document.querySelector("[data-luxia-nav-opener]"), side: "bottom", title: "Find your way", body: "Open the menu for Home, Data Sources and your Projects. Your account and settings are at the bottom." }
           : { anchor: () => byText("a, button", "Home")()?.closest("nav, aside") ?? null, side: "right", title: "Find your way", body: "Home, Data Sources and your Projects are here. Your account and settings are at the bottom." },
         { anchor: () => fitting(document.querySelector("[data-home-start-panel]"), document.querySelector("[data-home-ask-composer]")), side: "bottom", title: "Ask Luxia", body: "Ask how to do something in Luxia, or choose a Project to ask about its documents and data." },
-        { anchor: () => fitting(document.querySelector("[data-home-tile-id]")?.parentElement, document.querySelector("[data-home-tile-id]")), side: "top", title: "Your workspace", body: "Your Projects and recent chats, one click away. Customize Home adds or rearranges what you see here." },
+        workspaceMark(),
       ];
     case "project":
+      // The real New Project button on Home; the card repeats the action only away from it.
       return [{
         anchor: onHome ? byText("button", "New Project") : undefined,
+        side: "bottom",
         title: "Create your first Project",
-        body: "A Project holds the documents and data Luxia answers from.",
-        primary: { label: "Create Project", run: actions.openNewProject },
+        body: "A Project holds the documents, data and chats for one topic, client or team. Start with New Project.",
+        fallbackPrimary: { label: "Create Project", run: actions.openNewProject },
         waitForAction: true,
       }];
     case "knowledge":
@@ -280,11 +315,14 @@ function marksFor(step: SetupStepId, env: SetupEnv): Mark[] {
         // Reached only while reviewing a done step, or before the form has published its state.
         return [{ anchor: () => document.querySelector("[data-guide-create-step]"), side: "top", title: "Add knowledge", body: "Create a Constellation: choose the kind of knowledge, add the data, then create it.", waitForAction: true }];
       }
+      // The goal ("Add knowledge") meets the product: the Project's Constellations container, whose
+      // empty state is the real Add Constellation action, so the user learns where it lives.
       return [{
-        anchor: () => document.querySelector("[data-core-ux-add-knowledge]"),
-        title: "Add knowledge",
-        body: "Upload documents or connect data. Luxia answers from it.",
-        primary: { label: "Add knowledge", run: actions.addKnowledge },
+        anchor: () => document.querySelector("[data-core-ux-add-constellation]"),
+        side: "top",
+        title: "How to add knowledge",
+        body: "In Luxia, knowledge lives in Constellations. Each one connects a Data Source, such as documents, a table or a database. Start here.",
+        fallbackPrimary: { label: "Add Constellation", run: actions.addKnowledge },
         waitForAction: true,
       }];
     case "question":
@@ -299,7 +337,7 @@ function marksFor(step: SetupStepId, env: SetupEnv): Mark[] {
         }];
       }
       if (view !== "chat") {
-        return [{ anchor: () => document.querySelector("[data-core-ux-start-conversation]"), title: "Ask your first question", body: "Your knowledge is ready. Start a chat and ask about it.", primary: { label: "Start a chat", run: actions.askFirstQuestion }, waitForAction: true }];
+        return [{ anchor: () => byText("button", "New Chat")(), side: "top", title: "Ask your first question", body: "Your knowledge is ready. Start a Chat to ask about it.", fallbackPrimary: { label: "Start a chat", run: actions.askFirstQuestion }, waitForAction: true }];
       }
       return [
         // Two marks: what this chat knows (the Capsule), then the composer with its context, where the
@@ -479,12 +517,19 @@ export function GuidedStepLayer() {
   useEffect(() => {
     if (!anchor || !showing) return;
     const rect = anchor.getBoundingClientRect();
-    if (rect.bottom < 0 || rect.top > window.innerHeight) {
-      anchor.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    // Off screen, or no room for the card on its preferred side (it would flip over other content):
+    // centre the target.
+    const room = 240;
+    const cramped = rect.height < window.innerHeight - room * 2 && (
+      (mark?.side === "top" && rect.top < room) || ((mark?.side ?? "bottom") === "bottom" && window.innerHeight - rect.bottom < room));
+    const offscreen = rect.bottom < 0 || rect.top > window.innerHeight;
+    if (offscreen || cramped) {
+      // Instant: a smooth scroll still running when the next mark appears would carry the page past it.
+      anchor.scrollIntoView({ block: "center", behavior: "auto" });
     }
     anchor.setAttribute("data-core-ux-guide-target", "");
     return () => anchor.removeAttribute("data-core-ux-guide-target");
-  }, [anchor, showing]);
+  }, [anchor, showing, anchorKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const virtualRef = useMemo(() => ({ current: anchor ? { getBoundingClientRect: () => anchor.getBoundingClientRect(), contextElement: anchor } : null }), [anchor]);
 
@@ -560,6 +605,8 @@ export function GuidedStepLayer() {
     ? { label: !isLast ? "Next" : sequence[position + 1]?.state === "todo" || !sequence[position + 1] ? `Back to ${(sequence[position + 1] ?? active.next)?.title ?? "setup"}` : "Next", run: goForward }
     : mark?.primary
       ? mark.primary
+      : mark?.fallbackPrimary && !anchor
+      ? mark.fallbackPrimary
       : !mark?.waitForAction
         ? {
           label: isLast ? "Done" : "Next",

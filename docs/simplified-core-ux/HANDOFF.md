@@ -33,7 +33,7 @@ Rules for this branch:
 - Do not touch `feature/tools-agentic-workspace` (paused Tools & Agents concept, with uncommitted local work on the original computer). Do not cherry-pick from it.
 - Never commit `.env*` files (except `.env.example`), `package-lock.json` changes, screenshots, `.claude/`, `.cursor/`, `docs/agent-council*`, credentials or personal data. Check `git diff --cached --name-only` before every commit.
 - No new dependencies. No personal names in code, docs or commit messages.
-- Commit author e-mail: the GitHub no-reply address of the account. Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- Commit author e-mail: the GitHub no-reply address of the account. Commit messages are concise and technical, with no AI attribution or Co-authored-by trailers (from the M4g checkpoint on; earlier commits are not rewritten). No temporary screenshots, ZIPs or logs in commits; group related changes into tested milestones; no explanatory AI-style comments in source.
 - After every completed and tested milestone: commit, push, update this file, verify `git rev-parse HEAD` equals `git rev-parse origin/feature/simplified-core-ux`. When pausing mid-milestone, push a commit marked `WIP checkpoint`.
 
 ## 2. Resume on another computer (Windows or macOS)
@@ -200,7 +200,8 @@ Capture progressively; the final ZIP must reflect the latest version.
 | M4d | Onboarding refinement from review: progress clarity, close / Resume setup, contextual skip, card cleanup, spotlight | Done |
 | M4e | Task-driven spotlight guidance inside Create Constellation and inside the profile / New Project dialogs (PDF / CSV / Database / existing) | Done |
 | M4f | "Guided, not forced": close notice with Resume, account-menu Resume, Add knowledge later, three-section Home tour, sectioned (not per-field) marks, first-chat ending, essential vs optional progress | Done |
-| M4g | Project Overview refinement (approved direction): header actions Add Constellation / New Chat, card order, accurate empty states; onboarding "How to add knowledge" on the header action; remove the Get this Project ready card | Next |
+| M4g | Project Overview, approved parts: no header shortcuts, actionable Constellations empty state, compact Navigator, Knowledge and Interactions above Outputs, accurate empty copy; onboarding "How to add knowledge" on that empty state; Home tour "Your workspace" fix | Done |
+| M4g2 | Project Overview state-driven refinement: compact Galaxy until a usable Constellation exists, initialised Galaxy Chat vs real conversations and its timestamp, compact empty Outputs / Vidgets / Activity | Next |
 | M4h | Contextual first-use guides (Data Sources, Constellations, Galaxy, Capsule, Dashboards, Vidgets) on the same guidance system | To do |
 | M5 | Product-wide simplification | To do |
 | M6 | Validation, audit ZIP and review | To do |
@@ -257,6 +258,30 @@ Capture progressively; the final ZIP must reflect the latest version.
   permission message only when Constellations exist but are not usable.
 - After creating a Constellation the toast offers "Start a chat" (preview only).
 - Original Overview unchanged with the preview off.
+
+### M4g · Project Overview (approved parts, done)
+
+- Preview, for every user and Project (state and permissions, not onboarding status): no page-header
+  shortcuts (··· keeps Edit / Archive / Delete); order Navigator → Galaxy → Constellations + Chats →
+  Outputs → Vidgets → Activity; compact one-row Project Navigator; Galaxy card unchanged.
+- Constellations: with none in the Project and permission to add (`userCanConfigureProject`), the
+  empty container is one clickable area ("Add your first Constellation", `ProjectModuleEmptyAction`,
+  `data-core-ux-add-constellation`) that opens the existing create flow, with no second footer
+  button. Without permission: "A Project Owner or Manager can add Constellations to this Project."
+  Constellations that exist but are not usable by this user: "…not shared with you". Populated:
+  list plus the original footer actions (Add Constellation, New Chat).
+- Outputs footer: "View all outputs" (it opens the Outputs tab; "Dashboards" opens the Dashboards
+  tab: two tabs of one page, so both links stay).
+- Page headers (shared, preview): the title keeps 16rem so actions wrap below it on phones.
+- Onboarding Step 4 on the Overview: "How to add knowledge" spotlights that empty state (scrolled into
+  view, card above it, no duplicate button); off the Overview the card offers "Add Constellation".
+  Project step spotlights the real New Project button (card repeats it only away from Home).
+  Question step on the Overview points at New Chat. Home tour "Your workspace": the Projects and
+  Recent chats tiles when shown, otherwise Search with "appear once you create them".
+- Galaxy and its Chat record are created with every Project (`handleCreateProject`); the Galaxy is a
+  chat record with the Galaxy's id plus session and settings records. Not changed.
+- Review screenshots: `Desktop/Luxia/Project_Overview_States/` (five states), `Desktop/Luxia/Luxia_Project_Overview_Review.zip` (original vs simplified, header patterns).
+- Tests: `m4.mjs` 18 / 18, `m2.mjs` 33 ×3 sizes, `m4e.mjs` 47 per type, `m4b.mjs` 39 + 8.
 
 ### M4e / M4f · Task-driven guidance, guided not forced (done)
 
@@ -362,13 +387,10 @@ Capture progressively; the final ZIP must reflect the latest version.
 
 ## 7. Remaining tasks
 
-1. M4g Project Overview (approved direction, see section 5): header actions Add Constellation /
-   New Chat using the existing header pattern (primary depends on Project state, permissions
-   respected), card order Navigator → Galaxy → Constellations + Chats → Outputs → Vidgets →
-   Activity, less empty space, accurate empty Constellations message, check the two Dashboards
-   links; remove the Get this Project ready card; onboarding mark "How to add knowledge" on the
-   header action. General improvements apply to every user in the preview, not only to onboarding.
-   Then M4h contextual first-use guides.
+1. M4g2 (approved direction): compact Galaxy presentation while no usable Constellation exists
+   (rich card once configured); distinguish the initialised Galaxy Chat from started conversations
+   and fix its "1 hour ago"; compact empty Outputs, Vidgets and Recent activity. Then M4h contextual
+   first-use guides.
 2. M5: "View all conversations" links (History footer, Chats panel), wording ("Open in Project"),
    empty states, spacing; before/after captures.
 3. M6: typecheck and build; preview-off parity vs `f1ce174`; journeys for user-06, user-05, user-04;

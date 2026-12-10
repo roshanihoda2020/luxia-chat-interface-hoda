@@ -49,7 +49,8 @@ await b.click("[data-core-ux-guide-skip]"); await sleep(800);
 
 // 3 · Project: one mark on the whole New Project form
 await expect(/Create your first Project/, "project mark");
-await b.click("[data-core-ux-guide-primary]"); await sleep(900);
+b.ok((await target()) === "BUTTON:New Project" && !(await b.ev(`!!document.querySelector("[data-core-ux-guide-primary]")`)), "project: spotlight on the real New Project, no duplicate", await target());
+await b.click("[data-core-ux-guide-target]"); await sleep(900);
 await expect(/Name your Project/, "guide inside New Project: the whole form");
 b.ok(/^DIV/.test((await target()) || ""), "spotlight frames the dialog, not a single field", await target());
 await shot("new-project-form");
@@ -58,9 +59,12 @@ await expect(/Name your Project/, "no extra mark after typing");
 await b.click("[data-core-ux-guide-card] h2"); await sleep(400);
 b.ok(await b.ev(`!!document.querySelector('[role=dialog][data-state=open]:not([data-core-ux-guide-card])')`), "clicking the card keeps the dialog open");
 await b.clickText('[role=dialog]:not([data-core-ux-guide-card]) button', "Create Project"); await sleep(1600);
-await expect(/Add knowledge/, "knowledge offered on the Project");
+await expect(/How to add knowledge/, "knowledge: spotlight on the Constellations container's empty state");
+b.ok(/^BUTTON:Add your first Constellation/.test((await target()) || ""), "spotlight on the real Add Constellation action", await target());
+b.ok(await b.ev(`(()=>{const t=document.querySelector("[data-core-ux-guide-target]").getBoundingClientRect();return t.top>=0&&t.bottom<=innerHeight})()`), "the container is brought into view");
+b.ok(!(await b.ev(`!!document.querySelector("[data-core-ux-guide-primary]")`)), "no duplicate action in the card");
 await shot("project-add-knowledge");
-await b.click("[data-core-ux-guide-primary]"); await sleep(1500);
+await b.click("[data-core-ux-add-constellation]"); await sleep(1500);
 
 // 4 · Create Constellation: meaningful sections inside Step 4
 b.ok(!(await b.ev(`!!document.querySelector("[data-core-ux-guide-inline]")`)), "no static banner during setup");

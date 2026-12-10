@@ -35,6 +35,8 @@ for (const [i, t] of [[2, "Ask Luxia"], [3, "Your workspace"]]) {
   b.ok(new RegExp(t).test((await card()) || ""), "tour mark " + i, await card());
   b.ok(await inView(), "card in viewport " + i);
   await shot(`tour-${i}-${t.toLowerCase().replace(/\W+/g, "-")}`);
+  if (i === 3) await sleep(900);
+  if (i === 3) b.ok(await b.ev(`(()=>{const t=document.querySelector("[data-core-ux-guide-target]");const c=document.querySelector("[data-core-ux-guide-card]");const g=document.querySelector('[data-home-section="get-started"]');if(!t||!c)return false;const a=c.getBoundingClientRect(),r=t.getBoundingClientRect();const over=(x,y)=>x.left<y.right&&y.left<x.right&&x.top<y.bottom&&y.top<x.bottom;return r.top>=0&&r.bottom<=innerHeight&&!over(a,r)&&(!g||!over(a,g.getBoundingClientRect()))})()`), "workspace mark: visible target, card covers neither it nor Get started", await b.ev(`(()=>{const f=e=>{if(!e)return null;const r=e.getBoundingClientRect();return [Math.round(r.top),Math.round(r.bottom)]};return JSON.stringify({t:f(document.querySelector("[data-core-ux-guide-target]")),c:f(document.querySelector("[data-core-ux-guide-card]")),g:f(document.querySelector('[data-home-section="get-started"]')),h:innerHeight})})()`));
 }
 await b.click("[data-core-ux-guide-back]"); await sleep(400);
 b.ok(/Ask Luxia/.test((await card()) || ""), "back");
@@ -60,9 +62,10 @@ await shot("new-project-dialog");
 await b.type('[role=dialog] input', "Onboarding test Project");
 await b.clickText('[role=dialog] button', "Create"); await sleep(1600);
 console.log("after project:", await b.ev(`location.pathname`), await card());
-b.ok(/Add knowledge/.test((await card()) || ""), "knowledge offered", await card());
+b.ok(/How to add knowledge/.test((await card()) || ""), "knowledge: the guide points at Add Constellation", await card());
+b.ok(!(await b.ev(`!!document.querySelector("[data-core-ux-guide-primary]")`)), "no duplicate action in the card");
 await shot("knowledge-offer-overview");
-await b.click("[data-core-ux-guide-primary]"); await sleep(1300);
+await b.click("[data-core-ux-add-constellation]"); await sleep(1300);
 b.ok(/What kind of knowledge/.test((await card()) || ""), "create basics guidance", await card());
 b.ok(await inView(), "create card in viewport");
 await shot("create-basics");
