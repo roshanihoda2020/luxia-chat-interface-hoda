@@ -72,6 +72,23 @@ function mixOf<T>(items: readonly T[], kindOf: (item: T) => HomeKnowledgeKind): 
 
 // Constellations collection
 
+/**
+ * The Constellations illustration (empty states): the three kinds of knowledge a Constellation is
+ * built from, on the soft halo of the other family illustrations. Decorative.
+ */
+export function ConstellationsArt({ className = "" }: { className?: string }) {
+  return (
+    <span aria-hidden className={`relative flex aspect-[140/104] shrink-0 items-center justify-center ${className}`} data-home-constellations-art="">
+      <span className="absolute inset-[6%] rounded-full" style={{ background: "var(--luxia-opacity-brand-secondary-08)" }} />
+      <span className="relative flex items-center gap-2">
+        <span className="-rotate-6 opacity-80"><KnowledgeGlyph kind="pdf" size={34} /></span>
+        <span className="-translate-y-2"><KnowledgeGlyph kind="database" size={42} tone="strong" /></span>
+        <span className="rotate-6 opacity-80"><KnowledgeGlyph kind="csv" size={34} /></span>
+      </span>
+    </span>
+  );
+}
+
 export interface HomeConstellationTileItem {
   id: string;
   title: string;
@@ -148,7 +165,7 @@ export function ConstellationsCollectionHomeTile({ density, items, label, empty,
   const small = useFittingCapacity(density === "small" ? Math.min(items.length, CONSTELLATION_OFFER.small) : 0, 0, fitKey);
 
   if (items.length === 0) {
-    return <CollectionHomeTile density={density} label={label} icon={constellationIcon} items={[]} summary="" empty={empty} />;
+    return <CollectionHomeTile density={density} label={label} icon={constellationIcon} items={[]} summary="" empty={empty} emptyArt={(className) => <ConstellationsArt className={className} />} />;
   }
 
   const mix = mixOf(items, (item) => item.kind);

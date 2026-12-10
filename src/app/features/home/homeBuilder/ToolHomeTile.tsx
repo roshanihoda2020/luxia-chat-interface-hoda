@@ -31,6 +31,8 @@ import {
   plural,
   type HomeTileTitleStep,
   type HomeTileViewAll,
+  HomeTileEmptyState,
+  HomeTileStackCard,
 } from "./homeTileVisuals";
 import { ChevronRight, Clock3 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -379,18 +381,15 @@ function EntityEmptyTile({ density, label, empty, art }: { density: "small" | "m
   const wide = density === "wide" || density === "two-thirds";
   return (
     <HomeTileSurface density={surfaceDensity} label={label} className={ENTITY_TILE_CLASS}>
-      <div className={`flex min-h-0 min-w-0 flex-1 items-center justify-center ${wide ? "gap-8" : "flex-col gap-3 text-center"}`} data-home-entity-empty="">
-        {art(wide ? "w-[156px]" : "w-[124px]")}
-        <div className={`flex min-w-0 flex-col ${wide ? "items-start" : "items-center"} gap-1.5`}>
-          <p className="luxia-type-title-card" style={{ color: HT.text }}>{empty.title}</p>
-          <p className="max-w-[22rem] luxia-type-body-dense" style={{ color: HT.secondary }}>{empty.body}</p>
-          {empty.action ? (
-            <button type="button" onClick={empty.action.onClick} className={`relative z-[1] mt-1.5 inline-flex h-9 items-center gap-1.5 rounded-[10px] border px-3 text-[13px] font-semibold leading-[18px] transition-colors hover:bg-[var(--home-tile-row-hover)] ${HOME_TILE_FOCUS_RING}`} style={{ borderColor: HT.chipBorder, color: HT.link }}>
-              {empty.action.label}<ChevronRight size={14} strokeWidth={2.2} aria-hidden />
-            </button>
-          ) : null}
-        </div>
-      </div>
+      <HomeTileEmptyState
+        art={art}
+        artClassName={wide ? "w-[156px]" : "w-[124px]"}
+        wide={wide}
+        title={empty.title}
+        body={empty.body}
+        action={empty.action}
+        dataAttribute="data-home-entity-empty"
+      />
     </HomeTileSurface>
   );
 }
@@ -831,18 +830,20 @@ function VidgetRow({ item, variant }: { item: HomeVidgetTileItem; variant: "comp
 
 function VidgetStackCard({ item, rich }: { item: HomeVidgetTileItem; rich: boolean }) {
   return (
-    <div className={`${PANEL} ${STRETCH} items-center gap-3 px-3.5 py-2.5`} data-home-vidget-card="stack">
-      <VidgetMark size={rich ? 40 : 34} />
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <NameLink name={item.name} onOpen={item.onOpen} ariaLabel={item.openLabel} size="md" />
-        <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 luxia-type-meta" style={{ color: HT.secondary }}>
+    <HomeTileStackCard
+      leading={<VidgetMark size={rich ? 40 : 34} />}
+      title={item.name}
+      onOpen={item.onOpen}
+      ariaLabel={item.openLabel}
+      data="data-home-vidget-card"
+      meta={
+        <>
           <VidgetProject item={item} link={false} />
           <span>{item.channel}</span>
           {rich ? <span>{item.status}</span> : null}
-        </span>
-      </span>
-      <Chevron size={16} />
-    </div>
+        </>
+      }
+    />
   );
 }
 

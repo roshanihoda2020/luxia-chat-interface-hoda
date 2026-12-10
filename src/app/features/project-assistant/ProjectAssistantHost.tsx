@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useInlineNavigatorVisible } from "./inlineNavigatorEntry";
 import { ProjectAssistantLauncher } from "./ProjectAssistantLauncher";
 import { ProjectAssistantPanel } from "./ProjectAssistantPanel";
 import type {
@@ -26,6 +27,7 @@ export function ProjectAssistantHost({
   onMessagesChange: (messages: ProjectAssistantMessage[]) => void;
 }) {
   const [launcherExpanded, setLauncherExpanded] = useState(true);
+  const inlineEntryVisible = useInlineNavigatorVisible();
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 640px)");
@@ -39,7 +41,7 @@ export function ProjectAssistantHost({
 
   return (
     <>
-      {!open ? (
+      {!open && !inlineEntryVisible ? (
         <ProjectAssistantLauncher
           expanded={launcherExpanded}
           onOpen={() => onOpenChange(true)}

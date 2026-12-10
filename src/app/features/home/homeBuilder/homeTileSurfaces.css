@@ -1563,3 +1563,12 @@
     animation: none;
   }
 }
+
+/*
+ * Layered collection surface on a content-height tile (a fixed page layout rather than the Home
+ * grid): the backing cards stay, and the wrapper only measures its width, so the card follows its
+ * content.
+ */
+[data-home-tile-layered][data-home-layer-fit="content"] {
+  container-type: inline-size;
+}

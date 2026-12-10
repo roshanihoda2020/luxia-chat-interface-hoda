@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
-import { HOME_TILE_FOCUS_RING, MoreRow, OpenCue } from "./homeTileVisuals";
+import { HOME_TILE_FOCUS_RING, HomeTileEmptyState, MoreRow, OpenCue } from "./homeTileVisuals";
 import {
   HT,
   HomeTileSurface,
@@ -158,8 +158,11 @@ function ItemRow({
   );
 }
 
-/** `showDetail` false (two compact rows): the second line stays in the tooltip so both rows fit. */
-function ItemCard({ item, showDetail = true }: { item: HomeCollectionItem; showDetail?: boolean }) {
+/**
+ * A preview card (a real preview above the title, e.g. a saved output). `showDetail` false (two
+ * compact rows): the second line stays in the tooltip so both rows fit.
+ */
+export function HomeCollectionItemCard({ item, showDetail = true }: { item: HomeCollectionItem; showDetail?: boolean }) {
   const lines = [item.meta, item.detail].filter(Boolean).join(" · ");
   return (
     <button
@@ -273,25 +276,15 @@ export function CollectionHomeTile({
     const wide = density === "wide";
     return (
       <HomeTileSurface density={surfaceDensity} label={label}>
-        <div className={`flex min-h-0 min-w-0 flex-1 items-center justify-center ${wide ? "gap-8" : "flex-col gap-3 text-center"}`} data-home-collection-empty="">
-          {emptyArt ? emptyArt(wide ? "w-[150px]" : "w-[118px]") : null}
-          <div className={`flex min-w-0 flex-col ${wide ? "items-start" : "items-center"} gap-1.5`}>
-            <p className="luxia-type-title-card" style={{ color: HT.text }}>{empty.title}</p>
-            <p className="max-w-[22rem] luxia-type-body-dense" style={{ color: HT.secondary }}>{empty.body}</p>
-            {empty.action ? (
-              <button
-                type="button"
-                onClick={empty.action.onClick}
-                className={`relative z-[1] mt-1.5 inline-flex h-9 items-center gap-1.5 rounded-[10px] border px-3 text-[13px] font-semibold leading-[18px] transition-colors hover:bg-[var(--home-tile-row-hover)] ${HOME_TILE_FOCUS_RING}`}
-                style={{ borderColor: HT.chipBorder, color: HT.link }}
-                data-home-collection-empty-action=""
-              >
-                {empty.action.label}
-                <ChevronRight size={14} strokeWidth={2} aria-hidden />
-              </button>
-            ) : null}
-          </div>
-        </div>
+        <HomeTileEmptyState
+          art={emptyArt}
+          artClassName={wide ? "w-[150px]" : "w-[118px]"}
+          wide={wide}
+          title={empty.title}
+          body={empty.body}
+          action={empty.action}
+          actionData="data-home-collection-empty-action"
+        />
       </HomeTileSurface>
     );
   }
@@ -329,7 +322,7 @@ export function CollectionHomeTile({
         {shown.map((item) => (
           <li key={item.id} className="min-w-0">
             {cardLayout
-              ? <ItemCard item={item} showDetail={!compactPreviews} />
+              ? <HomeCollectionItemCard item={item} showDetail={!compactPreviews} />
               : <ItemRow item={item} itemIcon={itemIcon} showAside={density === "large"} compact={false} />}
           </li>
         ))}

@@ -545,7 +545,7 @@ function LegacyChatsCollectionHomeTile({ density, chats, label, summary, count, 
 // =============================================================================================
 
 /** Two overlapping speech bubbles on a soft halo: the approved chat illustration (decorative). */
-function ChatBubblesArt({ className = "" }: { className?: string }) {
+export function ChatBubblesArt({ className = "" }: { className?: string }) {
   return (
     <svg viewBox="0 0 140 104" aria-hidden focusable="false" className={`block shrink-0 ${className}`} data-home-chat-art="">
       <circle cx="90" cy="54" r="48" fill="var(--home-chat-art-halo, var(--luxia-opacity-brand-secondary-12))" />

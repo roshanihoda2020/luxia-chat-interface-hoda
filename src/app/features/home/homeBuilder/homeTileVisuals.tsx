@@ -376,6 +376,159 @@ export const HOME_TILE_ROW =
 export const HOME_TILE_PANEL_BUTTON =
   `flex w-full min-w-0 rounded-[10px] bg-[var(--home-tile-panel)] text-left transition-colors hover:bg-[var(--home-tile-panel-hover)] ${HOME_TILE_FOCUS_RING}`;
 
+// Collection parts (rows, stacked cards, empty states, the outline action)
+
+/** Full text as a tooltip only when it is actually cut off (truncated or line-clamped). */
+export function homeTileTooltipIfCut(full: string) {
+  return (event: { currentTarget: HTMLElement }) => {
+    const el = event.currentTarget;
+    if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 4) el.setAttribute("title", full);
+    else el.removeAttribute("title");
+  };
+}
+
+/**
+ * The outlined tile action (an empty state's way forward, a collection's "Add …"): 36px, 13/18
+ * semibold, link colour, with a trailing chevron, or a leading icon instead. `proxy` renders the same
+ * look as the visible label of an enclosing control.
+ */
+export function HomeTileOutlineAction({ label, onClick, ariaLabel, leading, proxy = false, className = "", data }: {
+  label: string;
+  onClick?: () => void;
+  ariaLabel?: string;
+  leading?: ReactNode;
+  proxy?: boolean;
+  className?: string;
+  /** A data attribute identifying the action, e.g. "data-home-collection-empty-action". */
+  data?: string;
+}) {
+  const classes = `relative z-[1] inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] border px-3 text-[13px] font-semibold leading-[18px] transition-colors hover:bg-[var(--home-tile-row-hover)] ${HOME_TILE_FOCUS_RING} ${className}`;
+  const style = { borderColor: HT.chipBorder, color: HT.link };
+  const content = (
+    <>
+      {leading}
+      {label}
+      {leading ? null : <ChevronRight size={14} strokeWidth={2.2} aria-hidden />}
+    </>
+  );
+  if (proxy || !onClick) return <span aria-hidden className={classes} style={style}>{content}</span>;
+  return (
+    <button type="button" onClick={onClick} aria-label={ariaLabel} className={classes} style={style} {...(data ? { [data]: "" } : {})}>
+      {content}
+    </button>
+  );
+}
+
+/**
+ * The one empty state of collection tiles: the family's illustration, a neutral title, one sentence
+ * and the existing action, if any. Stacked and centred, or `wide` with the illustration beside the text.
+ */
+export function HomeTileEmptyState({ art, artClassName, wide, title, body, action, dataAttribute = "data-home-collection-empty", actionData }: {
+  art?: (className: string) => ReactNode;
+  artClassName: string;
+  wide: boolean;
+  title: string;
+  body: string;
+  action?: { label: string; onClick: () => void };
+  dataAttribute?: string;
+  actionData?: string;
+}) {
+  return (
+    <div className={`flex min-h-0 min-w-0 flex-1 items-center justify-center ${wide ? "gap-8" : "flex-col gap-3 text-center"}`} {...{ [dataAttribute]: "" }}>
+      {art ? art(artClassName) : null}
+      <div className={`flex min-w-0 flex-col ${wide ? "items-start" : "items-center"} gap-1.5`}>
+        <p className="luxia-type-title-card" style={{ color: HT.text }}>{title}</p>
+        <p className="max-w-[22rem] luxia-type-body-dense" style={{ color: HT.secondary }}>{body}</p>
+        {action ? <HomeTileOutlineAction label={action.label} onClick={action.onClick} className="mt-1.5" data={actionData} /> : null}
+      </div>
+    </div>
+  );
+}
+
+/** Icon-led context text in a row's second line (information only). */
+export function HomeTileMeta({ icon, children }: { icon?: ReactNode; children: string }) {
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1.5">
+      {icon ? <span aria-hidden className="inline-flex shrink-0" style={{ color: HT.muted }}>{icon}</span> : null}
+      <span className="truncate" onPointerEnter={homeTileTooltipIfCut(children)}>{children}</span>
+    </span>
+  );
+}
+
+interface HomeTileItemProps {
+  leading: ReactNode;
+  title: string;
+  /** The item's one destination: its stretched name. Without it the item is information only. */
+  onOpen?: () => void;
+  ariaLabel: string;
+  meta?: ReactNode;
+  aside?: ReactNode;
+  /** A separate control layered above the item's link (e.g. a settings button). */
+  control?: ReactNode;
+}
+
+const ITEM_FOCUS = "has-[[data-home-entity-link]:focus-visible]:ring-2 has-[[data-home-entity-link]:focus-visible]:ring-[var(--luxia-border-focus)]";
+
+function ItemName({ title, onOpen, ariaLabel, step }: { title: string; onOpen?: () => void; ariaLabel: string; step: HomeTileTitleStep }) {
+  const text = <span className="block truncate" onPointerEnter={homeTileTooltipIfCut(title)}>{title}</span>;
+  if (!onOpen) return <span className="block max-w-full min-w-0 font-bold" style={homeTileTitleStyle(step)}>{text}</span>;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={ariaLabel}
+      className="block max-w-full min-w-0 text-left font-bold outline-none after:absolute after:inset-0 after:rounded-[inherit] after:content-['']"
+      style={homeTileTitleStyle(step)}
+      data-home-entity-link=""
+    >
+      {text}
+    </button>
+  );
+}
+
+function ItemChevron({ size }: { size: number }) {
+  return (
+    <span aria-hidden className="pointer-events-none inline-flex shrink-0" style={{ color: HT.link }}>
+      <ChevronRight size={size} strokeWidth={2.2} className="transition-transform duration-150 group-hover/item:translate-x-0.5" />
+    </span>
+  );
+}
+
+/** A collection's list row: identity glyph, name (the row's link), a context line, an aside and a chevron. */
+export function HomeTileListRow({ leading, title, onOpen, ariaLabel, meta, aside, control }: HomeTileItemProps) {
+  return (
+    <div className={`group/item relative flex w-full min-w-0 items-center gap-3 rounded-[12px] px-2.5 py-2 transition-colors ${onOpen ? "hover:bg-[var(--home-tile-row-hover)]" : ""} ${ITEM_FOCUS}`} data-home-tile-row="">
+      {leading}
+      <span className="min-w-0 flex-1">
+        <ItemName title={title} onOpen={onOpen} ariaLabel={ariaLabel} step="sm" />
+        {meta ? <span className="mt-0.5 flex min-w-0 items-center gap-1.5 luxia-type-meta" style={{ color: HT.secondary }}>{meta}</span> : null}
+      </span>
+      {aside ? <span className="shrink-0 text-right tabular-nums luxia-type-meta" style={{ color: HT.secondary }}>{aside}</span> : null}
+      {control}
+      {onOpen ? <ItemChevron size={14} /> : null}
+    </div>
+  );
+}
+
+/** A stacked panel card (2–3 items sharing a tile's height): glyph, name, a context line, an aside and a chevron. */
+export function HomeTileStackCard({ leading, title, onOpen, ariaLabel, meta, aside, control, data }: HomeTileItemProps & { data?: string }) {
+  return (
+    <div
+      className={`group/item relative flex h-full w-full min-w-0 items-center gap-3 rounded-[14px] bg-[var(--home-tile-panel)] px-3.5 py-2.5 transition-colors ${onOpen ? "hover:bg-[var(--home-tile-panel-hover)]" : ""} ${ITEM_FOCUS}`}
+      {...(data ? { [data]: "stack" } : {})}
+    >
+      {leading}
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <ItemName title={title} onOpen={onOpen} ariaLabel={ariaLabel} step="md" />
+        {meta ? <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 luxia-type-meta" style={{ color: HT.secondary }}>{meta}</span> : null}
+      </span>
+      {aside}
+      {control}
+      {onOpen ? <ItemChevron size={16} /> : null}
+    </div>
+  );
+}
+
 // Stage
 
 /**

@@ -1,13 +1,15 @@
-// M4g · Project Overview (approved direction): header actions Add Constellation / New Chat on the
-// existing header pattern, card order, accurate empty states, compact Navigator, full Galaxy card,
-// original parity. Usage: node m4.mjs <outDir>
+// M4g · Project Overview (shared tile Overview, every user and mode): no header shortcuts, tile
+// order, footer actions, accurate empty states, Navigator tile, full Galaxy tile, the same Overview
+// in original mode. Usage: node m4.mjs <outDir>
 import { openBrowser, sleep } from "./lib.mjs";
 const out = process.argv[2];
 const b = await openBrowser({ port: 9440, outDir: out, user: "user-05" });
 const has = (sel) => b.ev(`!!document.querySelector(${JSON.stringify(sel)})`);
 const variant = (sel) => b.ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});return e?[...e.classList].find(c=>/luxia-button--(primary|secondary)$/.test(c)):null})()`);
-const order = () => b.ev(`[...document.querySelectorAll("p.luxia-type-overline-data")].map(x=>x.innerText.trim().toLowerCase()).filter(t=>["project intelligence","knowledge and interactions","project outputs","deployment and vidgets","recent activity"].includes(t))`);
-const footerButtons = () => b.ev(`[...document.querySelectorAll("section button")].filter(x=>!x.closest("header")).map(x=>x.innerText.trim()).filter(t=>/^(Add Constellation|New Chat)$/.test(t))`);
+const TILE_ORDER = ["navigator", "galaxy", "constellations", "chats", "outputs", "vidgets", "activity"];
+const order = () => b.ev(`[...document.querySelectorAll("[data-project-overview-tile]")].map(x=>x.dataset.projectOverviewTile)`);
+// Tile footer actions (the actionable empty state is checked on its own).
+const footerButtons = () => b.ev(`[...document.querySelectorAll("section button")].filter(x=>!x.closest("header")&&!x.hasAttribute("data-core-ux-add-constellation")).map(x=>x.innerText.trim()).filter(t=>/^(Add Constellation|New Chat)$/.test(t))`);
 const text = () => b.ev(`document.body.innerText.replace(/\\s+/g," ")`);
 // Populated: no header shortcuts; containers keep their compact footer actions.
 await b.go("/projects/project-05?core-ux=preview", 3000);
@@ -15,8 +17,8 @@ b.ok(!(await has("[data-core-ux-new-chat]")) && !(await b.ev(`[...document.query
 b.ok(await b.ev(`!!document.querySelector('[aria-label="Project options"]')`), "··· kept (Edit, Archive, Delete)");
 b.ok(JSON.stringify(await footerButtons()) === JSON.stringify(["Add Constellation", "New Chat"]), "populated: compact footer actions", await footerButtons());
 const o = await order();
-b.ok(JSON.stringify(o) === JSON.stringify(["project intelligence", "knowledge and interactions", "project outputs", "deployment and vidgets", "recent activity"]), "section order", o);
-b.ok(await has("[data-core-ux-navigator-compact]"), "Navigator: compact row");
+b.ok(JSON.stringify(o) === JSON.stringify(TILE_ORDER), "tile order", o);
+b.ok(await has('[data-project-overview-tile="navigator"] [data-project-overview-navigator]'), "Navigator tile with Open Navigator");
 b.ok(!(await has("[data-core-ux-galaxy-state]")), "populated: rich Galaxy card");
 b.ok(/Open Galaxy/.test(await text()) && /HELIOS/i.test(await text()), "Galaxy card keeps Helios, instruction and actions");
 b.ok(/View all outputs/.test(await text()) && !/View Dashboards/.test(await text()), "outputs link says where it goes");
@@ -49,10 +51,10 @@ await b.go("/projects/project-05?core-ux=preview", 2500);
 b.ok(await b.ev(`(()=>{const h=document.querySelector("h1").getBoundingClientRect();return h.width>200})()`), "phone: title keeps its width");
 await b.shot("m4-overview-phone");
 await b.viewport(1440, 1000);
-// Original parity: no header actions, card footers as before, original order.
+// Original mode: the same shared tile Overview.
 await b.go("/projects/project-05?core-ux=original", 2500);
-b.ok(!(await has("[data-core-ux-add-constellation]")), "original: no actionable empty state markup");
+b.ok(!(await has("[data-core-ux-add-constellation]")), "original: populated Project has no empty-state action");
 b.ok((await footerButtons()).length === 2, "original: card footer actions kept", await footerButtons());
-b.ok((await order())[1] === "project outputs", "original: original order", await order());
-b.ok(/View Dashboards/.test(await text()), "original: original link label");
+b.ok(JSON.stringify(await order()) === JSON.stringify(TILE_ORDER), "original: same tile order", await order());
+b.ok(/View all outputs/.test(await text()), "original: same outputs link label");
 process.exit(b.done() ? 1 : 0);

@@ -9,13 +9,6 @@ import {
 } from "@/assets/icons";
 import { Users } from "lucide-react";
 import type { ProjectActivityItem, ProjectActivityType } from "./types";
-import type { ActivityNavigationContext } from "./activityNavigation";
-import { activityHasDestination } from "./activityNavigation";
-import {
-  ProjectModuleEmptyState,
-  ProjectViewAllLink,
-  PROJECT_OVERVIEW_MODULE_SHADOW,
-} from "./ProjectModuleShared";
 
 function activityIcon(type: ProjectActivityType) {
   switch (type) {
@@ -57,14 +50,6 @@ function activityIconShell(type: ProjectActivityType) {
       {activityIcon(type)}
     </span>
   );
-}
-
-interface RecentActivityCardProps {
-  items: ProjectActivityItem[];
-  navigationContext: ActivityNavigationContext;
-  onViewAll?: () => void;
-  onOpenActivity: (item: ProjectActivityItem) => void;
-  compactEmpty?: boolean;
 }
 
 function ActivityRow({
@@ -139,64 +124,6 @@ function ActivityRow({
     >
       {content}
     </button>
-  );
-}
-
-export function RecentActivityCard({
-  items,
-  navigationContext,
-  onViewAll,
-  onOpenActivity,
-  compactEmpty = false,
-}: RecentActivityCardProps) {
-  const preview = items.slice(0, 5);
-
-  return (
-    <section
-      className="flex min-w-0 flex-col rounded-[var(--luxia-radius-16)] border px-4 py-3.5"
-      style={{
-        borderColor: "var(--luxia-border-subtle)",
-        boxShadow: PROJECT_OVERVIEW_MODULE_SHADOW,
-        background:
-          "linear-gradient(0deg, var(--luxia-opacity-blue-04), var(--luxia-opacity-blue-04)), var(--luxia-neutral-50, #F8FAFC)",
-      }}
-    >
-      <header className="mb-2 flex items-center justify-between gap-3">
-        <h2
-          className="luxia-type-title-panel"
-          style={{ color: "var(--luxia-neutral-700, #334155)" }}
-        >
-          Recent activity
-        </h2>
-        <ProjectViewAllLink label="View all activity" onClick={onViewAll} />
-      </header>
-
-      {preview.length === 0 ? (
-        <ProjectModuleEmptyState
-          compact={compactEmpty}
-          title="No recent activity yet."
-          description="Updates from this Project will appear here."
-        />
-      ) : (
-        <ul
-          className="min-w-0 divide-y rounded-[10px] border bg-white px-2"
-          style={{ borderColor: "var(--luxia-border-subtle)" }}
-        >
-          {preview.map((item) => {
-            const canNavigate = activityHasDestination(item, navigationContext);
-            return (
-              <li key={item.id} style={{ borderColor: "var(--luxia-border-subtle)" }}>
-                <ActivityRow
-                  item={item}
-                  canNavigate={canNavigate}
-                  onOpenActivity={onOpenActivity}
-                />
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
   );
 }
 
