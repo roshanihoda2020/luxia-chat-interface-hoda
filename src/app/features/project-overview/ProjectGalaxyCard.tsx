@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import { CircleHelp } from "lucide-react";
 import {
   LuxiaGalaxyIcon,
@@ -32,6 +32,11 @@ interface ProjectGalaxyCardProps {
   onOpenGalaxySettings: () => void;
   onCreateVidget?: () => void;
   canCreateVidget?: boolean;
+  /**
+   * Simplified Core UX (preview): title, description and actions, with Helios, the instruction and
+   * the configuration behind "Show details"; no Galaxy actions while the Project has no knowledge.
+   */
+  compact?: boolean;
 }
 
 function GalaxyHeliosInfo() {
@@ -123,7 +128,11 @@ export function ProjectGalaxyCard({
   onOpenGalaxySettings,
   onCreateVidget,
   canCreateVidget = false,
+  compact = false,
 }: ProjectGalaxyCardProps) {
+  const [showDetails, setShowDetails] = useState(false);
+  const details = !compact || showDetails;
+  const noKnowledge = compact && usableConstellationCount === 0;
   const resolvedInstruction = galaxyInstruction ?? GALAXY_DEFAULT_INSTRUCTION;
   const capabilityCount = galaxyHeliosCapabilityCount();
   const constellationValue =
@@ -152,7 +161,7 @@ export function ProjectGalaxyCard({
         icon={<LuxiaGalaxyIcon size={28} aria-hidden color="currentColor" />}
       />
 
-      <div className="relative z-[2] grid min-w-0 w-full gap-7 pr-12 sm:pr-14 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:items-start lg:gap-5 xl:gap-6 lg:pr-[4.25rem]">
+      <div className={`relative z-[2] grid min-w-0 w-full gap-7 pr-12 sm:pr-14 ${details ? "lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]" : ""} lg:items-start lg:gap-5 xl:gap-6 lg:pr-[4.25rem]`}>
         <div className="flex min-w-0 flex-col">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <h2
@@ -172,6 +181,8 @@ export function ProjectGalaxyCard({
             Configured orchestration across selected Project knowledge, instructions and tools.
           </p>
 
+          {details ? (
+            <>
           <div className="mt-6 min-w-0">
             <p
               className="mb-2 luxia-type-overline-form"
@@ -203,6 +214,13 @@ export function ProjectGalaxyCard({
             </p>
           </div>
 
+            </>
+          ) : null}
+          {noKnowledge ? (
+            <p className="mt-4 luxia-type-body-default" style={{ color: "rgba(198,177,245,0.86)" }} data-core-ux-galaxy-empty="">
+              Galaxy answers across this Project's Constellations once it has knowledge.
+            </p>
+          ) : null}
           <div
             className="mt-7 flex max-w-full flex-wrap items-center gap-2.5"
             aria-labelledby={actionsLabelId}
@@ -210,7 +228,7 @@ export function ProjectGalaxyCard({
             <span id={actionsLabelId} className="sr-only">
               Galaxy actions
             </span>
-            <Button
+            {noKnowledge ? null : <Button
               type="button"
               variant="primary"
               size="compact"
@@ -220,9 +238,9 @@ export function ProjectGalaxyCard({
             >
               <LuxiaGalaxyIcon size={16} aria-hidden color="currentColor" />
               Open Galaxy
-            </Button>
+            </Button>}
 
-            {showCreateVidget ? (
+            {showCreateVidget && !noKnowledge ? (
               <Button
                 type="button"
                 variant="secondary"
@@ -247,9 +265,23 @@ export function ProjectGalaxyCard({
               <LuxiaSettingsIcon size={16} aria-hidden color="currentColor" />
               Settings
             </Button>
+            {compact ? (
+              <Button
+                type="button"
+                variant="tertiary"
+                size="compact"
+                onClick={() => setShowDetails((value) => !value)}
+                aria-expanded={showDetails}
+                className="luxia-button--on-dark h-10 min-h-10 px-3"
+                data-core-ux-galaxy-details=""
+              >
+                {showDetails ? "Hide details" : "Show details"}
+              </Button>
+            ) : null}
           </div>
         </div>
 
+        {details ? (
         <aside
           className="min-w-0 border-t pt-6 lg:border-t-0 lg:pt-12 lg:pl-1"
           style={{ borderColor: "rgba(255,255,255,0.08)" }}
@@ -277,6 +309,7 @@ export function ProjectGalaxyCard({
             />
           </div>
         </aside>
+        ) : null}
       </div>
     </section>
   );

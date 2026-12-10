@@ -19,6 +19,8 @@ import {
   WidgetsModule,
 } from "./ProjectModules";
 import { RecentActivityCard } from "./RecentActivityCard";
+import { ProjectStartWorking } from "@/app/features/core-ux/ProjectStartWorking";
+import type { KnowledgeContextOption } from "@/app/features/chat-context/ComposerContextRow";
 import type {
   ProjectActivityItem,
   ProjectOverviewBrowseMode,
@@ -65,6 +67,18 @@ export interface ProjectOverviewPageProps {
   onEditProject?: (projectId: string) => void;
   onArchiveProject?: (projectId: string) => void;
   onDeleteProject?: (projectId: string) => void;
+  /**
+   * Simplified Core UX (preview only; absent otherwise): a task-first Overview. "Start working"
+   * replaces the Navigator entry (the floating Navigator stays) and the Chats module, and the Galaxy
+   * card is compact.
+   */
+  coreUx?: {
+    knowledgeOptions: readonly KnowledgeContextOption[];
+    totalConstellations: number;
+    canAddKnowledge: boolean;
+    onStartConversation: (option: KnowledgeContextOption) => void;
+    onAddKnowledge?: () => void;
+  };
 }
 
 const DESIGNED_BROWSE_MODES: ProjectOverviewBrowseMode[] = ["overview"];
@@ -116,6 +130,7 @@ export function ProjectOverviewPage({
   canManageVidgets,
   onAskProjectAssistant,
   vidgets = [],
+  coreUx,
 }: ProjectOverviewPageProps) {
   const [browseMode, setBrowseMode] = useState<ProjectOverviewBrowseMode>(
     DESIGNED_BROWSE_MODES.includes(initialBrowseMode) ? initialBrowseMode : "overview",
@@ -260,7 +275,16 @@ export function ProjectOverviewPage({
       />
 
       <div className="flex min-w-0 flex-col gap-5">
-        {onAskProjectAssistant ? (
+        {coreUx ? (
+          <ProjectStartWorking
+            knowledgeOptions={coreUx.knowledgeOptions}
+            totalConstellations={coreUx.totalConstellations}
+            canAddKnowledge={coreUx.canAddKnowledge}
+            onStartConversation={coreUx.onStartConversation}
+            onAddKnowledge={coreUx.onAddKnowledge}
+            onOpenNavigator={onAskProjectAssistant ? () => onAskProjectAssistant(resolvedProject.id) : undefined}
+          />
+        ) : onAskProjectAssistant ? (
           <ProjectAssistantOverviewEntry
             onAskProject={() => onAskProjectAssistant(resolvedProject.id)}
           />
@@ -277,6 +301,7 @@ export function ProjectOverviewPage({
                 : undefined
             }
             usableConstellationCount={projectConstellations.length}
+            compact={Boolean(coreUx)}
             onOpenGalaxy={() => onOpenGalaxy(resolvedProject.id)}
             onOpenGalaxySettings={() => onOpenGalaxySettings(resolvedProject.id)}
             canCreateVidget={canManageVidgets?.(resolvedProject.id) ?? false}
@@ -321,12 +346,22 @@ export function ProjectOverviewPage({
                       onAddConstellation(resolvedProject.id, "Constellation name", "database")
                   : undefined
               }
+              empty={coreUx && coreUx.totalConstellations === 0
+                ? { title: "No knowledge yet", description: coreUx.canAddKnowledge ? "Add a Constellation with documents or data to start asking about this Project." : "A Project Owner or Manager can add knowledge to this Project." }
+                : undefined}
             />
             <ChatsModule
               chats={projectChats}
               onOpenChat={onOpenChat}
               onViewAll={() => onViewAllChats?.(resolvedProject.id)}
-              onNewChat={() => onNewChat(resolvedProject.id)}
+              onNewChat={coreUx ? undefined : () => onNewChat(resolvedProject.id)}
+              empty={coreUx
+                ? coreUx.knowledgeOptions.some((option) => option.kind === "constellation")
+                  ? { title: "No conversations yet", description: "Use Start a conversation above. Your conversations appear here." }
+                  : coreUx.totalConstellations > 0
+                    ? undefined
+                    : { title: "No conversations yet", description: "Conversations start once this Project has knowledge." }
+                : undefined}
             />
           </div>
         </section>

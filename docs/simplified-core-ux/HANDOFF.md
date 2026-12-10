@@ -61,6 +61,7 @@ node m1.mjs ./shots                       # context selector, Capsule, Home "+" 
 node m2.mjs ./shots ./sample.pdf          # full first-time journey as user-06 (expects 30 pass); pass an absolute path to sample.pdf on Windows if needed
 node m2c.mjs ./shots user-05              # per-identity setup visibility (prints, no asserts)
 node m3.mjs ./shots user-05               # Home tiles, preview vs original (prints)
+node m4.mjs ./shots user-05               # Project Overview, preview vs original (expects 26 pass)
 node pos.mjs ./shots user-05              # positioning matrix: 3 viewports, scrolled pages, long lists (expects 111 pass)
 VIEWPORT=390x844 node m2.mjs ./shots ./sample.pdf   # the first-time journey at another size
 ```
@@ -152,7 +153,7 @@ Capture progressively; the final ZIP must reflect the latest version.
 | M2 | Guided onboarding + scoring | Done; redesigned after feedback (this checkpoint) |
 | M3 | Minimal default Home | Done (this checkpoint) |
 | — | Floating-element positioning audit | Done |
-| M4 | Simplified Project experience | Next |
+| M4 | Simplified Project experience | Done |
 | M5 | Product-wide simplification | To do |
 | M6 | Validation, audit ZIP and review | To do |
 
@@ -192,6 +193,23 @@ Capture progressively; the final ZIP must reflect the latest version.
   (available in Customize Home › sections). Saved layouts are never replaced. No "Your Home has no
   tiles" box for a brand-new user on the default layout.
 
+### M4 · Simplified Project experience (done)
+
+- Project Overview (preview, `ProjectOverviewPage` `coreUx` prop from `App.tsx`):
+  `features/core-ux/ProjectStartWorking.tsx` is the one task-first entry. "Start a conversation"
+  opens the picker's knowledge step (Galaxy → the Project's Galaxy chat; a Constellation → a new
+  Constellation chat); "Open Project Navigator" is its secondary action (the separate Navigator
+  card is not shown; the floating Navigator stays). Without usable knowledge: "Get this Project
+  ready", with Add knowledge (`data-core-ux-add-knowledge`) only for Owners and Managers, otherwise
+  who can add it, or an access note when Constellations exist but are not usable.
+- Chats module kept as the list of conversations, without a competing New Chat; honest empty copy.
+- Galaxy card `compact`: Helios, instruction and configuration behind "Show details"; no Open
+  Galaxy or Create Vidget while the Project has no knowledge (an explanation instead).
+- Constellations empty state says "No knowledge yet" when the Project has none; the Data Source
+  permission message only when Constellations exist but are not usable.
+- After creating a Constellation the toast offers "Start a chat" (preview only).
+- Original Overview unchanged with the preview off.
+
 ### Positioning audit (done)
 
 - Matrix (`validation/pos.mjs`): Home "+" menu, Home context picker (48 Projects), Project Chat
@@ -208,12 +226,9 @@ Capture progressively; the final ZIP must reflect the latest version.
 
 ## 7. Remaining tasks
 
-1. M4 Project Overview (preview only): "Start working" card (Start a conversation → picker at step 2,
-   Continue list, View all chats) with `data-core-ux-start-conversation`; compact Galaxy card with
-   details on demand; empty Project "Get this Project ready" card with `data-core-ux-add-knowledge`;
-   correct empty-state copy (`ProjectModules.tsx`: "No available Constellations / … Data Source
-   permissions" only when Constellations exist but are inaccessible); no dead-end Galaxy or New Chat
-   in an empty Project; toast action "Start a chat" after Constellation create.
+1. M4b first-time experience: automatic first-run guide for new users (User 06), visual polish,
+   Back across steps, review of completed steps, "Replay guided setup" for returning users, and the
+   preview toolbar "Restart First-Time Demo" (isolated fresh demo user; "Return to original user").
 2. M5: "View all conversations" links (History footer, Chats panel), wording ("Open in Project"),
    empty states, spacing; before/after captures.
 3. M6: typecheck and build; preview-off parity vs `f1ce174`; journeys for user-06, user-05, user-04;
@@ -239,6 +254,8 @@ Capture progressively; the final ZIP must reflect the latest version.
 `src/app/app-sections/ConstellationSidebarSection.tsx`,
 `src/app/features/chat-context/ComposerContextRow.tsx`,
 `src/app/features/constellation-settings/ConstellationCreatePage.tsx`,
+`src/app/features/project-overview/ProjectOverviewPage.tsx`, `ProjectModules.tsx`,
+`ProjectModuleShared.tsx`, `ProjectGalaxyCard.tsx`,
 `src/app/features/home/HomeAskContextPicker.tsx`, `HomeStartPanel.tsx`, `HomePage.tsx`,
 `HomeHeader.tsx`, `homeBuilder/GuideHomeTiles.tsx`, `homeBuilder/defaultLayout.ts`,
 `homeBuilder/useHomeLayout.ts`, `docs/simplified-core-ux/*`.
@@ -251,5 +268,7 @@ Capture progressively; the final ZIP must reflect the latest version.
   first question, completion, no setup afterwards). Cards verified inside the viewport.
 - Identities: user-05 and user-04 see no setup (experienced); user-06 sees it; original mode keeps
   the original Get started.
+- `m4.mjs`: 26 / 26 pass (populated, empty, original parity, popover positioning at three sizes).
+  `m2.mjs` 31 / 31 (adds the "Start a chat" toast check).
 - `pos.mjs`: 111 / 111 pass. `m2.mjs` also 30 / 30 at 1280×720 and 390×844.
 - Pending: M4–M6 tests, build, parity.

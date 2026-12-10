@@ -59,11 +59,15 @@ export function ChatsModule({
   onOpenChat,
   onViewAll,
   onNewChat,
+  empty,
 }: {
   chats: ProjectOverviewChat[];
   onOpenChat: (chatId: string) => void;
   onViewAll?: () => void;
-  onNewChat: () => void;
+  /** Omitted where another control starts conversations (Simplified Core UX). */
+  onNewChat?: () => void;
+  /** Empty-state copy for the context (default: the Data Source permission explanation). */
+  empty?: { title: string; description: string };
 }) {
   const { total, preview } = deriveProjectSummaryPreview(chats, {
     getRecencyTimestamp: (chat) => chat.lastOpenedTimestamp,
@@ -95,14 +99,14 @@ export function ChatsModule({
       footer={
         <>
           <ProjectViewAllLink label={viewAllLabel} onClick={onViewAll} />
-          <ProjectOutlineButton label="New Chat" onClick={onNewChat} />
+          {onNewChat ? <ProjectOutlineButton label="New Chat" onClick={onNewChat} /> : null}
         </>
       }
     >
       {preview.length === 0 ? (
         <ProjectModuleEmptyState
-          title="No Chats available for your current access"
-          description="Chats appear here when their Constellation is usable with your Data Source permissions."
+          title={empty?.title ?? "No Chats available for your current access"}
+          description={empty?.description ?? "Chats appear here when their Constellation is usable with your Data Source permissions."}
         />
       ) : (
         <div className="flex flex-col">
@@ -145,7 +149,10 @@ export function ConstellationsModule({
   onOpenConstellationSettings,
   onViewAll,
   onAddConstellation,
+  empty,
 }: {
+  /** Empty-state copy for the context (default: the Data Source permission explanation). */
+  empty?: { title: string; description: string };
   constellations: ProjectOverviewConstellation[];
   projectId: string;
   onOpenConstellation: (projectId: string, constellationId: string) => void;
@@ -196,8 +203,8 @@ export function ConstellationsModule({
     >
       {preview.length === 0 ? (
         <ProjectModuleEmptyState
-          title="No available Constellations"
-          description="No Constellations are currently usable with your Data Source permissions."
+          title={empty?.title ?? "No available Constellations"}
+          description={empty?.description ?? "No Constellations are currently usable with your Data Source permissions."}
         />
       ) : (
         <div className="flex flex-col">

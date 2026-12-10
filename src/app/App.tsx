@@ -159,7 +159,7 @@ import {
 } from "@/app/features/settings";
 import { Toaster, toast } from "sonner";
 import { CoreUxPreviewBanner } from "./features/core-ux/CoreUxPreviewBanner";
-import { useCoreUxPreview } from "./features/core-ux/previewMode";
+import { isCoreUxPreview, useCoreUxPreview } from "./features/core-ux/previewMode";
 import { UnifiedContextControl } from "./features/core-ux/UnifiedContextControl";
 import { markProfileSaved, publishSetupEnv } from "./features/core-ux/onboarding/onboardingStore";
 import { GuidedStepLayer } from "./features/core-ux/onboarding/GuidedSetup";
@@ -5572,6 +5572,9 @@ export default function App() {
     focusChat(created);
   }
 
+  const createChatForConstellationRef = useRef(handleCreateChatForConstellation);
+  createChatForConstellationRef.current = handleCreateChatForConstellation;
+
   function handleOpenConstellationCreate(
     projectId: string,
     options?: { existingDataSourceId?: string },
@@ -5727,7 +5730,15 @@ export default function App() {
       settingsById: nextSettings,
       constellations: nextAll,
     });
-    toast.success("Constellation created.");
+    if (isCoreUxPreview()) {
+      // Simplified Core UX: a clear next step. The handler is read at click time, after the new
+      // Constellation is in state.
+      toast.success("Constellation created.", {
+        action: { label: "Start a chat", onClick: () => createChatForConstellationRef.current(projectId, id) },
+      });
+    } else {
+      toast.success("Constellation created.");
+    }
     handleOpenConstellationSettings(projectId, id);
   }
 
@@ -8255,6 +8266,15 @@ export default function App() {
               />
             ) : (
               <ProjectOverviewPage
+                coreUx={coreUxPreview && activeProjectId ? {
+                  knowledgeOptions: knowledgeOptionsFor(activeProjectId),
+                  totalConstellations: overviewConstellations.filter((item) => item.projectId === activeProjectId).length,
+                  canAddKnowledge: userCanConfigureProject(activeProjectId),
+                  onStartConversation: (option) => (option.kind === "galaxy"
+                    ? handleOpenGalaxyFromHome(activeProjectId)
+                    : handleCreateChatForConstellation(activeProjectId, option.id)),
+                  onAddKnowledge: () => handleOpenConstellationCreate(activeProjectId),
+                } : undefined}
                 projectId={activeProjectId}
                 projects={homeProjects}
                 galaxyNameById={galaxyNameById}

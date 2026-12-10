@@ -185,7 +185,10 @@ export function ProjectModuleCard({
   descriptionColor,
   size = "knowledge",
   surface = "default",
+  hideCount = false,
 }: {
+  /** No count badge (a card whose number would not explain itself). */
+  hideCount?: boolean;
   icon: ReactNode;
   title: string;
   count: number;
@@ -231,7 +234,7 @@ export function ProjectModuleCard({
             {title}
           </h2>
         </div>
-        <ProjectCountBadge count={count} label={countLabel} />
+        {hideCount ? null : <ProjectCountBadge count={count} label={countLabel} />}
       </header>
       {description ? (
         <p

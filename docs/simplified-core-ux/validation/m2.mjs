@@ -77,6 +77,7 @@ await shot("create-review");
 await b.ev(`(()=>{const e=[...document.querySelectorAll("button")].filter(x=>/^Create/.test(x.innerText.trim())).pop(); e&&e.setAttribute("data-val-create","1")})()`);
 await b.click("[data-val-create]"); await sleep(1800);
 console.log("after create:", await card());
+b.ok(await b.ev(`[...document.querySelectorAll("[data-sonner-toast]")].some((t)=>/Start a chat/.test(t.innerText))`), "create toast offers Start a chat");
 b.ok(/first question/.test((await card()) || ""), "question offered", await card());
 await shot("question-offer");
 await b.click("[data-core-ux-guide-primary]"); await sleep(1600);
