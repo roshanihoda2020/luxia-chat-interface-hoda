@@ -180,6 +180,7 @@ await shot("ask");
 await b.type('textarea[placeholder="Ask something"]', "What are the main points in this knowledge?");
 await b.enter('textarea[placeholder="Ask something"]'); await sleep(2500);
 b.ok(await b.ev(`(()=>{const c=document.querySelector("[data-core-ux-guide-card]").getBoundingClientRect();const over=(e)=>{if(!e)return false;const r=e.getBoundingClientRect();return r.width>0&&c.left<r.right&&r.left<c.right&&c.top<r.bottom&&r.top<c.bottom};return !over(document.querySelector('textarea[placeholder="Ask something"]'))&&(innerWidth<600||!over(document.querySelector("[data-luxia-inspector-heading]")?.closest("aside")))})()`), "completion covers neither the composer nor the Capsule");
+if (W >= 600 && H >= 900) b.ok(await b.ev(`(()=>{const c=document.querySelector("[data-core-ux-guide-card]").getBoundingClientRect();return ![...document.querySelectorAll("button")].some((x)=>{if(x.closest("[data-core-ux-guide-card]"))return false;const r=x.getBoundingClientRect();return r.width>0&&r.height>0&&c.left<r.right&&r.left<c.right&&c.top<r.bottom&&r.top<c.bottom})})()`), "completion covers no other button (answer actions included)");
 b.ok(/You're set up/.test((await card()) || "") && (await b.ev(`(()=>{const t=[...document.querySelectorAll("[data-core-ux-guide-card] button")].map(x=>x.innerText.trim());return t.includes("Continue chatting")&&t.includes("Back to Home")})()`)), "hand-over: Continue chatting / Back to Home", await card());
 await shot("complete");
 await clickPrimary();

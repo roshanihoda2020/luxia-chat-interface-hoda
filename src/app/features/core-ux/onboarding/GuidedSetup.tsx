@@ -475,9 +475,9 @@ export function GuidedStepLayer() {
           setupPercent={active.score.percent}
           title="You're set up"
           body={active.env.view === "chat"
-            ? "You asked your first question. Keep chatting, add more knowledge or start new chats any time."
+            ? "You asked your first question. Keep chatting, or replay the guide any time from your account menu."
             : "Your workspace is ready. Add more knowledge from your Project or start new chats any time."}
-          footnote="Replay the guide any time from your account menu."
+          footnote={active.env.view === "chat" ? undefined : "Replay the guide any time from your account menu."}
           compact
           onClose={finish}
           secondary={active.env.view !== "home" ? { label: "Back to Home", run: () => { finish(); active.env.actions.goHome(); } } : undefined}
@@ -955,7 +955,7 @@ function GuideCardBody({ steps, currentId, setupPercent, markIndex = 0, markCoun
             <GuidePosition steps={steps} currentId={currentId} markIndex={markIndex} markCount={markCount} />
           </div>
         )}
-        <p className={`${compact ? "" : "mt-3 "}flex items-center gap-2 luxia-type-caption`} style={{ color: "var(--luxia-text-muted)" }} data-core-ux-guide-step="">
+        <p className={`${compact ? "sr-only" : "mt-3 flex items-center gap-2"} luxia-type-caption`} style={{ color: "var(--luxia-text-muted)" }} data-core-ux-guide-step="">
           <span className="min-w-0 truncate">{label}</span>
           {status ? (
             status === "skipped" ? (
