@@ -2,3 +2,9 @@
    marker only. The ring and the soft dim around it are drawn by the guide's Spotlight
    (GuidedSetup.tsx), which follows the element as it moves, scrolls and resizes, so the element
    itself is never restyled (no layout shift). */
+
+/* While the guidance bar is shown, a page form gains the same room below it, so its own buttons can
+   always be scrolled above the bar. Only forms: full-height layouts (Chat) must not change. */
+body[data-core-ux-guide-bar] [data-guide-create-step] {
+  margin-bottom: var(--core-ux-guide-bar-space, 0px);
+}

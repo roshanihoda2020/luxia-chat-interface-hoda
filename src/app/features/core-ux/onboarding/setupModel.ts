@@ -16,26 +16,17 @@ export interface SetupStep {
 }
 
 /**
- * Five adaptive steps. A step is done only from real data or a real action. Steps the user's
- * permissions make impossible are "not applicable" and do not count. Skipped optional steps do not
- * count either. Score = done ÷ counted steps.
+ * Four adaptive stages. Profile details are not part of onboarding: accounts are provisioned by the
+ * organization, and Settings stays in the account menu. A stage is done only from real data or a real
+ * action. Stages the user's permissions make impossible are "not applicable" and do not count.
  */
 export function buildSetupSteps(facts: SetupFacts, progress: SetupProgress): SetupStep[] {
   const skipped = (id: SetupStepId) => progress.skipped.includes(id);
-  const profileDone = progress.profileSaved || facts.hasJobTitle;
   const knowledgePossible = facts.canAddKnowledge || (!facts.hasProject && facts.canCreateProject);
   return [
     {
-      id: "profile",
-      title: "Set up your profile",
-      description: "Your name and job title help your team recognise you.",
-      optional: true,
-      minutes: 1,
-      state: profileDone ? "done" : skipped("profile") ? "skipped" : "todo",
-    },
-    {
       id: "orientation",
-      title: "Get to know Luxia",
+      title: "Explore Luxia",
       description: "A one-minute tour of the essentials.",
       optional: true,
       minutes: 1,
@@ -43,8 +34,8 @@ export function buildSetupSteps(facts: SetupFacts, progress: SetupProgress): Set
     },
     {
       id: "project",
-      title: facts.hasProject ? "Open your Project" : "Create a Project",
-      description: "A Project holds the documents and data Luxia answers from.",
+      title: facts.hasProject ? "Open a Project" : "Create a Project",
+      description: "A Project holds the documents, data and chats for one topic, client or team.",
       optional: false,
       minutes: 1,
       state: facts.hasProject ? "done" : facts.canCreateProject ? "todo" : "not-applicable",
@@ -62,7 +53,7 @@ export function buildSetupSteps(facts: SetupFacts, progress: SetupProgress): Set
     },
     {
       id: "question",
-      title: "Ask a question",
+      title: "Ask your first question",
       description: "Start a chat and ask about your knowledge.",
       optional: false,
       minutes: 1,

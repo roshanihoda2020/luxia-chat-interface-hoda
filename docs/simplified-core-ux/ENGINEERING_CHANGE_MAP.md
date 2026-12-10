@@ -7,7 +7,8 @@ every checkpoint (see `WORKFLOW_PROTOCOL.md`).
 **Gate.** Every behaviour below is behind the Simplified Core UX preview gate
 (`src/app/features/core-ux/previewMode.ts`: build flag `VITE_CORE_UX_PREVIEW=true` plus
 `?core-ux=preview` per tab, `useCoreUxPreview()` / `isCoreUxPreview()`). With the gate off the app is
-identical to `main`. Labels:
+identical to `main`, except the shared tile Project Overview (M4t), which the product owner approved
+as the Overview for every user and Project. Labels:
 - **Production-intended** — proposed product behaviour, currently gated for design review.
 - **Preview-only** — review tooling; never ships.
 
@@ -27,6 +28,8 @@ identical to `main`. Labels:
 | `f1155ef` | Adaptive spotlight guidance and clearer progress (M4d) | 1 |
 | next `feat(knowledge-guide)` | Spotlight marks inside Create Constellation from real form state (M4e) | 2, 8 |
 | next `feat(onboarding)` | Guided not forced: dialogs, close notice, resume in place, defer, three-section tour, first-chat ending, essential progress (M4f) | 1, 8 |
+| next `feat(tiles)` | Shared tile pieces; Project Overview as a fixed composition of Home Tile components (M4t) | 5, 3, 8 |
+| next `feat(onboarding)` | Declared four-stage journey, Home setup panel, Search under the header, guidance placement (M4i) | 1, 2, 3, 7, 8 |
 
 Shared dependency: `src/app/App.tsx` is touched by most areas (it owns routing, app state and the
 handlers the new UI calls); each change there is a small, separately readable block guarded by
@@ -66,6 +69,15 @@ handlers the new UI calls); each change there is a small, separately readable bl
   `essentialScore()` drives the Home section's completion. Spotlight z 85, card z 90 (above the
   Settings dialog at z 70).
 - **Tests:** `validation/m2.mjs` (31, three sizes), `m4b.mjs` (39 + 8), `m4e.mjs`, `m2c.mjs`.
+
+- **M4i:** `onboarding/journey.ts` (declared substeps), `GuidedSetup.tsx` (`GuidedStepLayer` single
+  pointer; `AnchoredCard`, inline form slot, `GuideBar`; `useSetupPanel` / `SetupJourneyPanel` on
+  Home; welcome modal removed), `onboardingStore.ts` (`seen`, `viewing`, `collapsed`; profile stage
+  removed; old records sanitised), `setupModel.ts` (four stages). Stable markers: `data-guide`
+  (`navigation`, `new-project`), `data-guide-dialog` (`new-project`, `create-chat`). App:
+  `openProject(purpose)` action; the phone drawer closes when the guide resumes. Home: Search under
+  the header; the setup panel leads Home only while setup is unfinished. Backend: production storage
+  for setup progress and a first-login signal (unchanged open question). Tests: `m4i.mjs`, `m4b.mjs`.
 
 ## 2. Guided Knowledge Setup — production-intended
 - **Objective:** guide knowledge creation inside the existing Constellation create flow.
@@ -137,6 +149,15 @@ handlers the new UI calls); each change there is a small, separately readable bl
   "Not started". `ChatsModule firstChatAction`; `compactEmpty` on Outputs, Vidgets, Recent activity
   (`ProjectModuleCard size="compact"`). Counts unchanged.
 
+- **M4t (shared, not gated):** `project-overview/ProjectOverviewTiles.tsx` composes the Home Tile
+  components in a fixed 12-column layout (Navigator, Galaxy, Constellations, Chats, Outputs &
+  Dashboards, Vidgets, Recent activity). Shared pieces moved to `home/homeBuilder/homeTileVisuals.tsx`
+  (`HomeTileOutlineAction`, `HomeTileEmptyState`, `HomeTileListRow`, `HomeTileStackCard`,
+  `HomeTileMeta`) and reused by Home (`CollectionHomeTile`, `ToolHomeTile`). Permission gates are the
+  existing props (`onAddConstellation` ← `userCanConfigureProject`; `canManageVidgets`). Floating
+  "Ask Navigator" hides while the Navigator tile is in view (`project-assistant/inlineNavigatorEntry.ts`).
+  Removed: `ProjectGalaxyCard`, `ProjectModules`, `ProjectDomainMarker`, `ProjectAssistantOverviewEntry`.
+
 ## 6. Shared UX and Interaction Improvements — production-intended
 - **Objective:** floating elements stay attached, in view, keyboard-friendly.
 - **UX:** pickers anchor to their control, flip only when needed, scroll internally, focus without
@@ -148,7 +169,8 @@ handlers the new UI calls); each change there is a small, separately readable bl
 
 ## 7. Preview-only Demo Infrastructure — preview-only, never ships
 - **Objective:** design review and A/B comparison.
-- **UX:** preview banner (Show original; Restart First-Time Demo; Return to original user).
+- **UX:** preview banner (Show original; Restart First-Time Demo; Return to original user); one
+  short row on phones so it does not cover the page.
 - **Commits:** `1eeab47`, `a608f7f`.
 - **Files:** `core-ux/previewMode.ts`, `core-ux/CoreUxPreviewBanner.tsx`, `App.tsx`
   (`restartFirstTimeDemo`, `returnFromFirstTimeDemo`), `.env.example`, `src/vite-env.d.ts`.

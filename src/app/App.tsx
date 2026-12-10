@@ -161,8 +161,8 @@ import { Toaster, toast } from "sonner";
 import { CoreUxPreviewBanner } from "./features/core-ux/CoreUxPreviewBanner";
 import { CORE_UX_DEMO_USER_PREFIX, isCoreUxPreview, useCoreUxPreview } from "./features/core-ux/previewMode";
 import { UnifiedContextControl } from "./features/core-ux/UnifiedContextControl";
-import { markProfileSaved, publishSetupEnv, replaySetup } from "./features/core-ux/onboarding/onboardingStore";
-import { GuidedStepLayer, SetupWelcome } from "./features/core-ux/onboarding/GuidedSetup";
+import { publishSetupEnv, replaySetup, useSetupStatus } from "./features/core-ux/onboarding/onboardingStore";
+import { GuidedStepLayer } from "./features/core-ux/onboarding/GuidedSetup";
 import {
   CAPSULE_CAPABILITY_PATH,
   capabilityIdFromPath,
@@ -913,6 +913,7 @@ function NewChatModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="new-chat-title"
+        data-guide-dialog="create-chat"
       >
         <div
           className="flex flex-shrink-0 items-start justify-between px-7 pt-5 pb-4"
@@ -1363,6 +1364,12 @@ export default function App() {
   const [leftNavCollapsedPreference, setLeftNavCollapsedPreference] = useState(readLeftNavCollapsedPreference);
   const [leftNavSecondaryOpen, setLeftNavSecondaryOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  // Guided setup resumed from the account menu in the phone drawer: the drawer closes so the guide
+  // continues on the page.
+  const setupStatus = useSetupStatus();
+  useEffect(() => {
+    if (setupStatus === "active") setMobileNavOpen(false);
+  }, [setupStatus]);
   // When the mobile drawer closes, focus returns to the "Open navigation" control.
   const mobileNavWasOpenRef = useRef(false);
   useEffect(() => {
@@ -3660,7 +3667,6 @@ export default function App() {
   ) {
     const nextName = draft.name.trim();
     if (!nextName) return;
-    markProfileSaved(userId);
     setOrganizationUsersState((prev) =>
       prev.map((user) =>
         user.id === userId
@@ -7507,7 +7513,6 @@ export default function App() {
   // Simplified Core UX guided setup: facts come from the real workspace; progress is mock (prototype).
   const setupFacts = useMemo(() => ({
     userName: prototypeUser.name,
-    hasJobTitle: Boolean(prototypeUser.jobTitle?.trim()),
     hasProject: accessibleHomeProjects.some((project) => project.status !== "archived"),
     canCreateProject: canCreateProject(prototypeUserId),
     usableKnowledge: workingAccessibleOverviewConstellations.length > 0,
@@ -7522,8 +7527,14 @@ export default function App() {
       view: appView,
       actions: {
         goHome: () => handleNavigateHome(),
-        openProfile: () => handleOpenAccountSettings("profile"),
         openNewProject: () => setShowNewProjectModal(true),
+        openProject: (purpose) => {
+          const projectId = purpose === "question"
+            ? workingAccessibleOverviewConstellations[0]?.projectId
+            : accessibleHomeProjects.find((project) => project.status !== "archived" && canCreateConstellation(project.viewerProjectRole))?.id;
+          if (projectId) handleOpenProjectOverview(projectId);
+          else if (purpose === "knowledge") toast.message("A Project Owner or Manager adds knowledge.");
+        },
         addKnowledge: () => {
           const target = accessibleHomeProjects.find((project) => project.status !== "archived" && canCreateConstellation(project.viewerProjectRole));
           if (target) handleOpenConstellationCreate(target.id);
@@ -10208,7 +10219,7 @@ export default function App() {
           onReturn: returnFromFirstTimeDemo,
         }}
       />
-      {coreUxPreview ? <><GuidedStepLayer /><SetupWelcome /></> : null}
+      {coreUxPreview ? <GuidedStepLayer /> : null}
       <ProjectAssistantHost
         projectId={contextProjectId}
         projectName={contextProjectLabel ?? "Project"}

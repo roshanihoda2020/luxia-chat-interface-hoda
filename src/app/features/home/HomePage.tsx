@@ -1,6 +1,6 @@
 import { useMemo, useEffect, useRef, useState, type ReactNode } from "react";
 import { useCoreUxPreview } from "@/app/features/core-ux/previewMode";
-import { useSetupChip, useSetupSection } from "@/app/features/core-ux/onboarding/GuidedSetup";
+import { useSetupChip, useSetupPanel } from "@/app/features/core-ux/onboarding/GuidedSetup";
 import { Button } from "@/app/components/ui/button";
 import {
   LuxiaPageFrame,
@@ -125,7 +125,7 @@ import { useExploreFeed } from "@/app/features/explore/useExploreFeed";
 import { WhatsNewNotice } from "@/app/features/explore/WhatsNewNotice";
 import { ENABLE_REFINED_HOME_PROJECT_TILES } from "./homeAskLuxiaFlags";
 import { setExplorePreference, useExploreUserState } from "@/app/features/explore/exploreState";
-import { HomeTileSurfaceProvider as SectionSurface } from "./homeBuilder/HomeTileSurface";
+import { HomeTileSurface, HomeTileSurfaceProvider as SectionSurface } from "./homeBuilder/HomeTileSurface";
 import type { ExploreUpdate } from "@/app/features/explore/types";
 import { ProjectsBrowser, ProjectsPreview } from "@/app/features/project";
 import { filterActiveProjects, rankProjectsByRecency } from "@/app/features/project/data";
@@ -434,7 +434,7 @@ export function HomePage({
   })();
   const coreUxPreview = useCoreUxPreview();
   const setupChip = useSetupChip();
-  const setupSection = useSetupSection();
+  const setupPanel = useSetupPanel();
   const homeBuilder = useHomeLayout(homeLayoutUserId, homeStage, {
     hasProjects: activeProjects.length > 0,
     canRunVerifai: canRunVerifaiReview,
@@ -1760,7 +1760,7 @@ export function HomePage({
    * Customize Home › Layout › Home sections shows them again. `placement` renders the sections that
    * belong above the tiles ("before") or below them ("after").
    */
-  function renderSystemSections(placement: "before" | "after" = "before") {
+  function renderSystemSections(placement: "lead" | "before" | "after" = "before") {
     const sectionTile = (type: "get-started" | "try-example"): HomeTile => ({
       id: `section-${type}`, type, x: 0, y: 0, w: 12, h: 4, config: {},
     });
@@ -1778,18 +1778,16 @@ export function HomePage({
     };
     return (
       <>
-        {placement === "before" && coreUxPreview && setupSection
-          ? section("get-started", "soft", (
-            <GetStartedHomeTile
-              density={densityOf(sectionTile("get-started"))}
-              steps={setupSection.steps}
-              onHide={setupSection.onHide}
-              progressText={setupSection.progressText}
-              progress={setupSection.progress}
-              completeText={setupSection.completeText}
-              footer={setupSection.footer}
-            />
-          ))
+        {/* Simplified Core UX: unfinished setup leads the first-entry Home (above Ask Luxia); once it
+            is complete, Home returns to its normal order. */}
+        {coreUxPreview && setupPanel && !editing && (placement === "lead") === setupPanel.leads && placement !== "after"
+          ? (
+            <SectionSurface value="default">
+              <section aria-label="Get started with Luxia" className="mb-6 min-w-0" data-home-section="get-started">
+                <HomeTileSurface density="large">{setupPanel.panel}</HomeTileSurface>
+              </section>
+            </SectionSurface>
+          )
           : null}
         {placement === "before" && showGetStarted && !coreUxPreview
           ? section("get-started", "soft", (
@@ -1800,7 +1798,7 @@ export function HomePage({
             />
           ))
           : null}
-        {showDiscover && (placement === "after") === discoverAfterTiles
+        {placement !== "lead" && showDiscover && (placement === "after") === discoverAfterTiles
           ? section("try-example", "featured", (
             <TryExampleHomeTile
               density={densityOf(sectionTile("try-example"))}
@@ -2079,6 +2077,16 @@ export function HomePage({
           : undefined}
       />
 
+      {/* Search sits right under the page header in every Home state, so it is always in the same place. */}
+      <GlobalSearch
+        projects={activeProjects}
+        recentWork={workWithPin}
+        constellations={constellations}
+        onSelect={handleSearchSelect}
+      />
+
+      {renderSystemSections("lead")}
+
       <HomeStartPanel
         projects={galaxyProjects}
         selectedProjectId={startProject?.id ?? null}
@@ -2111,13 +2119,6 @@ export function HomePage({
         onViewAllWork={() => onBrowseModeChange("your-work")}
         canCreateProject={mayCreateProject}
         onNewProject={onNewProject}
-      />
-
-      <GlobalSearch
-        projects={activeProjects}
-        recentWork={workWithPin}
-        constellations={constellations}
-        onSelect={handleSearchSelect}
       />
 
       {/* Outside the tile grid; hidden while customizing or when a What's New tile already shows the updates. */}

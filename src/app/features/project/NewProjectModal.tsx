@@ -39,7 +39,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md" data-guide-dialog="new-project">
         <DialogHeader>
           <DialogTitle>New Project</DialogTitle>
         </DialogHeader>

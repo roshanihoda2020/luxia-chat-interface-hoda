@@ -202,10 +202,27 @@ Capture progressively; the final ZIP must reflect the latest version.
 | M4f | "Guided, not forced": close notice with Resume, account-menu Resume, Add knowledge later, three-section Home tour, sectioned (not per-field) marks, first-chat ending, essential vs optional progress | Done |
 | M4g | Project Overview, approved parts: no header shortcuts, actionable Constellations empty state, compact Navigator, Knowledge and Interactions above Outputs, accurate empty copy; onboarding "How to add knowledge" on that empty state; Home tour "Your workspace" fix | Done |
 | M4g2 | Project Overview state-driven refinement: compact "Not ready yet" Galaxy until a usable Constellation exists, initialised Chats shown as "Not started" (no invented time), first-question action in Chats once ready, compact empty Outputs / Vidgets / Activity | Done |
-| M4i | Onboarding interaction model (pending the root-cause review requested by the product owner) | Next |
+| M4i | Declared guided journey (one pointer, typed substeps, explicit forward action), four stages without Profile, First-Time Home setup panel above Ask Luxia, Search under the header, guidance placement rules (anchored / inline above page forms / guidance bar) | Done; awaiting visual review |
+| M4t | Shared Tile Project Overview for every user and Project (fixed composition of the Home Tile components), shared tile pieces extracted | Done; consolidated Tile-system review in progress |
 | M4h | Contextual first-use guides (Data Sources, Constellations, Galaxy, Capsule, Dashboards, Vidgets) on the same guidance system | To do |
 | M5 | Product-wide simplification | To do |
 | M6 | Validation, audit ZIP and review | To do |
+
+### M4i · Declared guided journey (done)
+
+- `onboarding/journey.ts` declares the four stages (Explore Luxia, Create or open a Project, Add
+  knowledge, Ask your first question) as ordered substeps: kind (info / action / form), where it
+  happens, stable target (`data-guide`, `data-guide-dialog`, `data-guide-create-step`, Overview
+  markers), completion from real state, forward hint ("Select New Project above").
+- `GuidedStepLayer` renders one substep from one pointer: live (first not completed) or `viewing`
+  (Back / Review / Replay, read-only). Tutorial Back never changes forms or resources; the form's
+  own Previous step keeps entries and the guide follows it.
+- Placement: anchored beside controls and dialogs on wider screens; page forms get the card inline
+  above the form (never over fields, lists or buttons); otherwise the guidance bar (content column,
+  never over navigation, top when the target is low, keyboard- and safe-area-aware, collapsible).
+- Profile Setup removed from onboarding (Settings stays in the account menu). The welcome modal is
+  replaced by the Home setup panel (Start guided setup / Explore on my own; Resume only once
+  started; Hide setup; header chip).
 
 ### M1 · Unified context selection (done)
 
@@ -388,15 +405,23 @@ Capture progressively; the final ZIP must reflect the latest version.
 
 ## 7. Remaining tasks
 
-1. M4i: onboarding interaction model, after the product owner reviews the root-cause report
-   (one controller-owned step machine; form-level marks; explicit forward action on every mark).
-   Then M4h contextual first-use guides.
-2. M5: "View all conversations" links (History footer, Chats panel), wording ("Open in Project"),
+1. Consolidated Universal Tile System review (product owner, latest): choose existing tile
+   variants by content and count on Home and the Overview, no Overview-only visuals, report gaps
+   instead of new tile types; recapture the five-screen review.
+2. Complete onboarding flow and pop-up review ZIP (`Luxia_Complete_Onboarding_Flow_and_Popup_Review.zip`)
+   from a frozen build; no further onboarding redesign before that review. Then M4h.
+3. M5: "View all conversations" links (History footer, Chats panel), wording ("Open in Project"),
    empty states, spacing; before/after captures.
-3. M6: typecheck and build; preview-off parity vs `f1ce174`; journeys for user-06, user-05, user-04;
+4. M6: typecheck and build; preview-off parity vs `f1ce174`; journeys for user-06, user-05, user-04;
    the audit ZIP (section 5); final URLs.
 
 ## 8. Known issues and open questions
+
+- `scripts/verify-home-tiles.mjs` fails on the `two-thirds` size preset, which exists since `f1ce174`
+  (on `main`); not caused by this branch.
+- Demo data returns the same 8 outputs for every Project (existing mock).
+- The tile Overview is shared, so `?core-ux=original` now shows it too (approved general rollout);
+  preview-off parity with `f1ce174` no longer holds for the Project Overview page.
 
 - No reopen entry for experienced users who never started setup (by design for now).
 - No seeded identity is "invited to a Project with knowledge but no questions yet"; scoring for that
@@ -423,6 +448,12 @@ Capture progressively; the final ZIP must reflect the latest version.
 `homeBuilder/useHomeLayout.ts`, `docs/simplified-core-ux/*`.
 
 ## 10. Test results (latest checkpoint)
+
+- M4i / M4t checkpoint: tsc and `vite build` pass. `m4i.mjs` (new, declared journey end to end):
+  PDF 92, CSV 92, Database 91 at 1440×1000; PDF 92 at 390×844; Database 91 at 1280×720.
+  `m4b.mjs` (rewritten: First-Time Home panel, Start vs Resume, Explore on my own, Hide setup and
+  chip, skip/close, Replay, Restart and Return) 21. `m4.mjs` 22, `m4c.mjs` 14, `m1.mjs` 23,
+  `pos.mjs` 111. `m2.mjs` and `m4e.mjs` (old five-step model with profile) are replaced by `m4i.mjs`.
 
 - `npx tsc --noEmit -p .`: pass.
 - `m1.mjs`: 23 / 23 pass. `m2.mjs`: 30 / 30 pass (profile, 4-step tour with Back, Pause, Hide →

@@ -77,7 +77,7 @@ export function HomeHeader({ userName, onNewProject, onCustomize, customizing, f
       }
       secondaryAction={
         onNewProject ? (
-          <Button type="button" {...LUXIA_PAGE_HEADER_ACTION.secondary} onClick={onNewProject}>
+          <Button type="button" {...LUXIA_PAGE_HEADER_ACTION.secondary} onClick={onNewProject} data-guide="new-project">
             New Project
           </Button>
         ) : undefined

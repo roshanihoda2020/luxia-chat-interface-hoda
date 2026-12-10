@@ -42,110 +42,71 @@ export function useCreateFlow(): CreateFlowState | null {
   );
 }
 
-export interface CreatePhase {
-  id: string;
-  /** Selector of the real control or group the spotlight frames. */
-  target: string;
+export interface CreateStageGuide {
   title: string;
   body: string;
-  done: boolean;
-  side?: "bottom" | "top" | "right" | "left";
+  /** The forward instruction, updated from the form's own validation. */
+  hint: string;
 }
 
 const TYPE_LABEL = { pdf: "PDF", csv: "CSV", database: "Database" } as const;
 
-/**
- * Every contextual substep of "Add knowledge" for the chosen type and Data Source mode, in order.
- * A substep is done when the form says so (its own validation), never because it was shown.
- * The guide shows the first one that is not done.
- */
-export function createPhases(flow: CreateFlowState, focusedId: string | null): CreatePhase[] {
-  const { step, type, mode, errors } = flow;
-  const pastBasics = step !== "basics";
-  const pastData = step === "review";
-  const shown = (key: string) => flow.visibleErrors.includes(key);
-  const label = type ? TYPE_LABEL[type] : "";
-  // One mark per meaningful part of the form, not per field: the decision (type), the details
-  // (name, then the form's own Continue), where the data lives, the data itself, then Create.
-  const phases: CreatePhase[] = [
-    {
-      id: "type",
-      target: '[data-guide-create-target="type"]',
-      title: "What kind of knowledge?",
-      body: "A Constellation is a set of knowledge in your Project that Luxia answers from. Choose PDF for documents, CSV for a table, or Database for live data.",
-      done: pastBasics || !errors.type,
-    },
-    {
-      id: "name",
-      target: '[data-guide-create-target="name"]',
-      title: shown("name") && errors.name ? "Check the name" : "Name it, then Continue",
-      body: shown("name") && errors.name
-        ? errors.name
-        : "Use a name your team will recognise. The description is optional.",
-      side: "top",
-      done: pastBasics,
-    },
-  ];
+const sentence = (parts: string[]) => {
+  const text = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
 
-  const continueHint = " Then Continue to review.";
-  if (mode === "existing") {
-    const more = type === "database";
-    phases.push({
-      id: "existing",
-      target: '[data-guide-create-target="existing"]',
-      title: shown("existingSource") && errors.existingSource ? "Choose a Data Source" : "Use data already in Luxia",
-      body: `Only Data Sources that suit a ${label} Constellation are listed. Nothing is copied.${type === "pdf" ? " All its documents are included unless you narrow the selection." : ""}${more ? "" : continueHint}`,
-      done: more ? pastData || !errors.existingSource : pastData,
-    });
-  } else {
-    const dsFieldId = type ? `ds-name-${type === "database" ? "db" : type}` : "";
-    phases.push({
-      id: "data-source",
-      target: '[data-guide-create-target="data-source"]',
-      title: "Name the Data Source",
-      body: `A Data Source stores your ${type === "database" ? "database connection" : "files"}, so other Constellations can reuse it. Ownership and tags can stay as they are.${flow.existingAvailable ? " Already in Luxia? Choose Use existing Data Source above." : ""}`,
-      done: pastData || (!errors.dataSourceName && focusedId !== dsFieldId),
-    });
-    if (type === "pdf" || type === "csv") {
-      phases.push({
-        id: "upload",
-        target: '[data-guide-create-target="upload"]',
-        title: shown("files") && errors.files ? "Add a file first" : type === "pdf" ? "Upload your PDFs" : "Upload a CSV file",
-        body: shown("files") && errors.files
-          ? errors.files
-          : (type === "pdf"
-            ? "Drop the documents here or browse. You can add more later."
-            : "Luxia reads the columns as a table. The default delimiter and header row suit most files.") + continueHint,
-        side: "top",
-        done: pastData,
-      });
-    }
+/**
+ * Guidance for the three real stages of Create Constellation (Basics, Add Data, Review). One card per
+ * stage frames the whole form, including its own Continue / Previous step / Cancel; the instruction
+ * follows what the form still needs. The form is never filled in or submitted by the guide.
+ */
+export function createStageGuide(stage: CreateFlowState["step"], flow: CreateFlowState | null): CreateStageGuide {
+  const errors = flow?.errors ?? {};
+  const shown = (key: keyof CreateFlowState["errors"]) => Boolean(flow?.visibleErrors.includes(key) && errors[key]);
+  const type = flow?.type ?? null;
+  const label = type ? TYPE_LABEL[type] : "";
+
+  if (stage === "basics") {
+    const hint = shown("type") ? `${errors.type} Then select Continue.`
+      : shown("name") ? `${errors.name} Then select Continue.`
+      : !type ? "Choose a type and enter a name, then select Continue."
+      : errors.name ? "Enter a name, then select Continue."
+      : "Select Continue to add your data.";
+    return {
+      title: "Basics: what kind of knowledge?",
+      body: "A Constellation is a set of knowledge in your Project that Luxia answers from. Choose PDF for documents, CSV for a table or Database for live data, and give it a name your team will recognise. The description is optional.",
+      hint,
+    };
   }
-  if (type === "database") {
-    phases.push({
-      id: "tables",
-      target: '[data-guide-create-target="tables"]',
-      title: shown("tables") && errors.tables ? "Select at least one table" : "Choose the tables",
-      body: `Luxia may query only the tables you select. Views are optional.${continueHint}`,
-      side: "top",
-      done: pastData,
-    });
+
+  if (stage === "data") {
+    const existing = flow?.mode === "existing";
+    const what = type === "pdf" ? "documents" : type === "csv" ? "table" : "database";
+    const ownership = " Ownership decides who can use the data: Organizational follows your organization\u2019s Access Levels; Private starts with only you, and you can share it later.";
+    const body = existing
+      ? `Choose a Data Source already in Luxia. Only sources that suit a ${label} Constellation are listed; nothing is copied and its access rules stay as they are.${type === "pdf" ? " All its documents are included unless you narrow the selection." : type === "csv" ? " Then choose the table to use." : " Then select the tables Luxia may query."}`
+      : `${type === "database"
+        ? "Your database connection is stored in a Data Source, so other Constellations can reuse it. Name it, then select the tables Luxia may query."
+        : type === "pdf"
+          ? "Your PDFs are stored in a Data Source, so other Constellations can reuse them. Name it, then upload the documents."
+          : "Your CSV file is stored in a Data Source, so other Constellations can reuse it. Name it, then upload the file; the default delimiter and header row suit most files."}${ownership}${flow?.existingAvailable ? " Already in Luxia? Choose Use existing Data Source." : ""}`;
+    const order: (keyof CreateFlowState["errors"])[] = ["existingSource", "dataSourceName", "files", "tables"];
+    const visible = order.find((key) => shown(key));
+    const todo: string[] = [];
+    if (existing && errors.existingSource) todo.push("choose a Data Source");
+    if (!existing && errors.dataSourceName) todo.push("name the Data Source");
+    if (!existing && (type === "pdf" || type === "csv") && errors.files) todo.push(type === "pdf" ? "upload your PDFs" : "upload a CSV file");
+    if (type === "database" && errors.tables) todo.push("select at least one table");
+    const hint = visible ? `${errors[visible]} Then select Continue.`
+      : todo.length ? `${sentence(todo)}, then select Continue.`
+      : "Select Continue to review.";
+    return { title: `Add Data: your ${what}`, body, hint };
   }
-  phases.push(flow.ready
-    ? {
-      id: "create",
-      target: '[data-guide-create-target="primary"]',
-      title: "Create your Constellation",
-      body: "Check the summary, then create it. Instructions and other settings are optional and can be changed later.",
-      side: "top",
-      done: false,
-    }
-    : {
-      id: "create-blocked",
-      target: '[data-guide-create-target="readiness"]',
-      title: "Something still needs attention",
-      body: `${flow.readinessMessage} Use Previous step to fix it.`,
-      done: false,
-    });
-  return phases;
+
+  return {
+    title: "Review and create",
+    body: "Check the summary. Instructions and other settings are optional and can be changed later.",
+    hint: !flow || flow.ready ? (flow?.creating ? "Creating your Constellation…" : "Select Create Constellation.") : `${flow.readinessMessage} Use Previous step to fix it.`,
+  };
 }

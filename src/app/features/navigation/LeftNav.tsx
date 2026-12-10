@@ -1867,6 +1867,7 @@ export function LeftNav({
 
   const aside = (
     <aside
+      data-guide="navigation"
       ref={asideRef}
       id={SIDEBAR_ID}
       // Width animation in CSS so the OS reduced-motion setting applies live (motion-reduce).

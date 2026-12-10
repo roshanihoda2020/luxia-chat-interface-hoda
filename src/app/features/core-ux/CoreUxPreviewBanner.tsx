@@ -20,10 +20,11 @@ export function CoreUxPreviewBanner({ demo }: {
       role="status"
       className="pointer-events-none fixed inset-x-0 top-0 z-[60] flex justify-center"
     >
-      <div className="pointer-events-auto flex items-center gap-3 rounded-b-xl bg-[var(--luxia-brand-primary,#2B1A4E)] px-3.5 py-1 text-[12px] text-white shadow-md">
+      <div className="pointer-events-auto flex max-w-[calc(100vw-72px)] items-center gap-1 whitespace-nowrap rounded-b-xl sm:max-w-none sm:gap-3 bg-[var(--luxia-brand-primary,#2B1A4E)] px-1.5 py-1 text-[11px] text-white shadow-md sm:px-3.5 sm:text-[12px]">
         <span className="flex items-center gap-1.5 font-medium">
           <Eye className="size-3.5" aria-hidden />
-          Simplified Core UX · preview
+          {/* Phones: one short row, so the toolbar never covers the page's own controls. */}
+          <span className="hidden sm:inline">Simplified Core UX · preview</span>
         </span>
         <button
           type="button"
@@ -31,17 +32,20 @@ export function CoreUxPreviewBanner({ demo }: {
           onClick={() => setCoreUxPreview(false)}
           className="rounded-md px-2 py-0.5 font-medium text-white/90 underline-offset-2 hover:bg-white/10 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
         >
-          Show original
+          <span className="hidden sm:inline">Show original</span>
+          <span className="sm:hidden">Original</span>
         </button>
         {demo ? (
           <>
-            <span aria-hidden className="h-3.5 w-px bg-white/25" />
+            <span aria-hidden className="hidden h-3.5 w-px bg-white/25 sm:block" />
             <button type="button" data-core-ux-restart-demo onClick={demo.onRestart} className="rounded-md px-2 py-0.5 font-medium text-white/90 underline-offset-2 hover:bg-white/10 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
-              Restart First-Time Demo
+              <span className="hidden sm:inline">Restart First-Time Demo</span>
+              <span className="sm:hidden">Restart demo</span>
             </button>
             {demo.returnName ? (
               <button type="button" data-core-ux-return-user onClick={demo.onReturn} className="rounded-md px-2 py-0.5 font-medium text-white/90 underline-offset-2 hover:bg-white/10 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
-                {`Return to ${demo.returnName}`}
+                <span className="hidden sm:inline">{`Return to ${demo.returnName}`}</span>
+                <span className="sm:hidden" aria-label={`Return to ${demo.returnName}`}>Exit demo</span>
               </button>
             ) : null}
           </>
