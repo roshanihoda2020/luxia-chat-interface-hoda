@@ -32,9 +32,11 @@ the preview; original comparison mode stays the `main` baseline). Labels:
 | `0c2d00d` | Declared four-stage journey, Home setup panel, Search under the header, guidance placement (M4i) | 1, 2, 3, 7, 8 |
 | `d05e6e2` | Tile variants by content and count; state-based Overview order; sole-Project Home default; tighter Ask Luxia (M4t2) | 5, 3, 8 |
 | `70c8249`, `5cf40c9` | Contextual next step, one progress model, inline form guidance, bar placement, compact completion (M4i2) | 1, 2, 8 |
-| next `feat(tiles)` | Overview from Home tile components by content; optional tile props; original Overview restored for comparison (M4k) | 5, 3, 8 |
-| next `feat(home)` | Search position and Ask Luxia refinements gated to the preview (M4k) | 3 |
-| next `feat(onboarding)` | One guide card in three placements, inline completion, Previous tip rules, Create Chat path, Data Source explanation (M4k) | 1, 2, 4, 8 |
+| `bb1484a` | Overview from Home tile components by content; optional tile props; original Overview restored for comparison (M4k) | 5, 3, 8 |
+| `ce26d58` | Search position and Ask Luxia refinements gated to the preview (M4k) | 3 |
+| `9560a68`, `e63d828` | One guide card in three placements, inline completion, Previous tip rules, Create Chat path, Data Source explanation, purple progress (M4k) | 1, 2, 4, 8 |
+| `c86e527` | Optional internal creation actions in the tile catalog (M4k2) | 5, 3 |
+| next `feat(tiles)` | Two-zone Overview composition, preview capacities, Chats count; established Home default and single-item defaults (M4k2) | 5, 3, 8 |
 
 Shared dependency: `src/app/App.tsx` is touched by most areas (it owns routing, app state and the
 handlers the new UI calls); each change there is a small, separately readable block guarded by
@@ -189,6 +191,12 @@ handlers the new UI calls); each change there is a small, separately readable bl
   / `unavailableReason` / `settingsLabel`, Constellation `settings`. `ProjectOverviewPage` renders the
   tiles only in the preview; the 55791be Overview files are restored for original mode. Guide slot
   `data-core-ux-guide-slot="constellations"` after the Constellations tile.
+
+- **M4k2:** `homeTileVisuals.tsx` `HomeTileCreate` / `HomeTileCreateAction` (documented in
+  `docs/LUXIA-HOME-HANDOFF.md`, "Tile catalog: internal creation actions"); `maxItems` on the Chats and
+  Constellations collections; `ProjectOverviewTiles` two independent zones (8 + 4); Home
+  `defaultLayout.ts` / `layouts.ts`: established default and content-driven single-item tiles for
+  users without a saved layout (preview only).
 
 ## 6. Shared UX and Interaction Improvements — production-intended
 - **Objective:** floating elements stay attached, in view, keyboard-friendly.

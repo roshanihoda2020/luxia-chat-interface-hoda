@@ -205,6 +205,7 @@ Capture progressively; the final ZIP must reflect the latest version.
 | M4i | Declared guided journey (one pointer, typed substeps, explicit forward action), four stages without Profile, First-Time Home setup panel above Ask Luxia, Search under the header, guidance placement rules (anchored / inline above page forms / guidance bar) | Done; awaiting visual review |
 | M4t | Shared Tile Project Overview for every user and Project (fixed composition of the Home Tile components), shared tile pieces extracted | Done |
 | M4t2 | Universal Tile System review: variants chosen by content and count (Overview and Home), state-based Overview order for empty Projects, sole-Project Home default uses the individual Project tile, Ask Luxia tighter with beginner prompts only for users without a Project and a Chat | Done; awaiting visual review |
+| M4k2 | Tile catalog: optional internal creation actions (`HomeTileCreate`) replacing section-heading buttons; Overview composition as two independent zones (Constellations + Chats, Outputs, Recent activity | Galaxy, Navigator, Vidgets) with representative preview capacities and stable section positions; Chats count matches the sidebar ("2 Chats · 1 not started"); established-user Home default from existing tiles (Projects, Recent chats, Galaxies, Tools, Dashboards, Vidgets) with a compact Ask Luxia; single Chat / single Project use individual tiles; onboarding progress in brand purple; Home away-step guidance inside the setup panel | Done; four-state review delivered |
 | M4k | Consolidated correction: one compact guide card in three placements (anchored coach mark, inline in forms and sections, phone sheet), completion inline under the answer, "Previous tip" limited to the current screen, Create Chat path guided and tested, existing-Data-Source explanation; tile Overview built from Home tile components with content-driven variants; original comparison mode restored to the `main` Overview and Home | Done; awaiting review |
 | M4i2 | Onboarding refinements: contextual next step ("Add knowledge to <Project>"), one progress model, stable stage names, form guidance inline above forms, guidance bar never over its target, compact completion card | Done |
 | M4h | Contextual first-use guides (Data Sources, Constellations, Galaxy, Capsule, Dashboards, Vidgets) on the same guidance system | To do |
@@ -455,6 +456,10 @@ Capture progressively; the final ZIP must reflect the latest version.
 
 ## 10. Test results (latest checkpoint)
 
+- M4k2 checkpoint: tsc and build pass; `m4.mjs` 38 (internal actions, capacities, established Home
+  default, saved layout persistence, original-mode parity); `m4i.mjs` PDF 91 (1440), Database 89
+  (1280×720), CSV 90 (1024×768), CSV 90 (390×844); `m4j.mjs` 11; `m4b.mjs` 21; `m4c.mjs` 14; `m1.mjs` 23;
+  `pos.mjs` 111.
 - M4k checkpoint: tsc and build pass. `m4i.mjs` PDF 91, CSV 91, Database 90 (1440×1000); Database 89
   (1280×720); CSV 90 (1024×768); PDF 90 (390×844). `m4j.mjs` (new: two Constellations, guided Create
   Chat dialog, Capsule matches the choice, completion only after sending) 11. `m4b.mjs` 21; `m4.mjs` 29

@@ -621,7 +621,8 @@ export function GuidedStepLayer() {
             role="region"
             aria-label={`Setup guide: ${title}`}
             className="min-w-0 overflow-hidden rounded-[12px] border"
-            style={{ background: "var(--luxia-surface)", borderColor: "var(--luxia-opacity-brand-secondary-24)", borderLeft: "3px solid var(--luxia-purple-50, #8E63EB)" }}
+            // Compact, never the full width of a column or form: guidance, not another section.
+            style={{ maxWidth: slot.matches("[data-core-ux-form-guide-slot]") ? 600 : 420, background: "var(--luxia-surface)", borderColor: "var(--luxia-opacity-brand-secondary-24)", borderLeft: "3px solid var(--luxia-purple-50, #8E63EB)" }}
             data-core-ux-guide-card=""
             data-placement="inline"
             {...guideState}
