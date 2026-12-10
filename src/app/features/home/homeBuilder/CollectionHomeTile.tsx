@@ -22,7 +22,8 @@ export interface HomeCollectionItem {
   detail?: string;
   /** Accessible name of the row's action (e.g. "Open Galaxy for Project name 01"). */
   openLabel: string;
-  onOpen: () => void;
+  /** Rows only: without it the row is information, not a link (e.g. an activity with nowhere to go). */
+  onOpen?: () => void;
   /** Card layout only: a real preview shown above the title (e.g. a saved output). */
   preview?: ReactNode;
   /** Rows only: a per-item visual instead of the shared item icon (e.g. a Vidget's character). */
@@ -105,6 +106,7 @@ const CARD_LAYOUT: Record<"large" | "wide", { cards: number; perRow: number; col
 
 const ROW_BUTTON =
   `flex w-full min-w-0 items-center gap-2.5 rounded-[6px] px-1 py-1.5 text-left hover:bg-[var(--home-tile-row-hover)] ${HOME_TILE_FOCUS_RING}`;
+const ROW_STATIC = "flex w-full min-w-0 items-center gap-2.5 rounded-[6px] px-1 py-1.5 text-left";
 
 function Badge({ children }: { children: ReactNode }) {
   return (
@@ -115,6 +117,14 @@ function Badge({ children }: { children: ReactNode }) {
       {children}
     </span>
   );
+}
+
+/** The row's one link, or the same row as plain information when the item opens nothing. */
+function RowShell({ item, children }: { item: HomeCollectionItem; children: ReactNode }) {
+  if (!item.onOpen) {
+    return <div className={ROW_STATIC} data-home-collection-row-static="">{children}</div>;
+  }
+  return <button type="button" onClick={item.onOpen} aria-label={item.openLabel} className={ROW_BUTTON}>{children}</button>;
 }
 
 function ItemRow({
@@ -129,7 +139,7 @@ function ItemRow({
   compact: boolean;
 }) {
   return (
-    <button type="button" onClick={item.onOpen} aria-label={item.openLabel} className={ROW_BUTTON}>
+    <RowShell item={item}>
       {item.leading ? (
         <span className="shrink-0" aria-hidden>{item.leading}</span>
       ) : itemIcon ? (
@@ -153,15 +163,12 @@ function ItemRow({
           {item.aside}
         </span>
       ) : null}
-    </button>
+    </RowShell>
   );
 }
 
-/**
- * A preview card (a real preview above the title, e.g. a saved output). `showDetail` false (two
- * compact rows): the second line stays in the tooltip so both rows fit.
- */
-export function HomeCollectionItemCard({ item, showDetail = true }: { item: HomeCollectionItem; showDetail?: boolean }) {
+/** `showDetail` false (two compact rows): the second line stays in the tooltip so both rows fit. */
+function ItemCard({ item, showDetail = true }: { item: HomeCollectionItem; showDetail?: boolean }) {
   const lines = [item.meta, item.detail].filter(Boolean).join(" · ");
   return (
     <button
@@ -210,6 +217,7 @@ export function CollectionHomeTile({
   viewAll,
   layout = "rows",
   emptyArt,
+  emptyActionData = "data-home-collection-empty-action",
 }: {
   density: HomeCollectionDensity;
   /** Accessible name for the card (e.g. "Chats collection"). */
@@ -232,6 +240,8 @@ export function CollectionHomeTile({
   layout?: "rows" | "cards";
   /** The family's illustration for the empty state (decorative), sized by the given class. */
   emptyArt?: (className: string) => ReactNode;
+  /** Data attribute on the empty state's action, for guidance that points at it. */
+  emptyActionData?: string;
 }) {
   const surfaceDensity: HomeTileDensity = density === "wide" ? "large" : density;
   const cardLayout = layout === "cards" && (density === "large" || density === "wide") ? CARD_LAYOUT[density] : null;
@@ -256,7 +266,7 @@ export function CollectionHomeTile({
     if (density === "small") {
       return (
         <HomeTileSurface density="small" label={label} className="@container">
-          <HomeTileEmptyStateSmall art={emptyArt} title={empty.title} body={empty.body} action={empty.action} />
+          <HomeTileEmptyStateSmall art={emptyArt} title={empty.title} body={empty.body} action={empty.action} actionData={emptyActionData === "data-home-collection-empty-action" ? undefined : emptyActionData} />
         </HomeTileSurface>
       );
     }
@@ -270,7 +280,8 @@ export function CollectionHomeTile({
           title={empty.title}
           body={empty.body}
           action={empty.action}
-          actionData="data-home-collection-empty-action"
+          actionData={emptyActionData}
+          actionChevronStrokeWidth={2}
         />
       </HomeTileSurface>
     );
@@ -309,7 +320,7 @@ export function CollectionHomeTile({
         {shown.map((item) => (
           <li key={item.id} className="min-w-0">
             {cardLayout
-              ? <HomeCollectionItemCard item={item} showDetail={!compactPreviews} />
+              ? <ItemCard item={item} showDetail={!compactPreviews} />
               : <ItemRow item={item} itemIcon={itemIcon} showAside={density === "large"} compact={false} />}
           </li>
         ))}

@@ -141,6 +141,8 @@ export interface ProjectWidgetItem {
   sourceLabel: string;
   statusLabel: string;
   sourceAvailable: boolean;
+  /** The Vidget record's last update (ISO time). */
+  updatedAt?: string;
 }
 
 export type ProjectVirtualAssistantItem = ProjectWidgetItem;

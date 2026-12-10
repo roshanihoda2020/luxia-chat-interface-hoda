@@ -145,6 +145,14 @@ export interface ConstellationsCollectionHomeTileProps {
   empty: HomeCollectionEmptyState;
   /** Where the Constellations not shown live; offered only when some are trimmed. */
   viewAll?: HomeTileViewAll;
+  /**
+   * Optional, for one-Project contexts (a Project Overview): `grouped` false lists the
+   * Constellations without Project group labels; `emptyArt` and `emptyActionData` pass to the shared
+   * empty state. Home leaves them unset.
+   */
+  grouped?: boolean;
+  emptyArt?: (className: string) => ReactNode;
+  emptyActionData?: string;
 }
 
 /**
@@ -153,10 +161,10 @@ export interface ConstellationsCollectionHomeTileProps {
  * Full width — one column per Project: its monogram, name and the Constellations that fit; in
  *   containers too narrow for four columns, the grouped list of Large.
  */
-export function ConstellationsCollectionHomeTile({ density, items, label, empty, viewAll }: ConstellationsCollectionHomeTileProps) {
+export function ConstellationsCollectionHomeTile({ density, items, label, empty, viewAll, grouped: byProject = true, emptyArt, emptyActionData }: ConstellationsCollectionHomeTileProps) {
   const wide = density === "wide";
   const grouped = groupByProject(items);
-  const listEntries = density === "small" ? items.map((item) => ({ kind: "item" as const, key: item.id, item })) : grouped;
+  const listEntries = density === "small" || !byProject ? items.map((item) => ({ kind: "item" as const, key: item.id, item })) : grouped;
   const fitKey = `constellations|${density}|${items.map((item) => item.id).join(",")}`;
   // Full width falls back to the grouped list in narrow containers, so it fits that list too.
   const candidate = Math.min(listEntries.length, CONSTELLATION_OFFER[wide ? "large" : density] + (density === "small" ? 0 : 4));
@@ -165,7 +173,7 @@ export function ConstellationsCollectionHomeTile({ density, items, label, empty,
   const small = useFittingCapacity(density === "small" ? Math.min(items.length, CONSTELLATION_OFFER.small) : 0, 0, fitKey);
 
   if (items.length === 0) {
-    return <CollectionHomeTile density={density} label={label} icon={constellationIcon} items={[]} summary="" empty={empty} emptyArt={(className) => <ConstellationsArt className={className} />} />;
+    return <CollectionHomeTile density={density} label={label} icon={constellationIcon} items={[]} summary="" empty={empty} emptyArt={emptyArt} emptyActionData={emptyActionData} />;
   }
 
   const mix = mixOf(items, (item) => item.kind);
@@ -292,6 +300,8 @@ export interface ConstellationHomeTileProps {
   /** Data Sources the Constellation draws on, when known. */
   sourceCount?: number;
   continueChat?: { label: string; ariaLabel: string; onClick: () => void };
+  /** Optional: the Constellation's settings, as a quiet text link beside Continue chat. */
+  settings?: { label: string; ariaLabel: string; onClick: () => void };
   /** The user's recent Chats that answer from it, newest first. */
   recentChats?: ReadonlyArray<{ id: string; title: string; when?: string; openLabel: string; onOpen: () => void }>;
 }
@@ -320,7 +330,7 @@ function KnowledgeTitleLink({ title, onOpen, ariaLabel, step, lines = 2, stretch
  *   rows that fit); its facts directly above the action; Open Constellation as the one primary action,
  *   with Continue chat as a quiet text link.
  */
-export function ConstellationHomeTile({ density, item, description, recentChatCount, sourceCount, continueChat, recentChats = [] }: ConstellationHomeTileProps) {
+export function ConstellationHomeTile({ density, item, description, recentChatCount, sourceCount, continueChat, settings, recentChats = [] }: ConstellationHomeTileProps) {
   const label = `Constellation ${item.title}`;
   const chats = recentChats.slice(0, 3);
   // Whole rows only; the list gives way entirely when not even one row fits.
@@ -387,7 +397,12 @@ export function ConstellationHomeTile({ density, item, description, recentChatCo
         </div>
         <div className="flex min-w-0 flex-col gap-3">
           <FactRows facts={facts} />
-          {continueChat ? (
+          {settings ? (
+            <span className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+              {continueChat ? <OpenCue label={continueChat.label} ariaLabel={continueChat.ariaLabel} onClick={continueChat.onClick} /> : null}
+              <OpenCue label={settings.label} ariaLabel={settings.ariaLabel} onClick={settings.onClick} />
+            </span>
+          ) : continueChat ? (
             <OpenCue label={continueChat.label} ariaLabel={continueChat.ariaLabel} onClick={continueChat.onClick} className="self-start" />
           ) : null}
           <div className={`flex min-w-0 ${HOME_TILE_CTA_FOOTER}`}>

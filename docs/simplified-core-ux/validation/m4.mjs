@@ -1,14 +1,15 @@
-// M4g · Project Overview (shared tile Overview, every user and mode): no header shortcuts, tile
-// order, footer actions, accurate empty states, Navigator tile, full Galaxy tile, the same Overview
-// in original mode. Usage: node m4.mjs <outDir>
+// M4g · Project Overview. Preview: the tile Overview (no header shortcuts, tile order, section
+// actions, content-driven variants, accurate empty states, guide slot). Original mode: the
+// pre-simplification Overview, unchanged. Usage: node m4.mjs <outDir>
 import { openBrowser, sleep } from "./lib.mjs";
 const out = process.argv[2];
 const b = await openBrowser({ port: 9440, outDir: out, user: "user-05" });
 const has = (sel) => b.ev(`!!document.querySelector(${JSON.stringify(sel)})`);
 const variant = (sel) => b.ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});return e?[...e.classList].find(c=>/luxia-button--(primary|secondary)$/.test(c)):null})()`);
-const TILE_ORDER = ["galaxy", "navigator", "vidgets", "constellations", "chats", "outputs", "activity"];
+const TILE_ORDER = ["galaxy", "constellations", "chats", "navigator", "vidgets", "activity", "outputs"];
 const order = () => b.ev(`[...document.querySelectorAll("[data-project-overview-tile]")].map(x=>x.dataset.projectOverviewTile)`);
 // Tile footer actions (the actionable empty state is checked on its own).
+const overlineOrder = () => b.ev(`[...document.querySelectorAll("p.luxia-type-overline-data")].map(x=>x.innerText.trim().toLowerCase()).filter(t=>["project intelligence","knowledge and interactions","project outputs","deployment and vidgets","recent activity"].includes(t))`);
 const footerButtons = () => b.ev(`[...document.querySelectorAll("section button")].filter(x=>!x.closest("header")&&!x.hasAttribute("data-core-ux-add-constellation")).map(x=>x.innerText.trim()).filter(t=>/^(Add Constellation|New Chat)$/.test(t))`);
 const text = () => b.ev(`document.body.innerText.replace(/\\s+/g," ")`);
 // Populated: no header shortcuts; containers keep their compact footer actions.
@@ -51,10 +52,25 @@ await b.go("/projects/project-05?core-ux=preview", 2500);
 b.ok(await b.ev(`(()=>{const h=document.querySelector("h1").getBoundingClientRect();return h.width>200})()`), "phone: title keeps its width");
 await b.shot("m4-overview-phone");
 await b.viewport(1440, 1000);
-// Original mode: the same shared tile Overview.
+// Content-driven variants (preview): one Vidget is the Individual tile, several the collection;
+// the Chats collection picks its own composition by count; the guide slot follows Constellations.
+await b.go("/projects/project-02?core-ux=preview", 2500);
+b.ok(await has('[data-project-overview-tile="vidget"]') && !(await has('[data-project-overview-tile="vidgets"]')), "one Vidget: Individual Vidget tile");
+await b.go("/projects/project-03?core-ux=preview", 2500);
+b.ok((await b.ev(`document.querySelector("[data-home-chat-composition]")?.dataset.homeChatComposition`)) === "stack", "2–3 Chats: stacked cards");
+await b.go("/projects/project-01?core-ux=preview", 2500);
+b.ok(await has('[data-project-overview-tile="vidgets"]') && (await b.ev(`document.querySelector("[data-home-chat-composition]")?.dataset.homeChatComposition`)) === "list", "several Vidgets and Chats: collections");
+b.ok(await b.ev(`(()=>{const s=document.querySelector('[data-core-ux-guide-slot="constellations"]');return !!s&&s.previousElementSibling?.matches('[data-project-overview-tile^="constellation"]')&&s.childElementCount===0&&getComputedStyle(s).display==="none"})()`), "guide slot right after Constellations, hidden while empty");
+// Original mode: the pre-simplification Overview, unchanged.
 await b.go("/projects/project-05?core-ux=original", 2500);
-b.ok(!(await has("[data-core-ux-add-constellation]")), "original: populated Project has no empty-state action");
+b.ok(!(await has("[data-project-overview-tiles]")) && !(await has("[data-project-overview-tile]")), "original: no tile Overview");
+b.ok(!(await has("[data-core-ux-add-constellation]")), "original: no actionable empty state markup");
 b.ok((await footerButtons()).length === 2, "original: card footer actions kept", await footerButtons());
-b.ok(JSON.stringify(await order()) === JSON.stringify(TILE_ORDER), "original: same tile order", await order());
-b.ok(/View all outputs/.test(await text()), "original: same outputs link label");
+b.ok((await overlineOrder())[1] === "project outputs", "original: original order", await overlineOrder());
+b.ok(/View Dashboards/.test(await text()) && /HELIOS/.test(await text()), "original: original Galaxy card and link label");
+// Home: established users see no getting-started questions in the preview; original mode keeps them.
+await b.go("/?core-ux=preview", 2500);
+b.ok((await b.ev(`document.querySelectorAll("[data-home-ai-starter]").length`)) === 0, "preview Home: no starter questions for an established user");
+await b.go("/?core-ux=original", 2500);
+b.ok((await b.ev(`document.querySelectorAll("[data-home-ai-starter]").length`)) === 3, "original Home: starter questions unchanged");
 process.exit(b.done() ? 1 : 0);

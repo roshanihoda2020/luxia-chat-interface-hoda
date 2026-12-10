@@ -391,6 +391,13 @@ export interface ChatsCollectionHomeTileProps {
   empty: HomeCollectionEmptyState;
   viewAll?: { label: string; shortLabel?: string; ariaLabel?: string; onClick: () => void };
   onNewChat?: () => void;
+  /**
+   * Optional (refined tiles): `listOnly` always lists the Chats instead of featuring one (Chats that
+   * were never started are not worth a lead card); `emptyActionData` marks the empty state's action
+   * for guidance. Home leaves them unset.
+   */
+  listOnly?: boolean;
+  emptyActionData?: string;
 }
 
 /**
@@ -1080,20 +1087,20 @@ function ChatSpotlight({ chat, wide, hero }: { chat: HomeChatTileItem; wide: boo
   );
 }
 
-function RefinedChatsCollectionHomeTile({ density: sizeDensity, chats, label, summary, count, empty, viewAll }: ChatsCollectionHomeTileProps) {
+function RefinedChatsCollectionHomeTile({ density: sizeDensity, chats, label, summary, count, empty, viewAll, listOnly = false, emptyActionData }: ChatsCollectionHomeTileProps) {
   const n = chats.length;
   const box = useBoxSize<HTMLDivElement>();
   // Narrower than a Medium tile's content (the stacked Home on a phone): use the Medium composition,
   // designed for that space, instead of squeezing a Large / Two-thirds / Full width one.
   const density: ChatsCollectionDensity = isNarrowCollection(sizeDensity, box.w) ? "medium" : sizeDensity;
-  const composition = chatComposition(density, n);
+  const composition = listOnly ? "list" : chatComposition(density, n);
   // Lists measure how many rows fit; the other compositions show an exact count.
   const listItems = composition === "featured-list" ? chats.slice(1) : composition === "list" ? chats : [];
   const candidate = Math.min(listItems.length, REFINED_OFFER[density]);
   const { areaRef, listRef, count: fitting } = useFittingCount(candidate, `chats-refined|${density}|${composition}|${chats.map((chat) => chat.id).join(",")}`);
 
   if (n === 0) {
-    return <CollectionHomeTile density={density === "two-thirds" ? "wide" : density} label={label} icon={chatIcon} items={[]} summary={summary} empty={empty} emptyArt={(className) => <ChatBubblesArt className={className} />} />;
+    return <CollectionHomeTile density={density === "two-thirds" ? "wide" : density} label={label} icon={chatIcon} items={[]} summary={summary} empty={empty} emptyArt={(className) => <ChatBubblesArt className={className} />} emptyActionData={emptyActionData} />;
   }
 
   const rows = composition === "grid" ? wideRows(n, box.w || 1200) : [];

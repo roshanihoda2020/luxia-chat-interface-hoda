@@ -392,8 +392,10 @@ export function homeTileTooltipIfCut(full: string) {
  * semibold, link colour, with a trailing chevron, or a leading icon instead. `proxy` renders the same
  * look as the visible label of an enclosing control.
  */
-export function HomeTileOutlineAction({ label, onClick, ariaLabel, leading, proxy = false, className = "", data }: {
+export function HomeTileOutlineAction({ label, onClick, ariaLabel, leading, proxy = false, className = "", data, chevronStrokeWidth = 2.2 }: {
   label: string;
+  /** Stroke of the trailing chevron (collection empty states have always used 2). */
+  chevronStrokeWidth?: number;
   onClick?: () => void;
   ariaLabel?: string;
   leading?: ReactNode;
@@ -402,13 +404,13 @@ export function HomeTileOutlineAction({ label, onClick, ariaLabel, leading, prox
   /** A data attribute identifying the action, e.g. "data-home-collection-empty-action". */
   data?: string;
 }) {
-  const classes = `relative z-[1] inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] border px-3 text-[13px] font-semibold leading-[18px] transition-colors hover:bg-[var(--home-tile-row-hover)] ${HOME_TILE_FOCUS_RING} ${className}`;
+  const classes = `relative z-[1] inline-flex h-9 items-center gap-1.5 rounded-[10px] border px-3 text-[13px] font-semibold leading-[18px] transition-colors hover:bg-[var(--home-tile-row-hover)] ${HOME_TILE_FOCUS_RING} ${className}`;
   const style = { borderColor: HT.chipBorder, color: HT.link };
   const content = (
     <>
       {leading}
       {label}
-      {leading ? null : <ChevronRight size={14} strokeWidth={2.2} aria-hidden />}
+      {leading ? null : <ChevronRight size={14} strokeWidth={chevronStrokeWidth} aria-hidden />}
     </>
   );
   if (proxy || !onClick) return <span aria-hidden className={classes} style={style}>{content}</span>;
@@ -423,7 +425,8 @@ export function HomeTileOutlineAction({ label, onClick, ariaLabel, leading, prox
  * The one empty state of collection tiles: the family's illustration, a neutral title, one sentence
  * and the existing action, if any. Stacked and centred, or `wide` with the illustration beside the text.
  */
-export function HomeTileEmptyState({ art, artClassName, wide, title, body, action, dataAttribute = "data-home-collection-empty", actionData }: {
+export function HomeTileEmptyState({ art, artClassName, wide, title, body, action, dataAttribute = "data-home-collection-empty", actionData, actionChevronStrokeWidth }: {
+  actionChevronStrokeWidth?: number;
   art?: (className: string) => ReactNode;
   artClassName: string;
   wide: boolean;
@@ -439,7 +442,7 @@ export function HomeTileEmptyState({ art, artClassName, wide, title, body, actio
       <div className={`flex min-w-0 flex-col ${wide ? "items-start" : "items-center"} gap-1.5`}>
         <p className="luxia-type-title-card" style={{ color: HT.text }}>{title}</p>
         <p className="max-w-[22rem] luxia-type-body-dense" style={{ color: HT.secondary }}>{body}</p>
-        {action ? <HomeTileOutlineAction label={action.label} onClick={action.onClick} className="mt-1.5" data={actionData} /> : null}
+        {action ? <HomeTileOutlineAction label={action.label} onClick={action.onClick} className="mt-1.5" data={actionData} chevronStrokeWidth={actionChevronStrokeWidth} /> : null}
       </div>
     </div>
   );
@@ -480,16 +483,6 @@ export function HomeTileEmptyStateSmall({ art, title, body, action, dataAttribut
   );
 }
 
-/** Icon-led context text in a row's second line (information only). */
-export function HomeTileMeta({ icon, children }: { icon?: ReactNode; children: string }) {
-  return (
-    <span className="inline-flex min-w-0 items-center gap-1.5">
-      {icon ? <span aria-hidden className="inline-flex shrink-0" style={{ color: HT.muted }}>{icon}</span> : null}
-      <span className="truncate" onPointerEnter={homeTileTooltipIfCut(children)}>{children}</span>
-    </span>
-  );
-}
-
 interface HomeTileItemProps {
   leading: ReactNode;
   title: string;
@@ -526,22 +519,6 @@ function ItemChevron({ size }: { size: number }) {
     <span aria-hidden className="pointer-events-none inline-flex shrink-0" style={{ color: HT.link }}>
       <ChevronRight size={size} strokeWidth={2.2} className="transition-transform duration-150 group-hover/item:translate-x-0.5" />
     </span>
-  );
-}
-
-/** A collection's list row: identity glyph, name (the row's link), a context line, an aside and a chevron. */
-export function HomeTileListRow({ leading, title, onOpen, ariaLabel, meta, aside, control }: HomeTileItemProps) {
-  return (
-    <div className={`group/item relative flex w-full min-w-0 items-center gap-3 rounded-[12px] px-2.5 py-2 transition-colors ${onOpen ? "hover:bg-[var(--home-tile-row-hover)]" : ""} ${ITEM_FOCUS}`} data-home-tile-row="">
-      {leading}
-      <span className="min-w-0 flex-1">
-        <ItemName title={title} onOpen={onOpen} ariaLabel={ariaLabel} step="sm" />
-        {meta ? <span className="mt-0.5 flex min-w-0 items-center gap-1.5 luxia-type-meta" style={{ color: HT.secondary }}>{meta}</span> : null}
-      </span>
-      {aside ? <span className="shrink-0 text-right tabular-nums luxia-type-meta" style={{ color: HT.secondary }}>{aside}</span> : null}
-      {control}
-      {onOpen ? <ItemChevron size={14} /> : null}
-    </div>
   );
 }
 

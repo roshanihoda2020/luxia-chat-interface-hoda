@@ -151,7 +151,7 @@ function GalaxyMark({ size, strong = false, empty = false }: { size: number; str
  * Galaxy settings beside Open Galaxy: one icon button with a tooltip. Editable for Project Owner and
  * Manager, read-only for Analyst and Member (the page itself enforces the same rule).
  */
-function GalaxySettingsAction({ galaxy }: { galaxy: HomeGalaxyTileItem }) {
+function GalaxySettingsAction({ galaxy, showLabel = false }: { galaxy: HomeGalaxyTileItem; showLabel?: boolean }) {
   const onDark = useHomeTileSurface() === "featured";
   if (!galaxy.settings) return null;
   const label = galaxy.settings.mode === "edit" ? "Galaxy settings" : "View Galaxy settings (read-only)";
@@ -163,10 +163,11 @@ function GalaxySettingsAction({ galaxy }: { galaxy: HomeGalaxyTileItem }) {
           variant="secondary"
           onClick={galaxy.settings.onOpen}
           aria-label={`${label}: ${galaxy.title}`}
-          className={`luxia-home-primary-cta relative z-[2] w-10 min-w-10 shrink-0${onDark ? " luxia-button--on-dark" : ""}`}
+          className={`luxia-home-primary-cta relative z-[2] shrink-0${showLabel ? " gap-2" : " w-10 min-w-10"}${onDark ? " luxia-button--on-dark" : ""}`}
           data-home-galaxy-settings={galaxy.settings.mode}
         >
           <LuxiaSettingsIcon size={16} color="currentColor" />
+          {showLabel ? "Settings" : null}
         </Button>
       </TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>
@@ -175,13 +176,17 @@ function GalaxySettingsAction({ galaxy }: { galaxy: HomeGalaxyTileItem }) {
 }
 
 /** Open Galaxy (the card's primary action) with Galaxy settings beside it, on the footer line. */
-function GalaxyActions({ galaxy, proxy = false }: { galaxy: HomeGalaxyTileItem; proxy?: boolean }) {
+function GalaxyActions({ galaxy, proxy = false, unavailableReason, settingsLabel = false }: { galaxy: HomeGalaxyTileItem; proxy?: boolean; unavailableReason?: string; settingsLabel?: boolean }) {
   return (
     <span className="flex min-w-0 items-center gap-2" data-home-galaxy-actions="">
       <span className="flex min-w-0 flex-1">
-        <HomeTilePrimaryAction label="Open Galaxy" onClick={proxy ? undefined : galaxy.onOpen} ariaLabel={galaxy.openLabel} proxy={proxy} emphasis="primary" data="data-home-galaxy-open" />
+        {unavailableReason ? (
+          <span className="min-w-0 luxia-type-body-dense" style={{ color: HT.secondary }} data-home-galaxy-unavailable="">{unavailableReason}</span>
+        ) : (
+          <HomeTilePrimaryAction label="Open Galaxy" onClick={proxy ? undefined : galaxy.onOpen} ariaLabel={galaxy.openLabel} proxy={proxy} emphasis="primary" data="data-home-galaxy-open" />
+        )}
       </span>
-      <GalaxySettingsAction galaxy={galaxy} />
+      <GalaxySettingsAction galaxy={galaxy} showLabel={settingsLabel} />
     </span>
   );
 }
@@ -292,7 +297,17 @@ function GalaxyCounts({ galaxy, size = 22 }: { galaxy: HomeGalaxyTileItem; size?
 export interface GalaxyHomeTileProps {
   density: "small" | "medium";
   galaxy: HomeGalaxyTileItem;
-  openProject: { ariaLabel: string; onClick: () => void };
+  /** The Galaxy's Project Overview link; omitted where the tile already sits on that Overview. */
+  openProject?: { ariaLabel: string; onClick: () => void };
+  /**
+   * Medium, optional (a Project Overview): `details` (real configuration, e.g. facts and a related
+   * action) sits under the Constellations; `unavailableReason` replaces Open Galaxy while the Galaxy
+   * has nothing to answer from, saying what it needs; `settingsLabel` shows the settings button's
+   * name next to its icon. Home leaves them unset.
+   */
+  details?: ReactNode;
+  unavailableReason?: string;
+  settingsLabel?: boolean;
 }
 
 /**
@@ -302,7 +317,7 @@ export interface GalaxyHomeTileProps {
  *   dead band), the name and activity, the Constellations it answers from by name, then Open Galaxy
  *   with Galaxy settings beside it on the shared footer line.
  */
-export function GalaxyHomeTile({ density, galaxy, openProject }: GalaxyHomeTileProps) {
+export function GalaxyHomeTile({ density, galaxy, openProject, details, unavailableReason, settingsLabel = false }: GalaxyHomeTileProps) {
   const label = `Galaxy ${galaxy.title}`;
   const empty = galaxy.constellationCount === 0;
 
@@ -328,17 +343,22 @@ export function GalaxyHomeTile({ density, galaxy, openProject }: GalaxyHomeTileP
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3" data-home-galaxy-layout="medium">
         <HomeTileStage min={72}><GalaxyArt className={HOME_TILE_STAGE_ART} empty={empty} /></HomeTileStage>
         <div className="min-w-0 space-y-1 pt-0.5">
-          <GalaxyTitleLink galaxy={galaxy} size="lg" lines={2} />
+          {unavailableReason ? (
+            <h3 className="line-clamp-2 min-w-0 font-bold" style={homeTileTitleStyle("lg")}>{galaxy.projectName}</h3>
+          ) : (
+            <GalaxyTitleLink galaxy={galaxy} size="lg" lines={2} />
+          )}
           <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
             <GalaxyActivity galaxy={galaxy} />
-            <GalaxyProjectLink openProject={openProject} />
+            {openProject ? <GalaxyProjectLink openProject={openProject} /> : null}
           </span>
         </div>
         <div className="border-t pt-2" style={{ borderColor: HT.divider }}>
           <GalaxyConstellationNames galaxy={galaxy} />
         </div>
+        {details ? <div className="border-t pt-2" style={{ borderColor: HT.divider }} data-home-galaxy-details="">{details}</div> : null}
         <div className={`mt-auto ${HOME_TILE_CTA_FOOTER}`}>
-          <GalaxyActions galaxy={galaxy} />
+          <GalaxyActions galaxy={galaxy} unavailableReason={unavailableReason} settingsLabel={settingsLabel} />
         </div>
       </div>
     </HomeTileSurface>
