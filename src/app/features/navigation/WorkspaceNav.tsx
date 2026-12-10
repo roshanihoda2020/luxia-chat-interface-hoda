@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { ChevronRight, Plus, SquarePen, WandSparkles } from "lucide-react";
 import { LuxiaChatIcon, LuxiaGalaxyIcon, LuxiaProjectsIcon } from "@/assets/icons";
 
@@ -86,6 +86,7 @@ function ChatRow({ title, kind, active, muted, meta, indent, onOpen }: { title: 
       type="button"
       onClick={onOpen}
       aria-current={active ? "page" : undefined}
+      aria-label={meta ? `${title}, ${meta === "Ask Luxia" ? "Ask Luxia" : `in ${meta}`}` : title}
       data-active={active ? "" : undefined}
       title={meta ? `${title} · ${meta}` : title}
       className={`${ROW} h-[32px] gap-2.5 ${indent ? "pl-9 pr-3" : "pl-3.5 pr-3"}`}
@@ -94,7 +95,7 @@ function ChatRow({ title, kind, active, muted, meta, indent, onOpen }: { title: 
     >
       <span className="flex-shrink-0"><KindIcon kind={kind} active={active} /></span>
       <span className="min-w-0 flex-1 truncate luxia-type-body-dense" style={{ color: active ? "white" : muted ? "rgba(255,255,255,0.5)" : "rgba(255,255,255,0.72)" }}>{title}</span>
-      {meta ? <span className="max-w-[40%] flex-shrink-0 truncate luxia-type-caption" style={{ color: "rgba(255,255,255,0.38)" }}>{meta}</span> : null}
+      {meta ? <span aria-hidden className="max-w-[40%] flex-shrink-0 truncate luxia-type-caption" style={{ color: "rgba(255,255,255,0.6)" }}>{meta}</span> : null}
     </button>
   );
 }
@@ -102,8 +103,17 @@ function ChatRow({ title, kind, active, muted, meta, indent, onOpen }: { title: 
 export function WorkspaceNav({ workspace, collapsed, onNavigate }: { workspace: SidebarWorkspace; collapsed: boolean; onNavigate?: () => void }) {
   const id = useId();
   const [projectsOpen, setProjectsOpen] = useStoredToggle("projects", true);
-  const [recentOpen, setRecentOpen] = useStoredToggle("recent", true);
+  const [recentOpenGlobal, setRecentOpenGlobal] = useStoredToggle("recent", true);
+  // Inside a Project its own chats are already in the tree: Recent chats starts collapsed there.
+  const [recentOpenInProject, setRecentOpenInProject] = useState(false);
+  const recentOpen = workspace.activeProjectId ? recentOpenInProject : recentOpenGlobal;
+  const setRecentOpen = workspace.activeProjectId ? setRecentOpenInProject : setRecentOpenGlobal;
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set(workspace.activeProjectId ? [workspace.activeProjectId] : []));
+  // Opening a Project expands its row (the list order never changes while navigating).
+  useEffect(() => {
+    const projectId = workspace.activeProjectId;
+    if (projectId) setExpanded((current) => (current.has(projectId) ? current : new Set([...current, projectId])));
+  }, [workspace.activeProjectId]);
   const [moreProjects, setMoreProjects] = useState(false);
   const go = (run: () => void) => () => { run(); onNavigate?.(); };
   const toggleProject = (projectId: string) => setExpanded((current) => {
@@ -128,9 +138,11 @@ export function WorkspaceNav({ workspace, collapsed, onNavigate }: { workspace: 
     );
   }
 
-  // The open Project first, then the others in their existing order.
-  const ordered = [...workspace.projects].sort((a, b) => Number(b.id === workspace.activeProjectId) - Number(a.id === workspace.activeProjectId));
-  const shownProjects = moreProjects ? ordered : ordered.slice(0, PROJECT_LIMIT);
+  // A stable order; the open Project is always among the rows shown.
+  const ordered = workspace.projects;
+  const firstRows = ordered.slice(0, PROJECT_LIMIT);
+  const activeRow = ordered.find((project) => project.id === workspace.activeProjectId);
+  const shownProjects = moreProjects ? ordered : activeRow && !firstRows.includes(activeRow) ? [...firstRows, activeRow] : firstRows;
   const recent = workspace.recent.slice(0, RECENT_LIMIT);
 
   return (
@@ -167,18 +179,19 @@ export function WorkspaceNav({ workspace, collapsed, onNavigate }: { workspace: 
             </button>
           ) : null}
         />
-        {projectsOpen ? (
-          <div id={`${id}-projects`} className="space-y-px">
+        {/* Always rendered (hidden when closed) so aria-controls points at a real element. */}
+        <div id={`${id}-projects`} className="space-y-px" hidden={!projectsOpen}>
             {shownProjects.length === 0 ? (
-              <p className="px-3.5 py-1.5 luxia-type-caption" style={{ color: "rgba(255,255,255,0.45)" }}>
-                {workspace.canCreateProject ? "No Projects yet. Create one to add knowledge." : "No Projects yet. You will see them here once you are invited."}
+              <p className="px-3.5 py-1.5 luxia-type-caption" style={{ color: "rgba(255,255,255,0.62)" }}>
+                {workspace.canCreateProject ? "No Projects yet. Projects hold your knowledge and their chats." : "No Projects yet. You will see them here once you are invited."}
               </p>
             ) : null}
             {shownProjects.map((project) => {
               const open = expanded.has(project.id);
               const active = project.id === workspace.activeProjectId;
               const listId = `${id}-p-${project.id}`;
-              const chats = [...project.chats].sort((a, b) => Number(b.started) - Number(a.started));
+              // Chats created with the Project but never used are not listed as conversations here.
+              const chats = project.chats.filter((chat) => chat.started);
               return (
                 <div key={project.id} data-guide-project-id={project.id}>
                   <div className="flex min-w-0 items-center rounded-[10px]" style={{ background: active && !workspace.activeChatId ? "rgba(255,255,255,0.12)" : "transparent" }}>
@@ -197,7 +210,7 @@ export function WorkspaceNav({ workspace, collapsed, onNavigate }: { workspace: 
                     <button
                       type="button"
                       onClick={go(() => workspace.onOpenProject(project.id))}
-                      aria-current={active && !workspace.activeChatId ? "page" : undefined}
+                      data-active={active ? "" : undefined}
                       title={`Open ${project.name}`}
                       className={`${ROW} h-[34px] gap-2 pr-3`}
                     >
@@ -205,10 +218,9 @@ export function WorkspaceNav({ workspace, collapsed, onNavigate }: { workspace: 
                       <span className="min-w-0 flex-1 truncate luxia-type-body-dense-strong" style={{ color: active ? "white" : "rgba(255,255,255,0.78)" }}>{project.name}</span>
                     </button>
                   </div>
-                  {open ? (
-                    <div id={listId} className="space-y-px">
+                  <div id={listId} className="space-y-px" hidden={!open}>
                       {chats.length === 0 ? (
-                        <p className="py-1 pl-9 pr-3 luxia-type-caption" style={{ color: "rgba(255,255,255,0.4)" }}>No conversations yet</p>
+                        <p className="py-1 pl-9 pr-3 luxia-type-caption" style={{ color: "rgba(255,255,255,0.62)" }}>No conversations yet</p>
                       ) : null}
                       {chats.slice(0, PROJECT_CHAT_LIMIT).map((chat) => (
                         <ChatRow
@@ -217,7 +229,6 @@ export function WorkspaceNav({ workspace, collapsed, onNavigate }: { workspace: 
                           kind={chat.kind}
                           active={chat.id === workspace.activeChatId}
                           muted={!chat.started}
-                          meta={chat.started ? undefined : "Not started"}
                           indent
                           onOpen={go(() => workspace.onOpenChat(chat.id))}
                         />
@@ -228,30 +239,27 @@ export function WorkspaceNav({ workspace, collapsed, onNavigate }: { workspace: 
                         </button>
                       ) : null}
                     </div>
-                  ) : null}
                 </div>
               );
             })}
             {ordered.length > PROJECT_LIMIT && !moreProjects ? (
-              <button type="button" onClick={() => setMoreProjects(true)} className={`${ROW} h-[28px] px-3.5 luxia-type-caption`} style={{ color: "rgba(255,255,255,0.5)" }} {...hover}>
+              <button type="button" onClick={() => setMoreProjects(true)} className={`${ROW} h-[28px] px-3.5 luxia-type-caption`} style={{ color: "rgba(255,255,255,0.62)" }} {...hover}>
                 {`Show ${ordered.length - PROJECT_LIMIT} more`}
               </button>
             ) : null}
             {workspace.projects.length > 0 ? (
-              <button type="button" onClick={go(workspace.onAllProjects)} className={`${ROW} h-[28px] px-3.5 luxia-type-caption`} style={{ color: "rgba(255,255,255,0.5)" }} data-sidebar-all-projects="" {...hover}>
+              <button type="button" onClick={go(workspace.onAllProjects)} className={`${ROW} h-[28px] px-3.5 luxia-type-caption`} style={{ color: "rgba(255,255,255,0.62)" }} data-sidebar-all-projects="" {...hover}>
                 All Projects
               </button>
             ) : null}
-          </div>
-        ) : null}
+        </div>
       </section>
 
       <section aria-label="Recent chats" data-guide="sidebar-chats">
         <SectionHeader label="Recent chats" open={recentOpen} onToggle={() => setRecentOpen(!recentOpen)} controls={`${id}-recent`} />
-        {recentOpen ? (
-          <div id={`${id}-recent`} className="space-y-px">
+        <div id={`${id}-recent`} className="space-y-px" hidden={!recentOpen}>
             {recent.length === 0 ? (
-              <p className="px-3.5 py-1.5 luxia-type-caption" style={{ color: "rgba(255,255,255,0.45)" }}>Your conversations appear here.</p>
+              <p className="px-3.5 py-1.5 luxia-type-caption" style={{ color: "rgba(255,255,255,0.62)" }}>Ask Luxia chats and Project chats appear here.</p>
             ) : null}
             {recent.map((item) => (
               <ChatRow
@@ -264,12 +272,11 @@ export function WorkspaceNav({ workspace, collapsed, onNavigate }: { workspace: 
               />
             ))}
             {workspace.recent.length > 0 ? (
-              <button type="button" onClick={go(workspace.onAllChats)} className={`${ROW} h-[28px] px-3.5 luxia-type-caption`} style={{ color: "rgba(255,255,255,0.5)" }} data-sidebar-all-chats="" {...hover}>
+              <button type="button" onClick={go(workspace.onAllChats)} className={`${ROW} h-[28px] px-3.5 luxia-type-caption`} style={{ color: "rgba(255,255,255,0.62)" }} data-sidebar-all-chats="" {...hover}>
                 All conversations
               </button>
             ) : null}
-          </div>
-        ) : null}
+        </div>
       </section>
     </div>
   );

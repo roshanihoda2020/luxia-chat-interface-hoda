@@ -64,6 +64,21 @@ await b.clickText("[data-guide-project-id] button", (await b.ev(`document.queryS
 await b.ev(`[...document.querySelectorAll('[data-guide="sidebar-chats"] button[title]')].find((x)=>/How do I add knowledge/.test(x.title)).click()`); await sleep(1800);
 b.ok((await b.ev("location.pathname")) === "/" && /How do I add knowledge/.test(await b.ev(`document.querySelector("[data-home-start-panel]")?.innerText ?? ""`)), "reopening it from the sidebar shows the conversation");
 
+// 5b · Expert delta review fixes: inside a Project its own sections first, the open Project expanded,
+// Recent chats collapsed, one aria-current, aria-controls targets exist, skip link.
+await b.go("/?core-ux=preview&ux=c", 2500);
+const lastProject = await b.ev(`[...document.querySelectorAll("[data-guide-project-id]")][3].getAttribute("data-guide-project-id")`);
+const orderBefore = await b.ev(`[...document.querySelectorAll("[data-guide-project-id]")].map((x)=>x.getAttribute("data-guide-project-id")).join()`);
+await b.ev(`document.querySelector('[data-guide-project-id="${lastProject}"] button[title^="Open "]').click()`); await sleep(1800);
+b.ok((await b.ev(`[...document.querySelectorAll("[data-guide-project-id]")].map((x)=>x.getAttribute("data-guide-project-id")).join()`)) === orderBefore, "opening a Project keeps the list order");
+b.ok((await b.ev(`document.querySelector('[data-guide-project-id="${lastProject}"] button[aria-expanded]').getAttribute("aria-expanded")`)) === "true", "the open Project is expanded");
+b.ok(await b.ev(`(()=>{const p=document.querySelector('nav[aria-label="Current project"]');const w=document.querySelector("[data-core-ux-workspace-nav]");return !!p&&!!w&&p.getBoundingClientRect().top<w.getBoundingClientRect().top&&p.getBoundingClientRect().top<innerHeight})()`), "inside a Project its own sections come first, above the fold");
+b.ok((await b.ev(`document.querySelector('[data-guide="sidebar-chats"] button[aria-expanded]').getAttribute("aria-expanded")`)) === "false", "Recent chats starts collapsed inside a Project");
+b.ok((await b.ev(`document.querySelectorAll('[data-guide="navigation"] [aria-current="page"]').length`)) === 1, "one aria-current page in the sidebar (the breadcrumb keeps its own)");
+b.ok(await b.ev(`[...document.querySelectorAll("[data-core-ux-workspace-nav] [aria-controls]")].every((x)=>document.getElementById(x.getAttribute("aria-controls")))`), "every aria-controls target exists");
+await b.ev(`document.querySelector("[data-sidebar-skip-link]").click()`); await sleep(300);
+b.ok(await b.ev(`document.activeElement?.tagName==="H1"`), "Skip to content moves focus to the page heading");
+
 // 6 · Collapsed rail and narrow screens.
 await b.ev(`document.querySelector('[aria-controls][aria-label*="sidebar" i], button[aria-label^="Collapse"]')?.click()`); await sleep(600);
 if (await has('[data-core-ux-workspace-nav="rail"]')) {

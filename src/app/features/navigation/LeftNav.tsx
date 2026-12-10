@@ -2052,6 +2052,24 @@ export function LeftNav({
               ref={scrollRef}
               className="relative z-[2] min-h-0 flex-1 overflow-x-hidden overflow-y-auto luxia-scrollbar luxia-scrollbar-dark luxia-scrollbar-vertical luxia-scrollbar-sidebar"
             >
+              {workspace ? (
+                // Keyboard: jump past the navigation to the page's main heading.
+                <a
+                  href="#"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    const heading = document.querySelector<HTMLElement>("h1");
+                    if (!heading) return;
+                    if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
+                    heading.focus();
+                  }}
+                  className="sr-only focus:not-sr-only focus:mx-3 focus:mb-2 focus:block focus:rounded-[8px] focus:px-3 focus:py-2 focus:outline-none focus:ring-2 focus:ring-[rgba(150,219,251,0.45)] luxia-type-body-dense"
+                  style={{ color: "white", background: "rgba(255,255,255,0.12)" }}
+                  data-sidebar-skip-link=""
+                >
+                  Skip to content
+                </a>
+              ) : null}
               <nav className={`${navPadding} space-y-px`} aria-label="Global workspace">
                 {NAV_TOP_ITEMS.filter(
                   (item) => item.id !== "adminpipelines" || canAdministerPipelines,
@@ -2160,7 +2178,8 @@ export function LeftNav({
                 ))}
               </nav>
 
-              {workspace ? (
+              {/* Workspace sidebar: inside a Project its own sections come first, the workspace after. */}
+              {workspace && !showProjectNav ? (
                 <div className={navPadding}>
                   <WorkspaceNav workspace={workspace} collapsed={railCollapsed} onNavigate={() => { closeFlyout(); onMobileClose?.(); }} />
                 </div>
@@ -2512,6 +2531,11 @@ export function LeftNav({
                     </nav>
                   </div>
                 </>
+              ) : null}
+              {workspace && showProjectNav ? (
+                <div className={navPadding}>
+                  <WorkspaceNav workspace={workspace} collapsed={railCollapsed} onNavigate={() => { closeFlyout(); onMobileClose?.(); }} />
+                </div>
               ) : null}
             </div>
           </>
