@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ChevronRight, Database, FileSpreadsheet, FileText, Sheet } from "lucide-react";
+import { ChevronRight, Database, FileSpreadsheet, FileText, Plus, Sheet } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import { LuxiaArrowRightIcon } from "@/assets/icons";
 import type { ProjectDashboardOutputType } from "@/app/features/project-overview/types";
@@ -258,6 +258,52 @@ export function OpenCue({
 }
 
 /**
+ * Optional internal creation action of a tile ("New Project", "Add Constellation", "New Chat",
+ * "Create Vidget"), for tiles that stand for a family the page can create in. Tiles without it are
+ * unchanged. Hierarchy, set by the tile from its own state:
+ * - no items: it is the empty state's action (the primary way forward, beside the illustration);
+ * - one or more items: a compact secondary action in the tile's own action area (the count line,
+ *   beside "View all"), so it adds no height and never competes with Open / Continue.
+ * Only pass it where the user may create that resource in that context. `data` marks it for
+ * guidance (e.g. "data-core-ux-add-constellation") in every state.
+ */
+export interface HomeTileCreate {
+  label: string;
+  onClick: () => void;
+  ariaLabel?: string;
+  data?: string;
+}
+
+/** The compact form of a tile's creation action: the tile link style with a leading plus. */
+export function HomeTileCreateAction({ create, className = "" }: { create: HomeTileCreate; className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={create.onClick}
+      aria-label={create.ariaLabel}
+      className={`relative z-[1] inline-flex shrink-0 items-center gap-1 rounded-[6px] px-1 luxia-type-label-small hover:underline ${HOME_TILE_FOCUS_RING} ${className}`}
+      style={{ color: HT.link }}
+      data-home-tile-create=""
+      {...(create.data ? { [create.data]: "" } : {})}
+    >
+      <Plus size={13} strokeWidth={2.2} aria-hidden />
+      {create.label}
+    </button>
+  );
+}
+
+/** A tile's action area: the creation action (if any) before "View all" (if any). */
+export function HomeTileActions({ create, children }: { create?: HomeTileCreate; children?: ReactNode }) {
+  if (!create) return <>{children}</>;
+  return (
+    <span className="flex shrink-0 items-center gap-2">
+      <HomeTileCreateAction create={create} />
+      {children}
+    </span>
+  );
+}
+
+/**
  * A collection's own action (never an item's): "View all conversations", "View all projects", … or, where the
  * items live in several Projects and no cross-Project page exists, an honest "Browse Projects".
  * Shown whenever the collection has items, whatever their number (a one-item collection is still a
@@ -344,16 +390,21 @@ export function TileSummaryRow({
   summary,
   clearance,
   action,
+  create,
 }: {
   summary: string;
   /** HOME_TILE_CORNER_CLEARANCE value for the tile's density. */
   clearance: string;
   action?: { label: string; ariaLabel?: string; onClick: () => void };
+  /** Optional internal creation action (see HomeTileCreate). */
+  create?: HomeTileCreate;
 }) {
   return (
     <div className={`flex min-w-0 items-center justify-between gap-3 ${clearance}`}>
       <p className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }} title={summary}>{summary}</p>
-      {action ? <OpenCue label={action.label} ariaLabel={action.ariaLabel} onClick={action.onClick} /> : null}
+      <HomeTileActions create={create}>
+        {action ? <OpenCue label={action.label} ariaLabel={action.ariaLabel} onClick={action.onClick} /> : null}
+      </HomeTileActions>
     </div>
   );
 }

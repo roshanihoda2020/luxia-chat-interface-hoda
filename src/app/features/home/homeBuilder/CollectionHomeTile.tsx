@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { HOME_TILE_FOCUS_RING, HomeTileEmptyState, HomeTileEmptyStateSmall, MoreRow, OpenCue } from "./homeTileVisuals";
+import { HOME_TILE_FOCUS_RING, HomeTileActions, HomeTileEmptyState, HomeTileEmptyStateSmall, MoreRow, OpenCue, type HomeTileCreate } from "./homeTileVisuals";
 import {
   HT,
   HomeTileSurface,
@@ -218,6 +218,7 @@ export function CollectionHomeTile({
   layout = "rows",
   emptyArt,
   emptyActionData = "data-home-collection-empty-action",
+  create,
 }: {
   density: HomeCollectionDensity;
   /** Accessible name for the card (e.g. "Chats collection"). */
@@ -242,6 +243,11 @@ export function CollectionHomeTile({
   emptyArt?: (className: string) => ReactNode;
   /** Data attribute on the empty state's action, for guidance that points at it. */
   emptyActionData?: string;
+  /**
+   * Optional internal creation action (HomeTileCreate): the empty state's action when there are no
+   * items (unless `empty.action` is given), else a compact action beside "View all".
+   */
+  create?: HomeTileCreate;
 }) {
   const surfaceDensity: HomeTileDensity = density === "wide" ? "large" : density;
   const cardLayout = layout === "cards" && (density === "large" || density === "wide") ? CARD_LAYOUT[density] : null;
@@ -256,9 +262,13 @@ export function CollectionHomeTile({
   const summaryLine = (
     <div className={`flex min-w-0 items-center justify-between gap-2`}>
       <p className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }} title={summary}>{summaryText}</p>
-      {viewAll ? <OpenCue label={viewAll.label} ariaLabel={viewAll.ariaLabel} onClick={viewAll.onClick} /> : null}
+      <HomeTileActions create={create}>
+        {viewAll ? <OpenCue label={viewAll.label} ariaLabel={viewAll.ariaLabel} onClick={viewAll.onClick} /> : null}
+      </HomeTileActions>
     </div>
   );
+  const emptyAction = empty.action ?? (create ? { label: create.label, onClick: create.onClick } : undefined);
+  const emptyData = create?.data ?? emptyActionData;
 
   if (items.length === 0) {
     // The one empty-state style shared with the Projects, Dashboards, Tools and Vidgets tiles:
@@ -266,7 +276,7 @@ export function CollectionHomeTile({
     if (density === "small") {
       return (
         <HomeTileSurface density="small" label={label} className="@container">
-          <HomeTileEmptyStateSmall art={emptyArt} title={empty.title} body={empty.body} action={empty.action} actionData={emptyActionData === "data-home-collection-empty-action" ? undefined : emptyActionData} />
+          <HomeTileEmptyStateSmall art={emptyArt} title={empty.title} body={empty.body} action={emptyAction} actionData={emptyData === "data-home-collection-empty-action" ? undefined : emptyData} />
         </HomeTileSurface>
       );
     }
@@ -279,8 +289,8 @@ export function CollectionHomeTile({
           wide={wide}
           title={empty.title}
           body={empty.body}
-          action={empty.action}
-          actionData={emptyActionData}
+          action={emptyAction}
+          actionData={emptyData}
           actionChevronStrokeWidth={2}
         />
       </HomeTileSurface>

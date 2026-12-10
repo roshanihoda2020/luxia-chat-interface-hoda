@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { Clock3, Plus, Users } from "lucide-react";
+import { Clock3, Users } from "lucide-react";
 import {
   LuxiaChatIcon,
   LuxiaConstellationIcon,
@@ -29,10 +29,9 @@ import {
   ConstellationsCollectionHomeTile,
   type HomeConstellationTileItem,
 } from "@/app/features/home/homeBuilder/KnowledgeHomeTiles";
-import { VidgetHomeTile, VidgetsCollectionHomeTile, type HomeVidgetTileItem } from "@/app/features/home/homeBuilder/ToolHomeTile";
+import { VidgetsCollectionHomeTile, type HomeVidgetTileItem } from "@/app/features/home/homeBuilder/ToolHomeTile";
 import {
   GlyphChip,
-  HomeTileOutlineAction,
   HomeTileSmallAction,
   OpenCue,
   OutputThumb,
@@ -107,7 +106,6 @@ const SECTIONS = {
     shortSubtitle: "This Project's knowledge.",
     icon: <LuxiaConstellationIcon size={SECTION_ICON} color="currentColor" />,
   },
-  constellation: { title: "Constellation", icon: <LuxiaConstellationIcon size={SECTION_ICON} color="currentColor" /> },
   chats: {
     title: "Chats",
     subtitle: "Most recently opened first.",
@@ -125,7 +123,6 @@ const SECTIONS = {
     shortSubtitle: "Customer-facing assistants.",
     icon: <LuxiaVirtualAssistantIcon size={SECTION_ICON} color="currentColor" />,
   },
-  vidget: { title: "Vidget", icon: <LuxiaVirtualAssistantIcon size={SECTION_ICON} color="currentColor" /> },
   activity: {
     title: "Recent activity",
     subtitle: "Latest changes in this Project.",
@@ -174,13 +171,6 @@ function OverviewTile({
       </div>
     </section>
   );
-}
-
-const PLUS = <Plus size={14} strokeWidth={2.2} aria-hidden />;
-
-/** A section's own action in its heading (Add Constellation, New Chat, Create Vidget). */
-function SectionAction({ label, onClick, data }: { label: string; onClick: () => void; data: string }) {
-  return <HomeTileOutlineAction label={label} onClick={onClick} leading={PLUS} data={data} />;
 }
 
 function typeLabel(type: ProjectOverviewConstellation["type"]): string {
@@ -236,20 +226,19 @@ function NavigatorTile({ onAskProject }: { onAskProject: () => void }) {
 // Page
 
 /**
- * The fixed composition, ordered by the Project's state; each container uses the Home variant its
- * content calls for (none: the empty state; one item: the Individual tile; several: the collection).
- *
- * With usable knowledge:
- *   ┌──── 4 ─────┬──── 4 ─────────┬──── 4 ────┐
- *   │ Galaxy     │ Constellations │ Chats     │
- *   ├────────────┼────────────────┴───────────┤
- *   │ Navigator  │ Recent activity            │
- *   │ Vidgets    │                            │
- *   ├────────────┴────────────────────────────┤
+ * The fixed composition: the same places in every state, each container showing the Home variant its
+ * content calls for (none: the empty state, with the creation action as its way forward where the
+ * user may create; one or more: the single-item or collection variant, with a compact internal
+ * creation action).
+ * Three columns that each follow their own content (no tile is stretched to a neighbour's height):
+ *   ┌──── 4 ─────────┬──── 4 ─────┬──── 4 ────┐
+ *   │ Constellations │ Galaxy     │ Chats     │
+ *   │ Navigator      │            │ Vidgets   │
+ *   ├────────────────┴────────────┴───────────┤
+ *   │ Recent activity                         │
+ *   ├─────────────────────────────────────────┤
  *   │ Outputs & Dashboards                    │
  *   └─────────────────────────────────────────┘
- * Without it: adding knowledge leads, the Galaxy says what it needs, and sections with nothing to
- * show yet share a row of Small empty tiles.
  */
 export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
   const { project, onAskProject } = props;
@@ -314,17 +303,17 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
     onOpen: () => props.onOpenConstellation(item.id),
   });
   const addConstellation = props.onAddConstellation;
-  const constellationsTile = (wide: boolean) => {
+  // The internal Add Constellation (empty state's action, or the compact action beside View all).
+  const createConstellation = addConstellation
+    ? { label: "Add Constellation", onClick: addConstellation, data: "data-core-ux-add-constellation" }
+    : undefined;
+  const constellationsTile = () => {
     const sorted = props.constellations.slice().sort((a, b) => b.updatedAtTimestamp - a.updatedAtTimestamp);
     if (sorted.length === 1) {
       const only = sorted[0];
       const chatsWithIt = started.filter((chat) => chat.constellationId === only.id);
       return (
-        <OverviewTile
-          section="constellation"
-          individual
-          actions={addConstellation ? <SectionAction label="Add Constellation" onClick={addConstellation} data="data-project-overview-add-constellation" /> : null}
-        >
+        <OverviewTile section="constellations">
           <ConstellationHomeTile
             density="medium"
             item={constellationItem(only)}
@@ -339,45 +328,38 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
               onOpen: () => props.onOpenChat(chat.id),
             }))}
             settings={{ label: "Settings", ariaLabel: `Open settings for ${only.label}`, onClick: () => props.onOpenConstellationSettings(only.id) }}
+            create={createConstellation}
           />
         </OverviewTile>
       );
     }
     const restricted = sorted.length === 0 && props.totalConstellations > 0;
     return (
-      <OverviewTile
-        section="constellations"
-        layered
-        actions={addConstellation && sorted.length > 0 ? <SectionAction label="Add Constellation" onClick={addConstellation} data="data-project-overview-add-constellation" /> : null}
-      >
+      <OverviewTile section="constellations" layered>
         <ConstellationsCollectionHomeTile
-          density={wide ? "wide" : "medium"}
+          density="medium"
           grouped={false}
           items={sorted.map(constellationItem)}
           label="Constellations"
           viewAll={props.onViewAllConstellations ? { label: "View all", ariaLabel: "View all Constellations", onClick: props.onViewAllConstellations } : undefined}
           emptyArt={(className) => <ConstellationsArt className={className} />}
-          emptyActionData="data-core-ux-add-constellation"
+          create={restricted ? undefined : createConstellation}
           empty={restricted
             ? {
               title: "No Constellations available to you",
               body: `This Project has ${plural(props.totalConstellations, "Constellation")}, but ${props.totalConstellations === 1 ? "its Data Source is" : "their Data Sources are"} not shared with you.`,
             }
             : addConstellation
-              ? {
-                title: "Add your first Constellation",
-                body: "Choose documents, a table or a database for Luxia to answer from.",
-                action: { label: "Add Constellation", onClick: addConstellation },
-              }
+              ? { title: "Add your first Constellation", body: "Choose documents, a table or a database for Luxia to answer from." }
               : { title: "No Constellations yet", body: "A Project Owner or Manager can add Constellations to this Project." }}
         />
       </OverviewTile>
     );
   };
   // The onboarding guide places its coach mark here, under the Constellations tile.
-  const constellations = (className: string, wide: boolean) => (
+  const constellations = (className: string) => (
     <div key="constellations" className={`flex min-w-0 flex-col ${className}`}>
-      {constellationsTile(wide)}
+      {constellationsTile()}
       <div data-core-ux-guide-slot="constellations" className="min-w-0 empty:hidden" />
     </div>
   );
@@ -393,30 +375,23 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
     openLabel: `Open ${chat.label}`,
     onOpen: () => props.onOpenChat(chat.id),
   });
-  const firstQuestion = ready && started.length === 0;
   const chatsShown = started.length > 0 ? started : props.chats;
-  const chats = (className: string, density: "medium" | "two-thirds") => (
-    <OverviewTile
-      key="chats"
-      section="chats"
-      layered
-      className={className}
-      actions={props.chats.length > 0
-        ? <SectionAction label="New Chat" onClick={props.onNewChat} data={firstQuestion ? "data-core-ux-start-chat" : "data-project-overview-new-chat"} />
-        : null}
-    >
+  // The internal New Chat; once there is knowledge it is the first-question action for guidance.
+  const createChat = { label: "New Chat", onClick: props.onNewChat, data: ready ? "data-core-ux-start-chat" : "data-project-overview-new-chat" };
+  const chats = (className: string) => (
+    <OverviewTile key="chats" section="chats" layered className={className}>
       <ChatsCollectionHomeTile
-        density={density}
+        density="medium"
         chats={chatsShown.map(chatItem)}
         listOnly={started.length === 0}
         label="Chats"
         summary={plural(chatsShown.length, "Chat")}
         count={started.length === 0 && props.chats.length > 0 ? `${plural(props.chats.length, "Chat")} · Not started` : plural(chatsShown.length, "Chat")}
         viewAll={props.onViewAllChats ? { label: "View all", ariaLabel: "View all Chats", onClick: props.onViewAllChats } : undefined}
-        emptyActionData={ready ? "data-core-ux-start-chat" : "data-project-overview-new-chat"}
+        create={createChat}
         empty={ready
-          ? { title: "Ask your first question", body: "Ask about the documents or data in this Project.", action: { label: "New Chat", onClick: props.onNewChat } }
-          : { title: "No Chats yet", body: "Chats answer from this Project's Constellations. Once one is added, start a Chat here.", action: { label: "New Chat", onClick: props.onNewChat } }}
+          ? { title: "Ask your first question", body: "Ask about the documents or data in this Project." }
+          : { title: "No Chats yet", body: "Chats answer from this Project's Constellations. Once one is added, start a Chat here." }}
       />
     </OverviewTile>
   );
@@ -437,16 +412,13 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
     onOpen: () => props.onOpenVidget?.(item.id),
   });
   const createVidget = props.onCreateVidget
-    ? <SectionAction label="Create Vidget" onClick={props.onCreateVidget} data="data-project-overview-create-vidget" />
-    : null;
-  const vidgets = (className: string) => (props.vidgets.length === 1 ? (
-    <OverviewTile key="vidgets" section="vidget" individual className={className} actions={createVidget}>
-      <VidgetHomeTile density="small" item={vidgetItem(props.vidgets[0])} />
-    </OverviewTile>
-  ) : (
-    <OverviewTile key="vidgets" section="vidgets" layered className={className} actions={createVidget}>
+    ? { label: "Create Vidget", onClick: props.onCreateVidget, data: "data-project-overview-create-vidget" }
+    : undefined;
+  // None or one: the collection's Small form (its empty state, or its single compact card); more: Medium.
+  const vidgets = (className: string) => (
+    <OverviewTile key="vidgets" section="vidgets" layered className={className}>
       <VidgetsCollectionHomeTile
-        density={props.vidgets.length === 0 ? "small" : "medium"}
+        density={props.vidgets.length <= 1 ? "small" : "medium"}
         items={props.vidgets.map(vidgetItem)}
         label="Vidgets"
         viewAll={props.onViewAllVidgets ? { label: "View all", ariaLabel: "View all Vidgets", onClick: props.onViewAllVidgets } : undefined}
@@ -456,9 +428,10 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
             ? "Deploy Galaxy or a Constellation as an assistant on a website, WhatsApp or VoIP."
             : "A Project Owner or Manager can create Vidgets for this Project.",
         }}
+        create={createVidget}
       />
     </OverviewTile>
-  ));
+  );
 
   // Outputs: Home's collection with preview cards (Full width), or its Small empty state.
   const outputs = (className: string) => (
@@ -522,42 +495,23 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
     </OverviewTile>
   ) : null;
 
-  if (ready) {
-    return (
-      <div className="grid min-w-0 grid-cols-12 items-start gap-x-4 gap-y-6" data-project-overview-tiles="" data-project-overview-state="ready">
-        {galaxy("col-span-12 md:col-span-6 xl:col-span-4")}
-        {constellations("col-span-12 md:col-span-6 xl:col-span-4", false)}
-        {chats("col-span-12 xl:col-span-4", "medium")}
-        <div className="col-span-12 flex min-w-0 flex-col gap-6 xl:col-span-4">
+  // One composition for every state, so adding or removing a resource never moves a section; each
+  // tile shows the variant its content calls for.
+  return (
+    <div className="flex min-w-0 flex-col gap-6" data-project-overview-tiles="" data-project-overview-state={ready ? "ready" : "no-knowledge"}>
+      <div className="grid min-w-0 grid-cols-1 items-start gap-x-4 gap-y-6 md:grid-cols-2 xl:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-6">
+          {constellations("")}
           {navigator}
+        </div>
+        <div className="flex min-w-0 flex-col gap-6">{galaxy("")}</div>
+        <div className="flex min-w-0 flex-col gap-6 md:col-span-2 xl:col-span-1">
+          {chats("")}
           {vidgets("")}
         </div>
-        {activity("col-span-12 xl:col-span-8")}
-        {outputs("col-span-12")}
       </div>
-    );
-  }
-
-  // Sections with nothing to show share one row of Small tiles; the others keep a full row.
-  const later = [
-    { key: "outputs", empty: props.outputs.length === 0, render: outputs },
-    { key: "vidgets", empty: props.vidgets.length === 0, render: vidgets },
-    { key: "activity", empty: props.activity.length === 0, render: activity },
-  ];
-  const empties = later.filter((entry) => entry.empty);
-  const emptySpan = empties.length === 3 ? "lg:col-span-4" : empties.length === 2 ? "lg:col-span-6" : "";
-  return (
-    <div className="grid min-w-0 grid-cols-12 items-start gap-x-4 gap-y-6" data-project-overview-tiles="" data-project-overview-state="no-knowledge">
-      <div className="col-span-12 flex min-w-0 flex-col gap-6 lg:col-span-8">
-        {constellations("", true)}
-        {chats("", "two-thirds")}
-      </div>
-      <div className="col-span-12 flex min-w-0 flex-col gap-6 lg:col-span-4">
-        {galaxy("")}
-        {navigator}
-      </div>
-      {later.filter((entry) => !entry.empty).map((entry) => entry.render("col-span-12"))}
-      {empties.map((entry) => entry.render(`col-span-12 ${emptySpan}`))}
+      {activity("")}
+      {outputs("")}
     </div>
   );
 }

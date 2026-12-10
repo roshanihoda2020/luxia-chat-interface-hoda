@@ -35,6 +35,8 @@ import {
   OpenCue,
   knowledgeKindOf,
   type HomeTileTitleStep,
+  HomeTileActions,
+  type HomeTileCreate,
 } from "./homeTileVisuals";
 
 /**
@@ -398,6 +400,8 @@ export interface ChatsCollectionHomeTileProps {
    */
   listOnly?: boolean;
   emptyActionData?: string;
+  /** Optional internal creation action, e.g. New Chat (HomeTileCreate; refined tiles). */
+  create?: HomeTileCreate;
 }
 
 /**
@@ -1087,7 +1091,7 @@ function ChatSpotlight({ chat, wide, hero }: { chat: HomeChatTileItem; wide: boo
   );
 }
 
-function RefinedChatsCollectionHomeTile({ density: sizeDensity, chats, label, summary, count, empty, viewAll, listOnly = false, emptyActionData }: ChatsCollectionHomeTileProps) {
+function RefinedChatsCollectionHomeTile({ density: sizeDensity, chats, label, summary, count, empty, viewAll, listOnly = false, emptyActionData, create }: ChatsCollectionHomeTileProps) {
   const n = chats.length;
   const box = useBoxSize<HTMLDivElement>();
   // Narrower than a Medium tile's content (the stacked Home on a phone): use the Medium composition,
@@ -1100,7 +1104,7 @@ function RefinedChatsCollectionHomeTile({ density: sizeDensity, chats, label, su
   const { areaRef, listRef, count: fitting } = useFittingCount(candidate, `chats-refined|${density}|${composition}|${chats.map((chat) => chat.id).join(",")}`);
 
   if (n === 0) {
-    return <CollectionHomeTile density={density === "two-thirds" ? "wide" : density} label={label} icon={chatIcon} items={[]} summary={summary} empty={empty} emptyArt={(className) => <ChatBubblesArt className={className} />} emptyActionData={emptyActionData} />;
+    return <CollectionHomeTile density={density === "two-thirds" ? "wide" : density} label={label} icon={chatIcon} items={[]} summary={summary} empty={empty} emptyArt={(className) => <ChatBubblesArt className={className} />} emptyActionData={emptyActionData} create={create} />;
   }
 
   const rows = composition === "grid" ? wideRows(n, box.w || 1200) : [];
@@ -1117,7 +1121,9 @@ function RefinedChatsCollectionHomeTile({ density: sizeDensity, chats, label, su
   const header = (
     <div className={`flex min-w-0 items-center justify-between gap-3`}>
       <p className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }}>{count}</p>
-      {n > 0 ? <ViewAll viewAll={viewAll} compact={density === "small"} /> : null}
+      <HomeTileActions create={create}>
+        {n > 0 ? <ViewAll viewAll={viewAll} compact={density === "small"} /> : null}
+      </HomeTileActions>
     </div>
   );
   const moreLine = hidden > 0 && !viewAll ? (

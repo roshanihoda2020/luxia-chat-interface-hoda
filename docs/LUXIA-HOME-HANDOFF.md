@@ -103,6 +103,33 @@ Users can customize Home with **Customize Home**:
 
 Naming: this feature is **Home Builder** / **Home Tile**. Never call it "Widget". ("Vidget" is a separate product feature: customer-facing assistants.)
 
+### Tile catalog: internal creation actions
+
+The tile components (`src/app/features/home/homeBuilder/`) form one catalog shared by Home (customizable
+composition) and the Simplified Core UX Project Overview (fixed composition). Tiles that stand for a
+family the page can create in accept an optional `create: HomeTileCreate`
+(`{ label, onClick, ariaLabel?, data? }`, `homeTileVisuals.tsx`). Without it a tile is unchanged.
+
+| Tile component | Prop | Typical label |
+|---|---|---|
+| `CollectionHomeTile` (and every collection built on it) | `create` | any |
+| `ChatsCollectionHomeTile` (refined) | `create` | New Chat |
+| `ConstellationsCollectionHomeTile` | `create` | Add Constellation |
+| `ConstellationHomeTile` (Medium, standing for a context's Constellations) | `create` | Add Constellation |
+| `VidgetsCollectionHomeTile` | `create` | Create Vidget |
+
+Placement and hierarchy follow the tile's own state:
+- no items: the action is the empty state's action, beside the family illustration (primary);
+- one or more items: a compact action (`HomeTileCreateAction`, the tile link style with a plus) in the
+  tile's own action area (the count line, before "View all"); it adds no height and stays reachable
+  however many items are shown.
+
+Pass it only where the user may create that resource in that context (the page decides, from the
+existing permission checks). `data` puts a stable attribute on the action in every state (the
+Overview uses `data-core-ux-add-constellation` and `data-core-ux-start-chat` for guidance). Home
+Builder tiles (pinned single resources and saved collections) do not pass it, so saved layouts and
+pinned tiles never gain creation actions; Home keeps New Project in its header.
+
 ## Default Home layout — status
 
 [defaultLayout.ts](../src/app/features/home/homeBuilder/defaultLayout.ts), `createDefaultHomeLayout()`:

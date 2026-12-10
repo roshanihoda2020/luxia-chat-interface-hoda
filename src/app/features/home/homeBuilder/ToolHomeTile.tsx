@@ -34,6 +34,8 @@ import {
   HomeTileEmptyState,
   HomeTileEmptyStateSmall,
   HomeTileStackCard,
+  HomeTileActions,
+  type HomeTileCreate,
 } from "./homeTileVisuals";
 import { ChevronRight, Clock3 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -364,12 +366,13 @@ function useBoxWidth() {
 }
 
 /** Refined empty state for the Tools and Vidgets collections (each size). */
-function EntityEmptyTile({ density, label, empty, art }: { density: "small" | "medium" | "large" | "two-thirds" | "wide"; label: string; empty: HomeCollectionEmptyState; art: (className: string) => ReactNode }) {
+function EntityEmptyTile({ density, label, empty, art, create }: { density: "small" | "medium" | "large" | "two-thirds" | "wide"; label: string; empty: HomeCollectionEmptyState; art: (className: string) => ReactNode; create?: HomeTileCreate }) {
+  const action = empty.action ?? (create ? { label: create.label, onClick: create.onClick } : undefined);
   const surfaceDensity: HomeTileDensity = density === "wide" || density === "two-thirds" ? "large" : density;
   if (density === "small") {
     return (
       <HomeTileSurface density="small" label={label} className={`@container ${ENTITY_TILE_CLASS}`}>
-        <HomeTileEmptyStateSmall art={art} title={empty.title} body={empty.body} dataAttribute="data-home-entity-empty" />
+        <HomeTileEmptyStateSmall art={art} title={empty.title} body={empty.body} dataAttribute="data-home-entity-empty" action={create ? action : undefined} actionData={create?.data} />
       </HomeTileSurface>
     );
   }
@@ -382,7 +385,8 @@ function EntityEmptyTile({ density, label, empty, art }: { density: "small" | "m
         wide={wide}
         title={empty.title}
         body={empty.body}
-        action={empty.action}
+        action={action}
+        actionData={create?.data}
         dataAttribute="data-home-entity-empty"
       />
     </HomeTileSurface>
@@ -930,10 +934,12 @@ export interface VidgetsCollectionHomeTileProps {
   empty: HomeCollectionEmptyState;
   /** The collection's own action (View all Vidgets, or Browse Projects across Projects), shown whenever it has Vidgets. */
   viewAll?: HomeTileViewAll;
+  /** Optional internal creation action, e.g. Create Vidget (HomeTileCreate). */
+  create?: HomeTileCreate;
 }
 
 /** Vidgets collection: adaptive compositions by size and count (as Projects and Dashboards). */
-export function VidgetsCollectionHomeTile({ density: base, twoThirds = false, items, label, empty, viewAll }: VidgetsCollectionHomeTileProps) {
+export function VidgetsCollectionHomeTile({ density: base, twoThirds = false, items, label, empty, viewAll, create }: VidgetsCollectionHomeTileProps) {
   const box = useBoxWidth();
   const sizeDensity: VidgetsDensity = base === "large" && twoThirds ? "two-thirds" : base;
   // Narrower than a Medium tile's content (the stacked Home on a phone): use the Medium composition,
@@ -944,7 +950,7 @@ export function VidgetsCollectionHomeTile({ density: base, twoThirds = false, it
   const listItems = composition === "featured-list" ? items.slice(1) : composition === "list" ? items : [];
   const candidate = Math.min(listItems.length, VIDGET_OFFER[density]);
   const { areaRef, listRef, count: fitting } = useFittingCount(candidate, `vidgets-refined|${density}|${composition}|${items.map((item) => item.id).join(",")}`);
-  if (n === 0) return <EntityEmptyTile density={density} label={label} art={(c) => <VidgetArt empty className={c} />} empty={empty} />;
+  if (n === 0) return <EntityEmptyTile density={density} label={label} art={(c) => <VidgetArt empty className={c} />} empty={empty} create={create} />;
   const rows = composition === "grid" ? wideRows(n, box.w || 1200) : [];
   const shown = composition === "list" ? fitting : composition === "featured-list" ? 1 + fitting : composition === "grid" ? rows.reduce((a, r) => a + r, 0) : composition === "single" || composition === "featured" || composition === "spotlight" ? 1 : n;
   const projects = new Set(items.map((item) => item.projectId)).size;
@@ -954,7 +960,9 @@ export function VidgetsCollectionHomeTile({ density: base, twoThirds = false, it
       <p className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }}>
         {density === "small" || density === "medium" ? plural(n, "Vidget") : `${plural(n, "Vidget")} · ${plural(projects, "Project")} · recently updated first`}
       </p>
-      {viewAll && n > 0 ? <OpenCue label={density === "small" ? viewAll.shortLabel ?? "View all" : viewAll.label} ariaLabel={viewAll.ariaLabel ?? viewAll.label} onClick={viewAll.onClick} className="-my-1 min-h-8 shrink-0 rounded-[8px] px-2 hover:bg-[var(--home-tile-row-hover)]" /> : null}
+      <HomeTileActions create={create}>
+        {viewAll && n > 0 ? <OpenCue label={density === "small" ? viewAll.shortLabel ?? "View all" : viewAll.label} ariaLabel={viewAll.ariaLabel ?? viewAll.label} onClick={viewAll.onClick} className="-my-1 min-h-8 shrink-0 rounded-[8px] px-2 hover:bg-[var(--home-tile-row-hover)]" /> : null}
+      </HomeTileActions>
     </div>
   );
   const listLabel = composition === "featured-list" ? `More ${label.toLowerCase()}` : label;

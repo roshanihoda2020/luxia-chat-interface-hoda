@@ -6,17 +6,23 @@ const out = process.argv[2];
 const b = await openBrowser({ port: 9440, outDir: out, user: "user-05" });
 const has = (sel) => b.ev(`!!document.querySelector(${JSON.stringify(sel)})`);
 const variant = (sel) => b.ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});return e?[...e.classList].find(c=>/luxia-button--(primary|secondary)$/.test(c)):null})()`);
-const TILE_ORDER = ["galaxy", "constellations", "chats", "navigator", "vidgets", "activity", "outputs"];
+const TILE_ORDER = ["constellations", "navigator", "galaxy", "chats", "vidgets", "activity", "outputs"];
 const order = () => b.ev(`[...document.querySelectorAll("[data-project-overview-tile]")].map(x=>x.dataset.projectOverviewTile)`);
 // Tile footer actions (the actionable empty state is checked on its own).
 const overlineOrder = () => b.ev(`[...document.querySelectorAll("p.luxia-type-overline-data")].map(x=>x.innerText.trim().toLowerCase()).filter(t=>["project intelligence","knowledge and interactions","project outputs","deployment and vidgets","recent activity"].includes(t))`);
 const footerButtons = () => b.ev(`[...document.querySelectorAll("section button")].filter(x=>!x.closest("header")&&!x.hasAttribute("data-core-ux-add-constellation")).map(x=>x.innerText.trim()).filter(t=>/^(Add Constellation|New Chat)$/.test(t))`);
+// Internal creation actions inside the tiles (preview), and none beside the section headings.
+const internalActions = () => b.ev(`[...document.querySelectorAll("[data-project-overview-tiles] [data-home-tile-create]")].map(x=>x.innerText.trim())`);
+const headingCreateButtons = () => b.ev(`[...document.querySelectorAll("[data-project-overview-tiles] .luxia-home-tile-heading button")].map(x=>x.innerText.trim()).filter(t=>/Add Constellation|New Chat|Create Vidget/.test(t))`);
 const text = () => b.ev(`document.body.innerText.replace(/\\s+/g," ")`);
 // Populated: no header shortcuts; containers keep their compact footer actions.
 await b.go("/projects/project-05?core-ux=preview", 3000);
 b.ok(!(await has("[data-core-ux-new-chat]")) && !(await b.ev(`[...document.querySelectorAll("header button")].some(x=>/^(Add Constellation|New Chat)$/.test(x.innerText.trim()))`)), "no header shortcuts");
 b.ok(await b.ev(`!!document.querySelector('[aria-label="Project options"]')`), "··· kept (Edit, Archive, Delete)");
-b.ok(JSON.stringify(await footerButtons()) === JSON.stringify(["Add Constellation", "New Chat"]), "populated: compact footer actions", await footerButtons());
+b.ok(JSON.stringify(await internalActions()) === JSON.stringify(["Add Constellation", "New Chat"]), "populated (Owner): compact internal Add Constellation and New Chat", await internalActions());
+b.ok((await headingCreateButtons()).length === 0, "no creation buttons beside section headings", await headingCreateButtons());
+b.ok(await has("[data-home-tile-create][data-core-ux-add-constellation]") && await has("[data-home-tile-create][data-core-ux-start-chat]"), "guidance markers on the internal actions");
+b.ok(await has('[data-project-overview-tile="vidgets"] button[data-project-overview-create-vidget]'), "empty Vidgets (Owner): Create Vidget inside the tile");
 const o = await order();
 b.ok(JSON.stringify(o) === JSON.stringify(TILE_ORDER), "tile order", o);
 b.ok(await has('[data-project-overview-tile="navigator"] [data-project-overview-navigator]'), "Navigator tile with Open Navigator");
@@ -55,7 +61,8 @@ await b.viewport(1440, 1000);
 // Content-driven variants (preview): one Vidget is the Individual tile, several the collection;
 // the Chats collection picks its own composition by count; the guide slot follows Constellations.
 await b.go("/projects/project-02?core-ux=preview", 2500);
-b.ok(await has('[data-project-overview-tile="vidget"]') && !(await has('[data-project-overview-tile="vidgets"]')), "one Vidget: Individual Vidget tile");
+b.ok((await b.ev(`document.querySelector('[data-project-overview-tile="vidgets"] [data-home-vidgets-composition]')?.dataset.homeVidgetsComposition`)) === "single", "one Vidget: the collection's single compact card");
+b.ok(!(await has("[data-core-ux-add-constellation]")) && !(await has("[data-project-overview-create-vidget]")) && (await internalActions()).join() === "New Chat", "no permission (Analyst): no Add Constellation or Create Vidget; New Chat kept", await internalActions());
 await b.go("/projects/project-03?core-ux=preview", 2500);
 b.ok((await b.ev(`document.querySelector("[data-home-chat-composition]")?.dataset.homeChatComposition`)) === "stack", "2–3 Chats: stacked cards");
 await b.go("/projects/project-01?core-ux=preview", 2500);
