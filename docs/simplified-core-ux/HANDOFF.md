@@ -3,6 +3,10 @@
 This document lets any computer and any new session continue the work without earlier
 conversation history. Keep it current: update it with every checkpoint.
 
+Read together with **`WORKFLOW_PROTOCOL.md`** (permanent rules: branch protection, commit areas,
+the PAUSE / RESUME / CHECKPOINT commands) and **`ENGINEERING_CHANGE_MAP.md`** (changes by feature
+area, files, state, production integration needs).
+
 ## 1. Where the work lives
 
 | | |

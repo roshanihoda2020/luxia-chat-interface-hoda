@@ -1,0 +1,120 @@
+# Simplified Core UX: engineering change map
+
+For the development team: what changed, where, and what a production integration needs.
+Branch `feature/simplified-core-ux`, started from `main` at `f1ce174`. Keep this file current with
+every checkpoint (see `WORKFLOW_PROTOCOL.md`).
+
+**Gate.** Every behaviour below is behind the Simplified Core UX preview gate
+(`src/app/features/core-ux/previewMode.ts`: build flag `VITE_CORE_UX_PREVIEW=true` plus
+`?core-ux=preview` per tab, `useCoreUxPreview()` / `isCoreUxPreview()`). With the gate off the app is
+identical to `main`. Labels:
+- **Production-intended** — proposed product behaviour, currently gated for design review.
+- **Preview-only** — review tooling; never ships.
+
+**Commits** (pre-protocol commits use `feat(core-ux)` and some span areas; classified here):
+
+| Commit | Summary | Areas |
+|---|---|---|
+| `1eeab47` | Preview gate | 7 |
+| `6ecb64c` | Unified context selector, read-only Capsule identity | 4, 3 (Home "+") |
+| `37c1717` | Guided setup with coach marks and adaptive scoring | 1, 2 (create guide) |
+| `2ca9993` | Minimal default Home, onboarding redesign, picker positioning, validation scripts (WIP) | 3, 1, 6, 8 |
+| `e9b19f9` | Positioning audit; focus return; phone tour fix | 6, 1, 8 |
+| `bf8cf08` | Task-first Project Overview | 5, 8 |
+| `a608f7f` | First-time welcome, Back/review, Replay; Restart First-Time Demo | 1, 7, 8 |
+
+Shared dependency: `src/app/App.tsx` is touched by most areas (it owns routing, app state and the
+handlers the new UI calls); each change there is a small, separately readable block guarded by
+`coreUxPreview` / `isCoreUxPreview()`.
+
+---
+
+## 1. First-Time User Experience — production-intended
+- **Objective:** a new user is welcomed and guided through real actions to a first useful answer.
+- **UX:** welcome on first entry; five adaptive steps (profile, orientation, Project, knowledge, first
+  question) with coach marks on the real interface; progress % from real facts; Back across steps,
+  review of completed/skipped steps, Pause/Resume/Skip; Replay guided setup (account menu);
+  completion; Home "Get started" section shows the steps; header chip when hidden.
+- **Commits:** `37c1717`, `2ca9993`, `e9b19f9`, `a608f7f`.
+- **Files:** new `features/core-ux/onboarding/{GuidedSetup.tsx, onboardingStore.ts, setupModel.ts,
+  guidedSetup.css}`; modified `home/HomePage.tsx`, `home/HomeHeader.tsx`,
+  `home/homeBuilder/GuideHomeTiles.tsx`, `navigation/AccountMenu.tsx`, `navigation/LeftNav.tsx`, `App.tsx`.
+- **Components:** reuses the app Popover (Radix collision handling), Dialog, Button, the existing
+  Get started section design. New: `SetupWelcome`, `GuidedStepLayer`, `GuideCardBody`, `StepProgress`.
+- **State:** `onboardingStore` (useSyncExternalStore). App publishes real facts (`publishSetupEnv`):
+  job title, Project, can create Project, usable knowledge, can add knowledge, asked a question.
+  Progress per user: status, active step, mark, profileSaved, orientationDone, skipped, welcomed,
+  review. Score = done ÷ counted steps (not-applicable and skipped excluded).
+- **Mock:** progress in localStorage `luxia-core-ux-setup:v1:user:<id>`; "first entry" = no record.
+- **Backend for production:** per-user setup progress storage; a real first-login signal; profile
+  persistence; definition of "first question" (message sent vs answered).
+- **Tests:** `validation/m2.mjs` (32, three sizes), `m4b.mjs` (30), `m2c.mjs`.
+
+## 2. Guided Knowledge Setup — production-intended
+- **Objective:** guide knowledge creation inside the existing Constellation create flow.
+- **UX (current):** inline guide under the create step indicator (Basics / Add data / Review);
+  "Start a chat" toast after creating a Constellation. **Next (M4c):** adapt to PDF / CSV /
+  Database / existing Data Source, required vs later in settings, experienced-user help.
+- **Commits:** `37c1717`, `2ca9993`, `bf8cf08` (toast).
+- **Files:** `constellation-settings/ConstellationCreatePage.tsx` (step attribute + inline guide),
+  `core-ux/onboarding/GuidedSetup.tsx` (`CreateConstellationGuide`), `App.tsx` (toast).
+- **Backend:** none new; uses the existing create flow.
+
+## 3. Everyday Home Simplification — production-intended
+- **Objective:** a calm default Home focused on everyday work.
+- **UX:** minimal default for new/reset users (Your Projects beside Recent chats; Discover hidden by
+  default, still available in Customize Home); Home "+" without "Ask Project" (a visible context
+  control instead). Saved layouts are never replaced.
+- **Commits:** `2ca9993`, `6ecb64c`.
+- **Files:** `home/homeBuilder/defaultLayout.ts` (`createMinimalDefaultHomeLayout`),
+  `home/homeBuilder/useHomeLayout.ts`, `home/HomeStartPanel.tsx`.
+- **Backend:** none.
+
+## 4. Chat Experience and Context Selection — production-intended
+- **Objective:** one way to choose what a chat answers from.
+- **UX:** one `Project / Constellation ▾` control under the Project Chat composer replaces the two
+  selectors; it opens the Home picker at the knowledge step; "Change Project" goes to step 1;
+  switching Project opens that Project's chat and keeps the unsent draft in its own Project. Capsule
+  C3: the Capsule's Constellation switcher becomes read-only identity (everything else unchanged).
+- **Commits:** `6ecb64c`, `2ca9993`.
+- **Files:** new `core-ux/UnifiedContextControl.tsx`; modified `chat-context/ComposerContextRow.tsx`,
+  `app-sections/ConstellationSidebarSection.tsx`, `home/HomeAskContextPicker.tsx`, `App.tsx`
+  (`handleComposerSelectContext`).
+- **Backend:** none (existing chat records and drafts).
+- **Tests:** `m1.mjs` (23).
+
+## 5. Project Experience — production-intended
+- **Objective:** a task-first Project Overview without dead ends.
+- **UX:** "Start working" (Start a conversation → Galaxy or a Constellation; Project Navigator as
+  secondary); "Get this Project ready" when there is no usable knowledge (Add knowledge only for
+  Owners/Managers); Chats module without a competing New Chat; compact Galaxy card (details on
+  demand, no Galaxy actions without knowledge); honest empty states.
+- **Commits:** `bf8cf08`.
+- **Files:** new `core-ux/ProjectStartWorking.tsx`; modified `project-overview/ProjectOverviewPage.tsx`
+  (`coreUx` prop), `ProjectModules.tsx` (`empty`, optional `onNewChat`), `ProjectModuleShared.tsx`
+  (`hideCount`), `ProjectGalaxyCard.tsx` (`compact`), `App.tsx`.
+- **Backend:** none.
+- **Tests:** `m4.mjs` (26).
+
+## 6. Shared UX and Interaction Improvements — production-intended
+- **Objective:** floating elements stay attached, in view, keyboard-friendly.
+- **UX:** pickers anchor to their control, flip only when needed, scroll internally, focus without
+  page scroll; Escape returns focus to the opener (virtual-anchor pickers).
+- **Commits:** `2ca9993`, `e9b19f9`.
+- **Files:** `home/HomeAskContextPicker.tsx` (`anchorSelector`, `onCloseAutoFocus`),
+  `chat-context/ComposerContextRow.tsx`.
+- **Tests:** `pos.mjs` (111).
+
+## 7. Preview-only Demo Infrastructure — preview-only, never ships
+- **Objective:** design review and A/B comparison.
+- **UX:** preview banner (Show original; Restart First-Time Demo; Return to original user).
+- **Commits:** `1eeab47`, `a608f7f`.
+- **Files:** `core-ux/previewMode.ts`, `core-ux/CoreUxPreviewBanner.tsx`, `App.tsx`
+  (`restartFirstTimeDemo`, `returnFromFirstTimeDemo`), `.env.example`, `src/vite-env.d.ts`.
+- **Mock:** demo users `core-ux-demo-user-<time>` are in-memory copies of the seeded first-time
+  user; nothing is deleted or reloaded.
+
+## 8. Validation and Engineering Handoff
+- `docs/simplified-core-ux/{HANDOFF.md, WORKFLOW_PROTOCOL.md, ENGINEERING_CHANGE_MAP.md}`.
+- `docs/simplified-core-ux/validation/*.mjs` — headless Chrome over the DevTools protocol, no
+  dependencies (see HANDOFF §2). Screenshots are written outside the repo and never committed.
