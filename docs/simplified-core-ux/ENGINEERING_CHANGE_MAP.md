@@ -125,6 +125,13 @@ handlers the new UI calls); each change there is a small, separately readable bl
 - **Backend:** none.
 - **Tests:** `m4.mjs` (26).
 
+- **M4g (supersedes the M4 "Start working" card, removed with `core-ux/ProjectStartWorking.tsx`):**
+  `ProjectOverviewPage` `coreUx={ totalConstellations }`; order and compact Navigator
+  (`ProjectAssistantOverviewEntry compact`); `ConstellationsModule emptyAction` →
+  `ProjectModuleEmptyAction` (new, `ProjectModuleShared.tsx`); `DashboardsModule allOutputsLabel`;
+  `LuxiaPageHeader` title basis in the preview. Permission: `userCanConfigureProject` (Project Owner /
+  Manager), unchanged. Tests: `validation/m4.mjs`.
+
 ## 6. Shared UX and Interaction Improvements — production-intended
 - **Objective:** floating elements stay attached, in view, keyboard-friendly.
 - **UX:** pickers anchor to their control, flip only when needed, scroll internally, focus without

@@ -100,6 +100,52 @@ export function ProjectModuleEmptyState({
   );
 }
 
+/**
+ * Simplified Core UX · an empty container that is itself the way forward: one large clickable area
+ * (visual, short explanation, the action's name) that runs the real product action. Only rendered
+ * for users who can perform that action; everyone else gets ProjectModuleEmptyState.
+ */
+export function ProjectModuleEmptyAction({
+  icon,
+  title,
+  description,
+  actionLabel,
+  onClick,
+  dataAttribute,
+}: {
+  icon: ReactNode;
+  title: string;
+  description: string;
+  actionLabel: string;
+  onClick: () => void;
+  dataAttribute?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group my-2 flex w-full min-w-0 flex-1 items-center gap-4 rounded-[var(--luxia-radius-12,12px)] border border-dashed px-4 py-4 text-left outline-none transition-colors hover:bg-[var(--luxia-opacity-brand-secondary-08)] focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]"
+      style={{ borderColor: "var(--luxia-opacity-brand-secondary-24)", background: "var(--luxia-opacity-brand-secondary-04)" }}
+      {...(dataAttribute ? { [dataAttribute]: "" } : {})}
+    >
+      <span
+        aria-hidden
+        className="flex size-11 shrink-0 items-center justify-center rounded-full"
+        style={{ background: "var(--luxia-opacity-brand-secondary-08)", color: "var(--luxia-purple-60)" }}
+      >
+        {icon}
+      </span>
+      <span className="flex min-w-0 flex-col gap-1">
+        <span className="luxia-type-body-dense-strong" style={{ color: "var(--luxia-text-primary)" }}>{title}</span>
+        <span className="luxia-type-body-dense" style={{ color: "var(--luxia-text-secondary)" }}>{description}</span>
+        <span className="mt-0.5 inline-flex items-center gap-1 luxia-type-body-dense-strong group-hover:underline" style={{ color: "var(--luxia-purple-60)" }}>
+          <span aria-hidden>+</span> {actionLabel}
+        </span>
+      </span>
+    </button>
+  );
+}
+
 export function ProjectViewAllLink({
   label,
   onClick,

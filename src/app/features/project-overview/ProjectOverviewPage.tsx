@@ -19,8 +19,6 @@ import {
   WidgetsModule,
 } from "./ProjectModules";
 import { RecentActivityCard } from "./RecentActivityCard";
-import { ProjectStartWorking } from "@/app/features/core-ux/ProjectStartWorking";
-import type { KnowledgeContextOption } from "@/app/features/chat-context/ComposerContextRow";
 import type {
   ProjectActivityItem,
   ProjectOverviewBrowseMode,
@@ -68,16 +66,14 @@ export interface ProjectOverviewPageProps {
   onArchiveProject?: (projectId: string) => void;
   onDeleteProject?: (projectId: string) => void;
   /**
-   * Simplified Core UX (preview only; absent otherwise): a task-first Overview. "Start working"
-   * replaces the Navigator entry (the floating Navigator stays) and the Chats module, and the Galaxy
-   * card is compact.
+   * Simplified Core UX (preview only; absent otherwise), for every user and Project: the page's
+   * main actions (Add Constellation, New Chat) move to the header, as on other Luxia pages; the
+   * Overview reads Navigator → Galaxy → Constellations and Chats → Outputs → Vidgets → Activity;
+   * empty states say what is actually the case.
    */
   coreUx?: {
-    knowledgeOptions: readonly KnowledgeContextOption[];
+    /** Every non-archived Constellation of the Project, whether or not this user can use it. */
     totalConstellations: number;
-    canAddKnowledge: boolean;
-    onStartConversation: (option: KnowledgeContextOption) => void;
-    onAddKnowledge?: () => void;
   };
 }
 
@@ -263,6 +259,42 @@ export function ProjectOverviewPage({
     hasGalaxy: Boolean(resolvedProject.galaxyId),
   };
 
+  // Preview: no header shortcuts; each container carries its own action. An empty Constellations
+  // container is itself the way to add one (for users who may); populated containers keep the
+  // compact footer actions.
+  const hasUsableConstellation = projectConstellations.length > 0;
+  const addConstellation = onAddConstellation
+    ? () => onAddConstellation(resolvedProject.id, "Constellation name", "database")
+    : undefined;
+  const constellationsEmpty = coreUx
+    ? coreUx.totalConstellations === 0
+      ? addConstellation
+        ? { title: "No Constellations yet", description: "Add a Constellation to give Luxia documents or data from this Project to answer from." }
+        : { title: "No Constellations yet", description: "A Project Owner or Manager can add Constellations to this Project." }
+      : { title: "No Constellations available to you", description: `This Project has ${coreUx.totalConstellations} ${coreUx.totalConstellations === 1 ? "Constellation" : "Constellations"}, but ${coreUx.totalConstellations === 1 ? "its Data Source is" : "their Data Sources are"} not shared with you.` }
+    : undefined;
+
+  const outputsSection = (
+    <section className="min-w-0">
+      <OverviewLabel>Project outputs</OverviewLabel>
+      <DashboardsModule
+        outputs={dashboardOutputs}
+        dashboardCount={listProjectDashboards(resolvedProject.id).length}
+        onOpenDashboards={
+          onOpenDashboard
+            ? () => onOpenDashboard(resolvedProject.id, null)
+            : undefined
+        }
+        onOpenAllOutputs={
+          onOpenAllOutputs
+            ? () => onOpenAllOutputs(resolvedProject.id)
+            : undefined
+        }
+        allOutputsLabel={coreUx ? "View all outputs" : undefined}
+      />
+    </section>
+  );
+
   return (
     <>
       <ProjectHeader
@@ -275,18 +307,10 @@ export function ProjectOverviewPage({
       />
 
       <div className="flex min-w-0 flex-col gap-5">
-        {coreUx ? (
-          <ProjectStartWorking
-            knowledgeOptions={coreUx.knowledgeOptions}
-            totalConstellations={coreUx.totalConstellations}
-            canAddKnowledge={coreUx.canAddKnowledge}
-            onStartConversation={coreUx.onStartConversation}
-            onAddKnowledge={coreUx.onAddKnowledge}
-            onOpenNavigator={onAskProjectAssistant ? () => onAskProjectAssistant(resolvedProject.id) : undefined}
-          />
-        ) : onAskProjectAssistant ? (
+        {onAskProjectAssistant ? (
           <ProjectAssistantOverviewEntry
             onAskProject={() => onAskProjectAssistant(resolvedProject.id)}
+            compact={Boolean(coreUx)}
           />
         ) : null}
 
@@ -301,7 +325,6 @@ export function ProjectOverviewPage({
                 : undefined
             }
             usableConstellationCount={projectConstellations.length}
-            compact={Boolean(coreUx)}
             onOpenGalaxy={() => onOpenGalaxy(resolvedProject.id)}
             onOpenGalaxySettings={() => onOpenGalaxySettings(resolvedProject.id)}
             canCreateVidget={canManageVidgets?.(resolvedProject.id) ?? false}
@@ -313,23 +336,7 @@ export function ProjectOverviewPage({
           />
         </section>
 
-        <section className="min-w-0">
-          <OverviewLabel>Project outputs</OverviewLabel>
-          <DashboardsModule
-            outputs={dashboardOutputs}
-            dashboardCount={listProjectDashboards(resolvedProject.id).length}
-            onOpenDashboards={
-              onOpenDashboard
-                ? () => onOpenDashboard(resolvedProject.id, null)
-                : undefined
-            }
-            onOpenAllOutputs={
-              onOpenAllOutputs
-                ? () => onOpenAllOutputs(resolvedProject.id)
-                : undefined
-            }
-          />
-        </section>
+        {coreUx ? null : outputsSection}
 
         <section className="min-w-0">
           <OverviewLabel>Knowledge and interactions</OverviewLabel>
@@ -340,31 +347,33 @@ export function ProjectOverviewPage({
               onOpenConstellation={onOpenConstellation}
               onOpenConstellationSettings={onOpenConstellationSettings}
               onViewAll={() => onViewAllConstellations?.(resolvedProject.id)}
-              onAddConstellation={
-                onAddConstellation
-                  ? () =>
-                      onAddConstellation(resolvedProject.id, "Constellation name", "database")
-                  : undefined
-              }
-              empty={coreUx && coreUx.totalConstellations === 0
-                ? { title: "No knowledge yet", description: coreUx.canAddKnowledge ? "Add a Constellation with documents or data to start asking about this Project." : "A Project Owner or Manager can add knowledge to this Project." }
+              // Preview: when empty, the container itself is the action (no second button in the footer).
+              onAddConstellation={coreUx && projectConstellations.length === 0 && coreUx.totalConstellations === 0 ? undefined : addConstellation}
+              empty={constellationsEmpty}
+              emptyAction={coreUx && addConstellation && coreUx.totalConstellations === 0
+                ? {
+                  title: "Add your first Constellation",
+                  description: "A Constellation connects a Data Source, such as documents, a table or a database, so Luxia can answer from it.",
+                  actionLabel: "Add Constellation",
+                  onClick: addConstellation,
+                }
                 : undefined}
             />
             <ChatsModule
               chats={projectChats}
               onOpenChat={onOpenChat}
               onViewAll={() => onViewAllChats?.(resolvedProject.id)}
-              onNewChat={coreUx ? undefined : () => onNewChat(resolvedProject.id)}
+              onNewChat={() => onNewChat(resolvedProject.id)}
               empty={coreUx
-                ? coreUx.knowledgeOptions.some((option) => option.kind === "constellation")
-                  ? { title: "No conversations yet", description: "Use Start a conversation above. Your conversations appear here." }
-                  : coreUx.totalConstellations > 0
-                    ? undefined
-                    : { title: "No conversations yet", description: "Conversations start once this Project has knowledge." }
+                ? hasUsableConstellation
+                  ? { title: "No Chats yet", description: "Start one with New Chat. Your Project's Chats appear here." }
+                  : { title: "No Chats yet", description: "Chats answer from this Project's Constellations. Once one is added, start a Chat with New Chat." }
                 : undefined}
             />
           </div>
         </section>
+
+        {coreUx ? outputsSection : null}
 
         <section className="min-w-0">
           <OverviewLabel>Deployment and Vidgets</OverviewLabel>

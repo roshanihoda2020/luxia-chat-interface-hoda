@@ -23,7 +23,7 @@ import type {
   ProjectWidgetItem,
 } from "./types";
 import { ProjectDomainMarker } from "./ProjectDomainMarker";
-import {
+import { ProjectModuleEmptyAction,
   ProjectMetaText,
   ProjectModuleCard,
   ProjectModuleEmptyState,
@@ -150,9 +150,12 @@ export function ConstellationsModule({
   onViewAll,
   onAddConstellation,
   empty,
+  emptyAction,
 }: {
   /** Empty-state copy for the context (default: the Data Source permission explanation). */
   empty?: { title: string; description: string };
+  /** Simplified Core UX: an actionable empty state (users who may add a Constellation). */
+  emptyAction?: { title: string; description: string; actionLabel: string; onClick: () => void };
   constellations: ProjectOverviewConstellation[];
   projectId: string;
   onOpenConstellation: (projectId: string, constellationId: string) => void;
@@ -201,7 +204,16 @@ export function ConstellationsModule({
         </>
       }
     >
-      {preview.length === 0 ? (
+      {preview.length === 0 && emptyAction ? (
+        <ProjectModuleEmptyAction
+          icon={<LuxiaConstellationIcon size={22} aria-hidden color="currentColor" />}
+          title={emptyAction.title}
+          description={emptyAction.description}
+          actionLabel={emptyAction.actionLabel}
+          onClick={emptyAction.onClick}
+          dataAttribute="data-core-ux-add-constellation"
+        />
+      ) : preview.length === 0 ? (
         <ProjectModuleEmptyState
           title={empty?.title ?? "No available Constellations"}
           description={empty?.description ?? "No Constellations are currently usable with your Data Source permissions."}
@@ -256,11 +268,14 @@ export function DashboardsModule({
   dashboardCount,
   onOpenDashboards,
   onOpenAllOutputs,
+  allOutputsLabel = "View Dashboards",
 }: {
   outputs: ProjectDashboardOutput[];
   dashboardCount: number;
   onOpenDashboards?: () => void;
   onOpenAllOutputs?: () => void;
+  /** Simplified Core UX: "View all outputs" (the link opens the Outputs tab, not Dashboards). */
+  allOutputsLabel?: string;
 }) {
   const preview = outputs.slice(0, 8);
   const lastUpdated = preview[0]?.updatedAt;
@@ -285,7 +300,7 @@ export function DashboardsModule({
       }
       footer={
         <>
-          <ProjectViewAllLink label="View Dashboards" onClick={onOpenAllOutputs} />
+          <ProjectViewAllLink label={allOutputsLabel} onClick={onOpenAllOutputs} />
           <ProjectViewAllLink
             label={dashboardCount === 0 ? "Dashboards" : `${dashboardCount} ${dashboardCount === 1 ? "Dashboard" : "Dashboards"}`}
             onClick={onOpenDashboards}

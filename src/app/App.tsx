@@ -8313,13 +8313,7 @@ export default function App() {
             ) : (
               <ProjectOverviewPage
                 coreUx={coreUxPreview && activeProjectId ? {
-                  knowledgeOptions: knowledgeOptionsFor(activeProjectId),
                   totalConstellations: overviewConstellations.filter((item) => item.projectId === activeProjectId).length,
-                  canAddKnowledge: userCanConfigureProject(activeProjectId),
-                  onStartConversation: (option) => (option.kind === "galaxy"
-                    ? handleOpenGalaxyFromHome(activeProjectId)
-                    : handleCreateChatForConstellation(activeProjectId, option.id)),
-                  onAddKnowledge: () => handleOpenConstellationCreate(activeProjectId),
                 } : undefined}
                 projectId={activeProjectId}
                 projects={homeProjects}
