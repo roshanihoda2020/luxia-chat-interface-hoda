@@ -7517,6 +7517,7 @@ export default function App() {
     canCreateProject: canCreateProject(prototypeUserId),
     usableKnowledge: workingAccessibleOverviewConstellations.length > 0,
     canAddKnowledge: accessibleHomeProjects.some((project) => project.status !== "archived" && canCreateConstellation(project.viewerProjectRole)),
+    knowledgeProjectName: accessibleHomeProjects.find((project) => project.status !== "archived" && canCreateConstellation(project.viewerProjectRole))?.name ?? null,
     askedQuestion: workingAccessibleChats.some((chat) => (chatMessages[chat.id] ?? []).some((message) => message.role === "user")),
   }), [prototypeUser, accessibleHomeProjects, prototypeUserId, workingAccessibleOverviewConstellations, workingAccessibleChats, chatMessages]);
   useEffect(() => {

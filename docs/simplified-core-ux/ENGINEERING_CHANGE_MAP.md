@@ -28,8 +28,10 @@ as the Overview for every user and Project. Labels:
 | `f1155ef` | Adaptive spotlight guidance and clearer progress (M4d) | 1 |
 | next `feat(knowledge-guide)` | Spotlight marks inside Create Constellation from real form state (M4e) | 2, 8 |
 | next `feat(onboarding)` | Guided not forced: dialogs, close notice, resume in place, defer, three-section tour, first-chat ending, essential progress (M4f) | 1, 8 |
-| next `feat(tiles)` | Shared tile pieces; Project Overview as a fixed composition of Home Tile components (M4t) | 5, 3, 8 |
-| next `feat(onboarding)` | Declared four-stage journey, Home setup panel, Search under the header, guidance placement (M4i) | 1, 2, 3, 7, 8 |
+| `deb5c64` | Shared tile pieces; Project Overview as a fixed composition of Home Tile components (M4t) | 5, 3, 8 |
+| `0c2d00d` | Declared four-stage journey, Home setup panel, Search under the header, guidance placement (M4i) | 1, 2, 3, 7, 8 |
+| next `feat(tiles)` | Tile variants by content and count; state-based Overview order; sole-Project Home default; tighter Ask Luxia (M4t2) | 5, 3, 8 |
+| next `feat(onboarding)` | Contextual next step, one progress model, inline form guidance, bar placement, compact completion (M4i2) | 1, 2, 8 |
 
 Shared dependency: `src/app/App.tsx` is touched by most areas (it owns routing, app state and the
 handlers the new UI calls); each change there is a small, separately readable block guarded by
@@ -78,6 +80,10 @@ handlers the new UI calls); each change there is a small, separately readable bl
   `openProject(purpose)` action; the phone drawer closes when the guide resumes. Home: Search under
   the header; the setup panel leads Home only while setup is unfinished. Backend: production storage
   for setup progress and a first-login signal (unchanged open question). Tests: `m4i.mjs`, `m4b.mjs`.
+- **M4i2:** Create Constellation guidance renders through a slot (`data-core-ux-form-guide-slot`,
+  from `CreateConstellationGuide`) inline above the form; `GuideBar` picks below / above / one line so
+  it never covers its target, keyboard- and safe-area-aware; compact completion card; facts gain
+  `knowledgeProjectName` (App) for "Add knowledge to <Project>".
 
 ## 2. Guided Knowledge Setup — production-intended
 - **Objective:** guide knowledge creation inside the existing Constellation create flow.
@@ -157,6 +163,14 @@ handlers the new UI calls); each change there is a small, separately readable bl
   existing props (`onAddConstellation` ← `userCanConfigureProject`; `canManageVidgets`). Floating
   "Ask Navigator" hides while the Navigator tile is in view (`project-assistant/inlineNavigatorEntry.ts`).
   Removed: `ProjectGalaxyCard`, `ProjectModules`, `ProjectDomainMarker`, `ProjectAssistantOverviewEntry`.
+
+- **M4t2:** `ProjectOverviewTiles.tsx` chooses the presentation by count with Home's collection rule
+  (one featured, 2–3 stacked, 4+ list) and a separate order when there is no usable Constellation
+  (Constellations first; Galaxy "Not ready yet"; compact Small empty tiles for Outputs, Vidgets,
+  Activity). Shared: `HomeTileEmptyStateSmall` (from `CollectionHomeTile` / `EntityEmptyTile`),
+  `HomeTileStackCard` metadata. Home: `defaultLayout.ts` sole-Project fact → individual Project tile
+  (Medium) in the minimal default only; `HomeStartPanel` `established` (tighter, starter prompts only
+  without a Project and a Chat). Saved layouts never replaced.
 
 ## 6. Shared UX and Interaction Improvements — production-intended
 - **Objective:** floating elements stay attached, in view, keyboard-friendly.

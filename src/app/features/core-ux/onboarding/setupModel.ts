@@ -34,7 +34,8 @@ export function buildSetupSteps(facts: SetupFacts, progress: SetupProgress): Set
     },
     {
       id: "project",
-      title: facts.hasProject ? "Open a Project" : "Create a Project",
+      // One name for the whole journey: invited users who cannot create Projects open one instead.
+      title: facts.canCreateProject ? "Create a Project" : "Open a Project",
       description: "A Project holds the documents, data and chats for one topic, client or team.",
       optional: false,
       minutes: 1,

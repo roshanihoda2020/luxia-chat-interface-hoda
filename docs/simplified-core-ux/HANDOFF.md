@@ -203,7 +203,9 @@ Capture progressively; the final ZIP must reflect the latest version.
 | M4g | Project Overview, approved parts: no header shortcuts, actionable Constellations empty state, compact Navigator, Knowledge and Interactions above Outputs, accurate empty copy; onboarding "How to add knowledge" on that empty state; Home tour "Your workspace" fix | Done |
 | M4g2 | Project Overview state-driven refinement: compact "Not ready yet" Galaxy until a usable Constellation exists, initialised Chats shown as "Not started" (no invented time), first-question action in Chats once ready, compact empty Outputs / Vidgets / Activity | Done |
 | M4i | Declared guided journey (one pointer, typed substeps, explicit forward action), four stages without Profile, First-Time Home setup panel above Ask Luxia, Search under the header, guidance placement rules (anchored / inline above page forms / guidance bar) | Done; awaiting visual review |
-| M4t | Shared Tile Project Overview for every user and Project (fixed composition of the Home Tile components), shared tile pieces extracted | Done; consolidated Tile-system review in progress |
+| M4t | Shared Tile Project Overview for every user and Project (fixed composition of the Home Tile components), shared tile pieces extracted | Done |
+| M4t2 | Universal Tile System review: variants chosen by content and count (Overview and Home), state-based Overview order for empty Projects, sole-Project Home default uses the individual Project tile, Ask Luxia tighter with beginner prompts only for users without a Project and a Chat | Done; awaiting visual review |
+| M4i2 | Onboarding refinements: contextual next step ("Add knowledge to <Project>"), one progress model, stable stage names, form guidance inline above forms, guidance bar never over its target, compact completion card | Done |
 | M4h | Contextual first-use guides (Data Sources, Constellations, Galaxy, Capsule, Dashboards, Vidgets) on the same guidance system | To do |
 | M5 | Product-wide simplification | To do |
 | M6 | Validation, audit ZIP and review | To do |
@@ -405,9 +407,10 @@ Capture progressively; the final ZIP must reflect the latest version.
 
 ## 7. Remaining tasks
 
-1. Consolidated Universal Tile System review (product owner, latest): choose existing tile
-   variants by content and count on Home and the Overview, no Overview-only visuals, report gaps
-   instead of new tile types; recapture the five-screen review.
+1. Product-owner review of the five screens and the onboarding ZIP. Reported Tile gaps (no new
+   types invented): individual Project tile at Large has no content-height variant; Navigator and
+   Recent activity have no Home tile type; Home collection components lack slots for the Overview's
+   actions and onboarding markers; Home's Galaxy tile has no variant with facts and Create Vidget.
 2. Complete onboarding flow and pop-up review ZIP (`Luxia_Complete_Onboarding_Flow_and_Popup_Review.zip`)
    from a frozen build; no further onboarding redesign before that review. Then M4h.
 3. M5: "View all conversations" links (History footer, Chats panel), wording ("Open in Project"),
@@ -449,6 +452,9 @@ Capture progressively; the final ZIP must reflect the latest version.
 
 ## 10. Test results (latest checkpoint)
 
+- M4t2 / M4i2 checkpoint: tsc and build pass; `m4i.mjs` PDF 92, CSV 92, Database 91 (1440), PDF 92
+  (390), Database 91 (1280); `m4b.mjs` 21; `m4.mjs` 22 (tile order updated); `m4c.mjs` 14; `m1.mjs` 23;
+  `pos.mjs` 111.
 - M4i / M4t checkpoint: tsc and `vite build` pass. `m4i.mjs` (new, declared journey end to end):
   PDF 92, CSV 92, Database 91 at 1440×1000; PDF 92 at 390×844; Database 91 at 1280×720.
   `m4b.mjs` (rewritten: First-Time Home panel, Start vs Resume, Explore on my own, Hide setup and

@@ -40,6 +40,8 @@ export interface SetupFacts {
   /** Owner / Manager of at least one Project (may add knowledge). */
   canAddKnowledge: boolean;
   askedQuestion: boolean;
+  /** The Project knowledge would be added to (the first one this user may configure). */
+  knowledgeProjectName?: string | null;
 }
 
 export interface SetupActions {

@@ -162,7 +162,7 @@ function SetupJourneyPanel({ setup, onHide }: { setup: NonNullable<ReturnType<ty
   const NEXT_TITLE: Record<SetupStepId, string> = {
     orientation: "Take a one-minute tour",
     project: env.facts.hasProject ? "Open your Project" : "Create your first Project",
-    knowledge: "Add knowledge to your Project",
+    knowledge: env.facts.knowledgeProjectName ? `Add knowledge to ${env.facts.knowledgeProjectName}` : "Add knowledge to your Project",
     question: "Ask your first question",
   };
   const NEXT_DETAIL: Record<SetupStepId, string> = {
@@ -173,11 +173,12 @@ function SetupJourneyPanel({ setup, onHide }: { setup: NonNullable<ReturnType<ty
   };
   const title = !started ? "Get your first answer from your own knowledge" : next ? NEXT_TITLE[next.id] : "Almost there";
   const detail = !started
-    ? `Four short steps, about ${remaining} minutes. Each one uses the real product, so nothing is wasted.`
+    ? `Four short steps, about ${remaining} minutes. The tour is optional.`
     : next ? NEXT_DETAIL[next.id] : "";
-  const progressText = essential.done === 0
-    ? started ? "Nothing to undo: each step builds on the last." : ""
-    : `${essential.done} of ${essential.total} essentials done`;
+  // One progress model: what is left of the essential steps (the optional tour never counts).
+  const left = essential.total - essential.done;
+  const leftMinutes = steps.filter((step) => !step.optional && step.state !== "done" && step.state !== "not-applicable").reduce((sum, step) => sum + step.minutes, 0);
+  const progressText = started && left > 0 ? `${left} ${left === 1 ? "step" : "steps"} left · about ${leftMinutes} ${leftMinutes === 1 ? "minute" : "minutes"}` : "";
   const active = progress.status === "active";
 
   return (
@@ -474,9 +475,10 @@ export function GuidedStepLayer() {
           setupPercent={active.score.percent}
           title="You're set up"
           body={active.env.view === "chat"
-            ? "You asked your first question about your own knowledge. From here, Luxia is yours: keep chatting, add more knowledge from your Project, or start new chats any time."
+            ? "You asked your first question. Keep chatting, add more knowledge or start new chats any time."
             : "Your workspace is ready. Add more knowledge from your Project or start new chats any time."}
           footnote="Replay the guide any time from your account menu."
+          compact
           onClose={finish}
           secondary={active.env.view !== "home" ? { label: "Back to Home", run: () => { finish(); active.env.actions.goHome(); } } : undefined}
           primary={{ label: active.env.view === "chat" ? "Continue chatting" : "Done", run: finish }}
@@ -700,7 +702,9 @@ function GuideBar({ children, collapsed, onCollapsedChange, state, summary, onCl
   onClose?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [frame, setFrame] = useState({ left: 12, width: 0, bottom: 12, keyboard: false, top: false });
+  const [frame, setFrame] = useState({ left: 12, width: 0, bottom: 12, keyboard: false, top: false, tight: false });
+  // Height of the bar when expanded (measured), to decide where it fits without covering the target.
+  const expandedHeight = useRef(240);
   useEffect(() => {
     const place = () => {
       const nav = document.querySelector('[data-guide="navigation"]')?.getBoundingClientRect();
@@ -711,10 +715,16 @@ function GuideBar({ children, collapsed, onCollapsedChange, state, summary, onCl
       const left = navRight + Math.max(12, (space - width) / 2);
       const viewport = window.visualViewport;
       const hidden = viewport ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0;
+      // Never over the framed target: below it when there is room, otherwise above it, otherwise
+      // folded to one line on the side with more room.
       const target = avoid?.getBoundingClientRect();
-      const top = Boolean(target && target.height < window.innerHeight * 0.5 && target.top + target.height / 2 > window.innerHeight / 2);
-      const next = { left: Math.round(left), width: Math.round(width), bottom: Math.round(hidden + 12), keyboard: hidden > 120, top };
-      setFrame((current) => (current.left === next.left && current.width === next.width && current.bottom === next.bottom && current.keyboard === next.keyboard && current.top === next.top ? current : next));
+      const need = expandedHeight.current + 24;
+      const below = target ? window.innerHeight - hidden - target.bottom : Infinity;
+      const aboveRoom = target ? target.top - 44 : 0;
+      const top = Boolean(target && below < need && (aboveRoom >= need || aboveRoom > below));
+      const tight = Boolean(target && below < need && aboveRoom < need);
+      const next = { left: Math.round(left), width: Math.round(width), bottom: Math.round(hidden + 12), keyboard: hidden > 120, top, tight };
+      setFrame((current) => (current.left === next.left && current.width === next.width && current.bottom === next.bottom && current.keyboard === next.keyboard && current.top === next.top && current.tight === next.tight ? current : next));
     };
     place();
     const interval = window.setInterval(place, 400);
@@ -734,7 +744,13 @@ function GuideBar({ children, collapsed, onCollapsedChange, state, summary, onCl
     observer.observe(element);
     return () => { observer.disconnect(); body.removeAttribute("data-core-ux-guide-bar"); body.style.removeProperty("--core-ux-guide-bar-space"); };
   }, []);
-  const folded = Boolean(summary) && (collapsed || frame.keyboard);
+  // An automatic fold (keyboard, no room) gives way when the user expands it, until the target changes.
+  const [opened, setOpened] = useState(false);
+  useEffect(() => { setOpened(false); }, [avoid]);
+  const folded = Boolean(summary) && (collapsed || ((frame.keyboard || frame.tight) && !opened));
+  useEffect(() => {
+    if (!folded && ref.current) expandedHeight.current = ref.current.getBoundingClientRect().height;
+  });
   const iconButton = "inline-flex size-8 shrink-0 items-center justify-center rounded-full hover:bg-[var(--luxia-opacity-brand-secondary-08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]";
   return (
     <div
@@ -770,7 +786,7 @@ function GuideBar({ children, collapsed, onCollapsedChange, state, summary, onCl
             <p className="line-clamp-2 luxia-type-body-dense-strong" style={{ color: INK }} data-core-ux-guide-hint="collapsed">{summary.line}</p>
           </div>
           {summary.primary ? <Button type="button" variant="primary" size="compact" onClick={summary.primary.run} data-core-ux-guide-primary="">{summary.primary.label}</Button> : null}
-          <button type="button" onClick={() => onCollapsedChange?.(false)} aria-label="Expand the setup guide" className={iconButton} style={{ color: "var(--luxia-text-secondary)" }} data-core-ux-guide-expand="">
+          <button type="button" onClick={() => { onCollapsedChange?.(false); setOpened(true); }} aria-label="Expand the setup guide" className={iconButton} style={{ color: "var(--luxia-text-secondary)" }} data-core-ux-guide-expand="">
             <ChevronUp size={16} strokeWidth={2} aria-hidden />
           </button>
           {onClose ? (
@@ -782,7 +798,7 @@ function GuideBar({ children, collapsed, onCollapsedChange, state, summary, onCl
       ) : (
         <div className="relative">
           {summary && onCollapsedChange ? (
-            <button type="button" onClick={() => onCollapsedChange(true)} aria-label="Collapse the setup guide" title="Collapse" className={`absolute right-10 top-2 z-[1] ${iconButton.replace("size-8", "size-7")}`} style={{ color: "var(--luxia-text-muted)" }} data-core-ux-guide-collapse="">
+            <button type="button" onClick={() => { onCollapsedChange(true); setOpened(false); }} aria-label="Collapse the setup guide" title="Collapse" className={`absolute right-10 top-2 z-[1] ${iconButton.replace("size-8", "size-7")}`} style={{ color: "var(--luxia-text-muted)" }} data-core-ux-guide-collapse="">
               <ChevronDown size={16} strokeWidth={2} aria-hidden />
             </button>
           ) : null}
@@ -888,7 +904,9 @@ function GuidePosition({ steps, currentId, markIndex, markCount }: { steps: Setu
   );
 }
 
-function GuideCardBody({ steps, currentId, setupPercent, markIndex = 0, markCount = 1, status, title, body, hint, footnote, kind, primary, secondary, onBack, onClose, onSkip, skipLabel = "Skip for now" }: {
+function GuideCardBody({ steps, currentId, setupPercent, markIndex = 0, markCount = 1, status, title, body, hint, footnote, kind, primary, secondary, onBack, onClose, onSkip, skipLabel = "Skip for now", compact = false }: {
+  /** Short card (completion above a chat composer): no stage bar, tighter spacing. */
+  compact?: boolean;
   steps: SetupStep[];
   currentId: SetupStepId | null;
   /** Completed setup (real work), kept for tests and screen readers; not drawn as a second bar. */
@@ -932,10 +950,12 @@ function GuideCardBody({ steps, currentId, setupPercent, markIndex = 0, markCoun
             <X size={15} strokeWidth={2} aria-hidden />
           </button>
         ) : null}
-        <div className={onClose ? "pr-7" : undefined}>
-          <GuidePosition steps={steps} currentId={currentId} markIndex={markIndex} markCount={markCount} />
-        </div>
-        <p className="mt-3 flex items-center gap-2 luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }} data-core-ux-guide-step="">
+        {compact ? null : (
+          <div className={onClose ? "pr-7" : undefined}>
+            <GuidePosition steps={steps} currentId={currentId} markIndex={markIndex} markCount={markCount} />
+          </div>
+        )}
+        <p className={`${compact ? "" : "mt-3 "}flex items-center gap-2 luxia-type-caption`} style={{ color: "var(--luxia-text-muted)" }} data-core-ux-guide-step="">
           <span className="min-w-0 truncate">{label}</span>
           {status ? (
             status === "skipped" ? (
@@ -963,7 +983,7 @@ function GuideCardBody({ steps, currentId, setupPercent, markIndex = 0, markCoun
         {footnote ? <p className="mt-2 luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{footnote}</p> : null}
       </div>
       {onSkip || onBack || primary || secondary ? (
-      <div className="mt-4 flex items-center gap-1 border-t px-3 py-2.5" style={{ borderColor: "var(--luxia-border-default)" }}>
+      <div className={`${compact ? "mt-3" : "mt-4"} flex items-center gap-1 border-t px-3 py-2.5`} style={{ borderColor: "var(--luxia-border-default)" }}>
         {onSkip ? <Button type="button" variant="tertiary" size="compact" onClick={onSkip} data-core-ux-guide-skip="">{skipLabel}</Button> : null}
         <span className="flex-1" />
         {onBack ? <Button type="button" variant="secondary" size="compact" onClick={onBack} data-core-ux-guide-back="">Back</Button> : null}

@@ -78,6 +78,8 @@ b.ok(/Enter a name, then select Create Project/.test((await hint()) || ""), "for
 b.ok(await b.ev(`(()=>{const d=document.querySelector('[data-guide-dialog="new-project"]');const bt=[...d.querySelectorAll("button")].find(x=>x.innerText.trim()==="Create Project");const r=bt.getBoundingClientRect();const c=[...document.querySelectorAll("[data-core-ux-guide-card]")].pop().getBoundingClientRect();return !(c.left<r.right&&r.left<c.right&&c.top<r.bottom&&r.top<c.bottom)})()`), "Create Project is not covered");
 await shot("project-form");
 await b.type('[data-guide-dialog="new-project"] input', `Onboarding ${TYPE}`); await sleep(300);
+// Phones: with no room beside the dialog the bar folds to one line; expanding it brings Back.
+if (await b.ev(`!!document.querySelector("[data-core-ux-guide-card][data-collapsed]")`)) { await b.click("[data-core-ux-guide-expand]"); await sleep(400); }
 await b.click("[data-core-ux-guide-back]"); await sleep(500);
 b.ok((await substep()) === "project:start" && (await reading()), "tutorial Back shows the earlier card, read-only");
 b.ok(await b.ev(`document.querySelector('[data-guide-dialog="new-project"] input')?.value`) === `Onboarding ${TYPE}`, "tutorial Back keeps the dialog and the name");
