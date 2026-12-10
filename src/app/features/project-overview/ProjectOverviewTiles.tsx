@@ -230,15 +230,17 @@ function NavigatorTile({ onAskProject }: { onAskProject: () => void }) {
  * content calls for (none: the empty state, with the creation action as its way forward where the
  * user may create; one or more: the single-item or collection variant, with a compact internal
  * creation action).
- * Three columns that each follow their own content (no tile is stretched to a neighbour's height):
- *   ┌──── 4 ─────────┬──── 4 ─────┬──── 4 ────┐
- *   │ Constellations │ Galaxy     │ Chats     │
- *   │ Navigator      │            │ Vidgets   │
- *   ├────────────────┴────────────┴───────────┤
- *   │ Recent activity                         │
- *   ├─────────────────────────────────────────┤
- *   │ Outputs & Dashboards                    │
- *   └─────────────────────────────────────────┘
+ * A primary zone (8) and a supporting zone (4), each an independent column that follows its own
+ * content (no tile is stretched, and neither zone waits for the other, so no gap opens mid-page):
+ *   ┌──── 4 ─────────┬──── 4 ─────┬──── 4 ──────────┐
+ *   │ Constellations │ Chats      │ Galaxy          │
+ *   ├────────────────┴────────────┤ Navigator       │
+ *   │ Outputs & Dashboards        │ Vidgets         │
+ *   ├─────────────────────────────┤                 │
+ *   │ Recent activity             │                 │
+ *   └─────────────────────────────┴─────────────────┘
+ * Previews show a representative selection (Constellations and Chats 4, outputs 4, Vidgets 3,
+ * activity 4) with the full count and View all.
  */
 export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
   const { project, onAskProject } = props;
@@ -339,6 +341,7 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
         <ConstellationsCollectionHomeTile
           density="medium"
           grouped={false}
+          maxItems={4}
           items={sorted.map(constellationItem)}
           label="Constellations"
           viewAll={props.onViewAllConstellations ? { label: "View all", ariaLabel: "View all Constellations", onClick: props.onViewAllConstellations } : undefined}
@@ -376,17 +379,26 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
     onOpen: () => props.onOpenChat(chat.id),
   });
   const chatsShown = started.length > 0 ? started : props.chats;
+  // The same total as the Project's Chats page and navigation; Chats created with the Project and never
+  // used are counted but not listed beside started ones.
+  const notStarted = props.chats.length - started.length;
+  const chatCount = notStarted === 0
+    ? plural(props.chats.length, "Chat")
+    : started.length === 0
+      ? `${plural(props.chats.length, "Chat")} · Not started`
+      : `${plural(props.chats.length, "Chat")} · ${notStarted} not started`;
   // The internal New Chat; once there is knowledge it is the first-question action for guidance.
   const createChat = { label: "New Chat", onClick: props.onNewChat, data: ready ? "data-core-ux-start-chat" : "data-project-overview-new-chat" };
   const chats = (className: string) => (
     <OverviewTile key="chats" section="chats" layered className={className}>
       <ChatsCollectionHomeTile
         density="medium"
+        maxItems={4}
         chats={chatsShown.map(chatItem)}
         listOnly={started.length === 0}
         label="Chats"
         summary={plural(chatsShown.length, "Chat")}
-        count={started.length === 0 && props.chats.length > 0 ? `${plural(props.chats.length, "Chat")} · Not started` : plural(chatsShown.length, "Chat")}
+        count={chatCount}
         viewAll={props.onViewAllChats ? { label: "View all", ariaLabel: "View all Chats", onClick: props.onViewAllChats } : undefined}
         create={createChat}
         empty={ready
@@ -414,11 +426,11 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
   const createVidget = props.onCreateVidget
     ? { label: "Create Vidget", onClick: props.onCreateVidget, data: "data-project-overview-create-vidget" }
     : undefined;
-  // None or one: the collection's Small form (its empty state, or its single compact card); more: Medium.
+  // The collection's Small form at every count: its empty state, its single card, or compact rows.
   const vidgets = (className: string) => (
     <OverviewTile key="vidgets" section="vidgets" layered className={className}>
       <VidgetsCollectionHomeTile
-        density={props.vidgets.length <= 1 ? "small" : "medium"}
+        density="small"
         items={props.vidgets.map(vidgetItem)}
         label="Vidgets"
         viewAll={props.onViewAllVidgets ? { label: "View all", ariaLabel: "View all Vidgets", onClick: props.onViewAllVidgets } : undefined}
@@ -434,7 +446,7 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
   );
 
   // Outputs: Home's collection with preview cards (Full width), or its Small empty state.
-  const outputs = (className: string) => (
+  const outputs = (className: string, width: "wide" | "large" = "wide") => (
     <OverviewTile
       key="outputs"
       section="outputs"
@@ -445,7 +457,7 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
         : null}
     >
       <CollectionHomeTile
-        density={props.outputs.length === 0 ? "small" : "wide"}
+        density={props.outputs.length === 0 ? "small" : width}
         layout="cards"
         label="Outputs & Dashboards"
         icon={(size) => <LuxiaDashboardIcon size={size} color="currentColor" />}
@@ -473,7 +485,7 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
         density={props.activity.length === 0 ? "small" : "large"}
         label="Recent activity"
         icon={(size) => <Clock3 size={size} strokeWidth={1.75} />}
-        items={props.activity.slice(0, 6).map((item): HomeCollectionItem => ({
+        items={props.activity.slice(0, 4).map((item): HomeCollectionItem => ({
           id: item.id,
           title: item.primary,
           meta: item.secondary,
@@ -495,23 +507,23 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
     </OverviewTile>
   ) : null;
 
-  // One composition for every state, so adding or removing a resource never moves a section; each
-  // tile shows the variant its content calls for.
+  // One composition for every state (sections never move when resources change); each tile shows
+  // the variant and preview capacity its content calls for.
   return (
-    <div className="flex min-w-0 flex-col gap-6" data-project-overview-tiles="" data-project-overview-state={ready ? "ready" : "no-knowledge"}>
-      <div className="grid min-w-0 grid-cols-1 items-start gap-x-4 gap-y-6 md:grid-cols-2 xl:grid-cols-3">
-        <div className="flex min-w-0 flex-col gap-6">
+    <div className="grid min-w-0 grid-cols-1 items-start gap-x-4 gap-y-6 xl:grid-cols-12" data-project-overview-tiles="" data-project-overview-state={ready ? "ready" : "no-knowledge"}>
+      <div className="flex min-w-0 flex-col gap-6 xl:col-span-8">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-x-4 gap-y-6 md:grid-cols-2">
           {constellations("")}
-          {navigator}
-        </div>
-        <div className="flex min-w-0 flex-col gap-6">{galaxy("")}</div>
-        <div className="flex min-w-0 flex-col gap-6 md:col-span-2 xl:col-span-1">
           {chats("")}
-          {vidgets("")}
         </div>
+        {outputs("", "large")}
+        {activity("")}
       </div>
-      {activity("")}
-      {outputs("")}
+      <div className="grid min-w-0 grid-cols-1 items-start gap-x-4 gap-y-6 md:grid-cols-2 xl:col-span-4 xl:grid-cols-1">
+        {galaxy("")}
+        {navigator}
+        {vidgets("")}
+      </div>
     </div>
   );
 }

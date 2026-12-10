@@ -158,6 +158,8 @@ export interface ConstellationsCollectionHomeTileProps {
   emptyActionData?: string;
   /** Optional internal creation action, e.g. Add Constellation (HomeTileCreate). */
   create?: HomeTileCreate;
+  /** Optional preview capacity: at most this many list entries (the count line keeps the total). */
+  maxItems?: number;
 }
 
 /**
@@ -166,13 +168,13 @@ export interface ConstellationsCollectionHomeTileProps {
  * Full width — one column per Project: its monogram, name and the Constellations that fit; in
  *   containers too narrow for four columns, the grouped list of Large.
  */
-export function ConstellationsCollectionHomeTile({ density, items, label, empty, viewAll, grouped: byProject = true, emptyArt, emptyActionData, create }: ConstellationsCollectionHomeTileProps) {
+export function ConstellationsCollectionHomeTile({ density, items, label, empty, viewAll, grouped: byProject = true, emptyArt, emptyActionData, create, maxItems }: ConstellationsCollectionHomeTileProps) {
   const wide = density === "wide";
   const grouped = groupByProject(items);
   const listEntries = density === "small" || !byProject ? items.map((item) => ({ kind: "item" as const, key: item.id, item })) : grouped;
   const fitKey = `constellations|${density}|${items.map((item) => item.id).join(",")}`;
   // Full width falls back to the grouped list in narrow containers, so it fits that list too.
-  const candidate = Math.min(listEntries.length, CONSTELLATION_OFFER[wide ? "large" : density] + (density === "small" ? 0 : 4));
+  const candidate = Math.min(listEntries.length, CONSTELLATION_OFFER[wide ? "large" : density] + (density === "small" ? 0 : 4), maxItems ?? Infinity);
   const { areaRef, listRef, count } = useFittingCount(candidate, fitKey);
   // Small: whole rows only, and none when the type split leaves no room for one.
   const small = useFittingCapacity(density === "small" ? Math.min(items.length, CONSTELLATION_OFFER.small) : 0, 0, fitKey);

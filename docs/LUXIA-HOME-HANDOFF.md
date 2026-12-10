@@ -124,6 +124,10 @@ Placement and hierarchy follow the tile's own state:
   tile's own action area (the count line, before "View all"); it adds no height and stays reachable
   however many items are shown.
 
+`ChatsCollectionHomeTile` and `ConstellationsCollectionHomeTile` also accept an optional `maxItems`
+(preview capacity: at most that many rows, with the full count and "+N more" / View all); the Project
+Overview uses 4. Home leaves it unset.
+
 Pass it only where the user may create that resource in that context (the page decides, from the
 existing permission checks). `data` puts a stable attribute on the action in every state (the
 Overview uses `data-core-ux-add-constellation` and `data-core-ux-start-chat` for guidance). Home

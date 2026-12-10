@@ -402,6 +402,8 @@ export interface ChatsCollectionHomeTileProps {
   emptyActionData?: string;
   /** Optional internal creation action, e.g. New Chat (HomeTileCreate; refined tiles). */
   create?: HomeTileCreate;
+  /** Optional preview capacity: at most this many list rows (the count line keeps the total). */
+  maxItems?: number;
 }
 
 /**
@@ -1091,7 +1093,7 @@ function ChatSpotlight({ chat, wide, hero }: { chat: HomeChatTileItem; wide: boo
   );
 }
 
-function RefinedChatsCollectionHomeTile({ density: sizeDensity, chats, label, summary, count, empty, viewAll, listOnly = false, emptyActionData, create }: ChatsCollectionHomeTileProps) {
+function RefinedChatsCollectionHomeTile({ density: sizeDensity, chats, label, summary, count, empty, viewAll, listOnly = false, emptyActionData, create, maxItems }: ChatsCollectionHomeTileProps) {
   const n = chats.length;
   const box = useBoxSize<HTMLDivElement>();
   // Narrower than a Medium tile's content (the stacked Home on a phone): use the Medium composition,
@@ -1100,7 +1102,7 @@ function RefinedChatsCollectionHomeTile({ density: sizeDensity, chats, label, su
   const composition = listOnly ? "list" : chatComposition(density, n);
   // Lists measure how many rows fit; the other compositions show an exact count.
   const listItems = composition === "featured-list" ? chats.slice(1) : composition === "list" ? chats : [];
-  const candidate = Math.min(listItems.length, REFINED_OFFER[density]);
+  const candidate = Math.min(listItems.length, REFINED_OFFER[density], maxItems ?? Infinity);
   const { areaRef, listRef, count: fitting } = useFittingCount(candidate, `chats-refined|${density}|${composition}|${chats.map((chat) => chat.id).join(",")}`);
 
   if (n === 0) {

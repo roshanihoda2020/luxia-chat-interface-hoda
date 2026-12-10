@@ -6,7 +6,7 @@ const out = process.argv[2];
 const b = await openBrowser({ port: 9440, outDir: out, user: "user-05" });
 const has = (sel) => b.ev(`!!document.querySelector(${JSON.stringify(sel)})`);
 const variant = (sel) => b.ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});return e?[...e.classList].find(c=>/luxia-button--(primary|secondary)$/.test(c)):null})()`);
-const TILE_ORDER = ["constellations", "navigator", "galaxy", "chats", "vidgets", "activity", "outputs"];
+const TILE_ORDER = ["constellations", "chats", "outputs", "activity", "galaxy", "navigator", "vidgets"];
 const order = () => b.ev(`[...document.querySelectorAll("[data-project-overview-tile]")].map(x=>x.dataset.projectOverviewTile)`);
 // Tile footer actions (the actionable empty state is checked on its own).
 const overlineOrder = () => b.ev(`[...document.querySelectorAll("p.luxia-type-overline-data")].map(x=>x.innerText.trim().toLowerCase()).filter(t=>["project intelligence","knowledge and interactions","project outputs","deployment and vidgets","recent activity"].includes(t))`);
@@ -75,9 +75,23 @@ b.ok(!(await has("[data-core-ux-add-constellation]")), "original: no actionable 
 b.ok((await footerButtons()).length === 2, "original: card footer actions kept", await footerButtons());
 b.ok((await overlineOrder())[1] === "project outputs", "original: original order", await overlineOrder());
 b.ok(/View Dashboards/.test(await text()) && /HELIOS/.test(await text()), "original: original Galaxy card and link label");
+// Preview capacity: an overview shows a selection with the full count, not complete listings.
+await b.go("/projects/project-06?core-ux=preview", 2500);
+b.ok(await b.ev(`(()=>{const t=document.querySelector('[data-project-overview-tile="constellations"]');return t.querySelectorAll('ul[aria-label="Constellations"] li').length===4&&/10 Constellations/.test(t.innerText)&&t.innerText.includes("+6 more")})()`), "Constellations: 4 shown of 10, total and +6 more");
+b.ok(await b.ev(`(()=>{const t=document.querySelector('[data-project-overview-tile="chats"]');return t.querySelectorAll('[data-chat-link]').length<=4&&/11 Chats/.test(t.innerText)})()`), "Chats: at most 4 shown, full count");
+b.ok(await b.ev(`document.querySelectorAll('[data-project-overview-tile="activity"] ul li').length`) <= 4, "Recent activity: at most 4 entries");
 // Home: established users see no getting-started questions in the preview; original mode keeps them.
 await b.go("/?core-ux=preview", 2500);
 b.ok((await b.ev(`document.querySelectorAll("[data-home-ai-starter]").length`)) === 0, "preview Home: no starter questions for an established user");
+const homeTiles = () => b.ev(`JSON.stringify([...document.querySelectorAll('[data-home-tile-id]')].map(t=>t.getAttribute('data-home-tile-type')))`);
+b.ok((await homeTiles()) === JSON.stringify(["projects-collection", "chats-collection", "galaxies-collection", "tools-collection", "dashboards-collection", "vidgets-collection"]), "preview Home (established, no saved layout): content-driven default", await homeTiles());
+// A customized Home layout is saved and never replaced by the default.
+await b.clickText("button", "Customize Home"); await sleep(1000);
+await b.click('button[aria-label^="Remove Recently updated projects"]'); await sleep(600);
+await b.clickText("button", "Done"); await sleep(1000);
+const customized = await homeTiles();
+await b.go("/?core-ux=preview", 2500);
+b.ok((await homeTiles()) === customized && !JSON.parse(customized).includes("projects-collection"), "customized Home layout unchanged after reload", await homeTiles());
 await b.go("/?core-ux=original", 2500);
 b.ok((await b.ev(`document.querySelectorAll("[data-home-ai-starter]").length`)) === 3, "original Home: starter questions unchanged");
 process.exit(b.done() ? 1 : 0);
