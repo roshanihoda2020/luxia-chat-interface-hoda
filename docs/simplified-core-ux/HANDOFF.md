@@ -61,6 +61,8 @@ node m1.mjs ./shots                       # context selector, Capsule, Home "+" 
 node m2.mjs ./shots ./sample.pdf          # full first-time journey as user-06 (expects 30 pass); pass an absolute path to sample.pdf on Windows if needed
 node m2c.mjs ./shots user-05              # per-identity setup visibility (prints, no asserts)
 node m3.mjs ./shots user-05               # Home tiles, preview vs original (prints)
+node pos.mjs ./shots user-05              # positioning matrix: 3 viewports, scrolled pages, long lists (expects 111 pass)
+VIEWPORT=390x844 node m2.mjs ./shots ./sample.pdf   # the first-time journey at another size
 ```
 
 Env: `BASE_URL` (default `http://127.0.0.1:5300`), `CHROME_PATH` (default Windows path; on macOS set `CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`). Screenshots go to the folder you pass and must not be committed.
@@ -149,7 +151,7 @@ Capture progressively; the final ZIP must reflect the latest version.
 | M1 | Unified context selector + Capsule (C3) | Done |
 | M2 | Guided onboarding + scoring | Done; redesigned after feedback (this checkpoint) |
 | M3 | Minimal default Home | Done (this checkpoint) |
-| — | Floating-element positioning audit | In progress |
+| — | Floating-element positioning audit | Done |
 | M4 | Simplified Project experience | Next |
 | M5 | Product-wide simplification | To do |
 | M6 | Validation, audit ZIP and review | To do |
@@ -190,8 +192,15 @@ Capture progressively; the final ZIP must reflect the latest version.
   (available in Customize Home › sections). Saved layouts are never replaced. No "Your Home has no
   tiles" box for a brand-new user on the default layout.
 
-### Positioning work done so far
+### Positioning audit (done)
 
+- Matrix (`validation/pos.mjs`): Home "+" menu, Home context picker (48 Projects), Project Chat
+  context picker (trigger at the bottom), unscrolled and scrolled, at 1440×1000, 1280×720 and
+  390×844; coach marks through the whole `m2.mjs` journey at the same three sizes. All inside the
+  viewport, attached to the trigger (8 px), flip only when needed, internal scroll, no page scroll.
+- Fixed: Escape now returns focus to the control that opened the context picker (virtual anchor,
+  preview only); on phones the "Find your way" mark points at the "Open navigation" button instead
+  of the hidden navigation drawer.
 - Context pickers anchor to their own control (`anchorSelector` on `HomeAskContextPicker`), open
   below by default and flip when needed, cap height to the available viewport with internal scroll,
   and focus without scrolling the page. The compact knowledge list scrolls itself instead of
@@ -199,17 +208,15 @@ Capture progressively; the final ZIP must reflect the latest version.
 
 ## 7. Remaining tasks
 
-1. Finish the positioning audit: test pickers, "+" menu, coach marks at 1440×1000, 1280×720 and
-   390×844, triggers near top/bottom, scrolled pages, long Project lists; fix findings.
-2. M4 Project Overview (preview only): "Start working" card (Start a conversation → picker at step 2,
+1. M4 Project Overview (preview only): "Start working" card (Start a conversation → picker at step 2,
    Continue list, View all chats) with `data-core-ux-start-conversation`; compact Galaxy card with
    details on demand; empty Project "Get this Project ready" card with `data-core-ux-add-knowledge`;
    correct empty-state copy (`ProjectModules.tsx`: "No available Constellations / … Data Source
    permissions" only when Constellations exist but are inaccessible); no dead-end Galaxy or New Chat
    in an empty Project; toast action "Start a chat" after Constellation create.
-3. M5: "View all conversations" links (History footer, Chats panel), wording ("Open in Project"),
+2. M5: "View all conversations" links (History footer, Chats panel), wording ("Open in Project"),
    empty states, spacing; before/after captures.
-4. M6: typecheck and build; preview-off parity vs `f1ce174`; journeys for user-06, user-05, user-04;
+3. M6: typecheck and build; preview-off parity vs `f1ce174`; journeys for user-06, user-05, user-04;
    the audit ZIP (section 5); final URLs.
 
 ## 8. Known issues and open questions
@@ -244,4 +251,5 @@ Capture progressively; the final ZIP must reflect the latest version.
   first question, completion, no setup afterwards). Cards verified inside the viewport.
 - Identities: user-05 and user-04 see no setup (experienced); user-06 sees it; original mode keeps
   the original Get started.
-- Pending: positioning matrix (viewports), M4–M6 tests, build, parity.
+- `pos.mjs`: 111 / 111 pass. `m2.mjs` also 30 / 30 at 1280×720 and 390×844.
+- Pending: M4–M6 tests, build, parity.

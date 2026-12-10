@@ -157,7 +157,10 @@ function marksFor(step: SetupStepId, env: SetupEnv, createStep: string): Mark[] 
     case "orientation":
       if (!onHome) return [{ title: "Get to know Luxia", body: "The tour takes a minute and runs on Home.", primary: { label: "Go to Home", run: actions.goHome }, waitForAction: true }];
       return [
-        { anchor: () => byText("a, button", "Home")()?.closest("nav, aside") ?? null, side: "right", title: "Find your way", body: "Home, your Projects, data and tools are here. Your account is at the bottom." },
+        // Phones: the navigation is a closed drawer, so the mark points at its "Open navigation" button.
+        (document.querySelector("[data-luxia-nav-opener]")?.getBoundingClientRect().width ?? 0) > 0
+          ? { anchor: () => document.querySelector("[data-luxia-nav-opener]"), side: "bottom", title: "Find your way", body: "Open the menu for Home, your Projects, data and tools. Your account is at the bottom of it." }
+          : { anchor: () => byText("a, button", "Home")()?.closest("nav, aside") ?? null, side: "right", title: "Find your way", body: "Home, your Projects, data and tools are here. Your account is at the bottom." },
         { anchor: () => document.querySelector("[data-core-ux-home-context]") ?? document.querySelector("[data-home-ask-input]"), title: "Ask Luxia", body: "Ask about using Luxia, or choose a Project to ask about its knowledge." },
         { anchor: () => document.querySelector('input[aria-label^="Search Projects"]'), title: "Search", body: "Find any Project, Galaxy, chat or Constellation by name." },
         { anchor: () => document.querySelector("[data-home-customize-entry]"), title: "Make Home yours", body: "Add the tiles you use most. Your layout is saved for you." },

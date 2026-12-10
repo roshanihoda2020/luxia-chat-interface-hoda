@@ -1,6 +1,8 @@
 import { openBrowser, sleep } from "./lib.mjs";
 const out = process.argv[2], pdf = process.argv[3];
-const b = await openBrowser({ port: 9435, outDir: out, user: "user-06" });
+// VIEWPORT=WxH (default 1440x1000) runs the same journey at another size.
+const [W, H] = (process.env.VIEWPORT || "1440x1000").split("x").map(Number);
+const b = await openBrowser({ port: 9435, outDir: out, user: "user-06", width: W, height: H });
 let n = 0; const shot = (name) => b.shot(`01-${String(++n).padStart(2, "0")}-${name}`);
 const card = () => b.ev(`(()=>{const c=document.querySelector("[data-core-ux-guide-card]");return c?c.innerText.replace(/\\s+/g," ").slice(0,150):null})()`);
 const stepBtn = (id) => `[data-home-guide-step="core-ux-${id}"] button`;

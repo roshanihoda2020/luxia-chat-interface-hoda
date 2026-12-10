@@ -140,6 +140,12 @@ export function HomeAskContextPicker({
           const menu = event.currentTarget as HTMLElement | null;
           window.requestAnimationFrame(() => menu?.querySelector<HTMLElement>("[cmdk-input], [data-luxia-knowledge-search], [data-home-ask-picker-focus]")?.focus({ preventScroll: true }));
         }}
+        // A virtual anchor has no trigger for Radix to return focus to: return it to the control that
+        // opened the picker (a choice then moves focus on to the composer).
+        onCloseAutoFocus={anchorSelector ? (event) => {
+          event.preventDefault();
+          document.querySelector<HTMLElement>(anchorSelector)?.focus({ preventScroll: true });
+        } : undefined}
       >
         {step === "project" || !chosen ? (
           <Command
