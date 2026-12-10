@@ -5,7 +5,13 @@ import { setCoreUxPreview, useCoreUxPreview } from "./previewMode";
  * Slim tab on the top edge, shown only while the Simplified Core UX preview is on.
  * "Show original" switches this tab back to the unchanged Luxia experience.
  */
-export function CoreUxPreviewBanner() {
+export function CoreUxPreviewBanner({ demo }: {
+  /**
+   * Design review: Restart First-Time Demo (a fresh, isolated first-time demo user) and, while one is
+   * signed in, a way back to the user from before.
+   */
+  demo?: { onRestart: () => void; returnName: string | null; onReturn: () => void };
+}) {
   const on = useCoreUxPreview();
   if (!on) return null;
   return (
@@ -27,6 +33,19 @@ export function CoreUxPreviewBanner() {
         >
           Show original
         </button>
+        {demo ? (
+          <>
+            <span aria-hidden className="h-3.5 w-px bg-white/25" />
+            <button type="button" data-core-ux-restart-demo onClick={demo.onRestart} className="rounded-md px-2 py-0.5 font-medium text-white/90 underline-offset-2 hover:bg-white/10 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+              Restart First-Time Demo
+            </button>
+            {demo.returnName ? (
+              <button type="button" data-core-ux-return-user onClick={demo.onReturn} className="rounded-md px-2 py-0.5 font-medium text-white/90 underline-offset-2 hover:bg-white/10 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+                {`Return to ${demo.returnName}`}
+              </button>
+            ) : null}
+          </>
+        ) : null}
       </div>
     </div>
   );

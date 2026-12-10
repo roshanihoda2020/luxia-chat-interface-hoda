@@ -159,10 +159,10 @@ import {
 } from "@/app/features/settings";
 import { Toaster, toast } from "sonner";
 import { CoreUxPreviewBanner } from "./features/core-ux/CoreUxPreviewBanner";
-import { isCoreUxPreview, useCoreUxPreview } from "./features/core-ux/previewMode";
+import { CORE_UX_DEMO_USER_PREFIX, isCoreUxPreview, useCoreUxPreview } from "./features/core-ux/previewMode";
 import { UnifiedContextControl } from "./features/core-ux/UnifiedContextControl";
-import { markProfileSaved, publishSetupEnv } from "./features/core-ux/onboarding/onboardingStore";
-import { GuidedStepLayer } from "./features/core-ux/onboarding/GuidedSetup";
+import { markProfileSaved, publishSetupEnv, replaySetup } from "./features/core-ux/onboarding/onboardingStore";
+import { GuidedStepLayer, SetupWelcome } from "./features/core-ux/onboarding/GuidedSetup";
 import {
   CAPSULE_CAPABILITY_PATH,
   capabilityIdFromPath,
@@ -4109,8 +4109,47 @@ export default function App() {
     )?.projectRole ?? null;
   }, [activeProjectId, activeChat, chats, projectMembershipsState, prototypeUserId]);
 
+  /**
+   * Simplified Core UX preview · Restart First-Time Demo: each restart signs in as a new, isolated
+   * first-time demo user (a copy of the seeded first-time user, with no Projects or data), so the
+   * whole first-run journey starts again. Nothing is deleted or reloaded; the user from before the
+   * first restart is kept for "Return to original user".
+   */
+  const [demoReturnUserId, setDemoReturnUserId] = useState<string | null>(null);
+  function restartFirstTimeDemo() {
+    const template = organizationUsersState.find((user) => user.id === FIRST_TIME_DEMO_USER_ID);
+    if (!template) return;
+    const count = organizationUsersState.filter((user) => user.id.startsWith(CORE_UX_DEMO_USER_PREFIX)).length + 1;
+    const demoUser: OrganizationUser = {
+      ...template,
+      id: `${CORE_UX_DEMO_USER_PREFIX}${Date.now()}`,
+      name: `New demo user ${count}`,
+      email: `new-demo-user-${count}@example.test`,
+      jobTitle: "",
+      mobile: "",
+    };
+    const nextUsers = [...organizationUsersState, demoUser];
+    // Permission helpers read the runtime list: update it now so the first render already knows the user.
+    setOrganizationUsersRuntime(nextUsers);
+    setOrganizationUsersState(nextUsers);
+    if (!prototypeUserId.startsWith(CORE_UX_DEMO_USER_PREFIX)) setDemoReturnUserId(prototypeUserId);
+    setPrototypeCurrentUserId(demoUser.id);
+    setPrototypeUserId(demoUser.id);
+    setConstellationAccessBlock(null);
+    setGalaxyAccessBlock(null);
+    setMobileNavOpen(false);
+    navigateHomeView("overview");
+  }
+  function returnFromFirstTimeDemo() {
+    const target = demoReturnUserId;
+    if (!target) return;
+    setDemoReturnUserId(null);
+    handlePrototypeUserChange(target);
+    navigateHomeView("overview");
+  }
+
   function handlePrototypeUserChange(userId: string) {
-    if (!organizationUsersState.some((user) => user.id === userId && (user.status === "active" || user.id === FIRST_TIME_DEMO_USER_ID))) {
+    if (!organizationUsersState.some((user) => user.id === userId && (user.status === "active" || user.id === FIRST_TIME_DEMO_USER_ID || user.id.startsWith(CORE_UX_DEMO_USER_PREFIX)))) {
       return;
     }
     setPrototypeCurrentUserId(userId);
@@ -8085,6 +8124,7 @@ export default function App() {
         }
         prototypeUsers={prototypeUsersForDemo}
         onPrototypeUserChange={handlePrototypeUserChange}
+        onReplaySetup={coreUxPreview ? () => { whenUnsavedNavigationAllows(() => { handleNavigateHome(); replaySetup(); }); } : undefined}
         onSettingsClick={() => {
           whenUnsavedNavigationAllows(() => handleOpenAccountSettings("profile"));
         }}
@@ -10160,8 +10200,14 @@ export default function App() {
         onCreate={handleCreateVidgetSubmit}
       />
       <Toaster richColors closeButton position="top-right" />
-      <CoreUxPreviewBanner />
-      {coreUxPreview ? <GuidedStepLayer /> : null}
+      <CoreUxPreviewBanner
+        demo={{
+          onRestart: restartFirstTimeDemo,
+          returnName: demoReturnUserId ? organizationUsersState.find((user) => user.id === demoReturnUserId)?.name ?? "original user" : null,
+          onReturn: returnFromFirstTimeDemo,
+        }}
+      />
+      {coreUxPreview ? <><GuidedStepLayer /><SetupWelcome /></> : null}
       <ProjectAssistantHost
         projectId={contextProjectId}
         projectName={contextProjectLabel ?? "Project"}

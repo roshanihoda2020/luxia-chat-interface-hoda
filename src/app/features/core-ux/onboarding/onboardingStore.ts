@@ -18,6 +18,13 @@ export interface SetupProgress {
   orientationDone: boolean;
   /** Optional steps the user chose to skip (excluded from the score). */
   skipped: SetupStepId[];
+  /** The first-entry welcome was answered (start or not now); it never shows again by itself. */
+  welcomed: boolean;
+  /**
+   * Revisiting: the guide shows completed steps again (Back, Review, Replay) with Next instead of
+   * asking for the real action again. Readiness and completion still come only from real facts.
+   */
+  review: boolean;
 }
 
 /** Facts from the real workspace (never from visiting a page). */
@@ -49,7 +56,7 @@ export interface SetupEnv {
 }
 
 const KEY = (userId: string) => `luxia-core-ux-setup:v1:user:${userId}`;
-const EMPTY: SetupProgress = { status: "new", activeStep: null, mark: 0, profileSaved: false, orientationDone: false, skipped: [] };
+const EMPTY: SetupProgress = { status: "new", activeStep: null, mark: 0, profileSaved: false, orientationDone: false, skipped: [], welcomed: false, review: false };
 
 let env: SetupEnv | null = null;
 let progress: SetupProgress = EMPTY;
@@ -82,6 +89,11 @@ export function updateSetupProgress(patch: Partial<SetupProgress> | ((current: S
   progress = { ...progress, ...delta };
   try { window.localStorage.setItem(KEY(progressUser), JSON.stringify(progress)); } catch { /* prototype only */ }
   emit();
+}
+
+/** Replays the whole guide from its first step for the signed-in user; real work is never redone. */
+export function replaySetup(): void {
+  updateSetupProgress({ status: "active", activeStep: "profile", mark: 0, review: true, welcomed: true });
 }
 
 /** Called from the real profile save. */

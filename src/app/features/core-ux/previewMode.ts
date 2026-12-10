@@ -13,6 +13,8 @@ import { useSyncExternalStore } from "react";
  * When the preview is off, every surface renders exactly as on main.
  */
 export const CORE_UX_PREVIEW_PARAM = "core-ux";
+/** Ids of the isolated first-time demo users created by "Restart First-Time Demo" (preview only). */
+export const CORE_UX_DEMO_USER_PREFIX = "core-ux-demo-user-";
 const SESSION_KEY = "luxia-core-ux-preview";
 
 /** True only in internal builds (VITE_CORE_UX_PREVIEW=true). */

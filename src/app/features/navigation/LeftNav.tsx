@@ -251,6 +251,8 @@ export type LeftNavProps = {
   onPrototypeUserChange?: (userId: string) => void;
   prototypeUsers?: DemoPrototypeUser[];
   onSettingsClick?: () => void;
+  /** Simplified Core UX: "Replay guided setup" in the account menu. */
+  onReplaySetup?: () => void;
   onLogout?: () => void;
   /** Notifies shell when desktop secondary rail open state changes (for content width). */
   onSecondaryRailOpenChange?: (open: boolean) => void;
@@ -1056,6 +1058,7 @@ export function LeftNav({
   onPrototypeUserChange,
   prototypeUsers,
   onSettingsClick,
+  onReplaySetup,
   onLogout,
   onSecondaryRailOpenChange,
   workspaceChatsPanel,
@@ -2517,6 +2520,7 @@ export function LeftNav({
             prototypeUsers={prototypeUsers}
             onPrototypeUserChange={onPrototypeUserChange}
             onSettingsClick={onSettingsClick}
+            onReplaySetup={onReplaySetup}
             onLogout={onLogout}
           />
         </div>

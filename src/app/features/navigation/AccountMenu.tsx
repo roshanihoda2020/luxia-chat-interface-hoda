@@ -3,6 +3,7 @@ import {
   ChevronDown,
   CircleHelp,
   LogOut,
+  RotateCcw,
   Settings,
   UserRoundCog,
 } from "lucide-react";
@@ -38,6 +39,8 @@ interface AccountMenuProps {
   prototypeUsers?: DemoPrototypeUser[];
   onPrototypeUserChange?: (userId: string) => void;
   onSettingsClick?: () => void;
+  /** Simplified Core UX: replays the guided setup (shown only when given). */
+  onReplaySetup?: () => void;
   onSupportHelpClick?: () => void;
   onLogout?: () => void;
 }
@@ -52,6 +55,7 @@ export function AccountMenu({
   prototypeUsers,
   onPrototypeUserChange,
   onSettingsClick,
+  onReplaySetup,
   onSupportHelpClick,
   onLogout,
 }: AccountMenuProps) {
@@ -151,6 +155,12 @@ export function AccountMenu({
             <Settings aria-hidden />
             Settings
           </DropdownMenuItem>
+          {onReplaySetup ? (
+            <DropdownMenuItem onSelect={() => onReplaySetup()} data-core-ux-replay-setup="">
+              <RotateCcw aria-hidden />
+              Replay guided setup
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem onSelect={handleSupportHelp}>
             <CircleHelp aria-hidden />
             Support & Help

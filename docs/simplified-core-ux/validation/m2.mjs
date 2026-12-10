@@ -8,18 +8,22 @@ const card = () => b.ev(`(()=>{const c=document.querySelector("[data-core-ux-gui
 const stepBtn = (id) => `[data-home-guide-step="core-ux-${id}"] button`;
 const inView = () => b.ev(`(()=>{const c=document.querySelector("[data-core-ux-guide-card]");if(!c)return null;const r=c.getBoundingClientRect();return r.top>=0&&r.left>=0&&r.bottom<=innerHeight&&r.right<=innerWidth})()`);
 await b.go("/?core-ux=preview");
+b.ok(await b.ev(`!!document.querySelector("[data-core-ux-welcome]")`), "first entry opens the welcome");
+await shot("welcome");
+await b.click("[data-core-ux-welcome-start]"); await sleep(900);
 b.ok(await b.ev(`!!document.querySelector('[data-home-section="get-started"] [data-home-guide-step="core-ux-profile"]')`), "setup in Get started design");
 console.log("section:", await b.ev(`document.querySelector('[data-home-section="get-started"]')?.innerText.replace(/\\s+/g," ").slice(0,400)`));
 await shot("home-first-entry");
 await b.ev(`document.querySelector('[data-home-section="get-started"]').scrollIntoView({block:"start"})`); await sleep(400);
 await shot("setup-section");
-await b.click(stepBtn("profile")); await sleep(900);
-b.ok(await b.ev(`!!document.querySelector('[role=dialog][data-state=open]')`), "profile opens directly");
-await b.clickText('[role=dialog] button', "Edit profile"); await sleep(500);
+// The guide itself leads: its "Edit profile" opens the real profile settings.
+await b.click("[data-core-ux-guide-primary]"); await sleep(900);
+b.ok(await b.ev(`!!document.querySelector('[role=dialog][data-state=open]:not([data-core-ux-guide-card])')`), "profile opens from the guide");
+await b.clickText('[role=dialog]:not([data-core-ux-guide-card]) button', "Edit profile"); await sleep(500);
 await shot("profile-edit");
 await b.ev(`(()=>{const l=[...document.querySelectorAll('[role=dialog] label')].find(l=>/job title/i.test(l.innerText)); const i=l&&(l.control||document.getElementById(l.htmlFor)); i&&i.setAttribute("data-val-jt","1")})()`);
 await b.type('[data-val-jt]', "Analyst");
-await b.clickText('[role=dialog] button', "Save"); await sleep(600);
+await b.clickText('[role=dialog]:not([data-core-ux-guide-card]) button', "Save"); await sleep(600);
 await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(900);
 console.log("after profile:", await card());
 b.ok(/Find your way/.test((await card()) || ""), "tour mark 1 after profile", await card());

@@ -15,6 +15,16 @@ conversation history. Keep it current: update it with every checkpoint.
 
 Rules for this branch:
 
+- **Design approval rule (binding):** all development stays on `feature/simplified-core-ux`. The
+  product owner personally reviews, tests and refines the whole experience, with no limit on design
+  iterations. Passing tests or completing every milestone does **not** mean the design is approved.
+  Keep committing and pushing every tested improvement to this branch. Never merge into `main`
+  until the product owner is completely satisfied **and** explicitly authorizes the merge.
+  Design approval does not constitute merge authorization: the merge needs its own explicit
+  authorization. Never push to `main`, deploy, or modify `feature/tools-agentic-workspace`.
+- **Local workspace rule:** work only in the product owner's existing Luxia project folder and IDE
+  workspace (`git checkout feature/simplified-core-ux` there). Do not create another folder, clone,
+  worktree or branch.
 - Commit and push only to `feature/simplified-core-ux`. Never merge into `main`, never push to `main`, never force-push, never deploy.
 - Do not touch `feature/tools-agentic-workspace` (paused Tools & Agents concept, with uncommitted local work on the original computer). Do not cherry-pick from it.
 - Never commit `.env*` files (except `.env.example`), `package-lock.json` changes, screenshots, `.claude/`, `.cursor/`, `docs/agent-council*`, credentials or personal data. Check `git diff --cached --name-only` before every commit.
@@ -62,6 +72,7 @@ node m2.mjs ./shots ./sample.pdf          # full first-time journey as user-06 (
 node m2c.mjs ./shots user-05              # per-identity setup visibility (prints, no asserts)
 node m3.mjs ./shots user-05               # Home tiles, preview vs original (prints)
 node m4.mjs ./shots user-05               # Project Overview, preview vs original (expects 26 pass)
+node m4b.mjs ./shots                      # first-time experience, replay, restart demo (expects 22 + 8 pass)
 node pos.mjs ./shots user-05              # positioning matrix: 3 viewports, scrolled pages, long lists (expects 111 pass)
 VIEWPORT=390x844 node m2.mjs ./shots ./sample.pdf   # the first-time journey at another size
 ```
@@ -120,6 +131,32 @@ M4 Project experience · M5 product-wide · M6 validation and review.
 
 ## 5. Later requirements (binding)
 
+Additional product direction (simplify the experience, not the capabilities):
+
+- Luxia already has comprehensive functionality; the problem is complexity for ordinary users.
+  Two journeys: first-time users (understand and configure) and everyday users (get work done).
+- Keep Constellation Settings, Knowledge Management, Data Source configuration, database forms,
+  PDF/CSV flows, Project Settings and advanced options. Only targeted improvements (hierarchy,
+  grouping, labels, spacing, less repetition, clear primary action, contextual guidance, progressive
+  disclosure). No backend, permission or data-relationship changes; no second version of a page.
+- Onboarding continues inside the real workflows (routes, dialogs, dropdowns, multi-step forms):
+  short objective, highlight the real control, follow the user into the next page, adapt to the
+  chosen knowledge type (PDF / CSV / Database / existing Data Source), recognise completion, update
+  progress, point to the next meaningful action. Never leave the user alone on a complex page.
+- In settings reached by the guide: make clear what is required now, optional, advanced, or can be
+  changed later; advanced users keep full access.
+- Guidance concise and beautiful: short action-oriented titles, precise highlights, no long
+  paragraphs, no large panels, no competing primary buttons, never covering the required action.
+- Progress only from meaningful completed actions; tutorial progress separate from readiness.
+- Default Home for everyday users: calm, focused on one conversation entry, relevant Projects,
+  recent conversations, search, setup guidance only when relevant; not a catalogue. Home Builder
+  and saved layouts fully preserved. Onboarding content leaves Home when no longer relevant but the
+  guide stays reachable (Replay).
+- Review complete journeys: first-time (entry → welcome → orientation → profile → Project →
+  knowledge → first conversation → completion), everyday (Home → work → conversation → more when
+  needed), and an experienced user creating new knowledge without restarting onboarding.
+
+
 Design quality (feedback on the first onboarding version): the guide must feel like a natural part
 of Luxia, not extra UI on top. Care for hierarchy, typography, spacing, alignment, clear primary and
 secondary actions, concise instructions, consistency with the design system, relation between guide
@@ -154,6 +191,8 @@ Capture progressively; the final ZIP must reflect the latest version.
 | M3 | Minimal default Home | Done (this checkpoint) |
 | — | Floating-element positioning audit | Done |
 | M4 | Simplified Project experience | Done |
+| M4b | First-time experience: welcome, Back/review, Replay, Restart First-Time Demo | Done; awaiting the product owner's design review |
+| M4c | Guidance inside real workflows (knowledge creation by type, settings: required vs later) | Next |
 | M5 | Product-wide simplification | To do |
 | M6 | Validation, audit ZIP and review | To do |
 
@@ -210,6 +249,26 @@ Capture progressively; the final ZIP must reflect the latest version.
 - After creating a Constellation the toast offers "Start a chat" (preview only).
 - Original Overview unchanged with the preview off.
 
+### M4b · First-time experience (done; design review pending)
+
+- **First entry:** a new user (no setup record, not experienced) gets a short welcome dialog on Home
+  (`SetupWelcome`): the steps that apply, minutes, "Start guided setup" / "Not now". It never
+  reopens by itself (`welcomed`). Experienced users never see it.
+- **Guide card:** step progress (one segment per applicable step + %), "Step N of M · step", title,
+  one sentence, mark dots, footer Pause · Skip (optional steps) … Back · primary.
+- **Back across steps:** on a step's first mark Back goes to the previous step's last mark.
+  Completed or skipped steps open in **review** (`review` flag; "Done" / "Skipped", Next/Continue,
+  no real action repeated). The Home steps list offers "Review" on completed steps.
+- **Replay guided setup:** one location, the account menu (`data-core-ux-replay-setup`, preview
+  only), for every user including experienced ones; walks all steps from step 1 in review; never
+  recreates resources; saved layouts untouched. The welcome and completion texts mention it.
+- **Restart First-Time Demo** (preview banner, beside "Show original"): signs in a new isolated
+  first-time demo user (`core-ux-demo-user-<time>`, a copy of User 06 with no Projects or data,
+  "New demo user N"), lands on Home and the welcome starts the journey again. Repeatable. No reload,
+  nothing deleted. "Return to <original user>" appears while a demo user is active. Demo users live
+  in memory (gone after a page reload); in-session Projects created by any user also live in memory.
+- Validation: `m4b.mjs` 30 / 30.
+
 ### Positioning audit (done)
 
 - Matrix (`validation/pos.mjs`): Home "+" menu, Home context picker (48 Projects), Project Chat
@@ -226,9 +285,9 @@ Capture progressively; the final ZIP must reflect the latest version.
 
 ## 7. Remaining tasks
 
-1. M4b first-time experience: automatic first-run guide for new users (User 06), visual polish,
-   Back across steps, review of completed steps, "Replay guided setup" for returning users, and the
-   preview toolbar "Restart First-Time Demo" (isolated fresh demo user; "Return to original user").
+1. M4c guidance inside real workflows: knowledge creation adapted to PDF / CSV / Database /
+   existing Data Source; after create, the Constellation settings with required vs later; guided
+   first conversation; contextual help for experienced users creating new knowledge.
 2. M5: "View all conversations" links (History footer, Chats panel), wording ("Open in Project"),
    empty states, spacing; before/after captures.
 3. M6: typecheck and build; preview-off parity vs `f1ce174`; journeys for user-06, user-05, user-04;
@@ -268,6 +327,9 @@ Capture progressively; the final ZIP must reflect the latest version.
   first question, completion, no setup afterwards). Cards verified inside the viewport.
 - Identities: user-05 and user-04 see no setup (experienced); user-06 sees it; original mode keeps
   the original Get started.
+- `m4b.mjs`: 30 / 30 (welcome, Back across steps, review, pause/resume, Replay as an experienced
+  user, Restart First-Time Demo twice, Return to original user, original user's state unchanged,
+  original experience without demo controls). `m2.mjs` 32 / 32 at 1440, 1280 and 390.
 - `m4.mjs`: 26 / 26 pass (populated, empty, original parity, popover positioning at three sizes).
   `m2.mjs` 31 / 31 (adds the "Start a chat" toast check).
 - `pos.mjs`: 111 / 111 pass. `m2.mjs` also 30 / 30 at 1280×720 and 390×844.

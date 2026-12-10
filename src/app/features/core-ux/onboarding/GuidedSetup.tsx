@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Check } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/app/components/ui/dialog";
 import { Popover, PopoverAnchor, PopoverContent } from "@/app/components/ui/popover";
 import type { HomeGuideStep } from "@/app/features/home/homeBuilder/GuideHomeTiles";
 import { useCoreUxPreview } from "../previewMode";
@@ -35,6 +37,12 @@ function runStep(step: SetupStep, env: SetupEnv) {
   else if (step.id === "project") actions.openNewProject();
   else if (step.id === "knowledge") actions.addKnowledge();
   else if (step.id === "question") actions.askFirstQuestion();
+}
+
+/** Opens a completed step's guidance again (review: Next instead of the real action). */
+function reviewStep(step: SetupStep, env: SetupEnv) {
+  updateSetupProgress({ status: "active", activeStep: step.id, mark: 0, review: true });
+  if (step.id === "orientation" && env.view !== "home") env.actions.goHome();
 }
 
 const ACTION_LABEL: Record<SetupStepId, string> = {
@@ -73,7 +81,9 @@ export function useSetupSection(): {
         note: blocked && step.reason ? { kind: "waiting" as const, text: step.reason } : undefined,
         action: step.state === "todo" || step.state === "skipped"
           ? { label: ACTION_LABEL[step.id], onClick: () => runStep(step, env), primary: step.id === next?.id }
-          : undefined,
+          : step.state === "done"
+            ? { label: "Review", onClick: () => reviewStep(step, env) }
+            : undefined,
       };
     }),
     progressText: `${score.percent}% complete · ${score.done} of ${score.total} steps`,
@@ -234,6 +244,8 @@ function useAnchorElement(resolve: (() => Element | null) | undefined, key: stri
  * it on screen and next to its target; it flips only when there is no room). Never modal: the
  * interface stays usable, outside clicks do not close it, focus stays where the user is. Escape
  * pauses. A step completes only from real data or a real action; then the next step follows.
+ * Back moves through every mark of every step that applies; completed steps open in review (the
+ * same guidance with Next), so nothing real is done twice.
  */
 export function GuidedStepLayer() {
   const setup = useGuidedSetup();
@@ -241,19 +253,26 @@ export function GuidedStepLayer() {
   const active = setup && setup.progress.status === "active" ? setup : null;
   const stepId = active ? (active.progress.activeStep ?? active.next?.id ?? null) : null;
   const step = active && stepId ? active.steps.find((entry) => entry.id === stepId) ?? null : null;
+  const reviewing = Boolean(active && step && active.progress.review && (step.state === "done" || step.state === "skipped"));
+  const shown = Boolean(step && (step.state === "todo" || reviewing));
 
-  // The active step is done (or skipped): continue with the next step that applies.
+  // A todo step ends review; a step completed by real work moves on to the next one that applies.
   useEffect(() => {
-    if (!active || !step || step.state === "todo") return;
-    updateSetupProgress({ activeStep: active.next ? active.next.id : null, mark: 0 });
-  }, [active?.progress.activeStep, step?.state]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!active || !step) return;
+    if (step.state === "todo") {
+      if (active.progress.review) updateSetupProgress({ review: false });
+      return;
+    }
+    if (reviewing) return;
+    updateSetupProgress({ activeStep: active.next ? active.next.id : null, mark: 0, review: false });
+  }, [active?.progress.activeStep, step?.state, reviewing]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const marks = active && step && step.state === "todo" ? marksFor(step.id, active.env, signals.createStep) : [];
+  const marks = active && step && shown ? marksFor(step.id, active.env, signals.createStep) : [];
   const index = Math.min(active?.progress.mark ?? 0, Math.max(0, marks.length - 1));
   const mark = marks[index] ?? null;
   const anchorKey = `${stepId}:${index}:${active?.env.view}:${signals.createStep}`;
   const anchor = useAnchorElement(mark?.anchor, anchorKey);
-  const showing = Boolean(active && !signals.dialog && step && step.state === "todo");
+  const showing = Boolean(active && !signals.dialog && shown);
 
   // Outline the real element the card points at, and bring it into view only when it is off screen.
   useEffect(() => {
@@ -270,42 +289,75 @@ export function GuidedStepLayer() {
 
   if (!active || signals.dialog) return null;
   // Constellation create has its own inline guide (CreateConstellationGuide).
-  if (active.env.view === "constellation-create" && step?.id === "knowledge") return null;
+  if (active.env.view === "constellation-create" && step?.id === "knowledge" && !reviewing) return null;
 
-  if (!step || step.state !== "todo") {
+  if (!step || !shown) {
     if (active.next) return null;
     return (
-      <GuideCard
-        overline="Setup complete"
-        title="You're set up"
-        body="Every step that applies to you is done. Ask Luxia whenever you need help."
-        primary={{ label: "Done", run: () => updateSetupProgress({ status: "hidden", activeStep: null }) }}
-      />
+      <GuideCard>
+        <GuideCardBody
+          steps={active.steps}
+          currentId={null}
+          percent={active.score.percent}
+          title="You're set up"
+          body="Every step that applies to you is done. You can replay the guide any time from your account menu."
+          primary={{ label: "Done", run: () => updateSetupProgress({ status: "hidden", activeStep: null, review: false }) }}
+        />
+      </GuideCard>
     );
   }
 
-  const position = active.steps.findIndex((entry) => entry.id === step.id) + 1;
+  // Every step that applies, in order (Back and Next move through them).
+  const sequence = active.steps.filter((entry) => entry.state !== "not-applicable");
+  const position = sequence.findIndex((entry) => entry.id === step.id);
   const isLast = index >= marks.length - 1;
-  const overline = marks.length > 1 ? `${step.title} · ${index + 1} of ${marks.length}` : `Setup · step ${position} of ${active.steps.length}`;
+  const goForward = () => {
+    if (!isLast) { updateSetupProgress({ mark: index + 1 }); return; }
+    const following = sequence[position + 1];
+    if (!following || following.state === "locked") {
+      updateSetupProgress({ activeStep: active.next ? active.next.id : null, mark: 0, review: false });
+      return;
+    }
+    updateSetupProgress({ activeStep: following.id, mark: 0, review: following.state !== "todo" });
+  };
+  const previous = sequence.slice(0, Math.max(0, position)).reverse().find((entry) => entry.state !== "locked");
+  const goBack = index > 0
+    ? () => updateSetupProgress({ mark: index - 1 })
+    : previous
+      ? () => updateSetupProgress({
+        activeStep: previous.id,
+        mark: Math.max(0, marksFor(previous.id, active.env, signals.createStep).length - 1),
+        review: previous.state !== "todo",
+      })
+      : undefined;
+
+  const primary = reviewing
+    ? { label: isLast ? "Continue" : "Next", run: goForward }
+    : mark?.primary
+      ? mark.primary
+      : !mark?.waitForAction
+        ? {
+          label: isLast ? "Done" : "Next",
+          run: () => {
+            if (!isLast) updateSetupProgress({ mark: index + 1 });
+            else if (step.id === "orientation") updateSetupProgress({ orientationDone: true, mark: 0 });
+          },
+        }
+        : undefined;
   const card = (
     <GuideCardBody
-      overline={overline}
+      steps={active.steps}
+      currentId={step.id}
+      percent={active.score.percent}
+      markIndex={index}
+      markCount={marks.length}
+      reviewing={reviewing}
       title={mark?.title ?? step.title}
       body={mark?.body ?? step.description}
-      primary={mark?.primary
-        ? mark.primary
-        : !mark?.waitForAction
-          ? {
-            label: isLast ? "Done" : "Next",
-            run: () => {
-              if (!isLast) updateSetupProgress({ mark: index + 1 });
-              else if (step.id === "orientation") updateSetupProgress({ orientationDone: true, mark: 0 });
-            },
-          }
-          : undefined}
-      onBack={index > 0 ? () => updateSetupProgress({ mark: index - 1 }) : undefined}
-      onPause={() => updateSetupProgress({ status: "paused" })}
-      onSkip={step.optional ? () => updateSetupProgress((current) => ({ skipped: [...current.skipped, step.id], mark: 0 })) : undefined}
+      primary={primary}
+      onBack={goBack}
+      onPause={() => updateSetupProgress({ status: "paused", review: false })}
+      onSkip={!reviewing && step.optional ? () => updateSetupProgress((current) => ({ skipped: [...current.skipped, step.id], mark: 0 })) : undefined}
     />
   );
 
@@ -319,15 +371,16 @@ export function GuidedStepLayer() {
         align="start"
         sideOffset={14}
         collisionPadding={16}
-        className="w-[min(320px,calc(100vw-32px))] rounded-[14px] p-4"
+        className="w-[min(340px,calc(100vw-32px))] rounded-[16px] p-0"
         style={{ background: "var(--luxia-surface)", borderColor: "var(--luxia-opacity-brand-secondary-24)", boxShadow: "var(--luxia-shadow-lg)", zIndex: 70 }}
         onOpenAutoFocus={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => event.preventDefault()}
         onInteractOutside={(event) => event.preventDefault()}
         onFocusOutside={(event) => event.preventDefault()}
-        onEscapeKeyDown={() => updateSetupProgress({ status: "paused" })}
+        onEscapeKeyDown={() => updateSetupProgress({ status: "paused", review: false })}
         aria-label={`Setup guide: ${mark?.title ?? step.title}`}
         data-core-ux-guide-card=""
+        data-core-ux-guide-review={reviewing ? "" : undefined}
       >
         {card}
       </PopoverContent>
@@ -336,30 +389,54 @@ export function GuidedStepLayer() {
 }
 
 /** A guide card with no element to point at: docked bottom-right, above the page's floating button. */
-function GuideCard({ children, overline = "", title = "", body = "", primary }: {
-  children?: ReactNode;
-  overline?: string;
-  title?: string;
-  body?: string;
-  primary?: { label: string; run: () => void };
-}) {
+function GuideCard({ children }: { children: ReactNode }) {
   return (
     <div
       role="dialog"
       aria-modal="false"
       aria-label="Setup guide"
-      className="fixed bottom-[88px] right-6 z-[70] w-[min(320px,calc(100vw-32px))] rounded-[14px] border p-4"
+      className="fixed bottom-[88px] right-6 z-[70] w-[min(340px,calc(100vw-32px))] rounded-[16px] border"
       style={{ background: "var(--luxia-surface)", borderColor: "var(--luxia-opacity-brand-secondary-24)", boxShadow: "var(--luxia-shadow-lg)" }}
       data-core-ux-guide-card=""
       data-docked=""
     >
-      {children ?? <GuideCardBody overline={overline} title={title} body={body} primary={primary} />}
+      {children}
     </div>
   );
 }
 
-function GuideCardBody({ overline, title, body, primary, onBack, onPause, onSkip }: {
-  overline: string;
+/** Setup progress as one segment per step: done, current, still to do (not-applicable steps are left out). */
+function StepProgress({ steps, currentId, percent }: { steps: SetupStep[]; currentId: SetupStepId | null; percent: number }) {
+  const shown = steps.filter((entry) => entry.state !== "not-applicable");
+  return (
+    <div className="flex items-center gap-2.5" data-core-ux-guide-progress={percent}>
+      <div className="flex flex-1 gap-1" aria-hidden>
+        {shown.map((entry) => (
+          <span
+            key={entry.id}
+            className="h-1.5 flex-1 rounded-full transition-colors duration-200"
+            style={{
+              background: entry.state === "done"
+                ? "var(--luxia-purple-60)"
+                : entry.id === currentId
+                  ? "var(--luxia-purple-30, #C9B6F2)"
+                  : "var(--luxia-opacity-brand-secondary-12)",
+            }}
+          />
+        ))}
+      </div>
+      <span className="shrink-0 luxia-type-caption tabular-nums font-semibold" style={{ color: "var(--luxia-purple-60)" }}>{percent}%</span>
+    </div>
+  );
+}
+
+function GuideCardBody({ steps, currentId, percent, markIndex = 0, markCount = 1, reviewing = false, title, body, primary, onBack, onPause, onSkip }: {
+  steps: SetupStep[];
+  currentId: SetupStepId | null;
+  percent: number;
+  markIndex?: number;
+  markCount?: number;
+  reviewing?: boolean;
   title: string;
   body: string;
   primary?: { label: string; run: () => void };
@@ -367,12 +444,39 @@ function GuideCardBody({ overline, title, body, primary, onBack, onPause, onSkip
   onPause?: () => void;
   onSkip?: () => void;
 }) {
+  const shown = steps.filter((entry) => entry.state !== "not-applicable");
+  const number = currentId ? shown.findIndex((entry) => entry.id === currentId) + 1 : shown.length;
+  const stepTitle = currentId ? shown.find((entry) => entry.id === currentId)?.title : "Setup complete";
+  const stepState = currentId ? shown.find((entry) => entry.id === currentId)?.state : undefined;
   return (
     <div data-core-ux-guide-body="">
-      <p className="luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }} data-core-ux-guide-step="">{overline}</p>
-      <h2 className="mt-1 luxia-type-body-dense-strong" style={{ color: INK, fontSize: 15, lineHeight: "22px" }} aria-live="polite">{title}</h2>
-      <p className="mt-1 luxia-type-body-dense" style={{ color: "var(--luxia-text-secondary)" }}>{body}</p>
-      <div className="mt-3.5 flex items-center gap-1">
+      <div className="px-4 pt-4">
+        <StepProgress steps={steps} currentId={currentId} percent={percent} />
+        <p className="mt-3 flex items-center gap-1.5 luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }} data-core-ux-guide-step="">
+          <span>{currentId ? `Step ${number} of ${shown.length}` : "All steps"}</span>
+          <span aria-hidden>·</span>
+          <span className="truncate">{stepTitle}</span>
+          {reviewing ? (
+            stepState === "skipped" ? (
+              <span className="ml-auto shrink-0 font-semibold" style={{ color: "var(--luxia-text-secondary)" }} data-core-ux-guide-completed="skipped">Skipped</span>
+            ) : (
+              <span className="ml-auto inline-flex shrink-0 items-center gap-1 font-semibold" style={{ color: "var(--luxia-success-70, #15803D)" }} data-core-ux-guide-completed="done">
+                <Check size={12} strokeWidth={3} aria-hidden /> Done
+              </span>
+            )
+          ) : null}
+        </p>
+        <h2 className="mt-1.5 luxia-type-title-section" style={{ color: INK }} aria-live="polite">{title}</h2>
+        <p className="mt-1 luxia-type-body-dense" style={{ color: "var(--luxia-text-secondary)" }}>{body}</p>
+        {markCount > 1 ? (
+          <div className="mt-3 flex gap-1" aria-label={`${markIndex + 1} of ${markCount}`} data-core-ux-guide-marks="">
+            {Array.from({ length: markCount }, (_, i) => (
+              <span key={i} aria-hidden className="size-1.5 rounded-full" style={{ background: i === markIndex ? "var(--luxia-purple-60)" : "var(--luxia-opacity-brand-secondary-24)" }} />
+            ))}
+          </div>
+        ) : null}
+      </div>
+      <div className="mt-4 flex items-center gap-1 border-t px-3 py-2.5" style={{ borderColor: "var(--luxia-border-default)" }}>
         {onPause ? <Button type="button" variant="tertiary" size="compact" onClick={onPause} data-core-ux-guide-pause="">Pause</Button> : null}
         {onSkip ? <Button type="button" variant="tertiary" size="compact" onClick={onSkip} data-core-ux-guide-skip="">Skip</Button> : null}
         <span className="flex-1" />
@@ -380,6 +484,65 @@ function GuideCardBody({ overline, title, body, primary, onBack, onPause, onSkip
         {primary ? <Button type="button" variant="primary" size="compact" onClick={primary.run} data-core-ux-guide-primary="">{primary.label}</Button> : null}
       </div>
     </div>
+  );
+}
+
+/**
+ * First entry: a short welcome on Home for a genuinely new user (no setup record, not experienced).
+ * Start begins the guide at the first step that applies; Not now leaves it paused on Home.
+ */
+export function SetupWelcome() {
+  const setup = useGuidedSetup();
+  if (!setup) return null;
+  const { env, progress, steps, next, experienced } = setup;
+  const open = env.view === "home" && progress.status === "new" && !progress.welcomed && !experienced && Boolean(next);
+  if (!open) return null;
+  const shown = steps.filter((entry) => entry.state !== "not-applicable");
+  const minutes = shown.filter((entry) => entry.state !== "done").reduce((sum, entry) => sum + entry.minutes, 0);
+  const start = () => updateSetupProgress({ welcomed: true, status: "active", activeStep: next?.id ?? null, mark: 0, review: false });
+  const later = () => updateSetupProgress({ welcomed: true, status: "paused" });
+  return (
+    <Dialog open onOpenChange={(value) => { if (!value) later(); }}>
+      <DialogContent
+        hideCloseButton
+        className="overflow-hidden p-0"
+        style={{ width: "min(92vw, 480px)", maxWidth: "min(92vw, 480px)" }}
+        data-core-ux-guide-card=""
+        data-core-ux-welcome=""
+      >
+        <div className="px-6 pt-6">
+          <p className="luxia-type-overline-form" style={{ color: "var(--luxia-purple-60)" }}>Welcome to Luxia</p>
+          <DialogTitle className="mt-1.5 luxia-type-heading-h3" style={{ color: INK }}>Let&rsquo;s get you started</DialogTitle>
+          <DialogDescription className="mt-2 luxia-type-body-default" style={{ color: "var(--luxia-text-secondary)" }}>
+            {`A short guide shows you around and helps you get your first answer from your own documents or data. About ${minutes} minutes.`}
+          </DialogDescription>
+          <ol className="mt-5 flex flex-col gap-2.5" aria-label="Setup steps">
+            {shown.map((entry, i) => (
+              <li key={entry.id} className="flex items-center gap-3">
+                <span
+                  aria-hidden
+                  className="flex size-6 shrink-0 items-center justify-center rounded-full luxia-type-caption font-semibold"
+                  style={entry.state === "done"
+                    ? { background: "var(--luxia-purple-60)", color: "var(--luxia-text-inverse)" }
+                    : { background: "var(--luxia-opacity-brand-secondary-08)", color: "var(--luxia-purple-60)" }}
+                >
+                  {entry.state === "done" ? <Check size={13} strokeWidth={3} /> : i + 1}
+                </span>
+                <span className="min-w-0 flex-1 luxia-type-body-dense-strong" style={{ color: "var(--luxia-text-primary)" }}>{entry.title}</span>
+                <span className="shrink-0 luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>
+                  {entry.state === "done" ? "Done" : entry.optional ? "Optional" : `${entry.minutes} min`}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div className="mt-6 flex items-center gap-2 border-t px-6 py-4" style={{ borderColor: "var(--luxia-border-default)" }}>
+          <p className="min-w-0 flex-1 luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>Replay it later from the account menu.</p>
+          <Button type="button" variant="secondary" size="compact" onClick={later} data-core-ux-welcome-later="">Not now</Button>
+          <Button type="button" variant="primary" size="compact" onClick={start} data-core-ux-welcome-start="">Start guided setup</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -407,7 +570,7 @@ export function CreateConstellationGuide({ step }: { step: string }) {
         <p className="luxia-type-body-dense-strong" style={{ color: INK }}>{text.title}</p>
         <p className="luxia-type-body-dense" style={{ color: "var(--luxia-text-secondary)" }}>{text.body}</p>
       </div>
-      <Button type="button" variant="tertiary" size="compact" onClick={() => updateSetupProgress({ status: "paused" })} data-core-ux-guide-pause="">Pause</Button>
+      <Button type="button" variant="tertiary" size="compact" onClick={() => updateSetupProgress({ status: "paused", review: false })} data-core-ux-guide-pause="">Pause</Button>
     </div>
   );
 }
