@@ -1760,7 +1760,7 @@ export function ConstellationCreatePage({
             draft={draft}
             existingNames={existingConstellationNames}
           />
-          <div className={`${LUXIA_SETTINGS_CONTENT_SURFACE_CLASS} is-padded-sm luxia-creation-surface`}>
+          <div className={`${LUXIA_SETTINGS_CONTENT_SURFACE_CLASS} is-padded-sm luxia-creation-surface`} data-guide-create-step={draft.currentStep} data-guide-create-type={draft.type ?? ""}>
             <h2
               ref={stepHeadingRef}
               tabIndex={-1}

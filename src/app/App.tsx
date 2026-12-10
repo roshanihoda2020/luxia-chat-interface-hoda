@@ -161,6 +161,8 @@ import { Toaster, toast } from "sonner";
 import { CoreUxPreviewBanner } from "./features/core-ux/CoreUxPreviewBanner";
 import { useCoreUxPreview } from "./features/core-ux/previewMode";
 import { UnifiedContextControl } from "./features/core-ux/UnifiedContextControl";
+import { markProfileSaved, publishSetupEnv } from "./features/core-ux/onboarding/onboardingStore";
+import { GuidedStepLayer } from "./features/core-ux/onboarding/GuidedSetup";
 import {
   CAPSULE_CAPABILITY_PATH,
   capabilityIdFromPath,
@@ -3657,6 +3659,7 @@ export default function App() {
   ) {
     const nextName = draft.name.trim();
     if (!nextName) return;
+    markProfileSaved(userId);
     setOrganizationUsersState((prev) =>
       prev.map((user) =>
         user.id === userId
@@ -7450,6 +7453,38 @@ export default function App() {
     }),
     [accessibleHomeProjects, composerProjectOptions],
   );
+  // Simplified Core UX guided setup: facts come from the real workspace; progress is mock (prototype).
+  const setupFacts = useMemo(() => ({
+    userName: prototypeUser.name,
+    hasJobTitle: Boolean(prototypeUser.jobTitle?.trim()),
+    hasProject: accessibleHomeProjects.some((project) => project.status !== "archived"),
+    canCreateProject: canCreateProject(prototypeUserId),
+    usableKnowledge: workingAccessibleOverviewConstellations.length > 0,
+    canAddKnowledge: accessibleHomeProjects.some((project) => project.status !== "archived" && canCreateConstellation(project.viewerProjectRole)),
+    askedQuestion: workingAccessibleChats.some((chat) => (chatMessages[chat.id] ?? []).some((message) => message.role === "user")),
+  }), [prototypeUser, accessibleHomeProjects, prototypeUserId, workingAccessibleOverviewConstellations, workingAccessibleChats, chatMessages]);
+  useEffect(() => {
+    if (!coreUxPreview) return;
+    publishSetupEnv({
+      userId: prototypeUserId,
+      facts: setupFacts,
+      view: appView,
+      actions: {
+        goHome: () => handleNavigateHome(),
+        openProfile: () => handleOpenAccountSettings("profile"),
+        openNewProject: () => setShowNewProjectModal(true),
+        addKnowledge: () => {
+          const target = accessibleHomeProjects.find((project) => project.status !== "archived" && canCreateConstellation(project.viewerProjectRole));
+          if (target) handleOpenConstellationCreate(target.id);
+          else toast.message("A Project Owner or Manager adds knowledge.");
+        },
+        askFirstQuestion: () => {
+          const first = workingAccessibleOverviewConstellations[0];
+          if (first) handleNewChatFromProject(first.projectId);
+        },
+      },
+    });
+  }); // eslint-disable-line react-hooks/exhaustive-deps
   /** Composer context: knowledge of the ACTIVE Chat's Project that the user can use. */
   const composerKnowledgeOptions: KnowledgeContextOption[] = useMemo(
     () => knowledgeOptionsFor(activeData?.projectId),
@@ -10106,6 +10141,7 @@ export default function App() {
       />
       <Toaster richColors closeButton position="top-right" />
       <CoreUxPreviewBanner />
+      {coreUxPreview ? <GuidedStepLayer /> : null}
       <ProjectAssistantHost
         projectId={contextProjectId}
         projectName={contextProjectLabel ?? "Project"}

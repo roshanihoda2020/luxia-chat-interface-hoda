@@ -25,7 +25,7 @@ interface HomeHeaderProps {
   /** First time this user opens Home: welcome them and say what Luxia is for. */
   firstVisit?: boolean;
   /** While setup is unfinished: jumps to the Get started checklist. */
-  getStarted?: { done: number; total: number; onClick: () => void };
+  getStarted?: { done: number; total: number; onClick: () => void; label?: string; progressText?: string };
 }
 
 /** Home header. Starting a Chat lives in the Start panel below it, so the header keeps New Project and Customize Home. */
@@ -89,13 +89,13 @@ export function HomeHeader({ userName, onNewProject, onCustomize, customizing, f
             type="button"
             {...LUXIA_PAGE_HEADER_ACTION.secondary}
             onClick={getStarted.onClick}
-            aria-label={`Get started: ${getStarted.done} of ${getStarted.total} steps done. Go to the checklist`}
+            aria-label={getStarted.label ? `${getStarted.label}: ${getStarted.progressText}. Resume` : `Get started: ${getStarted.done} of ${getStarted.total} steps done. Go to the checklist`}
             data-home-get-started-entry=""
             className="luxia-home-touch-target"
           >
             <ListChecks size={16} strokeWidth={2} aria-hidden />
-            Get started
-            <span className="luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{`${getStarted.done}/${getStarted.total}`}</span>
+            {getStarted.label ?? "Get started"}
+            <span className="luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{getStarted.progressText ?? `${getStarted.done}/${getStarted.total}`}</span>
           </Button>
         ) : null}
         {/* Labelled wherever it fits; beside Get started on narrower rows it shows its icon and a tooltip. */}

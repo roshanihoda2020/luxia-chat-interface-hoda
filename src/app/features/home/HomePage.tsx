@@ -1,4 +1,6 @@
 import { useMemo, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCoreUxPreview } from "@/app/features/core-ux/previewMode";
+import { GuidedSetupPanel, useSetupChip } from "@/app/features/core-ux/onboarding/GuidedSetup";
 import { Button } from "@/app/components/ui/button";
 import {
   LuxiaPageFrame,
@@ -430,6 +432,8 @@ export function HomePage({
       vidget: vidget ? { scope: "vidget" as const, entityId: vidget.id, projectId: vidget.projectId } : undefined,
     };
   })();
+  const coreUxPreview = useCoreUxPreview();
+  const setupChip = useSetupChip();
   const homeBuilder = useHomeLayout(homeLayoutUserId, homeStage, {
     hasProjects: activeProjects.length > 0,
     canRunVerifai: canRunVerifaiReview,
@@ -1772,7 +1776,7 @@ export function HomePage({
     };
     return (
       <>
-        {placement === "before" && showGetStarted
+        {placement === "before" && showGetStarted && !coreUxPreview
           ? section("get-started", "soft", (
             <GetStartedHomeTile
               density={densityOf(sectionTile("get-started"))}
@@ -2041,7 +2045,7 @@ export function HomePage({
           />
         )}
         firstVisit={firstHomeVisit}
-        getStarted={getStartedTile && !editing
+        getStarted={coreUxPreview ? (setupChip && !editing ? setupChip : undefined) : getStartedTile && !editing
           ? {
             done: guideSteps.filter((step) => step.done).length,
             total: guideSteps.length,
@@ -2060,6 +2064,7 @@ export function HomePage({
           : undefined}
       />
 
+      {coreUxPreview && !editing ? <GuidedSetupPanel /> : null}
       <HomeStartPanel
         projects={galaxyProjects}
         selectedProjectId={startProject?.id ?? null}
