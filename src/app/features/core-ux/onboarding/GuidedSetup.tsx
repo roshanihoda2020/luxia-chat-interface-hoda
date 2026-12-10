@@ -145,7 +145,7 @@ function SetupJourneyPanel({ setup, onHide }: { setup: NonNullable<ReturnType<ty
   if (essential.complete) {
     return (
       <div className="flex min-w-0 flex-wrap items-center gap-3" data-core-ux-setup-panel="complete">
-        <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full" style={{ background: "var(--luxia-success)", color: "var(--luxia-text-inverse)" }}>
+        <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full" style={{ background: "var(--luxia-purple-60)", color: "var(--luxia-text-inverse)" }}>
           <Check size={18} strokeWidth={2.5} />
         </span>
         <p className="min-w-[12rem] flex-1 luxia-type-body-dense" style={{ color: "var(--luxia-text-secondary)" }}>
@@ -216,11 +216,15 @@ function SetupJourneyPanel({ setup, onHide }: { setup: NonNullable<ReturnType<ty
               <span
                 aria-hidden
                 className="flex size-7 shrink-0 items-center justify-center rounded-full luxia-type-caption font-bold"
+                // Onboarding uses the brand purple (not operational green): done = filled with a check,
+                // current = filled number with a halo, skipped = dashed neutral, upcoming = neutral outline.
                 style={view === "done"
-                  ? { background: "var(--luxia-success)", color: "var(--luxia-text-inverse)" }
+                  ? { background: "var(--luxia-purple-60)", color: "var(--luxia-text-inverse)" }
                   : current
                     ? { background: "var(--luxia-purple-60)", color: "var(--luxia-text-inverse)", boxShadow: "0 0 0 4px var(--luxia-opacity-brand-secondary-12)" }
-                    : { background: "var(--luxia-surface)", border: "1.5px solid var(--luxia-border-default)", color: "var(--luxia-text-muted)" }}
+                    : view === "skipped"
+                      ? { background: "var(--luxia-surface)", border: "1.5px dashed var(--luxia-border-default)", color: "var(--luxia-text-muted)" }
+                      : { background: "var(--luxia-surface)", border: "1.5px solid var(--luxia-border-default)", color: "var(--luxia-text-muted)" }}
               >
                 {view === "done" ? <Check size={14} strokeWidth={3} /> : view === "unavailable" ? <Lock size={12} strokeWidth={2.5} /> : index + 1}
               </span>
@@ -255,7 +259,8 @@ function SetupJourneyPanel({ setup, onHide }: { setup: NonNullable<ReturnType<ty
             </>
           )
         ) : (
-          <p className="luxia-type-body-dense" style={{ color: "var(--luxia-text-secondary)" }}>The guide is open on this page.</p>
+          // The open guide's card for a step that happens elsewhere is shown here, inside the panel.
+          <div className="min-w-0 flex-1 empty:hidden" data-core-ux-guide-slot="home" />
         )}
         {progressText ? (
           <p className="luxia-type-caption sm:ml-auto" style={{ color: "var(--luxia-text-muted)" }} data-core-ux-setup-progress={`${essential.done}/${essential.total}`}>{progressText}</p>
@@ -414,6 +419,9 @@ export function GuidedStepLayer() {
   // Inline placement (forms, large sections): rendered in the page flow, never over anything.
   const slot = useAnchorElement(located && substep?.slot ? () => document.querySelector(substep.slot as string) : undefined, `slot:${anchorKey}`);
   const inline = Boolean(slot && anchor);
+  // On Home, a step that happens elsewhere is shown inside the setup panel instead of over the page.
+  const homeSlot = useAnchorElement(active?.env.view === "home" && substep && !reading && !otherDialog && (!substep.here || (!anchor && substep.kind !== "info"))
+    ? () => document.querySelector('[data-core-ux-guide-slot="home"]') : undefined, `home:${anchorKey}`);
   // Not where the step happens, or its control is not on screen: the card points at the way there.
   const live = !reading;
   const elsewhere = Boolean(live && substep && !otherDialog && (!substep.here || (!anchor && substep.kind !== "info")));
@@ -430,7 +438,7 @@ export function GuidedStepLayer() {
   const preferredSide: CardSide = elsewhere ? (substep?.away?.side ?? "right") : substep?.side ?? "bottom";
   const fittedSide = (() => {
     const target = elsewhere ? awayAnchor : anchor;
-    if (!target || narrow || inline || otherDialog) return null;
+    if (!target || narrow || inline || homeSlot || otherDialog) return null;
     const r = target.getBoundingClientRect();
     const room: Record<CardSide, number> = { top: r.top, bottom: window.innerHeight - r.bottom, left: r.left, right: window.innerWidth - r.right };
     const need: Record<CardSide, number> = { top: 200, bottom: 200, left: 336, right: 336 };
@@ -506,7 +514,7 @@ export function GuidedStepLayer() {
         data-placement="inline"
         data-core-ux-guide-substep="complete"
       >
-        <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full" style={{ background: "var(--luxia-success)", color: "var(--luxia-text-inverse)" }}>
+        <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full" style={{ background: "var(--luxia-purple-60)", color: "var(--luxia-text-inverse)" }}>
           <Check size={15} strokeWidth={3} />
         </span>
         <div className="min-w-[12rem] flex-1">
@@ -583,7 +591,7 @@ export function GuidedStepLayer() {
       hint={hint}
       note={reading ? "Earlier tip. Nothing on the page has changed." : undefined}
       primary={primary}
-      onBack={goBack}
+      onBack={elsewhere ? undefined : goBack}
       onClose={closeGuide}
       onSkip={reading ? undefined
         : stage.optional ? () => updateSetupProgress((current) => ({ skipped: [...current.skipped.filter((id) => id !== stage.id), stage.id] }))
@@ -591,11 +599,19 @@ export function GuidedStepLayer() {
         : undefined}
       skipLabel={stage.id === "orientation" ? "Skip tour" : stage.id === "knowledge" ? "Add knowledge later" : "Skip for now"}
       kind={substep.kind}
-      layout={inline ? "inline" : "card"}
+      layout={inline || homeSlot ? "inline" : "card"}
     />
   );
   const guideState = { "data-core-ux-guide-substep": substep.id, "data-core-ux-guide-kind": substep.kind, "data-core-ux-guide-review": reading ? "" : undefined };
 
+  if (homeSlot && elsewhere) {
+    return createPortal(
+      <div className="min-w-0 overflow-hidden rounded-[12px] border" style={{ background: "var(--luxia-surface)", borderColor: "var(--luxia-opacity-brand-secondary-24)", borderLeft: "3px solid var(--luxia-purple-50, #8E63EB)" }} data-core-ux-guide-card="" data-placement="inline" {...guideState}>
+        {card}
+      </div>,
+      homeSlot,
+    );
+  }
   if (inline && slot && anchor) {
     return (
       <>
@@ -642,6 +658,8 @@ export function GuidedStepLayer() {
         target={virtualRef}
         anchorKey={`${anchorKey}:${elsewhere}`}
         side={popoverSide}
+        // From the navigation: level with its lower end, clear of page titles and header actions.
+        align={elsewhere && !substep.away?.anchor ? "end" : "start"}
         label={`Setup guide: ${title}`}
         state={guideState}
         onEscape={() => {
@@ -961,7 +979,7 @@ function GuideCardBody({ steps, currentId, setupPercent, status, title, body, hi
       <div className="flex min-w-0 items-center gap-2">
         <p className="min-w-0 flex-1 truncate luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }} data-core-ux-guide-step="">{label}</p>
         {status ? (
-          <span className="inline-flex shrink-0 items-center gap-1 luxia-type-caption font-semibold" style={{ color: status === "done" ? "var(--luxia-success-70, #15803D)" : "var(--luxia-text-secondary)" }} data-core-ux-guide-completed={status}>
+          <span className="inline-flex shrink-0 items-center gap-1 luxia-type-caption font-semibold" style={{ color: status === "done" ? "var(--luxia-purple-60)" : "var(--luxia-text-secondary)" }} data-core-ux-guide-completed={status}>
             {status === "done" ? <Check size={12} strokeWidth={3} aria-hidden /> : null}
             {status === "done" ? "Done" : "Skipped"}
           </span>
