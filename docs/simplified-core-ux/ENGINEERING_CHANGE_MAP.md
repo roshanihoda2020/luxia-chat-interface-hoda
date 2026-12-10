@@ -7,8 +7,8 @@ every checkpoint (see `WORKFLOW_PROTOCOL.md`).
 **Gate.** Every behaviour below is behind the Simplified Core UX preview gate
 (`src/app/features/core-ux/previewMode.ts`: build flag `VITE_CORE_UX_PREVIEW=true` plus
 `?core-ux=preview` per tab, `useCoreUxPreview()` / `isCoreUxPreview()`). With the gate off the app is
-identical to `main`, except the shared tile Project Overview (M4t), which the product owner approved
-as the Overview for every user and Project. Labels:
+identical to `main` (the tile Project Overview and Home refinements apply to every user and Project in
+the preview; original comparison mode stays the `main` baseline). Labels:
 - **Production-intended** — proposed product behaviour, currently gated for design review.
 - **Preview-only** — review tooling; never ships.
 
@@ -30,8 +30,11 @@ as the Overview for every user and Project. Labels:
 | next `feat(onboarding)` | Guided not forced: dialogs, close notice, resume in place, defer, three-section tour, first-chat ending, essential progress (M4f) | 1, 8 |
 | `deb5c64` | Shared tile pieces; Project Overview as a fixed composition of Home Tile components (M4t) | 5, 3, 8 |
 | `0c2d00d` | Declared four-stage journey, Home setup panel, Search under the header, guidance placement (M4i) | 1, 2, 3, 7, 8 |
-| next `feat(tiles)` | Tile variants by content and count; state-based Overview order; sole-Project Home default; tighter Ask Luxia (M4t2) | 5, 3, 8 |
-| next `feat(onboarding)` | Contextual next step, one progress model, inline form guidance, bar placement, compact completion (M4i2) | 1, 2, 8 |
+| `d05e6e2` | Tile variants by content and count; state-based Overview order; sole-Project Home default; tighter Ask Luxia (M4t2) | 5, 3, 8 |
+| `70c8249`, `5cf40c9` | Contextual next step, one progress model, inline form guidance, bar placement, compact completion (M4i2) | 1, 2, 8 |
+| next `feat(tiles)` | Overview from Home tile components by content; optional tile props; original Overview restored for comparison (M4k) | 5, 3, 8 |
+| next `feat(home)` | Search position and Ask Luxia refinements gated to the preview (M4k) | 3 |
+| next `feat(onboarding)` | One guide card in three placements, inline completion, Previous tip rules, Create Chat path, Data Source explanation (M4k) | 1, 2, 4, 8 |
 
 Shared dependency: `src/app/App.tsx` is touched by most areas (it owns routing, app state and the
 handlers the new UI calls); each change there is a small, separately readable block guarded by
@@ -80,6 +83,13 @@ handlers the new UI calls); each change there is a small, separately readable bl
   `openProject(purpose)` action; the phone drawer closes when the guide resumes. Home: Search under
   the header; the setup panel leads Home only while setup is unfinished. Backend: production storage
   for setup progress and a first-login signal (unchanged open question). Tests: `m4i.mjs`, `m4b.mjs`.
+- **M4k (onboarding):** `GuideCardBody` (compact: stage line + dots, title, short body, instruction,
+  controls only when needed); placements: `AnchoredCard` with a fit-based side (falls back to the
+  phone-style sheet when no side fits), inline portals into `substep.slot` (form slot, Overview
+  Constellations slot), `GuideBar` only on phones; away cards anchor to `away.anchor` or the
+  navigation; unrelated dialogs hide the guide; completion portals into `data-core-ux-completion-slot`
+  (App, after the last message). "Previous tip" walks only tips on the current screen.
+  `ConstellationCreatePage`: explains an unavailable "Use existing Data Source" (preview only).
 - **M4i2:** Create Constellation guidance renders through a slot (`data-core-ux-form-guide-slot`,
   from `CreateConstellationGuide`) inline above the form; `GuideBar` picks below / above / one line so
   it never covers its target, keyboard- and safe-area-aware; compact completion card; facts gain
@@ -171,6 +181,14 @@ handlers the new UI calls); each change there is a small, separately readable bl
   `HomeTileStackCard` metadata. Home: `defaultLayout.ts` sole-Project fact → individual Project tile
   (Medium) in the minimal default only; `HomeStartPanel` `established` (tighter, starter prompts only
   without a Project and a Chat). Saved layouts never replaced.
+
+- **M4k:** `ProjectOverviewTiles.tsx` renders Home tile components (`ConstellationsCollectionHomeTile`,
+  `ChatsCollectionHomeTile`, `ConstellationHomeTile`, `GalaxyHomeTile`, Vidget and Outputs
+  collections, `CollectionHomeTile` for activity) chosen by count; new optional props, all unset on
+  Home: `onOpen` optional rows, `emptyActionData`, `listOnly`, `grouped`, `emptyArt`, Galaxy `details`
+  / `unavailableReason` / `settingsLabel`, Constellation `settings`. `ProjectOverviewPage` renders the
+  tiles only in the preview; the 55791be Overview files are restored for original mode. Guide slot
+  `data-core-ux-guide-slot="constellations"` after the Constellations tile.
 
 ## 6. Shared UX and Interaction Improvements — production-intended
 - **Objective:** floating elements stay attached, in view, keyboard-friendly.

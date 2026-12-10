@@ -9711,6 +9711,8 @@ export default function App() {
                         />
                   )}
                   {knowledgeNotice?.chatId === activeChat ? <KnowledgeChangeNotice notice={knowledgeNotice} /> : null}
+                  {/* Simplified Core UX: the guided setup's completion note appears here, in the conversation flow. */}
+                  {coreUxPreview ? <div data-core-ux-completion-slot="" className="empty:hidden" /> : null}
                   <div ref={messagesEndRef} className="h-2 flex-shrink-0" aria-hidden="true" />
                 </VerifaiChatActionsContext.Provider>}
             </div>

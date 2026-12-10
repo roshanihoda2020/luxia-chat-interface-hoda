@@ -32,7 +32,8 @@ const forward = async (label) => {
   b.ok(ok, `${label}: a way forward is visible`, await card());
   b.ok(await inView(), `${label}: card on screen`);
 };
-const at = async (id, label) => { const s = await substep(); b.ok(s === id, label, { substep: s, card: await card() }); await forward(label); };
+const state = () => b.ev(`JSON.stringify({path:location.pathname,progress:Object.entries(localStorage).filter(([k])=>k.includes("core-ux-setup")).map(([,v])=>JSON.parse(v)).map(({status,activeStep,viewing})=>({status,activeStep,viewing}))[0],dialogs:[...document.querySelectorAll('[role="dialog"][data-state="open"],[role="alertdialog"][data-state="open"]')].map((d)=>(d.getAttribute("aria-label")||d.className||"").slice(0,50))})`);
+const at = async (id, label) => { const s = await substep(); b.ok(s === id, label, { substep: s, card: await card(), state: s === id ? undefined : await state() }); await forward(label); };
 
 // 1 · First-Time Home: the setup journey leads (above Ask Luxia), one primary action, no profile stage
 await b.go("/?core-ux=preview");
@@ -84,7 +85,7 @@ await b.click("[data-core-ux-guide-back]"); await sleep(500);
 b.ok((await substep()) === "project:start" && (await reading()), "tutorial Back shows the earlier card, read-only");
 b.ok(await b.ev(`document.querySelector('[data-guide-dialog="new-project"] input')?.value`) === `Onboarding ${TYPE}`, "tutorial Back keeps the dialog and the name");
 await clickPrimary();
-b.ok((await substep()) === "project:name" && !(await reading()), "Next returns to the form");
+b.ok((await substep()) === "project:name" && !(await reading()), "Back to current step returns to the form");
 // Cancel: the journey returns to the real action, nothing lost elsewhere.
 await b.clickText('[data-guide-dialog="new-project"] button', "Cancel"); await sleep(800);
 b.ok((await substep()) === "project:start", "cancelling the dialog returns to New Project");
@@ -114,11 +115,9 @@ b.ok(/name/i.test((await hint()) || "") && (await substep()) === "knowledge:basi
 await shot("basics-error");
 await b.type("#constellation-name", `${TYPE} knowledge`); await sleep(500);
 b.ok(/Select Continue to add your data/.test((await hint()) || ""), "ready to continue", await hint());
-await b.click("[data-core-ux-guide-back]"); await sleep(500);
-b.ok((await substep()) === "knowledge:find" && (await reading()), "tutorial Back: the earlier card, read-only");
-b.ok(/constellations\/new/.test(await b.ev(`location.pathname`)) && (await b.ev(`document.querySelector("#constellation-name").value`)) === `${TYPE} knowledge`, "tutorial Back never leaves or resets the form");
-await clickPrimary();
-b.ok((await substep()) === "knowledge:basics", "Next returns to Basics");
+// In a form the way back is the form's own Previous step: the guide offers no competing Back that
+// would show an instruction for another screen.
+b.ok(!(await b.ev(`!!document.querySelector("[data-core-ux-guide-back]")`)), "no tutorial Back inside the form");
 await b.click('[data-guide-create-target="primary"]'); await sleep(1000);
 
 const dsId = tag === "database" ? "ds-name-db" : `ds-name-${tag}`;
@@ -181,7 +180,7 @@ await b.type('textarea[placeholder="Ask something"]', "What are the main points 
 await b.enter('textarea[placeholder="Ask something"]'); await sleep(2500);
 b.ok(await b.ev(`(()=>{const c=document.querySelector("[data-core-ux-guide-card]").getBoundingClientRect();const over=(e)=>{if(!e)return false;const r=e.getBoundingClientRect();return r.width>0&&c.left<r.right&&r.left<c.right&&c.top<r.bottom&&r.top<c.bottom};return !over(document.querySelector('textarea[placeholder="Ask something"]'))&&(innerWidth<600||!over(document.querySelector("[data-luxia-inspector-heading]")?.closest("aside")))})()`), "completion covers neither the composer nor the Capsule");
 if (W >= 600 && H >= 900) b.ok(await b.ev(`(()=>{const c=document.querySelector("[data-core-ux-guide-card]").getBoundingClientRect();return ![...document.querySelectorAll("button")].some((x)=>{if(x.closest("[data-core-ux-guide-card]"))return false;const r=x.getBoundingClientRect();return r.width>0&&r.height>0&&c.left<r.right&&r.left<c.right&&c.top<r.bottom&&r.top<c.bottom})})()`), "completion covers no other button (answer actions included)");
-b.ok(/You're set up/.test((await card()) || "") && (await b.ev(`(()=>{const t=[...document.querySelectorAll("[data-core-ux-guide-card] button")].map(x=>x.innerText.trim());return t.includes("Continue chatting")&&t.includes("Back to Home")})()`)), "hand-over: Continue chatting / Back to Home", await card());
+b.ok(/You['’]re set up/.test((await card()) || "") && (await b.ev(`(()=>{const t=[...document.querySelectorAll("[data-core-ux-guide-card] button")].map(x=>x.innerText.trim());return t.includes("Continue chatting")&&t.includes("Back to Home")})()`)), "hand-over: Continue chatting / Back to Home", await card());
 await shot("complete");
 await clickPrimary();
 b.ok((await card()) === null, "guide ends; the user continues on their own");

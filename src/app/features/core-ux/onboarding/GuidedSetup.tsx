@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, ChevronUp, EyeOff, Lock, MousePointerClick, X } from "lucide-react";
+import { Check, ChevronUp, EyeOff, Lock, MousePointerClick, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/app/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/app/components/ui/dialog";
@@ -123,7 +123,6 @@ function SetupJourneyPanel({ setup, onHide }: { setup: NonNullable<ReturnType<ty
       : step.state === "skipped" ? "skipped"
       : step.state === "locked" || step.state === "not-applicable" ? "unavailable"
       : step.id === next?.id ? "current" : "upcoming";
-  const remaining = steps.filter((step) => step.state === "todo").reduce((sum, step) => sum + step.minutes, 0);
   const start = () => {
     if (!next) return;
     updateSetupProgress({ welcomed: true, status: "active", activeStep: next.id, viewing: null });
@@ -173,12 +172,11 @@ function SetupJourneyPanel({ setup, onHide }: { setup: NonNullable<ReturnType<ty
   };
   const title = !started ? "Get your first answer from your own knowledge" : next ? NEXT_TITLE[next.id] : "Almost there";
   const detail = !started
-    ? `Four short steps, about ${remaining} minutes. The tour is optional.`
+    ? "Four short steps to your first answer. The tour is optional."
     : next ? NEXT_DETAIL[next.id] : "";
   // One progress model: what is left of the essential steps (the optional tour never counts).
   const left = essential.total - essential.done;
-  const leftMinutes = steps.filter((step) => !step.optional && step.state !== "done" && step.state !== "not-applicable").reduce((sum, step) => sum + step.minutes, 0);
-  const progressText = started && left > 0 ? `${left} ${left === 1 ? "step" : "steps"} left · about ${leftMinutes} ${leftMinutes === 1 ? "minute" : "minutes"}` : "";
+  const progressText = started && left > 0 ? `${left} essential ${left === 1 ? "step" : "steps"} left` : "";
   const active = progress.status === "active";
 
   return (
@@ -202,7 +200,8 @@ function SetupJourneyPanel({ setup, onHide }: { setup: NonNullable<ReturnType<ty
             : view === "unavailable" ? step.reason ?? "Not available yet"
             : current ? (step.optional ? "Optional · now" : "Now")
             : step.optional ? "Optional" : step.id === "knowledge" && !env.facts.hasProject ? "After your Project" : "Next";
-          const link = view === "done" ? { label: "Review", run: () => reviewStep(step, env) }
+          // Only the tour can be replayed; completed product steps are simply done.
+          const link = view === "done" && step.id === "orientation" ? { label: "Replay", run: () => reviewStep(step, env) }
             : view === "skipped" ? { label: "Take the tour", run: () => runStep(step, env) }
             : null;
           const ink = view === "upcoming" || view === "unavailable" || view === "skipped" ? "var(--luxia-text-secondary)" : "var(--luxia-text-primary)";
@@ -408,44 +407,73 @@ export function GuidedStepLayer() {
   const stage = shownPosition && active ? active.steps.find((entry) => entry.id === shownPosition.step) ?? null : null;
 
   const otherDialog = dialog === "other";
-  const located = Boolean(substep && substep.here && !otherDialog);
-  const anchorKey = `${substep?.id}:${reading}:${active?.env.view}:${dialog}`;
-  const anchor = useAnchorElement(located ? substep?.target : undefined, anchorKey);
   const narrow = useNarrowViewport();
-  // Placement rule: on wider screens a card points at its control or dialog from beside it; page
-  // forms, cards without an on-screen target and every card on a phone use the guidance bar.
+  const located = Boolean(substep && substep.here && !otherDialog);
+  const anchorKey = `${substep?.id}:${reading}:${active?.env.view}:${dialog}:${narrow}`;
+  const anchor = useAnchorElement(located ? substep?.target : undefined, anchorKey);
+  // Inline placement (forms, large sections): rendered in the page flow, never over anything.
+  const slot = useAnchorElement(located && substep?.slot ? () => document.querySelector(substep.slot as string) : undefined, `slot:${anchorKey}`);
+  const inline = Boolean(slot && anchor);
+  // Not where the step happens, or its control is not on screen: the card points at the way there.
+  const live = !reading;
+  const elsewhere = Boolean(live && substep && !otherDialog && (!substep.here || (!anchor && substep.kind !== "info")));
+  const awayAnchor = useAnchorElement(
+    elsewhere && !narrow ? () => substep?.away?.anchor?.() ?? document.querySelector('[data-guide="navigation"]') : undefined,
+    `away:${anchorKey}:${elsewhere}`,
+  );
   const finishing = Boolean(active && !substep && !active.next && !reading);
-  const completionAnchor = useAnchorElement(finishing && active?.env.view === "chat" && !narrow ? chatComposer : undefined, `finish:${finishing}:${active?.env.view}:${narrow}`);
-  const anchored = Boolean(anchor && !otherDialog && !narrow && !substep?.beside);
-  const popoverTarget = anchored ? anchor : finishing ? completionAnchor : null;
+  const completionSlot = useAnchorElement(finishing ? () => document.querySelector("[data-core-ux-completion-slot]") : undefined, `finish:${finishing}:${active?.env.view}`);
+  // Placement rule. Wider screens: a compact card anchored to its target (or, when elsewhere, to the
+  // way there). Forms and large sections: inline. Phones: the same card as a compact bottom sheet.
+  // The card goes on the preferred side when it fits there, else the opposite side, else either
+  // other side; with no room anywhere (a large dialog on a small laptop) it becomes the compact sheet.
+  const preferredSide: CardSide = elsewhere ? (substep?.away?.side ?? "right") : substep?.side ?? "bottom";
+  const fittedSide = (() => {
+    const target = elsewhere ? awayAnchor : anchor;
+    if (!target || narrow || inline || otherDialog) return null;
+    const r = target.getBoundingClientRect();
+    const room: Record<CardSide, number> = { top: r.top, bottom: window.innerHeight - r.bottom, left: r.left, right: window.innerWidth - r.right };
+    const need: Record<CardSide, number> = { top: 200, bottom: 200, left: 336, right: 336 };
+    const opposite: Record<CardSide, CardSide> = { top: "bottom", bottom: "top", left: "right", right: "left" };
+    const order: CardSide[] = [preferredSide, opposite[preferredSide], ...(["right", "bottom", "left", "top"] as CardSide[])];
+    // Tall targets (a dialog) are measured by the viewport they leave beside them, not their height.
+    return order.find((candidate) => room[candidate] >= need[candidate] || (elsewhere && candidate === preferredSide)) ?? null;
+  })();
+  const popoverTarget = fittedSide ? (elsewhere ? awayAnchor : anchor) : null;
+  const popoverSide: CardSide = fittedSide ?? preferredSide;
   const side = useCardSide(anchorKey);
   const showing = Boolean(active && substep);
 
-  // Bring the framed element into view when it is off screen or has no room for the card.
+  // Bring the framed element (or the inline guidance above it) into view when it is out of sight.
   useEffect(() => {
     if (!anchor || !showing) return;
-    const rect = anchor.getBoundingClientRect();
-    const offscreen = rect.bottom < 0 || rect.top > window.innerHeight;
     // Instant: a smooth scroll still running when the next card appears would carry the page past it.
-    const formSlot = substep?.beside ? document.querySelector("[data-core-ux-form-guide-slot]") : null;
-    if (formSlot) {
-      // Inline form guidance: bring its start into view only when it is out of sight.
-      const top = formSlot.getBoundingClientRect().top;
-      if (top < 0 || top > window.innerHeight * 0.6) formSlot.scrollIntoView({ block: "start", behavior: "auto" });
-    } else if (!anchored) {
-      // The bar sits at the bottom: keep the start of the framed element in the free space above it.
-      const tall = rect.height > window.innerHeight * 0.5;
-      if (offscreen || rect.top > window.innerHeight * 0.55) anchor.scrollIntoView({ block: tall ? "start" : "center", behavior: "auto" });
+    if (inline && slot) {
+      const top = slot.getBoundingClientRect().top;
+      if (top < 0 || top > window.innerHeight * 0.6) slot.scrollIntoView({ block: "start", behavior: "auto" });
     } else {
-      const room = 240;
-      const preferred = substep?.side ?? "bottom";
-      const cramped = rect.height < window.innerHeight - room && (
-        (preferred === "top" && rect.top < room) || (preferred === "bottom" && window.innerHeight - rect.bottom < room));
-      if (offscreen || cramped) anchor.scrollIntoView({ block: preferred === "bottom" ? "start" : preferred === "top" ? "end" : "center", behavior: "auto" });
+      const rect = anchor.getBoundingClientRect();
+      const offscreen = rect.bottom < 0 || rect.top > window.innerHeight;
+      if (narrow) {
+        // The sheet sits at the bottom: keep the start of the framed element in the space above it.
+        const tall = rect.height > window.innerHeight * 0.5;
+        if (offscreen || rect.top > window.innerHeight * 0.55) anchor.scrollIntoView({ block: tall ? "start" : "center", behavior: "auto" });
+      } else {
+        const room = 220;
+        const preferred = substep?.side ?? "bottom";
+        const cramped = rect.height < window.innerHeight - room && (
+          (preferred === "top" && rect.top < room) || (preferred === "bottom" && window.innerHeight - rect.bottom < room));
+        if (offscreen || cramped) anchor.scrollIntoView({ block: preferred === "bottom" ? "start" : preferred === "top" ? "end" : "center", behavior: "auto" });
+      }
     }
     anchor.setAttribute("data-core-ux-guide-target", "");
     return () => anchor.removeAttribute("data-core-ux-guide-target");
-  }, [anchor, showing, anchorKey, anchored]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [anchor, showing, anchorKey, inline]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The inline completion appears below the answer: keep it in view.
+  useEffect(() => {
+    if (finishing && completionSlot) completionSlot.scrollIntoView({ block: "nearest", behavior: "auto" });
+  }, [finishing, completionSlot]);
 
   const virtualRef = useMemo(() => ({ current: popoverTarget ? { getBoundingClientRect: () => popoverTarget.getBoundingClientRect(), contextElement: popoverTarget } : null }), [popoverTarget]);
 
@@ -465,122 +493,119 @@ export function GuidedStepLayer() {
   if (!active || !ctx) return null;
 
   if (!substep || !stage || !shownPosition) {
-    // Nothing left to do: the clear hand-over to independent use.
-    if (active.next || reading) return null;
+    // Nothing left to do: a short inline note under the answer (never over the conversation). Away
+    // from a chat the Home panel shows the completed state instead.
+    if (active.next || reading || !completionSlot) return null;
     const finish = () => updateSetupProgress({ status: "hidden", activeStep: null, viewing: null });
-    const completion = (
-        <GuideCardBody
-          steps={active.steps}
-          currentId={null}
-          setupPercent={active.score.percent}
-          title="You're set up"
-          body={active.env.view === "chat"
-            ? "You asked your first question. Keep chatting, or replay the guide any time from your account menu."
-            : "Your workspace is ready. Add more knowledge from your Project or start new chats any time."}
-          footnote={active.env.view === "chat" ? undefined : "Replay the guide any time from your account menu."}
-          compact
-          onClose={finish}
-          secondary={active.env.view !== "home" ? { label: "Back to Home", run: () => { finish(); active.env.actions.goHome(); } } : undefined}
-          primary={{ label: active.env.view === "chat" ? "Continue chatting" : "Done", run: finish }}
-        />
+    return createPortal(
+      <div
+        role="status"
+        className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-[12px] border px-3.5 py-2.5"
+        style={{ background: "var(--luxia-surface)", borderColor: "var(--luxia-opacity-brand-secondary-24)" }}
+        data-core-ux-guide-card=""
+        data-placement="inline"
+        data-core-ux-guide-substep="complete"
+      >
+        <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full" style={{ background: "var(--luxia-success)", color: "var(--luxia-text-inverse)" }}>
+          <Check size={15} strokeWidth={3} />
+        </span>
+        <div className="min-w-[12rem] flex-1">
+          <h2 className="luxia-type-body-dense-strong" style={{ color: "var(--luxia-text-primary)" }}>You&rsquo;re set up</h2>
+          <p className="luxia-type-caption" style={{ color: "var(--luxia-text-secondary)" }}>Your workspace is ready. Replay the guide any time from your account menu.</p>
+        </div>
+        <Button type="button" variant="secondary" size="compact" onClick={() => { finish(); active.env.actions.goHome(); }} data-core-ux-guide-secondary="">Back to Home</Button>
+        <Button type="button" variant="primary" size="compact" onClick={finish} data-core-ux-guide-primary="">Continue chatting</Button>
+      </div>,
+      completionSlot,
     );
-    // In a chat: just above the composer, clear of the Capsule and of the composer itself.
-    if (popoverTarget) {
-      return <AnchoredCard target={virtualRef} anchorKey="finish" side="top" align="center" label="Setup complete" state={{ "data-core-ux-guide-substep": "complete" }} onEscape={finish}>{completion}</AnchoredCard>;
-    }
-    return <GuideBar collapsed={false} state={{ "data-core-ux-guide-substep": "complete" }} avoid={active.env.view === "chat" ? chatComposer() : null}>{completion}</GuideBar>;
   }
 
-  // Tutorial navigation: one pointer over the declared journey.
+  // Unrelated window open (confirmation, settings): the guide steps aside until it closes.
+  if (otherDialog) return null;
+
+  // Tutorial navigation. "Previous tip" only moves to guidance that belongs on this screen, so going
+  // back never shows an instruction for somewhere else; the form's own "Previous step" moves the form.
   const substepsOf = (id: SetupStepId) => (id === shownPosition.step ? shownSubsteps : substepsFor(id, ctx));
+  const onScreen = (candidate: Substep) => candidate.here && (candidate.kind === "info" || !candidate.target || Boolean(candidate.target()));
   const routeIndex = route.findIndex((entry) => entry.id === shownPosition.step);
-  const previousPosition = ((): Position | null => {
-    if (shownPosition.index > 0) return { step: shownPosition.step, index: shownPosition.index - 1 };
-    for (let i = routeIndex - 1; i >= 0; i--) {
-      const count = substepsOf(route[i].id).length;
-      if (count) return { step: route[i].id, index: count - 1 };
+  const walk = (direction: -1 | 1): Position | null => {
+    let stageAt = routeIndex;
+    let index = shownPosition.index + direction;
+    while (stageAt >= 0 && stageAt < route.length) {
+      const list = substepsOf(route[stageAt].id);
+      if (index === Infinity) index = list.length - 1;
+      for (; index >= 0 && index < list.length; index += direction) {
+        if (onScreen(list[index])) return { step: route[stageAt].id, index };
+      }
+      stageAt += direction;
+      index = direction === 1 ? 0 : Infinity;
     }
     return null;
-  })();
-  const followingPosition = ((): Position | null => {
-    if (shownPosition.index + 1 < shownSubsteps.length) return { step: shownPosition.step, index: shownPosition.index + 1 };
-    for (let i = routeIndex + 1; i < route.length; i++) {
-      if (substepsOf(route[i].id).length) return { step: route[i].id, index: 0 };
-    }
-    return null;
-  })();
-  const point = (position: Position | null) => {
-    const live = !position || (livePosition && order(position) >= order(livePosition));
-    updateSetupProgress({ viewing: live ? null : position });
   };
-  const goBack = previousPosition ? () => point(previousPosition) : undefined;
+  const previousPosition = walk(-1);
+  const followingPosition = walk(1);
+  const point = (position: Position | null) => {
+    const back = !position || (livePosition && order(position) >= order(livePosition));
+    updateSetupProgress({ viewing: back ? null : position });
+  };
+  const goBack = previousPosition && (!livePosition || order(previousPosition) < order(livePosition) || reading) ? () => point(previousPosition) : undefined;
 
   const stageState = stage.state;
-  const live = !reading;
   const lastTourMark = substep.id === "orientation:workspace";
   const acknowledge = () => updateSetupProgress((current) => ({
     seen: current.seen.includes(substep.id) ? current.seen : [...current.seen, substep.id],
     ...(lastTourMark ? { orientationDone: true } : {}),
   }));
-
-  // Not where this substep happens (or the real control is not on screen): say where, offer the way.
-  const elsewhere = live && !otherDialog && (!substep.here || (!anchor && substep.kind !== "info"));
   const elsewhereGo = !substep.here ? substep.away?.go : substep.shortcut ?? substep.away?.go;
+  const nextIsLive = !followingPosition || (livePosition !== null && order(followingPosition) >= order(livePosition));
 
-  const primary = otherDialog
-    ? undefined
-    : reading
-      ? { label: "Next", run: () => point(followingPosition) }
-      : elsewhere
-        ? elsewhereGo
-        : substep.kind === "info"
-          ? { label: lastTourMark ? "Done" : "Next", run: acknowledge }
-          : undefined;
-  const hint = live && !otherDialog && !elsewhere && substep.hint
-    ? substep.hint.replace(" {where}", anchored && side ? ` ${WHERE[side]}` : anchor ? " (highlighted)" : "")
+  const primary = reading
+    ? { label: nextIsLive ? "Back to current step" : "Next tip", run: () => point(followingPosition) }
+    : elsewhere
+      ? elsewhereGo
+      : substep.kind === "info"
+        ? { label: lastTourMark ? "Done" : "Next", run: acknowledge }
+        : undefined;
+  const hint = live && !elsewhere && substep.hint
+    ? substep.hint.replace(" {where}", popoverTarget && side ? ` ${WHERE[side]}` : inline ? "" : anchor ? " (highlighted)" : "")
     : undefined;
-  const title = otherDialog ? stage.title : elsewhere && !substep.here ? substep.away?.title ?? substep.title : substep.title;
-  const body = otherDialog
-    ? "Finish or close this window to continue the guide."
-    : elsewhere && !substep.here ? substep.away?.body ?? substep.body : substep.body;
+  const title = elsewhere && !substep.here ? substep.away?.title ?? substep.title : substep.title;
+  const body = elsewhere && !substep.here ? substep.away?.body ?? substep.body : substep.body;
 
-  const stageSubstepCount = shownSubsteps.length;
   const card = (
     <GuideCardBody
       steps={active.steps}
       currentId={stage.id}
       setupPercent={active.score.percent}
-      markIndex={shownPosition.index}
-      markCount={stageSubstepCount}
-      status={reading ? (stageState === "done" ? "done" : stageState === "skipped" ? "skipped" : substep.done ? "done" : undefined) : undefined}
+      status={reading ? (stageState === "done" || substep.done ? "done" : stageState === "skipped" ? "skipped" : undefined) : undefined}
       title={title}
       body={body}
       hint={hint}
-      footnote={reading ? "Looking back at earlier guidance. Nothing on the page has changed; Next returns to where you are." : undefined}
+      note={reading ? "Earlier tip. Nothing on the page has changed." : undefined}
       primary={primary}
-      onBack={otherDialog ? undefined : goBack}
+      onBack={goBack}
       onClose={closeGuide}
-      onSkip={reading || otherDialog ? undefined
+      onSkip={reading ? undefined
         : stage.optional ? () => updateSetupProgress((current) => ({ skipped: [...current.skipped.filter((id) => id !== stage.id), stage.id] }))
         : stage.id === "knowledge" ? deferKnowledge
         : undefined}
       skipLabel={stage.id === "orientation" ? "Skip tour" : stage.id === "knowledge" ? "Add knowledge later" : "Skip for now"}
       kind={substep.kind}
+      layout={inline ? "inline" : "card"}
     />
   );
   const guideState = { "data-core-ux-guide-substep": substep.id, "data-core-ux-guide-kind": substep.kind, "data-core-ux-guide-review": reading ? "" : undefined };
 
-  const slot = substep.beside && anchor && !otherDialog ? document.querySelector("[data-core-ux-form-guide-slot]") : null;
-  if (slot) {
+  if (inline && slot && anchor) {
     return (
       <>
-        <Spotlight target={anchor as Element} include={slot} />
+        <Spotlight target={anchor} include={slot} />
         {createPortal(
           <div
             role="region"
             aria-label={`Setup guide: ${title}`}
-            className="min-w-0 rounded-[16px] border"
-            style={{ background: "var(--luxia-surface)", borderColor: "var(--luxia-opacity-brand-secondary-24)", boxShadow: "var(--luxia-shadow-sm, 0 1px 2px rgba(16,5,32,0.06))" }}
+            className="min-w-0 overflow-hidden rounded-[12px] border"
+            style={{ background: "var(--luxia-surface)", borderColor: "var(--luxia-opacity-brand-secondary-24)", borderLeft: "3px solid var(--luxia-purple-50, #8E63EB)" }}
             data-core-ux-guide-card=""
             data-placement="inline"
             {...guideState}
@@ -592,17 +617,18 @@ export function GuidedStepLayer() {
       </>
     );
   }
-  if (!anchored) {
+  if (!popoverTarget) {
+    // Phones (or no element to point at): the same card as a compact bottom sheet.
     return (
       <>
-        {anchor && !otherDialog ? <Spotlight target={anchor} /> : null}
+        {anchor ? <Spotlight target={anchor} /> : null}
         <GuideBar
           collapsed={active.progress.collapsed}
           onCollapsedChange={(collapsed) => updateSetupProgress({ collapsed })}
           state={guideState}
           summary={{ label: `Step ${route.findIndex((entry) => entry.id === stage.id) + 1} · ${stage.title}`, line: hint ?? title, primary }}
           onClose={closeGuide}
-          avoid={otherDialog ? null : anchor}
+          avoid={anchor}
         >
           {card}
         </GuideBar>
@@ -611,11 +637,11 @@ export function GuidedStepLayer() {
   }
   return (
     <>
-      <Spotlight target={anchor as Element} />
+      {anchor && !elsewhere ? <Spotlight target={anchor} /> : null}
       <AnchoredCard
         target={virtualRef}
-        anchorKey={anchorKey}
-        side={substep.side ?? "bottom"}
+        anchorKey={`${anchorKey}:${elsewhere}`}
+        side={popoverSide}
         label={`Setup guide: ${title}`}
         state={guideState}
         onEscape={() => {
@@ -665,7 +691,7 @@ function AnchoredCard({ target, anchorKey, side, align = "start", label, state, 
         align={align}
         sideOffset={14}
         collisionPadding={16}
-        className="w-[min(340px,calc(100vw-32px))] rounded-[16px] p-0"
+        className="w-[min(320px,calc(100vw-32px))] rounded-[12px] p-0"
         style={{ background: "var(--luxia-surface)", borderColor: "var(--luxia-opacity-brand-secondary-24)", boxShadow: "var(--luxia-shadow-lg)", zIndex: 90, pointerEvents: "auto" }}
         onOpenAutoFocus={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => event.preventDefault()}
@@ -758,7 +784,7 @@ function GuideBar({ children, collapsed, onCollapsedChange, state, summary, onCl
       role="dialog"
       aria-modal="false"
       aria-label="Setup guide"
-      className="fixed z-[90] rounded-[16px] border"
+      className="fixed z-[90] rounded-[12px] border"
       style={{
         left: frame.left,
         width: frame.width || "calc(100vw - 24px)",
@@ -766,7 +792,7 @@ function GuideBar({ children, collapsed, onCollapsedChange, state, summary, onCl
         ...(frame.top
           ? { top: "calc(44px + env(safe-area-inset-top, 0px))" }
           : { bottom: `calc(${frame.bottom}px + env(safe-area-inset-bottom, 0px))` }),
-        maxHeight: "min(60vh, 420px)",
+        maxHeight: "min(55vh, 380px)",
         overflowY: "auto",
         background: "var(--luxia-surface)",
         borderColor: "var(--luxia-opacity-brand-secondary-24)",
@@ -798,8 +824,8 @@ function GuideBar({ children, collapsed, onCollapsedChange, state, summary, onCl
       ) : (
         <div className="relative">
           {summary && onCollapsedChange ? (
-            <button type="button" onClick={() => { onCollapsedChange(true); setOpened(false); }} aria-label="Collapse the setup guide" title="Collapse" className={`absolute right-10 top-2 z-[1] ${iconButton.replace("size-8", "size-7")}`} style={{ color: "var(--luxia-text-muted)" }} data-core-ux-guide-collapse="">
-              <ChevronDown size={16} strokeWidth={2} aria-hidden />
+            <button type="button" onClick={() => { onCollapsedChange(true); setOpened(false); }} aria-label="Collapse the setup guide" title="Collapse" className="flex h-4 w-full items-end justify-center outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]" data-core-ux-guide-collapse="">
+              <span aria-hidden className="block h-1 w-9 rounded-full" style={{ background: "var(--luxia-border-default)" }} />
             </button>
           ) : null}
           {children}
@@ -882,115 +908,102 @@ function Spotlight({ target, include }: { target: Element; include?: Element | n
   );
 }
 
-/**
- * Where the user is in the guide: one segment per step that applies; steps before the current one are
- * filled, the current one fills as its marks advance, so every Next moves it. Completed setup (real
- * work) is shown on Home, not here.
- */
-function GuidePosition({ steps, currentId, markIndex, markCount }: { steps: SetupStep[]; currentId: SetupStepId | null; markIndex: number; markCount: number }) {
+/** Discreet progress: one dot per stage that applies (done, current, to come). */
+function StageDots({ steps, currentId }: { steps: SetupStep[]; currentId: SetupStepId | null }) {
   const shown = steps.filter((entry) => entry.state !== "not-applicable");
-  const current = currentId ? shown.findIndex((entry) => entry.id === currentId) : shown.length;
   return (
-    <div className="flex gap-1" aria-hidden data-core-ux-guide-position={current + 1}>
-      {shown.map((entry, i) => {
-        const fill = i < current ? 1 : i === current ? (markIndex + 1) / Math.max(1, markCount) : 0;
-        return (
-          <span key={entry.id} className="relative h-1 flex-1 overflow-hidden rounded-full" style={{ background: "var(--luxia-opacity-brand-secondary-12)" }}>
-            <span className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${fill * 100}%`, background: "var(--luxia-purple-60)" }} />
-          </span>
-        );
-      })}
-    </div>
+    <span className="flex shrink-0 items-center gap-1" aria-hidden data-core-ux-guide-position="">
+      {shown.map((entry) => (
+        <span
+          key={entry.id}
+          className="block size-1.5 rounded-full"
+          style={{ background: entry.id === currentId ? "var(--luxia-purple-60)" : entry.state === "done" ? "var(--luxia-purple-30, #C9B6F7)" : "var(--luxia-border-default)" }}
+        />
+      ))}
+    </span>
   );
 }
 
-function GuideCardBody({ steps, currentId, setupPercent, markIndex = 0, markCount = 1, status, title, body, hint, footnote, kind, primary, secondary, onBack, onClose, onSkip, skipLabel = "Skip for now", compact = false }: {
-  /** Short card (completion above a chat composer): no stage bar, tighter spacing. */
-  compact?: boolean;
+/**
+ * The one guide card: stage and progress (discreet), title, a short explanation, the next action
+ * when it is a real control, and only the controls this moment needs. The same body is used
+ * anchored, inline and in the phone sheet.
+ */
+function GuideCardBody({ steps, currentId, setupPercent, status, title, body, hint, note, kind, primary, secondary, onBack, onClose, onSkip, skipLabel = "Skip for now", layout = "card" }: {
   steps: SetupStep[];
   currentId: SetupStepId | null;
-  /** Completed setup (real work), kept for tests and screen readers; not drawn as a second bar. */
+  /** Completed setup (real work), kept for tests and screen readers; not drawn. */
   setupPercent: number;
-  markIndex?: number;
-  markCount?: number;
-  /** Reading an earlier substep again: what became of it. */
+  /** Reading an earlier tip again: what became of that step. */
   status?: "done" | "skipped";
   title: string;
-  body: string;
+  body?: string;
   /** The way forward when it is a real control or form, not a button in this card. */
   hint?: string;
-  footnote?: string;
+  note?: string;
   kind?: string;
   primary?: { label: string; run: () => void };
   secondary?: { label: string; run: () => void };
   onBack?: () => void;
-  /** Closes the whole guide, keeping its exact position ("Resume setup" on Home brings it back). */
+  /** Closes the whole guide, keeping its exact position (Resume setup brings it back). */
   onClose?: () => void;
   onSkip?: () => void;
   skipLabel?: string;
+  layout?: "card" | "inline";
 }) {
   const shown = steps.filter((entry) => entry.state !== "not-applicable");
   const number = currentId ? shown.findIndex((entry) => entry.id === currentId) + 1 : shown.length;
   const current = currentId ? shown.find((entry) => entry.id === currentId) : undefined;
-  // The step name only when the card's title is a different mark inside that step.
-  const label = currentId ? `Step ${number} of ${shown.length}${current && current.title !== title ? ` · ${current.title}` : ""}` : "Setup complete";
+  const label = currentId ? `Step ${number} of ${shown.length} · ${current?.title ?? ""}` : "Setup complete";
+  const controls = Boolean(onSkip || onBack || primary || secondary);
   return (
-    <div data-core-ux-guide-body="" data-core-ux-setup-percent={setupPercent}>
-      <div className="relative px-4 pt-4">
+    <div className={layout === "inline" ? "px-4 py-3" : "px-4 pb-3 pt-3"} data-core-ux-guide-body="" data-core-ux-setup-percent={setupPercent}>
+      <div className="flex min-w-0 items-center gap-2">
+        <p className="min-w-0 flex-1 truncate luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }} data-core-ux-guide-step="">{label}</p>
+        {status ? (
+          <span className="inline-flex shrink-0 items-center gap-1 luxia-type-caption font-semibold" style={{ color: status === "done" ? "var(--luxia-success-70, #15803D)" : "var(--luxia-text-secondary)" }} data-core-ux-guide-completed={status}>
+            {status === "done" ? <Check size={12} strokeWidth={3} aria-hidden /> : null}
+            {status === "done" ? "Done" : "Skipped"}
+          </span>
+        ) : (
+          <StageDots steps={steps} currentId={currentId} />
+        )}
         {onClose ? (
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close the setup guide. You can resume it from Home."
+            aria-label="Close the setup guide. You can resume it from Home or your account menu."
             title="Close guide"
-            className="absolute right-2 top-2 inline-flex size-7 items-center justify-center rounded-full outline-none transition-colors hover:bg-[var(--luxia-opacity-brand-secondary-08)] focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]"
+            className="-mr-1.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full outline-none transition-colors hover:bg-[var(--luxia-opacity-brand-secondary-08)] focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]"
             style={{ color: "var(--luxia-text-muted)" }}
             data-core-ux-guide-close=""
           >
-            <X size={15} strokeWidth={2} aria-hidden />
+            <X size={14} strokeWidth={2} aria-hidden />
           </button>
         ) : null}
-        {compact ? null : (
-          <div className={onClose ? "pr-7" : undefined}>
-            <GuidePosition steps={steps} currentId={currentId} markIndex={markIndex} markCount={markCount} />
-          </div>
-        )}
-        <p className={`${compact ? "sr-only" : "mt-3 flex items-center gap-2"} luxia-type-caption`} style={{ color: "var(--luxia-text-muted)" }} data-core-ux-guide-step="">
-          <span className="min-w-0 truncate">{label}</span>
-          {status ? (
-            status === "skipped" ? (
-              <span className="ml-auto shrink-0 font-semibold" style={{ color: "var(--luxia-text-secondary)" }} data-core-ux-guide-completed="skipped">Skipped</span>
-            ) : (
-              <span className="ml-auto inline-flex shrink-0 items-center gap-1 font-semibold" style={{ color: "var(--luxia-success-70, #15803D)" }} data-core-ux-guide-completed="done">
-                <Check size={12} strokeWidth={3} aria-hidden /> Done
-              </span>
-            )
-          ) : null}
+      </div>
+      <h2 className="mt-1 luxia-type-body-default-strong" style={{ color: "var(--luxia-text-primary)" }} aria-live="polite">{title}</h2>
+      {body ? <p className="mt-0.5 max-w-[68ch] luxia-type-body-dense" style={{ color: "var(--luxia-text-secondary)" }}>{body}</p> : null}
+      {hint ? (
+        <p className="mt-2 flex max-w-[68ch] items-start gap-1.5 luxia-type-body-dense-strong" style={{ color: INK }} data-core-ux-guide-hint={kind ?? ""} aria-live="polite">
+          <MousePointerClick size={15} strokeWidth={2} aria-hidden className="mt-0.5 shrink-0" style={{ color: "var(--luxia-purple-60)" }} />
+          <span className="min-w-0">{hint}</span>
         </p>
-        <h2 className="mt-1 luxia-type-title-section" style={{ color: INK }} aria-live="polite">{title}</h2>
-        <p className="mt-1 luxia-type-body-dense" style={{ color: "var(--luxia-text-secondary)" }}>{body}</p>
-        {hint ? (
-          <p
-            className="mt-3 flex items-start gap-2 rounded-[10px] px-3 py-2 luxia-type-body-dense-strong"
-            style={{ background: "var(--luxia-opacity-brand-secondary-08)", color: INK }}
-            data-core-ux-guide-hint={kind ?? ""}
-            aria-live="polite"
-          >
-            <MousePointerClick size={16} strokeWidth={2} aria-hidden className="mt-0.5 shrink-0" style={{ color: "var(--luxia-purple-60)" }} />
-            <span className="min-w-0">{hint}</span>
-          </p>
-        ) : null}
-        {footnote ? <p className="mt-2 luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{footnote}</p> : null}
-      </div>
-      {onSkip || onBack || primary || secondary ? (
-      <div className={`${compact ? "mt-3" : "mt-4"} flex items-center gap-1 border-t px-3 py-2.5`} style={{ borderColor: "var(--luxia-border-default)" }}>
-        {onSkip ? <Button type="button" variant="tertiary" size="compact" onClick={onSkip} data-core-ux-guide-skip="">{skipLabel}</Button> : null}
-        <span className="flex-1" />
-        {onBack ? <Button type="button" variant="secondary" size="compact" onClick={onBack} data-core-ux-guide-back="">Back</Button> : null}
-        {secondary ? <Button type="button" variant="secondary" size="compact" onClick={secondary.run} data-core-ux-guide-secondary="">{secondary.label}</Button> : null}
-        {primary ? <Button type="button" variant="primary" size="compact" onClick={primary.run} data-core-ux-guide-primary="">{primary.label}</Button> : null}
-      </div>
-      ) : <div className="h-4" aria-hidden />}
+      ) : null}
+      {note ? <p className="mt-1.5 luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{note}</p> : null}
+      {controls ? (
+        <div className="mt-2.5 flex min-w-0 flex-wrap items-center gap-1.5">
+          {onSkip ? (
+            <button type="button" onClick={onSkip} className="-ml-0.5 rounded-[6px] px-0.5 luxia-type-caption font-semibold underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]" style={{ color: "var(--luxia-text-secondary)" }} data-core-ux-guide-skip="">
+              {skipLabel}
+            </button>
+          ) : null}
+          <span className="flex-1" />
+          {onBack ? <Button type="button" variant="tertiary" size="compact" onClick={onBack} data-core-ux-guide-back="">Previous tip</Button> : null}
+          {secondary ? <Button type="button" variant="secondary" size="compact" onClick={secondary.run} data-core-ux-guide-secondary="">{secondary.label}</Button> : null}
+          {primary ? <Button type="button" variant="primary" size="compact" onClick={primary.run} data-core-ux-guide-primary="">{primary.label}</Button> : null}
+        </div>
+      ) : null}
     </div>
   );
 }

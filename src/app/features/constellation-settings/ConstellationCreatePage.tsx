@@ -1,5 +1,6 @@
 import { CreateConstellationGuide } from "@/app/features/core-ux/onboarding/GuidedSetup";
 import { publishCreateFlow } from "@/app/features/core-ux/onboarding/createFlowGuide";
+import { isCoreUxPreview } from "@/app/features/core-ux/previewMode";
 import {
   useCallback,
   useEffect,
@@ -409,6 +410,10 @@ function DataSourceModeSelector({
         {mode === "new"
           ? "Create and connect a new Data Source for this Constellation."
           : "Connect an existing compatible Data Source to this Constellation."}
+        {/* Simplified Core UX: say why the existing option is unavailable instead of leaving it inert. */}
+        {mode === "new" && !allowExisting && isCoreUxPreview()
+          ? " There is no compatible Data Source you can use yet, so a new one is needed."
+          : null}
       </p>
     </div>
   );

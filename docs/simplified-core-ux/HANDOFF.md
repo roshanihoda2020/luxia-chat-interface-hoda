@@ -205,6 +205,7 @@ Capture progressively; the final ZIP must reflect the latest version.
 | M4i | Declared guided journey (one pointer, typed substeps, explicit forward action), four stages without Profile, First-Time Home setup panel above Ask Luxia, Search under the header, guidance placement rules (anchored / inline above page forms / guidance bar) | Done; awaiting visual review |
 | M4t | Shared Tile Project Overview for every user and Project (fixed composition of the Home Tile components), shared tile pieces extracted | Done |
 | M4t2 | Universal Tile System review: variants chosen by content and count (Overview and Home), state-based Overview order for empty Projects, sole-Project Home default uses the individual Project tile, Ask Luxia tighter with beginner prompts only for users without a Project and a Chat | Done; awaiting visual review |
+| M4k | Consolidated correction: one compact guide card in three placements (anchored coach mark, inline in forms and sections, phone sheet), completion inline under the answer, "Previous tip" limited to the current screen, Create Chat path guided and tested, existing-Data-Source explanation; tile Overview built from Home tile components with content-driven variants; original comparison mode restored to the `main` Overview and Home | Done; awaiting review |
 | M4i2 | Onboarding refinements: contextual next step ("Add knowledge to <Project>"), one progress model, stable stage names, form guidance inline above forms, guidance bar never over its target, compact completion card | Done |
 | M4h | Contextual first-use guides (Data Sources, Constellations, Galaxy, Capsule, Dashboards, Vidgets) on the same guidance system | To do |
 | M5 | Product-wide simplification | To do |
@@ -407,10 +408,12 @@ Capture progressively; the final ZIP must reflect the latest version.
 
 ## 7. Remaining tasks
 
-1. Product-owner review of the five screens and the onboarding ZIP. Reported Tile gaps (no new
-   types invented): individual Project tile at Large has no content-height variant; Navigator and
-   Recent activity have no Home tile type; Home collection components lack slots for the Overview's
-   actions and onboarding markers; Home's Galaxy tile has no variant with facts and Create Vidget.
+1. Product-owner review of the updated review package. Remaining Tile gaps (no new types invented):
+   no Navigator tile type (built from Small tile parts); no content-height Large Project tile (Medium
+   used); no per-row settings in the Constellations collection; Overview Vidget rows show the Project
+   name as on Home. Closed through optional props: collection actions and markers, ungrouped
+   Constellations, never-started Chats listed, Galaxy details / Create Vidget / unavailable reason,
+   Recent activity via collection rows.
 2. Complete onboarding flow and pop-up review ZIP (`Luxia_Complete_Onboarding_Flow_and_Popup_Review.zip`)
    from a frozen build; no further onboarding redesign before that review. Then M4h.
 3. M5: "View all conversations" links (History footer, Chats panel), wording ("Open in Project"),
@@ -423,8 +426,8 @@ Capture progressively; the final ZIP must reflect the latest version.
 - `scripts/verify-home-tiles.mjs` fails on the `two-thirds` size preset, which exists since `f1ce174`
   (on `main`); not caused by this branch.
 - Demo data returns the same 8 outputs for every Project (existing mock).
-- The tile Overview is shared, so `?core-ux=original` now shows it too (approved general rollout);
-  preview-off parity with `f1ce174` no longer holds for the Project Overview page.
+- Original comparison mode again renders the `main` Project Overview and Home (Search below Ask
+  Luxia); the tile Overview and the Home refinements apply to every user in the preview.
 
 - No reopen entry for experienced users who never started setup (by design for now).
 - No seeded identity is "invited to a Project with knowledge but no questions yet"; scoring for that
@@ -452,6 +455,12 @@ Capture progressively; the final ZIP must reflect the latest version.
 
 ## 10. Test results (latest checkpoint)
 
+- M4k checkpoint: tsc and build pass. `m4i.mjs` PDF 91, CSV 91, Database 90 (1440×1000); Database 89
+  (1280×720); CSV 90 (1024×768); PDF 90 (390×844). `m4j.mjs` (new: two Constellations, guided Create
+  Chat dialog, Capsule matches the choice, completion only after sending) 11. `m4b.mjs` 21; `m4.mjs` 29
+  (adds original-mode parity and content-driven variant checks); `m4c.mjs` 14; `m1.mjs` 23; `pos.mjs`
+  111. `scripts/verify-home-tiles.mjs` (run with `npx tsx`) fails on the `two-thirds` preset, added in
+  6383b36 after the script's last change (5650807): pre-existing on `f1ce174`.
 - M4t2 / M4i2 checkpoint: tsc and build pass; `m4i.mjs` PDF 92, CSV 92, Database 91 (1440), PDF 92
   (390), Database 91 (1280); `m4b.mjs` 21; `m4.mjs` 22 (tile order updated); `m4c.mjs` 14; `m1.mjs` 23;
   `pos.mjs` 111.

@@ -40,13 +40,19 @@ export interface Substep {
   hint?: string;
   target?: () => Element | null;
   side?: CardSide;
-  /** A page form: the card sits beside the form, never over its fields or buttons. */
-  beside?: boolean;
+  /**
+   * Inline placement: the card is rendered in the page flow inside this slot (forms, large
+   * sections), so it can never cover the target or its neighbours. Without the slot it is anchored.
+   */
+  slot?: string;
   done: boolean;
   /** The user is where this substep happens. */
   here: boolean;
-  /** Not here: where to go, with a way to get there. */
-  away?: { title?: string; body: string; go: { label: string; run: () => void } };
+  /**
+   * Not here: where to go, with a way to get there. The card points at `anchor` (default: the
+   * navigation), so it is never a free-floating panel.
+   */
+  away?: { title?: string; body: string; go: { label: string; run: () => void }; anchor?: () => Element | null; side?: CardSide };
   /** Here, but the real control is not on screen (for example a collapsed menu on a phone). */
   shortcut?: { label: string; run: () => void };
 }
@@ -172,7 +178,7 @@ export function substepsFor(stage: SetupStepId, ctx: JourneyContext): Substep[] 
           kind: "form",
           ...text,
           target: () => document.querySelector(`[data-guide-create-step="${stage}"]`),
-          beside: true,
+          slot: "[data-core-ux-form-guide-slot]",
           done: facts.usableKnowledge || (creating && reached > index),
           here: creating && noOtherDialog,
           away: { body: "Constellations are created from your Project.", go: { label: "Open your Project", run: () => actions.openProject("knowledge") } },
@@ -191,6 +197,7 @@ export function substepsFor(stage: SetupStepId, ctx: JourneyContext): Substep[] 
             return action?.closest("article") ?? action;
           },
           side: "bottom",
+          slot: '[data-core-ux-guide-slot="constellations"]',
           done: creating || facts.usableKnowledge,
           here: view === "project" && noOtherDialog,
           away: { body: "Knowledge is added inside a Project. Open yours to see where.", go: { label: "Open your Project", run: () => actions.openProject("knowledge") } },
@@ -208,8 +215,10 @@ export function substepsFor(stage: SetupStepId, ctx: JourneyContext): Substep[] 
       const away = view === "constellation-settings"
         ? {
           title: "Your knowledge is ready",
-          body: "Required setup is done. Everything on this page is optional and can be changed later. Next, ask your first question about it.",
+          body: "Everything on this page is optional and can be changed later. Next, ask your first question about it.",
           go: { label: "Start a chat", run: actions.askFirstQuestion },
+          anchor: () => document.querySelector("main h1, h1"),
+          side: "bottom" as CardSide,
         }
         : { body: "Chats about your knowledge start from your Project.", go: { label: "Open your Project", run: () => actions.openProject("question") } };
       const steps: Substep[] = [
@@ -233,7 +242,7 @@ export function substepsFor(stage: SetupStepId, ctx: JourneyContext): Substep[] 
           kind: "form",
           title: "Choose what this chat uses",
           body: "A Constellation chat answers from that knowledge. The Galaxy answers across the whole Project.",
-          hint: "Choose a Constellation, then select Create Chat.",
+          hint: "Choose the Galaxy or one Constellation, then select Create Chat.",
           target: () => document.querySelector('[data-guide-dialog="create-chat"]'),
           side: "right",
           done: inChat || asked,
