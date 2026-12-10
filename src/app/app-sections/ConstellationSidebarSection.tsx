@@ -35,6 +35,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/components/ui/too
 import { Popover, PopoverContent, PopoverTrigger } from "@/app/components/ui/popover";
 import { LuxiaConstellationIcon } from "@/assets/icons";
 import { KnowledgeOptionsMenu, type KnowledgeContextOption } from "@/app/features/chat-context/ComposerContextRow";
+import { useCoreUxPreview } from "@/app/features/core-ux/previewMode";
 import {
   LUXIA_DIALOG_CLOSE_ON_DARK_CLASS,
   STRUCTURED_MODAL_DARK_CHROME_STYLE,
@@ -699,6 +700,7 @@ function AnswersFromHeading({ projectName, constellation, options, onSelect, dis
   hasMessages: boolean;
   chatLabel: string;
 }) {
+  const coreUxPreview = useCoreUxPreview();
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState(false);
   const [menuWidth, setMenuWidth] = useState<number | undefined>(undefined);
@@ -734,6 +736,22 @@ function AnswersFromHeading({ projectName, constellation, options, onSelect, dis
         </div>
       ) : null}
       <p className="luxia-type-overline-data" style={OVERLINE_STYLE} id="luxia-inspector-constellation-label">{projectName ? "Constellation" : "Answers from"}</p>
+      {coreUxPreview ? (
+        // Simplified Core UX (C3): the Capsule names the active Constellation; switching happens in
+        // the one context control under the message box.
+        <div
+          className="mt-1.5 flex h-[38px] w-full min-w-0 items-center gap-1.5 rounded-[10px] border pl-2.5 pr-2"
+          style={{ borderColor: IC.border, background: IC.controlBg, color: IC.textPrimary }}
+          aria-labelledby="luxia-inspector-constellation-label"
+          title={`${constellation.label} · change knowledge under the message box`}
+          data-luxia-inspector-knowledge=""
+          data-core-ux-capsule-identity=""
+        >
+          <LuxiaConstellationIcon size={15} color="currentColor" className="shrink-0" />
+          <span className="min-w-0 flex-1 truncate" style={{ fontSize: 14, lineHeight: "20px", fontWeight: 600, letterSpacing: "-0.005em" }}>{constellation.label}</span>
+          <ConstellationSourceBadge type={constellation.type} className="shrink-0" />
+        </div>
+      ) : (
       <Popover open={open} onOpenChange={openChange}>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -786,6 +804,7 @@ function AnswersFromHeading({ projectName, constellation, options, onSelect, dis
           />
         </PopoverContent>
       </Popover>
+      )}
     </div>
   );
 }

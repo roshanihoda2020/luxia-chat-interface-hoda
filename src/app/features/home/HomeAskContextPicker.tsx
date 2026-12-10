@@ -39,6 +39,9 @@ export function HomeAskContextPicker({
   canAddKnowledge,
   onAddKnowledge,
   onCommit,
+  guidance,
+  general,
+  side = "bottom",
   children,
 }: {
   open: boolean;
@@ -50,10 +53,15 @@ export function HomeAskContextPicker({
   /** The Project currently in context (null in general Ask Luxia). */
   activeProjectId: string | null;
   activeKnowledgeId: string | null;
-  projectChat: (projectId: string) => HomeProjectChatController | null;
+  projectChat: (projectId: string) => Pick<HomeProjectChatController, "projectId" | "options" | "messageCount" | "chatLabel"> | null;
   canAddKnowledge: (projectId: string) => boolean;
   onAddKnowledge?: (projectId: string) => void;
   onCommit: (projectId: string, option: KnowledgeContextOption) => void;
+  /** Optional explanatory text above the knowledge list (Simplified Core UX). */
+  guidance?: (projectId: string, hasMessages: boolean) => ReactNode;
+  /** Optional first row in step 1 for general Ask Luxia (no Project). */
+  general?: { label: string; description: string; selected: boolean; onSelect: () => void };
+  side?: "top" | "bottom";
   /** The anchor the picker opens against (the composer). */
   children: ReactNode;
 }) {
@@ -106,7 +114,7 @@ export function HomeAskContextPicker({
       <PopoverAnchor asChild>{children}</PopoverAnchor>
       <PopoverContent
         align="start"
-        side="bottom"
+        side={side}
         sideOffset={8}
         collisionPadding={12}
         className="w-[min(360px,calc(100vw-24px))] rounded-[16px] p-1.5"
@@ -131,6 +139,22 @@ export function HomeAskContextPicker({
             <CommandInput placeholder="Find a Project" aria-label="Find a Project" />
             <CommandList className="max-h-[320px] pt-1">
               <CommandEmpty>No Projects found</CommandEmpty>
+              {general ? (
+                <CommandGroup>
+                  <CommandItem
+                    value={general.label}
+                    onSelect={() => { onOpenChange(false); general.onSelect(); }}
+                    data-home-ask-context-option="general"
+                    className="min-h-[44px] gap-2.5 rounded-[10px] px-2 py-1.5 data-[selected=true]:bg-[var(--luxia-opacity-brand-secondary-08)]"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate luxia-type-body-dense-strong" style={{ color: INK }}>{general.label}</span>
+                      <span className="block truncate luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{general.description}</span>
+                    </span>
+                    {general.selected ? <Check size={16} aria-label="Current" className="text-[var(--luxia-purple-60)]" /> : null}
+                  </CommandItem>
+                </CommandGroup>
+              ) : null}
               {recent.length > 0 ? <CommandGroup heading="Recent">{recent.map(renderProject)}</CommandGroup> : null}
               <CommandGroup heading={recent.length > 0 ? "All Projects" : "Your Projects"}>{rest.map(renderProject)}</CommandGroup>
             </CommandList>
@@ -181,6 +205,8 @@ export function HomeAskContextPicker({
                 ) : null}
               </div>
             ) : (
+              <>
+              {guidance ? guidance(chat.projectId, chat.messageCount > 0) : null}
               <KnowledgeOptionsMenu
                 variant="compact"
                 options={chat.options}
@@ -191,6 +217,7 @@ export function HomeAskContextPicker({
                 hasMessages={chat.messageCount > 0}
                 chatLabel={chat.chatLabel ?? ""}
               />
+              </>
             )}
           </div>
         )}

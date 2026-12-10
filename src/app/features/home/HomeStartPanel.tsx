@@ -52,6 +52,8 @@ import { LuxiaAiDeleteDialog, LuxiaAiRenameDialog } from "@/app/features/luxia-a
 import type { HomeProjectCard } from "./types";
 import { HomeProjectConversation, OpenFullChatButton, type HomeProjectChatController } from "./HomeProjectChat";
 import { HomeAskContextIndicator, HomeAskContextPicker, type HomeAskPickerStep } from "./HomeAskContextPicker";
+import { useCoreUxPreview } from "@/app/features/core-ux/previewMode";
+import { KNOWLEDGE_EXPLANATION } from "@/app/features/core-ux/UnifiedContextControl";
 import type { KnowledgeContextOption } from "@/app/features/chat-context/ComposerContextRow";
 import { ResponseActionButton } from "@/app/features/chat/ResponseActionsFooter";
 import { isEligibleWritingAssistantContent } from "@/app/features/writing-assistant/chatHandoff";
@@ -114,8 +116,10 @@ const REFINED_PLUS_ITEM = "items-center gap-2.5 rounded-[10px] px-2.5 py-2";
  * The composer "+" menu (bottom-left, as in other chat apps): Attach file, then the Tools.
  * Built on the app's dropdown menu, so keyboard, Escape and focus return are the standard ones.
  */
-function ComposerPlusMenu({ attachHint, askProject, verifai, onWritingAssistant, refined = false, className = "" }: {
+function ComposerPlusMenu({ attachHint, askProject, verifai, onWritingAssistant, refined = false, className = "", hideAskProject = false }: {
   attachHint: string;
+  /** Simplified Core UX: the visible context control replaces "Ask Project" here. */
+  hideAskProject?: boolean;
   /** "Ask Project": choose a Project, then its Galaxy or a Constellation, for this conversation. */
   askProject: PlusMenuAction;
   verifai: PlusMenuAction | null;
@@ -167,9 +171,9 @@ function ComposerPlusMenu({ attachHint, askProject, verifai, onWritingAssistant,
         <DropdownMenuItem disabled className={refined ? REFINED_PLUS_ITEM : PLUS_ITEM} data-home-ask-plus-item="attach">
           {row(<Paperclip size={16} />, "Attach files", attachHint, false)}
         </DropdownMenuItem>
-        <DropdownMenuItem disabled={!askProject.onSelect} onSelect={handOffSelect(askProject)} className={refined ? REFINED_PLUS_ITEM : PLUS_ITEM} data-home-ask-plus-item="ask-project">
+        {hideAskProject ? null : <DropdownMenuItem disabled={!askProject.onSelect} onSelect={handOffSelect(askProject)} className={refined ? REFINED_PLUS_ITEM : PLUS_ITEM} data-home-ask-plus-item="ask-project">
           {row(<LuxiaProjectsIcon size={16} color="currentColor" />, "Ask Project", askProject.hint, Boolean(askProject.onSelect))}
-        </DropdownMenuItem>
+        </DropdownMenuItem>}
         {verifai || onWritingAssistant ? (
           <>
             <DropdownMenuSeparator className="my-1" />
@@ -361,6 +365,7 @@ export function HomeStartPanel({
   const [view, setView] = useState<HomeAssistantView>("open");
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const aiMode = mode === "luxia-ai";
+  const coreUxPreview = useCoreUxPreview();
   const showStarters = aiMode && messages.length === 0 && !pending;
   const pc = !aiMode && project && projectChat ? projectChat(project.id) : null;
   const hasKnowledge = pc ? pc.options.length > 0 : Boolean(project && project.constellationCount > 0);
@@ -963,6 +968,10 @@ export function HomeStartPanel({
           canAddKnowledge={(projectId) => Boolean(onOpenConstellations && canCreateConstellation(projects.find((entry) => entry.id === projectId)?.viewerProjectRole))}
           onAddKnowledge={onOpenConstellations}
           onCommit={commitContext}
+          general={coreUxPreview ? { label: "Luxia help", description: "Questions about using Luxia", selected: aiMode, onSelect: removeContext } : undefined}
+          guidance={coreUxPreview ? () => (
+            <p className="px-2.5 pb-1.5 pt-0.5 luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }} data-core-ux-context-guidance="">{KNOWLEDGE_EXPLANATION}</p>
+          ) : undefined}
         >
         <div
           // scroll-mt: when the app scrolls the chat into view (resume, expand), phones (< 768px, where the
@@ -1054,6 +1063,7 @@ export function HomeStartPanel({
                 refined={refined}
                 attachHint="Not available in chat yet"
                 askProject={plusAskProject}
+                hideAskProject={coreUxPreview}
                 verifai={plusVerifai}
                 onWritingAssistant={assistant.actions["writing-assistant"]}
                 className={refined ? "@max-[519px]:mt-2.5 @max-[519px]:[grid-area:plus]" : ""}
@@ -1065,6 +1075,20 @@ export function HomeStartPanel({
               className={`flex min-w-0 flex-1 items-center gap-2${pc ? " flex-wrap" : ""} ${refined ? "@max-[519px]:contents" : ""}`}
               data-home-ask-contexts=""
             >
+              {coreUxPreview && aiMode && inputEnabled && projects.length > 0 && projectChat ? (
+                <button
+                  type="button"
+                  onClick={() => openPicker("project")}
+                  className={`inline-flex h-9 min-w-0 items-center gap-1.5 rounded-full border px-3 luxia-type-body-dense-strong transition-colors hover:bg-[var(--luxia-opacity-brand-secondary-08)] ${FOCUS_RING}`}
+                  style={{ borderColor: "var(--luxia-opacity-brand-secondary-24)", color: INK }}
+                  aria-label="Context: Luxia help. Change to a Project, Constellation or Galaxy"
+                  title="Ask about using Luxia, or choose a Project to ask about its knowledge"
+                  data-core-ux-home-context=""
+                >
+                  <span className="truncate">Luxia help</span>
+                  <ChevronDown size={14} aria-hidden className="shrink-0" style={{ color: "var(--luxia-purple-60)" }} />
+                </button>
+              ) : null}
               {!aiMode && project && pc ? (
                 <HomeAskContextIndicator
                   projectName={project.name}

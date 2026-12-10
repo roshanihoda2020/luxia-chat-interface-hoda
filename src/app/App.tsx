@@ -159,6 +159,8 @@ import {
 } from "@/app/features/settings";
 import { Toaster, toast } from "sonner";
 import { CoreUxPreviewBanner } from "./features/core-ux/CoreUxPreviewBanner";
+import { useCoreUxPreview } from "./features/core-ux/previewMode";
+import { UnifiedContextControl } from "./features/core-ux/UnifiedContextControl";
 import {
   CAPSULE_CAPABILITY_PATH,
   capabilityIdFromPath,
@@ -2671,6 +2673,39 @@ export default function App() {
     moveDraftTo(created.id);
     focusChat(created);
     setKnowledgeNotice({ chatId: created.id, kind: "from-galaxy", label: option.label, pending: true });
+  }
+
+  /**
+   * Simplified Core UX context picker. Same Project: the existing knowledge rule. Another Project:
+   * opens that Project's chat with the chosen knowledge (an existing one, else a new saved chat, as
+   * the Project switch does). The current chat and its unsent text stay in their own Project.
+   */
+  function handleComposerSelectContext(projectId: string, option: KnowledgeContextOption) {
+    if (projectId === activeData?.projectId) {
+      handleComposerSelectKnowledge(option);
+      return;
+    }
+    if (!canAccessProject(projectId, projectMembershipsState, prototypeUserId)) {
+      toast.error(PROJECT_ACTION_DENIED_MESSAGE);
+      return;
+    }
+    if (option.kind === "galaxy") {
+      activateChat(option.id);
+      return;
+    }
+    if (!assertConstellationUseAccess(projectId, option.id)) return;
+    rememberedConstellationRef.current[projectId] = option.id;
+    const matching = workingAccessibleChats.filter((c) =>
+      c.projectId === projectId && c.chatType === "constellation" && c.constellationId === option.id);
+    const remembered = lastActiveChatByProjectRef.current[projectId];
+    const target = (remembered ? matching.find((c) => c.id === remembered) : undefined)
+      ?? matching.find((c) => !closedChatIds.has(c.id))
+      ?? matching[0];
+    if (target) {
+      activateChat(target.id);
+      return;
+    }
+    handleNewChatCreate({ chatType: "constellation", projectId, constellationId: option.id }, "");
   }
 
   function openChatFinder() {
@@ -7406,6 +7441,15 @@ export default function App() {
     })),
     [sidebarSwitchableProjects, workingAccessibleOverviewConstellations],
   );
+  const coreUxPreview = useCoreUxPreview();
+  /** Simplified Core UX picker: member Projects with their usable knowledge count. */
+  const composerPickerProjects: HomeProjectCard[] = useMemo(
+    () => accessibleHomeProjects.flatMap((project) => {
+      const option = composerProjectOptions.find((entry) => entry.id === project.id);
+      return option ? [{ ...project, constellationCount: option.knowledgeCount }] : [];
+    }),
+    [accessibleHomeProjects, composerProjectOptions],
+  );
   /** Composer context: knowledge of the ACTIVE Chat's Project that the user can use. */
   const composerKnowledgeOptions: KnowledgeContextOption[] = useMemo(
     () => knowledgeOptionsFor(activeData?.projectId),
@@ -9567,7 +9611,22 @@ export default function App() {
               placeholder={activeVerifaiFollowUp ? "Ask a follow-up question…" : "Ask something"}
               tools={activeData?.projectId ? composerTools : undefined}
               onSelectTool={(id) => { if (id === VERIFAI_COMMAND.id) openVerifai(activeChat); }}
-              contextControls={activeData?.projectId ? (
+              contextControls={activeData?.projectId ? (coreUxPreview ? (
+                <UnifiedContextControl
+                  projects={composerPickerProjects}
+                  projectId={activeData.projectId}
+                  projectName={getProjectNameById(activeData.projectId, homeProjects) || "Project"}
+                  knowledge={composerKnowledgeOptions.find((o) => o.id === (activeData.chatType === "galaxy" ? activeData.id : activeData.constellationId)) ?? null}
+                  knowledgeOptionsFor={knowledgeOptionsFor}
+                  hasMessages={messages.length > 0}
+                  chatLabel={activeData.chatType === "galaxy" ? "Galaxy" : activeData.label}
+                  canAddKnowledge={(projectId) => canCreateConstellation(composerPickerProjects.find((p) => p.id === projectId)?.viewerProjectRole)}
+                  onAddKnowledge={(projectId) => whenUnsavedNavigationAllows(() => handleOpenConstellationsList(projectId))}
+                  onCommit={(projectId, option) => (projectId === activeData.projectId
+                    ? handleComposerSelectContext(projectId, option)
+                    : whenUnsavedNavigationAllows(() => handleComposerSelectContext(projectId, option)))}
+                />
+              ) : (
                 <ComposerContextRow
                   projects={composerProjectOptions}
                   projectId={activeData.projectId}
@@ -9578,7 +9637,7 @@ export default function App() {
                   hasMessages={messages.length > 0}
                   chatLabel={activeData.chatType === "galaxy" ? "Galaxy" : activeData.label}
                 />
-              ) : undefined}
+              )) : undefined}
               language={language} onLanguageChange={setLanguage}
               constellationType={activeConstellation.type}
               assistantMode={assistantMode} onModeChange={setAssistantMode}
