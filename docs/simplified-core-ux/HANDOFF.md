@@ -201,7 +201,8 @@ Capture progressively; the final ZIP must reflect the latest version.
 | M4e | Task-driven spotlight guidance inside Create Constellation and inside the profile / New Project dialogs (PDF / CSV / Database / existing) | Done |
 | M4f | "Guided, not forced": close notice with Resume, account-menu Resume, Add knowledge later, three-section Home tour, sectioned (not per-field) marks, first-chat ending, essential vs optional progress | Done |
 | M4g | Project Overview, approved parts: no header shortcuts, actionable Constellations empty state, compact Navigator, Knowledge and Interactions above Outputs, accurate empty copy; onboarding "How to add knowledge" on that empty state; Home tour "Your workspace" fix | Done |
-| M4g2 | Project Overview state-driven refinement: compact Galaxy until a usable Constellation exists, initialised Galaxy Chat vs real conversations and its timestamp, compact empty Outputs / Vidgets / Activity | Next |
+| M4g2 | Project Overview state-driven refinement: compact "Not ready yet" Galaxy until a usable Constellation exists, initialised Chats shown as "Not started" (no invented time), first-question action in Chats once ready, compact empty Outputs / Vidgets / Activity | Done |
+| M4i | Onboarding interaction model (pending the root-cause review requested by the product owner) | Next |
 | M4h | Contextual first-use guides (Data Sources, Constellations, Galaxy, Capsule, Dashboards, Vidgets) on the same guidance system | To do |
 | M5 | Product-wide simplification | To do |
 | M6 | Validation, audit ZIP and review | To do |
@@ -387,10 +388,9 @@ Capture progressively; the final ZIP must reflect the latest version.
 
 ## 7. Remaining tasks
 
-1. M4g2 (approved direction): compact Galaxy presentation while no usable Constellation exists
-   (rich card once configured); distinguish the initialised Galaxy Chat from started conversations
-   and fix its "1 hour ago"; compact empty Outputs, Vidgets and Recent activity. Then M4h contextual
-   first-use guides.
+1. M4i: onboarding interaction model, after the product owner reviews the root-cause report
+   (one controller-owned step machine; form-level marks; explicit forward action on every mark).
+   Then M4h contextual first-use guides.
 2. M5: "View all conversations" links (History footer, Chats panel), wording ("Open in Project"),
    empty states, spacing; before/after captures.
 3. M6: typecheck and build; preview-off parity vs `f1ce174`; journeys for user-06, user-05, user-04;

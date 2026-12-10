@@ -131,6 +131,11 @@ handlers the new UI calls); each change there is a small, separately readable bl
   `ProjectModuleEmptyAction` (new, `ProjectModuleShared.tsx`); `DashboardsModule allOutputsLabel`;
   `LuxiaPageHeader` title basis in the preview. Permission: `userCanConfigureProject` (Project Owner /
   Manager), unchanged. Tests: `validation/m4.mjs`.
+- **M4g2:** `ProjectGalaxyCard compact` = no usable Constellation (status pill, one-line
+  configuration, Helios / instruction behind Show details, Settings kept, Open Galaxy / Create Vidget
+  shown once ready). `ProjectOverviewChat.started` (App: seeded or has messages); unstarted rows show
+  "Not started". `ChatsModule firstChatAction`; `compactEmpty` on Outputs, Vidgets, Recent activity
+  (`ProjectModuleCard size="compact"`). Counts unchanged.
 
 ## 6. Shared UX and Interaction Improvements — production-intended
 - **Objective:** floating elements stay attached, in view, keyboard-friendly.

@@ -173,4 +173,6 @@ export interface ProjectOverviewChat {
   constellationSource?: HomeConstellationSource;
   lastOpenedAt: string;
   lastOpenedTimestamp: number;
+  /** False for a Chat created with its Project (or New Chat) that has no messages yet. */
+  started?: boolean;
 }

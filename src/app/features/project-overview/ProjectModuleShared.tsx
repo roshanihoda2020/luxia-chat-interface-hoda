@@ -82,17 +82,19 @@ export function ProjectModuleEmptyState({
   title,
   description,
   action,
+  compact = false,
 }: {
   title: string;
   description: string;
   action?: ReactNode;
+  compact?: boolean;
 }) {
   return (
-    <div className="flex flex-1 flex-col items-start justify-center gap-2 py-4">
+    <div className={compact ? "flex flex-col items-start gap-0.5 py-1" : "flex flex-1 flex-col items-start justify-center gap-2 py-4"}>
       <p className="luxia-type-body-dense-strong" style={{ color: "var(--luxia-text-primary)" }}>
         {title}
       </p>
-      <p className="luxia-type-body-dense" style={{ color: "var(--luxia-text-muted)", maxWidth: 320 }}>
+      <p className="luxia-type-body-dense" style={{ color: "var(--luxia-text-muted)", maxWidth: compact ? undefined : 320 }}>
         {description}
       </p>
       {action ? <div className="mt-1">{action}</div> : null}
@@ -246,7 +248,7 @@ export function ProjectModuleCard({
   headingColor?: string;
   iconColor?: string;
   descriptionColor?: string;
-  size?: "primary" | "knowledge" | "output" | "supporting";
+  size?: "primary" | "knowledge" | "output" | "supporting" | "compact";
   surface?: ProjectModuleSurface;
 }) {
   const sizeClass =
@@ -256,6 +258,8 @@ export function ProjectModuleCard({
         ? "min-h-[220px] p-4"
         : size === "output"
           ? "min-h-0 p-4"
+          : size === "compact"
+            ? "min-h-0 px-4 py-3"
           : "min-h-[250px] p-4";
 
   const surfaceStyle = MODULE_SURFACE[surface];

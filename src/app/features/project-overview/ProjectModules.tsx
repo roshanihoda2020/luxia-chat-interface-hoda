@@ -60,7 +60,13 @@ export function ChatsModule({
   onViewAll,
   onNewChat,
   empty,
+  firstChatAction,
 }: {
+  /**
+   * Simplified Core UX: when no Chat has started, an actionable first-conversation state (only
+   * when the Project has a Constellation the user can chat with).
+   */
+  firstChatAction?: { title: string; description: string; actionLabel: string; onClick: () => void };
   chats: ProjectOverviewChat[];
   onOpenChat: (chatId: string) => void;
   onViewAll?: () => void;
@@ -131,11 +137,21 @@ export function ChatsModule({
                       ) : null}
                     </>
                   )}
-                  <ProjectMetaText>{chat.lastOpenedAt}</ProjectMetaText>
+                  <ProjectMetaText>{chat.started === false ? "Not started" : chat.lastOpenedAt}</ProjectMetaText>
                 </>
               }
             />
           ))}
+          {firstChatAction && !chats.some((chat) => chat.started !== false) ? (
+            <ProjectModuleEmptyAction
+              icon={<LuxiaChatIcon size={22} aria-hidden color="currentColor" />}
+              title={firstChatAction.title}
+              description={firstChatAction.description}
+              actionLabel={firstChatAction.actionLabel}
+              onClick={firstChatAction.onClick}
+              dataAttribute="data-core-ux-start-chat"
+            />
+          ) : null}
         </div>
       )}
     </ProjectModuleCard>
@@ -269,6 +285,7 @@ export function DashboardsModule({
   onOpenDashboards,
   onOpenAllOutputs,
   allOutputsLabel = "View Dashboards",
+  compactEmpty = false,
 }: {
   outputs: ProjectDashboardOutput[];
   dashboardCount: number;
@@ -276,6 +293,7 @@ export function DashboardsModule({
   onOpenAllOutputs?: () => void;
   /** Simplified Core UX: "View all outputs" (the link opens the Outputs tab, not Dashboards). */
   allOutputsLabel?: string;
+  compactEmpty?: boolean;
 }) {
   const preview = outputs.slice(0, 8);
   const lastUpdated = preview[0]?.updatedAt;
@@ -290,7 +308,7 @@ export function DashboardsModule({
       headingColor="var(--luxia-blue-70)"
       iconColor="var(--luxia-blue-70)"
       descriptionColor="color-mix(in srgb, var(--luxia-blue-70) 55%, var(--luxia-blue-60))"
-      size="output"
+      size={compactEmpty && outputs.length === 0 ? "compact" : "output"}
       surface="output"
       marker={
         <ProjectDomainMarker
@@ -310,6 +328,7 @@ export function DashboardsModule({
     >
       {preview.length === 0 ? (
         <ProjectModuleEmptyState
+          compact={compactEmpty}
           title="No saved outputs yet"
           description="Charts, tables, and reports saved from conversations will appear here."
         />
@@ -371,11 +390,13 @@ export function WidgetsModule({
   onViewAll,
   onCreateVidget,
   onOpen,
+  compactEmpty = false,
 }: {
   widgets: ProjectWidgetItem[];
   onViewAll?: () => void;
   onCreateVidget?: () => void;
   onOpen?: (id: string) => void;
+  compactEmpty?: boolean;
 }) {
   const preview = widgets.slice(0, 3);
   return (
@@ -388,7 +409,7 @@ export function WidgetsModule({
       headingColor="var(--luxia-blue-70)"
       iconColor="var(--luxia-blue-70)"
       descriptionColor="var(--luxia-blue-60)"
-      size="supporting"
+      size={compactEmpty && widgets.length === 0 ? "compact" : "supporting"}
       surface="assistant"
       marker={
         <ProjectDomainMarker
@@ -407,6 +428,7 @@ export function WidgetsModule({
     >
       {preview.length === 0 ? (
         <ProjectModuleEmptyState
+          compact={compactEmpty}
           title="No Vidgets yet"
           description="External AI experiences for this Project will appear here when available."
         />

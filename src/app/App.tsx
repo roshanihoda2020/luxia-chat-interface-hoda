@@ -2443,9 +2443,10 @@ export default function App() {
               ? "Yesterday"
               : `${Math.max(2, Math.round(hoursAgo / 24))} days ago`,
         lastOpenedTimestamp: Date.now() - hoursAgo * 3_600_000,
+        started: INITIAL_CHATS.some((seed) => seed.id === chat.id) || (chatMessages[chat.id]?.length ?? 0) > 0,
       };
     });
-  }, [chats, persistedChats, allConstellations, deletedChatIds]);
+  }, [chats, persistedChats, allConstellations, deletedChatIds, chatMessages]);
 
   const overviewConstellations: ProjectOverviewConstellation[] = useMemo(
     () => allConstellations

@@ -291,6 +291,7 @@ export function ProjectOverviewPage({
             : undefined
         }
         allOutputsLabel={coreUx ? "View all outputs" : undefined}
+        compactEmpty={Boolean(coreUx)}
       />
     </section>
   );
@@ -325,6 +326,7 @@ export function ProjectOverviewPage({
                 : undefined
             }
             usableConstellationCount={projectConstellations.length}
+            compact={Boolean(coreUx) && projectConstellations.length === 0}
             onOpenGalaxy={() => onOpenGalaxy(resolvedProject.id)}
             onOpenGalaxySettings={() => onOpenGalaxySettings(resolvedProject.id)}
             canCreateVidget={canManageVidgets?.(resolvedProject.id) ?? false}
@@ -353,7 +355,7 @@ export function ProjectOverviewPage({
               emptyAction={coreUx && addConstellation && coreUx.totalConstellations === 0
                 ? {
                   title: "Add your first Constellation",
-                  description: "A Constellation connects a Data Source, such as documents, a table or a database, so Luxia can answer from it.",
+                  description: "Choose documents, a table or a database for Luxia to answer from.",
                   actionLabel: "Add Constellation",
                   onClick: addConstellation,
                 }
@@ -364,6 +366,14 @@ export function ProjectOverviewPage({
               onOpenChat={onOpenChat}
               onViewAll={() => onViewAllChats?.(resolvedProject.id)}
               onNewChat={() => onNewChat(resolvedProject.id)}
+              firstChatAction={coreUx && hasUsableConstellation
+                ? {
+                  title: "Ask your first question",
+                  description: "Ask about the documents or data in this Project.",
+                  actionLabel: "New Chat",
+                  onClick: () => onNewChat(resolvedProject.id),
+                }
+                : undefined}
               empty={coreUx
                 ? hasUsableConstellation
                   ? { title: "No Chats yet", description: "Start one with New Chat. Your Project's Chats appear here." }
@@ -378,6 +388,7 @@ export function ProjectOverviewPage({
         <section className="min-w-0">
           <OverviewLabel>Deployment and Vidgets</OverviewLabel>
           <WidgetsModule
+            compactEmpty={Boolean(coreUx)}
             widgets={widgets}
             onViewAll={
               onViewAllVidgets
@@ -400,6 +411,7 @@ export function ProjectOverviewPage({
         <section className="min-w-0">
           <OverviewLabel>Recent activity</OverviewLabel>
           <RecentActivityCard
+            compactEmpty={Boolean(coreUx)}
             items={activity}
             navigationContext={resolvedActivityContext}
             onOpenActivity={handleActivityOpen}

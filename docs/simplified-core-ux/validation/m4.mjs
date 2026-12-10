@@ -17,6 +17,7 @@ b.ok(JSON.stringify(await footerButtons()) === JSON.stringify(["Add Constellatio
 const o = await order();
 b.ok(JSON.stringify(o) === JSON.stringify(["project intelligence", "knowledge and interactions", "project outputs", "deployment and vidgets", "recent activity"]), "section order", o);
 b.ok(await has("[data-core-ux-navigator-compact]"), "Navigator: compact row");
+b.ok(!(await has("[data-core-ux-galaxy-state]")), "populated: rich Galaxy card");
 b.ok(/Open Galaxy/.test(await text()) && /HELIOS/i.test(await text()), "Galaxy card keeps Helios, instruction and actions");
 b.ok(/View all outputs/.test(await text()) && !/View Dashboards/.test(await text()), "outputs link says where it goes");
 await b.shot("m4-overview-populated");
@@ -29,6 +30,9 @@ b.ok(await has("button[data-core-ux-add-constellation]"), "empty: actionable Con
 b.ok(!(await footerButtons()).includes("Add Constellation"), "empty: no second Add Constellation button", await footerButtons());
 const e = await text();
 b.ok(/Add your first Constellation/.test(e) && !/Data Source permissions/.test(e), "empty: accurate copy", e.slice(0, 200));
+b.ok(await has('[data-core-ux-galaxy-state="not-ready"]') && /Not ready yet/.test(e) && !/Open Galaxy/.test(e), "empty: compact Galaxy, not presented as ready");
+b.ok(/Not started/.test(e) && !/1 hour ago/.test(e), "empty: the initialised Galaxy Chat shows Not started, no invented time");
+b.ok(!(await has("[data-core-ux-start-chat]")), "empty: no first-chat action before knowledge exists");
 await b.shot("m4-overview-empty");
 await b.click("button[data-core-ux-add-constellation]"); await sleep(1500);
 b.ok(/constellations\/new/.test(await b.ev("location.pathname")), "empty state opens the create flow");

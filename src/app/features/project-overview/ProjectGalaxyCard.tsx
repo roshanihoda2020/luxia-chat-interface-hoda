@@ -33,8 +33,9 @@ interface ProjectGalaxyCardProps {
   onCreateVidget?: () => void;
   canCreateVidget?: boolean;
   /**
-   * Simplified Core UX (preview): title, description and actions, with Helios, the instruction and
-   * the configuration behind "Show details"; no Galaxy actions while the Project has no knowledge.
+   * Simplified Core UX: compact presentation while the Project has no usable Constellation. States
+   * that the Galaxy is not ready yet, keeps its configuration in one line and Helios and the
+   * instruction behind "Show details"; Settings stays.
    */
   compact?: boolean;
 }
@@ -132,7 +133,7 @@ export function ProjectGalaxyCard({
 }: ProjectGalaxyCardProps) {
   const [showDetails, setShowDetails] = useState(false);
   const details = !compact || showDetails;
-  const noKnowledge = compact && usableConstellationCount === 0;
+  const noKnowledge = compact;
   const resolvedInstruction = galaxyInstruction ?? GALAXY_DEFAULT_INSTRUCTION;
   const capabilityCount = galaxyHeliosCapabilityCount();
   const constellationValue =
@@ -147,7 +148,8 @@ export function ProjectGalaxyCard({
 
   return (
     <section
-      className="relative flex min-w-0 flex-col overflow-hidden rounded-[var(--luxia-radius-16)] px-5 py-6 sm:px-6 sm:py-7"
+      className={`relative flex min-w-0 flex-col overflow-hidden rounded-[var(--luxia-radius-16)] ${compact ? "px-5 py-5 sm:px-6" : "px-5 py-6 sm:px-6 sm:py-7"}`}
+      data-core-ux-galaxy-state={compact ? "not-ready" : undefined}
       style={{
         background: "var(--luxia-galaxy-hero-surface)",
         boxShadow: PROJECT_OVERVIEW_GALAXY_SHADOW,
@@ -161,25 +163,40 @@ export function ProjectGalaxyCard({
         icon={<LuxiaGalaxyIcon size={28} aria-hidden color="currentColor" />}
       />
 
-      <div className={`relative z-[2] grid min-w-0 w-full gap-7 pr-12 sm:pr-14 ${details ? "lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]" : ""} lg:items-start lg:gap-5 xl:gap-6 lg:pr-[4.25rem]`}>
+      <div className={`relative z-[2] grid min-w-0 w-full gap-7 pr-12 sm:pr-14 ${!compact ? "lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]" : ""} lg:items-start lg:gap-5 xl:gap-6 lg:pr-[4.25rem]`}>
         <div className="flex min-w-0 flex-col">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <h2
               id="project-galaxy-heading"
-              className="luxia-type-display-h1"
+              className={compact ? "luxia-type-heading-h2" : "luxia-type-display-h1"}
               style={{ color: "var(--luxia-text-inverse)" }}
             >
               Galaxy
             </h2>
             <GalaxyHeliosInfo />
+            {compact ? (
+              <span
+                className="inline-flex items-center rounded-full border px-2.5 py-0.5 luxia-type-caption"
+                style={{ borderColor: "rgba(198,177,245,0.32)", color: "rgba(198,177,245,0.95)" }}
+              >
+                Not ready yet
+              </span>
+            ) : null}
           </div>
 
           <p
-            className="mt-3 min-w-0 luxia-type-body-large"
+            className={compact ? "mt-2 min-w-0 luxia-type-body-default" : "mt-3 min-w-0 luxia-type-body-large"}
             style={{ color: "rgba(255,255,255,0.88)" }}
           >
-            Configured orchestration across selected Project knowledge, instructions and tools.
+            {compact
+              ? "Galaxy answers across this Project's Constellations. It is ready once the Project has a Constellation you can use."
+              : "Configured orchestration across selected Project knowledge, instructions and tools."}
           </p>
+          {compact ? (
+            <p className="mt-2 luxia-type-caption" style={{ color: "rgba(198,177,245,0.86)" }} data-core-ux-galaxy-config="">
+              {`Knowledge scope: ${constellationValue} · Capabilities: ${toolsValue} · Routing: Best-match`}
+            </p>
+          ) : null}
 
           {details ? (
             <>
@@ -216,13 +233,8 @@ export function ProjectGalaxyCard({
 
             </>
           ) : null}
-          {noKnowledge ? (
-            <p className="mt-4 luxia-type-body-default" style={{ color: "rgba(198,177,245,0.86)" }} data-core-ux-galaxy-empty="">
-              Galaxy answers across this Project's Constellations once it has knowledge.
-            </p>
-          ) : null}
           <div
-            className="mt-7 flex max-w-full flex-wrap items-center gap-2.5"
+            className={`${compact ? "mt-4" : "mt-7"} flex max-w-full flex-wrap items-center gap-2.5`}
             aria-labelledby={actionsLabelId}
           >
             <span id={actionsLabelId} className="sr-only">
@@ -281,7 +293,7 @@ export function ProjectGalaxyCard({
           </div>
         </div>
 
-        {details ? (
+        {!compact ? (
         <aside
           className="min-w-0 border-t pt-6 lg:border-t-0 lg:pt-12 lg:pl-1"
           style={{ borderColor: "rgba(255,255,255,0.08)" }}

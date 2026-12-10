@@ -321,7 +321,7 @@ function marksFor(step: SetupStepId, env: SetupEnv): Mark[] {
         anchor: () => document.querySelector("[data-core-ux-add-constellation]"),
         side: "top",
         title: "How to add knowledge",
-        body: "In Luxia, knowledge lives in Constellations. Each one connects a Data Source, such as documents, a table or a database. Start here.",
+        body: "In Luxia, knowledge lives in Constellations. Each one is connected to a Data Source, which stores your files or database connection.",
         fallbackPrimary: { label: "Add Constellation", run: actions.addKnowledge },
         waitForAction: true,
       }];
@@ -337,7 +337,7 @@ function marksFor(step: SetupStepId, env: SetupEnv): Mark[] {
         }];
       }
       if (view !== "chat") {
-        return [{ anchor: () => byText("button", "New Chat")(), side: "top", title: "Ask your first question", body: "Your knowledge is ready. Start a Chat to ask about it.", fallbackPrimary: { label: "Start a chat", run: actions.askFirstQuestion }, waitForAction: true }];
+        return [{ anchor: () => document.querySelector("[data-core-ux-start-chat]") ?? byText("button", "New Chat")(), side: "top", title: "Ask your first question", body: "Your knowledge is ready. Conversations about this Project start here.", fallbackPrimary: { label: "Start a chat", run: actions.askFirstQuestion }, waitForAction: true }];
       }
       return [
         // Two marks: what this chat knows (the Capsule), then the composer with its context, where the
