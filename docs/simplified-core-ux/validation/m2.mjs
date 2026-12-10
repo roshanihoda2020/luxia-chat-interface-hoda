@@ -68,7 +68,7 @@ await b.clickText("button, [role=radio]", "PDF"); await sleep(300);
 await b.ev(`(()=>{const i=[...document.querySelectorAll("input")].find(e=>/Constellation name/.test(e.placeholder||"")); i&&i.setAttribute("data-val-cname","1")})()`);
 await b.type("[data-val-cname]", "Policies");
 await b.clickText("button", "Continue"); await sleep(1000);
-b.ok(/Add your data/.test((await card()) || ""), "data guidance");
+b.ok(/Upload your PDFs/.test((await card()) || ""), "PDF data guidance", await card());
 await shot("create-add-data");
 const doc = await b.send("DOM.getDocument", {});
 const q = await b.send("DOM.querySelector", { nodeId: doc.result.root.nodeId, selector: "input[type=file]" });
@@ -82,7 +82,7 @@ await b.ev(`(()=>{const e=[...document.querySelectorAll("button")].filter(x=>/^C
 await b.click("[data-val-create]"); await sleep(1800);
 console.log("after create:", await card());
 b.ok(await b.ev(`[...document.querySelectorAll("[data-sonner-toast]")].some((t)=>/Start a chat/.test(t.innerText))`), "create toast offers Start a chat");
-b.ok(/first question/.test((await card()) || ""), "question offered", await card());
+b.ok(/knowledge is ready/.test((await card()) || ""), "after create: what is done and what can wait", await card());
 await shot("question-offer");
 await b.click("[data-core-ux-guide-primary]"); await sleep(1600);
 for (const [i, t] of [[1, "What this chat uses"], [2, "The Capsule"], [3, "Ask your first question"]]) {

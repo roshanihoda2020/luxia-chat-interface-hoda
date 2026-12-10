@@ -1761,7 +1761,12 @@ export function ConstellationCreatePage({
             draft={draft}
             existingNames={existingConstellationNames}
           />
-          <CreateConstellationGuide step={draft.currentStep} />
+          <CreateConstellationGuide
+            step={draft.currentStep}
+            type={draft.type ?? null}
+            mode={draft.dataSourceMode}
+            existingAvailable={availableSources.length > 0}
+          />
           <div className={`${LUXIA_SETTINGS_CONTENT_SURFACE_CLASS} is-padded-sm luxia-creation-surface`} data-guide-create-step={draft.currentStep} data-guide-create-type={draft.type ?? ""}>
             <h2
               ref={stepHeadingRef}

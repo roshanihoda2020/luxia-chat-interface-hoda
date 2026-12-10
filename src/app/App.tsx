@@ -7529,6 +7529,12 @@ export default function App() {
           else toast.message("A Project Owner or Manager adds knowledge.");
         },
         askFirstQuestion: () => {
+          // On a Constellation's settings page (just created): a chat with that Constellation.
+          if (appView === "constellation-settings" && activeProjectId && settingsConstellationId
+            && workingAccessibleOverviewConstellations.some((item) => item.id === settingsConstellationId)) {
+            handleCreateChatForConstellation(activeProjectId, settingsConstellationId);
+            return;
+          }
           const first = workingAccessibleOverviewConstellations[0];
           if (first) handleNewChatFromProject(first.projectId);
         },

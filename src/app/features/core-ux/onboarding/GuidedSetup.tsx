@@ -145,11 +145,37 @@ interface Mark {
 const byText = (selector: string, text: string) => () =>
   Array.from(document.querySelectorAll(selector)).find((element) => (element as HTMLElement).innerText?.trim() === text) ?? null;
 
-const CREATE_STEP_TEXT: Record<string, { title: string; body: string }> = {
-  basics: { title: "Choose the kind of knowledge", body: "PDF for documents, CSV for tables, Database for live data. Then give it a name your team will recognise." },
-  data: { title: "Add your data", body: "Upload files or connect a database here. You don't need a Data Source first; \"Use existing\" appears when you have one." },
-  review: { title: "Review and create", body: "Check the summary and create. You can change everything later." },
-};
+type KnowledgeType = "pdf" | "csv" | "database";
+
+/**
+ * Constellation create · what the user needs to do now, for the chosen step, knowledge type and
+ * Data Source mode. Only fields the existing form has; everything else can wait.
+ */
+export function createGuideText(step: string, type: KnowledgeType | null, mode: "new" | "existing", existingAvailable: boolean): { title: string; body: string } {
+  const existingHint = existingAvailable && mode === "new" ? " Already in Luxia? Choose Use existing." : "";
+  if (step === "data") {
+    if (type === "pdf") return mode === "existing"
+      ? { title: "Pick your documents", body: "Choose the Data Source, then the PDFs this Constellation should answer from." }
+      : { title: "Upload your PDFs", body: `Add the documents and give the Data Source a name.${existingHint}` };
+    if (type === "csv") return mode === "existing"
+      ? { title: "Pick your table", body: "Choose the Data Source and the table to use." }
+      : { title: "Upload a CSV file", body: `Luxia reads its columns as a table. Keep the comma delimiter unless your file uses another.${existingHint}` };
+    if (type === "database") return mode === "existing"
+      ? { title: "Pick your tables", body: "Choose the Data Source, then the tables Luxia may query. Views are optional." }
+      : { title: "Name it and pick tables", body: `Name the Data Source, then select the tables Luxia may query. Views are optional.${existingHint}` };
+    return { title: "Add your data", body: "Upload files or connect a database." };
+  }
+  if (step === "review") return { title: "Review and create", body: "Only a name and data are required. Instructions and other settings can wait." };
+  if (type) return { title: "Name your Constellation", body: "Give it a name your team will recognise, then Continue." };
+  return { title: "Choose the kind of knowledge", body: "PDF for documents, CSV for tables, Database for live data." };
+}
+
+/** The create page's own step, type and mode, read from the page (the guide is not part of the form). */
+function createGuideFromPage(createStep: string): { title: string; body: string } {
+  const surface = document.querySelector("[data-guide-create-step]");
+  const type = (surface?.getAttribute("data-guide-create-type") || null) as KnowledgeType | null;
+  return createGuideText(createStep || "basics", type, "new", false);
+}
 
 function marksFor(step: SetupStepId, env: SetupEnv, createStep: string): Mark[] {
   const { actions, view } = env;
@@ -185,7 +211,7 @@ function marksFor(step: SetupStepId, env: SetupEnv, createStep: string): Mark[] 
       }];
     case "knowledge":
       if (view === "constellation-create") {
-        const text = CREATE_STEP_TEXT[createStep] ?? CREATE_STEP_TEXT.basics;
+        const text = createGuideFromPage(createStep);
         return [{ anchor: () => document.querySelector("[data-guide-create-step]"), side: "top", title: text.title, body: text.body, waitForAction: true }];
       }
       return [{
@@ -196,6 +222,16 @@ function marksFor(step: SetupStepId, env: SetupEnv, createStep: string): Mark[] 
         waitForAction: true,
       }];
     case "question":
+      if (view === "constellation-settings") {
+        // Just created: say what is done and what can wait, then lead to the first question.
+        return [{
+          anchor: () => document.querySelector("main h1, h1"),
+          title: "Your knowledge is ready",
+          body: "Required setup is done. Everything on this page is optional and can be changed later.",
+          primary: { label: "Start a chat", run: actions.askFirstQuestion },
+          waitForAction: true,
+        }];
+      }
       if (view !== "chat") {
         return [{ anchor: () => document.querySelector("[data-core-ux-start-conversation]"), title: "Ask your first question", body: "Your knowledge is ready. Start a chat and ask about it.", primary: { label: "Start a chat", run: actions.askFirstQuestion }, waitForAction: true }];
       }
@@ -547,30 +583,46 @@ export function SetupWelcome() {
 }
 
 /**
- * Constellation create · the setup guide inline under the step indicator (a floating card would
- * cover the form). Shown only while the guided "Add knowledge" step is active.
+ * Constellation create · guidance inline under the step indicator (a floating card would cover the
+ * form). During guided setup it shows the step and Pause; for anyone else creating knowledge it is a
+ * quiet "Show guidance" link that opens the same text, so experienced users never restart setup.
  */
-export function CreateConstellationGuide({ step }: { step: string }) {
+export function CreateConstellationGuide({ step, type, mode, existingAvailable }: {
+  step: string;
+  type: KnowledgeType | null;
+  mode: "new" | "existing";
+  existingAvailable: boolean;
+}) {
   const setup = useGuidedSetup();
-  if (!setup || setup.progress.status !== "active") return null;
-  const active = setup.progress.activeStep ?? setup.next?.id;
-  if (active !== "knowledge") return null;
-  const text = CREATE_STEP_TEXT[step] ?? CREATE_STEP_TEXT.basics;
-  const position = setup.steps.findIndex((entry) => entry.id === "knowledge") + 1;
+  const [help, setHelp] = useState(false);
+  if (!setup) return null;
+  const guided = setup.progress.status === "active" && (setup.progress.activeStep ?? setup.next?.id) === "knowledge";
+  const text = createGuideText(step, type, mode, existingAvailable);
+  if (!guided && !help) {
+    return (
+      <div className="mb-3 flex justify-end">
+        <Button type="button" variant="tertiary" size="compact" onClick={() => setHelp(true)} data-core-ux-create-help="">Show guidance</Button>
+      </div>
+    );
+  }
+  const shown = setup.steps.filter((entry) => entry.state !== "not-applicable");
+  const position = shown.findIndex((entry) => entry.id === "knowledge") + 1;
   return (
     <div
       className="mb-4 flex items-start gap-3 rounded-[12px] border px-4 py-3"
       style={{ background: "var(--luxia-opacity-brand-secondary-04)", borderColor: "var(--luxia-opacity-brand-secondary-24)" }}
       role="status"
       data-core-ux-guide-card=""
-      data-core-ux-guide-inline=""
+      data-core-ux-guide-inline={guided ? "setup" : "help"}
     >
       <div className="min-w-0 flex-1">
-        <p className="luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{`Setup · step ${position} of ${setup.steps.length}`}</p>
+        {guided ? <p className="luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{`Step ${position} of ${shown.length} · Add knowledge`}</p> : null}
         <p className="luxia-type-body-dense-strong" style={{ color: INK }}>{text.title}</p>
         <p className="luxia-type-body-dense" style={{ color: "var(--luxia-text-secondary)" }}>{text.body}</p>
       </div>
-      <Button type="button" variant="tertiary" size="compact" onClick={() => updateSetupProgress({ status: "paused", review: false })} data-core-ux-guide-pause="">Pause</Button>
+      {guided
+        ? <Button type="button" variant="tertiary" size="compact" onClick={() => updateSetupProgress({ status: "paused", review: false })} data-core-ux-guide-pause="">Pause</Button>
+        : <Button type="button" variant="tertiary" size="compact" onClick={() => setHelp(false)} data-core-ux-create-help-hide="">Hide</Button>}
     </div>
   );
 }

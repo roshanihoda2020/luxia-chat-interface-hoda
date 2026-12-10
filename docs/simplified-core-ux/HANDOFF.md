@@ -196,7 +196,8 @@ Capture progressively; the final ZIP must reflect the latest version.
 | — | Floating-element positioning audit | Done |
 | M4 | Simplified Project experience | Done |
 | M4b | First-time experience: welcome, Back/review, Replay, Restart First-Time Demo | Done; awaiting the product owner's design review |
-| M4c | Guidance inside real workflows (knowledge creation by type, settings: required vs later) | Next |
+| M4c | Guidance inside real workflows (knowledge creation by type, settings: required vs later) | Done |
+| M4d | Onboarding refinement from review: progress clarity, Continue later / Resume Setup, card cleanup, spotlight | Next |
 | M5 | Product-wide simplification | To do |
 | M6 | Validation, audit ZIP and review | To do |
 
@@ -253,6 +254,17 @@ Capture progressively; the final ZIP must reflect the latest version.
 - After creating a Constellation the toast offers "Start a chat" (preview only).
 - Original Overview unchanged with the preview off.
 
+### M4c · Guided knowledge setup (done)
+
+- Constellation create: the inline guide adapts to step, type (PDF / CSV / Database) and Data Source
+  mode (new / existing), names only fields the form has, and says what can wait
+  (`createGuideText` in `GuidedSetup.tsx`).
+- Experienced users creating knowledge outside setup get a quiet "Show guidance" link with the same
+  text (Hide closes it); setup is never restarted.
+- After create (Constellation settings): a coach mark "Your knowledge is ready — required setup is
+  done; everything here is optional" with "Start a chat", which opens a chat with that Constellation.
+- Validation: `m4c.mjs` 14 / 14; `m2.mjs` 32 / 32.
+
 ### M4b · First-time experience (done; design review pending)
 
 - **First entry:** a new user (no setup record, not experienced) gets a short welcome dialog on Home
@@ -289,9 +301,10 @@ Capture progressively; the final ZIP must reflect the latest version.
 
 ## 7. Remaining tasks
 
-1. M4c guidance inside real workflows: knowledge creation adapted to PDF / CSV / Database /
-   existing Data Source; after create, the Constellation settings with required vs later; guided
-   first conversation; contextual help for experienced users creating new knowledge.
+1. M4d onboarding refinement (product-owner review): separate tutorial position from completed
+   setup and workspace readiness (one progress indicator per card, consistent with the Home
+   section), "Continue later" + "Resume setup", cleaner card (no duplicated headings), and the soft
+   spotlight overlay (target sharp and interactive, rest gently dimmed, follows dialogs/dropdowns).
 2. M5: "View all conversations" links (History footer, Chats panel), wording ("Open in Project"),
    empty states, spacing; before/after captures.
 3. M6: typecheck and build; preview-off parity vs `f1ce174`; journeys for user-06, user-05, user-04;

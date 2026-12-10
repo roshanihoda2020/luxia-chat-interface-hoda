@@ -52,12 +52,17 @@ handlers the new UI calls); each change there is a small, separately readable bl
 
 ## 2. Guided Knowledge Setup — production-intended
 - **Objective:** guide knowledge creation inside the existing Constellation create flow.
-- **UX (current):** inline guide under the create step indicator (Basics / Add data / Review);
-  "Start a chat" toast after creating a Constellation. **Next (M4c):** adapt to PDF / CSV /
-  Database / existing Data Source, required vs later in settings, experienced-user help.
-- **Commits:** `37c1717`, `2ca9993`, `bf8cf08` (toast).
-- **Files:** `constellation-settings/ConstellationCreatePage.tsx` (step attribute + inline guide),
-  `core-ux/onboarding/GuidedSetup.tsx` (`CreateConstellationGuide`), `App.tsx` (toast).
+- **UX:** inline guide under the create step indicator adapted to step, knowledge type (PDF / CSV /
+  Database) and Data Source mode (new / existing), naming only existing fields and what can wait;
+  "Show guidance" link for experienced users outside setup; after create, a settings-page mark
+  (required done, the rest optional) whose "Start a chat" opens a chat with the new Constellation;
+  "Start a chat" toast.
+- **Commits:** `37c1717`, `2ca9993`, `bf8cf08` (toast), M4c commit (see `git log`).
+- **Files:** `constellation-settings/ConstellationCreatePage.tsx` (step/type attributes, passes type,
+  mode, existing-available to the guide), `core-ux/onboarding/GuidedSetup.tsx`
+  (`createGuideText`, `CreateConstellationGuide`, settings mark), `App.tsx` (toast;
+  `askFirstQuestion` starts a chat with the just-created Constellation).
+- **Tests:** `m4c.mjs` (14), `m2.mjs` (PDF journey).
 - **Backend:** none new; uses the existing create flow.
 
 ## 3. Everyday Home Simplification — production-intended
