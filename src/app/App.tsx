@@ -158,6 +158,7 @@ import {
   type AccountSettingsSectionId,
 } from "@/app/features/settings";
 import { Toaster, toast } from "sonner";
+import { CoreUxPreviewBanner } from "./features/core-ux/CoreUxPreviewBanner";
 import {
   CAPSULE_CAPABILITY_PATH,
   capabilityIdFromPath,
@@ -10045,6 +10046,7 @@ export default function App() {
         onCreate={handleCreateVidgetSubmit}
       />
       <Toaster richColors closeButton position="top-right" />
+      <CoreUxPreviewBanner />
       <ProjectAssistantHost
         projectId={contextProjectId}
         projectName={contextProjectLabel ?? "Project"}

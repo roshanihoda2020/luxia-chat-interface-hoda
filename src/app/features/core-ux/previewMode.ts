@@ -1,0 +1,73 @@
+import { useSyncExternalStore } from "react";
+
+/**
+ * Simplified Core UX preview (design prototype, not an approved product change).
+ *
+ * Two locks, both required (same pattern as the Explore Concept Demo):
+ * 1. Build: only builds made with VITE_CORE_UX_PREVIEW=true contain the switch.
+ *    In any other build the flag is false at build time and nothing can turn it on.
+ * 2. Activation: open the app with ?core-ux=preview.
+ *
+ * Once on, it stays on for this browser tab (sessionStorage). "Show original" turns it
+ * off, so the original Luxia experience stays one click away for comparison.
+ * When the preview is off, every surface renders exactly as on main.
+ */
+export const CORE_UX_PREVIEW_PARAM = "core-ux";
+const SESSION_KEY = "luxia-core-ux-preview";
+
+/** True only in internal builds (VITE_CORE_UX_PREVIEW=true). */
+export const CORE_UX_PREVIEW_BUILD = import.meta.env.VITE_CORE_UX_PREVIEW === "true";
+
+function readInitial(): boolean {
+  if (!CORE_UX_PREVIEW_BUILD) return false;
+  try {
+    const param = new URLSearchParams(window.location.search).get(CORE_UX_PREVIEW_PARAM);
+    if (param === "original") {
+      window.sessionStorage.removeItem(SESSION_KEY);
+      return false;
+    }
+    if (param === "preview") {
+      window.sessionStorage.setItem(SESSION_KEY, "1");
+      return true;
+    }
+    return window.sessionStorage.getItem(SESSION_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+let active = readInitial();
+const listeners = new Set<() => void>();
+
+export function isCoreUxPreview(): boolean {
+  return active;
+}
+
+/**
+ * Switches between the simplified preview and the original experience for this tab.
+ * Reloads the page so no in-memory state from one experience leaks into the other.
+ */
+export function setCoreUxPreview(next: boolean): void {
+  if (!CORE_UX_PREVIEW_BUILD) return;
+  try {
+    if (next) window.sessionStorage.setItem(SESSION_KEY, "1");
+    else window.sessionStorage.removeItem(SESSION_KEY);
+    const url = new URL(window.location.href);
+    url.searchParams.set(CORE_UX_PREVIEW_PARAM, next ? "preview" : "original");
+    window.location.assign(url.toString());
+  } catch {
+    active = next;
+    listeners.forEach((listener) => listener());
+  }
+}
+
+export function useCoreUxPreview(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    isCoreUxPreview,
+    () => false,
+  );
+}
