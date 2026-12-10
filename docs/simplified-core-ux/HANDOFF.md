@@ -198,7 +198,10 @@ Capture progressively; the final ZIP must reflect the latest version.
 | M4b | First-time experience: welcome, Back/review, Replay, Restart First-Time Demo | Done; awaiting the product owner's design review |
 | M4c | Guidance inside real workflows (knowledge creation by type, settings: required vs later) | Done |
 | M4d | Onboarding refinement from review: progress clarity, close / Resume setup, contextual skip, card cleanup, spotlight | Done |
-| M4e | Interactive spotlight guidance inside Create Constellation (Basics / Add Data / Review, PDF / CSV / Database / existing), feature first-use guides | Next |
+| M4e | Task-driven spotlight guidance inside Create Constellation and inside the profile / New Project dialogs (PDF / CSV / Database / existing) | Done |
+| M4f | "Guided, not forced": close notice with Resume, account-menu Resume, Add knowledge later, three-section Home tour, sectioned (not per-field) marks, first-chat ending, essential vs optional progress | Done |
+| M4g | Project Overview refinement (approved direction): header actions Add Constellation / New Chat, card order, accurate empty states; onboarding "How to add knowledge" on the header action; remove the Get this Project ready card | Next |
+| M4h | Contextual first-use guides (Data Sources, Constellations, Galaxy, Capsule, Dashboards, Vidgets) on the same guidance system | To do |
 | M5 | Product-wide simplification | To do |
 | M6 | Validation, audit ZIP and review | To do |
 
@@ -254,6 +257,42 @@ Capture progressively; the final ZIP must reflect the latest version.
   permission message only when Constellations exist but are not usable.
 - After creating a Constellation the toast offers "Start a chat" (preview only).
 - Original Overview unchanged with the preview off.
+
+### M4e / M4f · Task-driven guidance, guided not forced (done)
+
+- **One guidance system, never interrupted** (prototype-only state, `core-ux/onboarding/*`): the
+  spotlight coach marks continue inside dialogs (profile Settings, New Project) and inside Create
+  Constellation. Other modal dialogs show a docked card ("Finish or close this window…").
+- **Create Constellation** publishes its real form state (`createFlowGuide.ts`, `publishCreateFlow`;
+  only `data-guide-create-*` attributes were added to the page). The guide shows the first section
+  the form has not satisfied, using the form's own validation: type (with a one-line Constellation
+  intro) → name ("Name it, then Continue") → Data Source (what it is; "Use existing" hint when a
+  compatible one exists) or existing Data Source → upload (PDF / CSV) or tables (Database) → Create.
+  Validation errors re-title the mark ("Check the name", "Add a file first", "Select at least one
+  table"). Back / Next look at earlier sections without touching the form; no Continue inside the
+  guide competes with the form's own. Still "Step 4 of 5 · Add knowledge"; the position bar fills
+  per section. The static inline banner is gone during setup (help link kept for other users).
+- **Granularity:** one mark per meaningful section (whole New Project form, whole profile form,
+  type group, details, Data Source group, data group, Create), individual controls only for a
+  required action (Edit profile, Create). Home tour: three marks — navigation, the whole Ask Luxia
+  component, "Your workspace" (Projects and recent chats); large components fall back to their key
+  part on small screens.
+- **Close / resume:** × or Escape closes the whole guide (spotlight removed, position kept) and shows
+  a notice "Setup guide closed · Resume setup". Resume: Home section, the notice, or the account
+  menu ("Resume guided setup", in place, also when the Home section is hidden; "Replay guided setup"
+  stays separate). Escape over a dialog keeps closing that dialog.
+- **Add knowledge later** (knowledge step, all its marks): no credit, guide closes, Home shows "You
+  chose to do this later"; resume clears it.
+- **First chat:** Capsule mark ("The knowledge in this chat"), then the composer with its context
+  chip and an example question (never typed or sent for the user). Completion: "You're set up" with
+  **Continue chatting** and **Back to Home**.
+- **Home section:** "Essential setup: N of 3 done · Optional: …"; complete (compact state) once the
+  essential journey is done, optional steps never block it; skipped shown as "Optional, skipped".
+- **Review from Back:** the last review mark's button says "Back to <current step>".
+- The Project Navigator floating button is hidden on Create Constellation in the preview (it sat on
+  the form's Continue / Create).
+- Tests: `m4e.mjs` (TYPE=PDF|CSV|Database, from Restart First-Time Demo to the first chat) 43 / 43
+  each; `m2.mjs` 31 / 31 at 1440, 1280, 390; `m4b.mjs` 39 + 8.
 
 ### M4d · Onboarding refinement and spotlight (done)
 
@@ -323,13 +362,13 @@ Capture progressively; the final ZIP must reflect the latest version.
 
 ## 7. Remaining tasks
 
-1. M4e (product-owner review): replace the static inline banner in Create Constellation with
-   spotlight coach marks inside the real form — Basics (what a Constellation is, type, name,
-   optional description, Continue), Add Data (Data Source concept, PDF / CSV / Database / existing,
-   required fields, validation), Review (check, Create, success → first conversation) — all inside
-   Step 4 of 5, advancing on real actions. Audit other places guidance stops. Then lightweight,
-   dismissible, replayable first-use guides (Data Sources, Constellations, Galaxy, Capsule,
-   Dashboard, Vidgets) on the same guidance system.
+1. M4g Project Overview (approved direction, see section 5): header actions Add Constellation /
+   New Chat using the existing header pattern (primary depends on Project state, permissions
+   respected), card order Navigator → Galaxy → Constellations + Chats → Outputs → Vidgets →
+   Activity, less empty space, accurate empty Constellations message, check the two Dashboards
+   links; remove the Get this Project ready card; onboarding mark "How to add knowledge" on the
+   header action. General improvements apply to every user in the preview, not only to onboarding.
+   Then M4h contextual first-use guides.
 2. M5: "View all conversations" links (History footer, Chats panel), wording ("Open in Project"),
    empty states, spacing; before/after captures.
 3. M6: typecheck and build; preview-off parity vs `f1ce174`; journeys for user-06, user-05, user-04;
@@ -375,4 +414,6 @@ Capture progressively; the final ZIP must reflect the latest version.
 - `m4.mjs`: 26 / 26 pass (populated, empty, original parity, popover positioning at three sizes).
   `m2.mjs` 31 / 31 (adds the "Start a chat" toast check).
 - `pos.mjs`: 111 / 111 pass. `m2.mjs` also 30 / 30 at 1280×720 and 390×844.
-- Pending: M4–M6 tests, build, parity.
+- M4e / M4f checkpoint: tsc and `vite build` pass; m1 23, m2 31 ×3 sizes, m4 26, m4b 39 + 8, m4c 14,
+  m4e 43 ×3 types, pos 111.
+- Pending: M4g–M6 tests, parity.

@@ -22,6 +22,11 @@ identical to `main`. Labels:
 | `e9b19f9` | Positioning audit; focus return; phone tour fix | 6, 1, 8 |
 | `bf8cf08` | Task-first Project Overview | 5, 8 |
 | `a608f7f` | First-time welcome, Back/review, Replay; Restart First-Time Demo | 1, 7, 8 |
+| `14fe1f7` | Workflow protocol and this change map | 8 |
+| `2f739d2` | Guide knowledge creation by type and mode (M4c) | 2 |
+| `f1155ef` | Adaptive spotlight guidance and clearer progress (M4d) | 1 |
+| next `feat(knowledge-guide)` | Spotlight marks inside Create Constellation from real form state (M4e) | 2, 8 |
+| next `feat(onboarding)` | Guided not forced: dialogs, close notice, resume in place, defer, three-section tour, first-chat ending, essential progress (M4f) | 1, 8 |
 
 Shared dependency: `src/app/App.tsx` is touched by most areas (it owns routing, app state and the
 handlers the new UI calls); each change there is a small, separately readable block guarded by
@@ -52,7 +57,15 @@ handlers the new UI calls); each change there is a small, separately readable bl
   skipped never done) vs workspace readiness (Home line). Close (×) keeps the position; "Resume
   setup" on Home. Spotlight: `Spotlight` in `GuidedSetup.tsx` (pointer-events-none, follows the
   target, includes opened poppers); `guidedSetup.css` no longer styles the target.
-- **Tests:** `validation/m2.mjs` (32, three sizes), `m4b.mjs` (46), `m2c.mjs`.
+- **M4f additions:** marks inside the profile Settings dialog and the New Project dialog (whole form;
+  the card stops pointer events reaching the dialog's outside-click handler, Escape still closes the
+  dialog); other modal dialogs show a docked card; × / Escape → `closeGuide()` with a sonner notice
+  "Resume setup"; account menu "Resume guided setup" (`useResumeSetupHere`, in place); "Add
+  knowledge later" (`deferred: SetupStepId[]` in progress, no credit); Home tour three marks;
+  chat: Capsule + composer marks, completion with Continue chatting / Back to Home;
+  `essentialScore()` drives the Home section's completion. Spotlight z 85, card z 90 (above the
+  Settings dialog at z 70).
+- **Tests:** `validation/m2.mjs` (31, three sizes), `m4b.mjs` (39 + 8), `m4e.mjs`, `m2c.mjs`.
 
 ## 2. Guided Knowledge Setup — production-intended
 - **Objective:** guide knowledge creation inside the existing Constellation create flow.
@@ -66,7 +79,14 @@ handlers the new UI calls); each change there is a small, separately readable bl
   mode, existing-available to the guide), `core-ux/onboarding/GuidedSetup.tsx`
   (`createGuideText`, `CreateConstellationGuide`, settings mark), `App.tsx` (toast;
   `askFirstQuestion` starts a chat with the just-created Constellation).
-- **Tests:** `m4c.mjs` (14), `m2.mjs` (PDF journey).
+- **M4e (during setup):** the inline banner is replaced by spotlight marks. The page publishes its
+  real state through `core-ux/onboarding/createFlowGuide.ts` (`publishCreateFlow`: step, type, mode,
+  existing available, raw and visible validation errors, readiness) and marks its sections with
+  `data-guide-create-target` (type, name, data-source, existing, documents, upload, tables,
+  primary, readiness). `createPhases()` maps that state to sections; `GuidedStepLayer` shows the
+  first unsatisfied one. No form logic changed. The inline guide remains only as "Show guidance"
+  for users outside setup. `App.tsx`: Project Navigator button hidden on the create view (preview).
+- **Tests:** `m4c.mjs` (14), `m4e.mjs` (43 per type: PDF, CSV, Database), `m2.mjs` (PDF journey).
 - **Backend:** none new; uses the existing create flow.
 
 ## 3. Everyday Home Simplification — production-intended

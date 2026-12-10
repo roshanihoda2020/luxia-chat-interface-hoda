@@ -3,11 +3,13 @@ import {
   ChevronDown,
   CircleHelp,
   LogOut,
+  Play,
   RotateCcw,
   Settings,
   UserRoundCog,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useResumeSetupHere } from "@/app/features/core-ux/onboarding/GuidedSetup";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -60,6 +62,8 @@ export function AccountMenu({
   onLogout,
 }: AccountMenuProps) {
   const showPrototypeTools = Boolean(prototypeUsers?.length && onPrototypeUserChange);
+  // Simplified Core UX preview only (onReplaySetup is passed only there).
+  const resumeSetupHere = useResumeSetupHere();
 
   function handleSupportHelp() {
     if (onSupportHelpClick) {
@@ -155,6 +159,12 @@ export function AccountMenu({
             <Settings aria-hidden />
             Settings
           </DropdownMenuItem>
+          {onReplaySetup && resumeSetupHere ? (
+            <DropdownMenuItem onSelect={() => resumeSetupHere()} data-core-ux-resume-setup-menu="">
+              <Play aria-hidden />
+              Resume guided setup
+            </DropdownMenuItem>
+          ) : null}
           {onReplaySetup ? (
             <DropdownMenuItem onSelect={() => onReplaySetup()} data-core-ux-replay-setup="">
               <RotateCcw aria-hidden />

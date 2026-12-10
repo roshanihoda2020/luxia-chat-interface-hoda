@@ -25,6 +25,11 @@ export interface SetupProgress {
    * asking for the real action again. Readiness and completion still come only from real facts.
    */
   review: boolean;
+  /**
+   * Required steps the user chose to do later ("Add knowledge later"): still not done and never
+   * credited; the guide stays closed until the user resumes it.
+   */
+  deferred: SetupStepId[];
 }
 
 /** Facts from the real workspace (never from visiting a page). */
@@ -56,7 +61,7 @@ export interface SetupEnv {
 }
 
 const KEY = (userId: string) => `luxia-core-ux-setup:v1:user:${userId}`;
-const EMPTY: SetupProgress = { status: "new", activeStep: null, mark: 0, profileSaved: false, orientationDone: false, skipped: [], welcomed: false, review: false };
+const EMPTY: SetupProgress = { status: "new", activeStep: null, mark: 0, profileSaved: false, orientationDone: false, skipped: [], welcomed: false, review: false, deferred: [] };
 
 let env: SetupEnv | null = null;
 let progress: SetupProgress = EMPTY;

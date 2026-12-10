@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Check, X } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/app/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/app/components/ui/dialog";
 import { Popover, PopoverAnchor, PopoverContent } from "@/app/components/ui/popover";
 import type { HomeGuideStep } from "@/app/features/home/homeBuilder/GuideHomeTiles";
 import { useCoreUxPreview } from "../previewMode";
 import { updateSetupProgress, useSetupStore, type SetupEnv, type SetupStepId } from "./onboardingStore";
-import { buildSetupSteps, isExperienced, nextSetupStep, setupScore, type SetupStep } from "./setupModel";
+import { buildSetupSteps, essentialScore, isExperienced, nextSetupStep, setupScore, type SetupStep } from "./setupModel";
+import { createPhases, useCreateFlow } from "./createFlowGuide";
 import "./guidedSetup.css";
 
 const INK = "var(--luxia-purple-70)";
@@ -23,6 +25,31 @@ export function useGuidedSetup() {
   return { env, progress, steps, score, next, experienced };
 }
 
+/**
+ * Closes the whole guide (× or Escape): spotlight and card go, the page is fully usable, and the
+ * exact step and substep are kept. A short notice says where to resume, with Resume right there.
+ */
+function closeGuide() {
+  updateSetupProgress({ status: "paused" });
+  toast("Setup guide closed", {
+    id: "core-ux-guide-closed",
+    description: "Resume it any time from Home or your account menu.",
+    action: { label: "Resume setup", onClick: () => updateSetupProgress({ status: "active", review: false }) },
+  });
+}
+
+/**
+ * "Add knowledge later": for users without documents or data at hand. Knowledge stays not done
+ * (no credit), the guide closes, and nothing in the workspace changes. Resume picks it up again.
+ */
+function deferKnowledge() {
+  updateSetupProgress((current) => ({ status: "paused", deferred: [...current.deferred.filter((id) => id !== "knowledge"), "knowledge"] }));
+  toast("Knowledge can wait", {
+    id: "core-ux-knowledge-later",
+    description: "Add documents or data when you have them. Meanwhile, Ask Luxia can help with using Luxia. Resume setup from Home or your account menu.",
+  });
+}
+
 /** Starts (or resumes) a step: the guide follows, and the step's real action runs. */
 function runStep(step: SetupStep, env: SetupEnv) {
   updateSetupProgress((current) => ({
@@ -30,6 +57,7 @@ function runStep(step: SetupStep, env: SetupEnv) {
     activeStep: step.id,
     mark: current.activeStep === step.id ? current.mark : 0,
     skipped: current.skipped.filter((id) => id !== step.id),
+    deferred: current.deferred.filter((id) => id !== step.id),
   }));
   const { actions } = env;
   if (step.id === "profile") actions.openProfile();
@@ -41,8 +69,20 @@ function runStep(step: SetupStep, env: SetupEnv) {
 
 /** Back to the exact step and mark where the user chose "Continue later". */
 function resumeSetup(env: SetupEnv) {
-  updateSetupProgress((current) => ({ status: "active", welcomed: true, activeStep: current.activeStep }));
+  updateSetupProgress((current) => ({ status: "active", welcomed: true, activeStep: current.activeStep, review: false, deferred: [] }));
   if (env.view !== "home") env.actions.goHome();
+}
+
+/**
+ * Account menu · when setup is closed with work left, resume it right where the user is (for
+ * example inside Create Constellation); the guide reconciles with the page and the real data.
+ */
+export function useResumeSetupHere(): (() => void) | null {
+  const setup = useGuidedSetup();
+  if (!setup || !setup.next) return null;
+  const { status, welcomed } = setup.progress;
+  if (!(status === "paused" || (status === "new" && welcomed))) return null;
+  return () => updateSetupProgress({ status: "active", welcomed: true, review: false, deferred: [] });
 }
 
 /** Opens a completed step's guidance again (review: Next instead of the real action). */
@@ -79,14 +119,24 @@ export function useSetupSection(): {
   const ready = env.facts.usableKnowledge;
   // "Continue later" (or "Not now" on the welcome) leaves the guide paused at its exact position.
   const resumable = Boolean(next) && (progress.status === "paused" || (progress.status === "new" && progress.welcomed));
-  const skippedCount = steps.filter((step) => step.state === "skipped").length;
+  const essential = essentialScore(steps);
+  const optional = steps.filter((step) => step.optional && step.state !== "not-applicable");
+  const optionalDone = optional.filter((step) => step.state === "done").length;
+  const optionalSkipped = optional.filter((step) => step.state === "skipped").length;
+  const optionalText = optional.length
+    ? ` · Optional: ${[optionalDone ? `${optionalDone} done` : "", optionalSkipped ? `${optionalSkipped} skipped` : "", optional.length - optionalDone - optionalSkipped ? `${optional.length - optionalDone - optionalSkipped} to do` : ""].filter(Boolean).join(", ")}`
+    : "";
   return {
     steps: steps.map((step) => {
       const blocked = step.state === "locked" || step.state === "not-applicable";
       return {
         id: `core-ux-${step.id}`,
         title: step.title,
-        detail: step.state === "skipped" ? "Skipped. You can do it any time." : `${step.optional ? "Optional. " : ""}${step.description}`,
+        detail: step.state === "skipped"
+          ? "Optional, skipped. You can do it any time."
+          : step.deferred
+            ? "You chose to do this later. Pick it up when you have documents or data."
+            : `${step.optional ? "Optional. " : ""}${step.description}`,
         done: step.state === "done",
         note: blocked && step.reason ? { kind: "waiting" as const, text: step.reason } : undefined,
         action: step.state === "todo" || step.state === "skipped"
@@ -96,12 +146,13 @@ export function useSetupSection(): {
             : undefined,
       };
     }),
-    progress: { done: score.done, total: score.total, complete: !next },
-    progressText: `${score.done} of ${score.total} steps done${skippedCount ? ` · ${skippedCount} skipped` : ""}`,
+    // Complete once the essential journey is done; optional steps never block it.
+    progress: { done: score.done, total: score.total, complete: essential.complete },
+    progressText: `Essential setup: ${essential.done} of ${essential.total} done${optionalText}`,
     completeText: (
       <>
         <span className="font-semibold" style={{ color: INK }}>You&rsquo;re set up.</span>{" "}
-        Every step that applies to you is done.
+        Your Project has knowledge and you have asked your first question. Replay the guide any time from your account menu.
       </>
     ),
     footer: (
@@ -160,6 +211,10 @@ interface Mark {
   waitForAction?: boolean;
 }
 
+/** A whole component when it fits on screen; otherwise its most relevant part (phones, short windows). */
+const fitting = (whole: Element | null | undefined, part: Element | null | undefined): Element | null =>
+  whole && whole.getBoundingClientRect().height <= window.innerHeight * 0.6 ? whole : part ?? whole ?? null;
+
 const byText = (selector: string, text: string) => () =>
   Array.from(document.querySelectorAll(selector)).find((element) => (element as HTMLElement).innerText?.trim() === text) ?? null;
 
@@ -188,14 +243,7 @@ export function createGuideText(step: string, type: KnowledgeType | null, mode: 
   return { title: "Choose the kind of knowledge", body: "PDF for documents, CSV for tables, Database for live data." };
 }
 
-/** The create page's own step, type and mode, read from the page (the guide is not part of the form). */
-function createGuideFromPage(createStep: string): { title: string; body: string } {
-  const surface = document.querySelector("[data-guide-create-step]");
-  const type = (surface?.getAttribute("data-guide-create-type") || null) as KnowledgeType | null;
-  return createGuideText(createStep || "basics", type, "new", false);
-}
-
-function marksFor(step: SetupStepId, env: SetupEnv, createStep: string): Mark[] {
+function marksFor(step: SetupStepId, env: SetupEnv): Mark[] {
   const { actions, view } = env;
   const onHome = view === "home";
   switch (step) {
@@ -211,14 +259,13 @@ function marksFor(step: SetupStepId, env: SetupEnv, createStep: string): Mark[] 
     case "orientation":
       if (!onHome) return [{ title: "Get to know Luxia", body: "The tour takes a minute and runs on Home.", primary: { label: "Go to Home", run: actions.goHome }, waitForAction: true }];
       return [
+        // Three sections, not single buttons: the navigation, Ask Luxia, and the user's workspace.
         // Phones: the navigation is a closed drawer, so the mark points at its "Open navigation" button.
         (document.querySelector("[data-luxia-nav-opener]")?.getBoundingClientRect().width ?? 0) > 0
-          ? { anchor: () => document.querySelector("[data-luxia-nav-opener]"), side: "bottom", title: "Find your way", body: "Open the menu for Home, your Projects, data and tools. Your account is at the bottom of it." }
-          : { anchor: () => byText("a, button", "Home")()?.closest("nav, aside") ?? null, side: "right", title: "Find your way", body: "Home, your Projects, data and tools are here. Your account is at the bottom." },
-        // The whole composer: the card sits below it and never covers its "+" or context controls.
-        { anchor: () => document.querySelector("[data-home-ask-composer]") ?? document.querySelector("[data-home-ask-input]"), title: "Ask Luxia", body: "Ask about using Luxia, or choose a Project to ask about its knowledge." },
-        { anchor: () => document.querySelector('input[aria-label^="Search Projects"]'), title: "Search", body: "Find any Project, Galaxy, chat or Constellation by name." },
-        { anchor: () => document.querySelector("[data-home-customize-entry]"), title: "Make Home yours", body: "Add the tiles you use most. Your layout is saved for you." },
+          ? { anchor: () => document.querySelector("[data-luxia-nav-opener]"), side: "bottom", title: "Find your way", body: "Open the menu for Home, Data Sources and your Projects. Your account and settings are at the bottom." }
+          : { anchor: () => byText("a, button", "Home")()?.closest("nav, aside") ?? null, side: "right", title: "Find your way", body: "Home, Data Sources and your Projects are here. Your account and settings are at the bottom." },
+        { anchor: () => fitting(document.querySelector("[data-home-start-panel]"), document.querySelector("[data-home-ask-composer]")), side: "bottom", title: "Ask Luxia", body: "Ask how to do something in Luxia, or choose a Project to ask about its documents and data." },
+        { anchor: () => fitting(document.querySelector("[data-home-tile-id]")?.parentElement, document.querySelector("[data-home-tile-id]")), side: "top", title: "Your workspace", body: "Your Projects and recent chats, one click away. Customize Home adds or rearranges what you see here." },
       ];
     case "project":
       return [{
@@ -230,8 +277,8 @@ function marksFor(step: SetupStepId, env: SetupEnv, createStep: string): Mark[] 
       }];
     case "knowledge":
       if (view === "constellation-create") {
-        const text = createGuideFromPage(createStep);
-        return [{ anchor: () => document.querySelector("[data-guide-create-step]"), side: "top", title: text.title, body: text.body, waitForAction: true }];
+        // Reached only while reviewing a done step, or before the form has published its state.
+        return [{ anchor: () => document.querySelector("[data-guide-create-step]"), side: "top", title: "Add knowledge", body: "Create a Constellation: choose the kind of knowledge, add the data, then create it.", waitForAction: true }];
       }
       return [{
         anchor: () => document.querySelector("[data-core-ux-add-knowledge]"),
@@ -255,28 +302,102 @@ function marksFor(step: SetupStepId, env: SetupEnv, createStep: string): Mark[] 
         return [{ anchor: () => document.querySelector("[data-core-ux-start-conversation]"), title: "Ask your first question", body: "Your knowledge is ready. Start a chat and ask about it.", primary: { label: "Start a chat", run: actions.askFirstQuestion }, waitForAction: true }];
       }
       return [
-        { anchor: () => document.querySelector("[data-core-ux-context-trigger]"), side: "top", title: "What this chat uses", body: "The Project and Constellation (or Galaxy) this chat answers from. Click to change." },
-        { anchor: () => document.querySelector("[data-luxia-inspector-heading]")?.closest("aside") ?? null, side: "left", title: "The Capsule", body: "The documents, instructions and settings of this Constellation." },
-        { anchor: () => document.querySelector('textarea[placeholder="Ask something"]'), side: "top", title: "Ask your first question", body: "Type a question about your knowledge and send it.", waitForAction: true },
+        // Two marks: what this chat knows (the Capsule), then the composer with its context, where the
+        // user asks. The question is never typed or sent for them.
+        { anchor: () => document.querySelector("[data-luxia-inspector-heading]")?.closest("aside") ?? null, side: "left", title: "The knowledge in this chat", body: "The Capsule shows the Constellation this chat answers from: its documents or data, and its instructions." },
+        {
+          anchor: () => {
+            const input = document.querySelector('textarea[placeholder="Ask something"]');
+            const trigger = document.querySelector("[data-core-ux-context-trigger]");
+            let node = input?.parentElement ?? null;
+            while (node && trigger && !node.contains(trigger)) node = node.parentElement;
+            return node ?? input;
+          },
+          side: "top",
+          title: "Ask your first question",
+          body: "The chip under the box shows the Project and Constellation this chat uses. Type a question and send it, for example: \u201cWhat are the main points in this knowledge?\u201d",
+          waitForAction: true,
+        },
       ];
   }
 }
 
+interface PageSignals {
+  /** The top modal dialog: one the setup leads through, another one, or none. */
+  dialog: "" | "new-project" | "settings" | "other";
+  /** Where the user is inside that dialog's task. */
+  dialogStep: string;
+  createStep: string;
+  focused: string;
+}
+
+const inDialog = (selector: string) => () => {
+  const dialogs = document.querySelectorAll('[role="dialog"][data-state="open"]:not([data-core-ux-guide-card])');
+  return dialogs[dialogs.length - 1]?.querySelector(selector) ?? null;
+};
+const buttonInDialog = (text: string) => () => {
+  const dialogs = document.querySelectorAll('[role="dialog"][data-state="open"]:not([data-core-ux-guide-card])');
+  const top = dialogs[dialogs.length - 1];
+  return top ? Array.from(top.querySelectorAll("button")).find((button) => button.textContent?.trim() === text) ?? null : null;
+};
+
+/**
+ * The task inside a dialog the setup opened: one mark at a time, chosen from what the user has
+ * done in the dialog (nothing is filled in or submitted for them).
+ */
+function dialogMark(step: SetupStepId, signals: PageSignals): Mark | null {
+  // The whole form, once: the user fills it in naturally; the guide moves on when it is saved.
+  if (step === "project" && signals.dialog === "new-project") {
+    return { anchor: () => inDialog("input")()?.closest('[role="dialog"]') ?? null, side: "right", title: "Name your Project", body: "A Project groups the documents, data and chats for one topic, client or team. A name is enough; you can add people later.", waitForAction: true };
+  }
+  if (step === "profile" && signals.dialog === "settings") {
+    if (signals.dialogStep === "edit") return { anchor: buttonInDialog("Edit profile"), side: "bottom", title: "Edit your profile", body: "Add your name and job title so your team recognises you.", waitForAction: true };
+    return { anchor: () => inDialog("#settings-profile-job-title")()?.closest(".space-y-4") ?? null, side: "top", title: "Add your name and job title", body: "Your team sees them on shared Projects and chats. Save when you are done.", waitForAction: true };
+  }
+  return null;
+}
+
 /** Page state the guide follows without the page re-rendering it: open dialogs and the create step. */
 function usePageSignals() {
-  const [signals, setSignals] = useState({ dialog: false, createStep: "" });
+  const [signals, setSignals] = useState<PageSignals>({ dialog: "", dialogStep: "", createStep: "", focused: "" });
   useEffect(() => {
     const check = () => {
-      // Modal dialogs pause the guide; popovers and dropdowns opened from the page (inside a Radix
-      // popper wrapper) do not: the spotlight widens to include them instead.
-      const dialog = Array.from(document.querySelectorAll('[role="dialog"][data-state="open"]:not([data-core-ux-guide-card]), [role="alertdialog"][data-state="open"]'))
-        .some((element) => !element.closest("[data-radix-popper-content-wrapper]"));
+      // Modal dialogs the setup leads through (New Project, profile) get their own marks; any other
+      // modal dialog shows a docked card until it closes. Popovers and dropdowns opened from the page
+      // (inside a Radix popper wrapper) are not dialogs: the spotlight widens to include them.
+      const open = Array.from(document.querySelectorAll('[role="dialog"][data-state="open"]:not([data-core-ux-guide-card]), [role="alertdialog"][data-state="open"]'))
+        .filter((element) => !element.closest("[data-radix-popper-content-wrapper]"));
+      const top = open[open.length - 1];
+      const focused = (document.activeElement as HTMLElement | null)?.id ?? "";
+      let dialog: PageSignals["dialog"] = "";
+      let dialogStep = "";
+      if (top) {
+        if (top.getAttribute("role") !== "alertdialog" && top.querySelector("h2")?.textContent?.trim() === "New Project") {
+          dialog = "new-project";
+          dialogStep = "form";
+        } else if (top.getAttribute("role") !== "alertdialog" && top.textContent?.includes("Personal information")) {
+          dialog = "settings";
+          const job = top.querySelector<HTMLInputElement>("#settings-profile-job-title");
+          dialogStep = !job ? "edit" : "form";
+        } else {
+          dialog = "other";
+        }
+      }
       const createStep = document.querySelector("[data-guide-create-step]")?.getAttribute("data-guide-create-step") ?? "";
-      setSignals((current) => (current.dialog === dialog && current.createStep === createStep ? current : { dialog, createStep }));
+      // The field being typed in: a mark stays on it until the user moves on.
+      setSignals((current) => (current.dialog === dialog && current.dialogStep === dialogStep && current.createStep === createStep && current.focused === focused
+        ? current
+        : { dialog, dialogStep, createStep, focused }));
     };
     check();
     const interval = window.setInterval(check, 300);
-    return () => window.clearInterval(interval);
+    document.addEventListener("focusin", check);
+    document.addEventListener("focusout", check);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("focusin", check);
+      document.removeEventListener("focusout", check);
+    };
   }, []);
   return signals;
 }
@@ -325,12 +446,34 @@ export function GuidedStepLayer() {
     updateSetupProgress({ activeStep: active.next ? active.next.id : null, mark: 0, review: false });
   }, [active?.progress.activeStep, step?.state, reviewing]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const marks = active && step && shown ? marksFor(step.id, active.env, signals.createStep) : [];
-  const index = Math.min(active?.progress.mark ?? 0, Math.max(0, marks.length - 1));
+  // Add knowledge inside Create Constellation: contextual substeps derived from the real form state.
+  // The current substep is the first one the form does not yet satisfy; Back looks at earlier ones
+  // (lookBack) without touching the form, and doing the work moves the guide on by itself.
+  const flow = useCreateFlow();
+  const phases = active && step?.id === "knowledge" && !reviewing && active.env.view === "constellation-create" && flow
+    ? createPhases(flow, signals.focused || null)
+    : null;
+  const currentPhase = phases ? Math.max(0, phases.findIndex((phase) => !phase.done)) : 0;
+  // An earlier substep the user went Back to (absolute index), kept while they read it even if the
+  // form changes underneath; cleared when they return to the current one or the form step changes.
+  const [viewPhase, setViewPhase] = useState<number | null>(null);
+  useEffect(() => { setViewPhase(null); }, [signals.createStep, flow?.type, flow?.mode]);
+  const lookBack = phases && viewPhase !== null && viewPhase < currentPhase ? currentPhase - viewPhase : 0;
+  const inDialogMark = active && step && shown && signals.dialog ? dialogMark(step.id, signals) : null;
+  const marks: Mark[] = inDialogMark
+    ? [inDialogMark]
+    : phases
+    ? phases.map((phase) => ({ anchor: () => document.querySelector(phase.target), side: phase.side, title: phase.title, body: phase.body, waitForAction: true }))
+    : active && step && shown ? marksFor(step.id, active.env) : [];
+  const index = inDialogMark
+    ? 0
+    : phases
+    ? Math.max(0, currentPhase - lookBack)
+    : Math.min(active?.progress.mark ?? 0, Math.max(0, marks.length - 1));
   const mark = marks[index] ?? null;
-  const anchorKey = `${stepId}:${index}:${active?.env.view}:${signals.createStep}`;
+  const anchorKey = `${stepId}:${index}:${active?.env.view}:${signals.createStep}:${phases?.[index]?.id ?? ""}:${signals.dialog}:${signals.dialogStep}`;
   const anchor = useAnchorElement(mark?.anchor, anchorKey);
-  const showing = Boolean(active && !signals.dialog && shown);
+  const showing = Boolean(active && shown && (!signals.dialog || inDialogMark));
 
   // Outline the real element the card points at, and bring it into view only when it is off screen.
   useEffect(() => {
@@ -345,9 +488,23 @@ export function GuidedStepLayer() {
 
   const virtualRef = useMemo(() => ({ current: anchor ? { getBoundingClientRect: () => anchor.getBoundingClientRect(), contextElement: anchor } : null }), [anchor]);
 
-  if (!active || signals.dialog) return null;
-  // Constellation create has its own inline guide (CreateConstellationGuide).
-  if (active.env.view === "constellation-create" && step?.id === "knowledge" && !reviewing) return null;
+  if (!active) return null;
+  // Another dialog is open (for example a confirmation): the guide stays, docked, and waits for it.
+  if (signals.dialog && !inDialogMark) {
+    if (!step || !shown) return null;
+    return (
+      <GuideCard>
+        <GuideCardBody
+          steps={active.steps}
+          currentId={step.id}
+          setupPercent={active.score.percent}
+          title={step.title}
+          body={signals.dialog === "settings" ? "Close Settings to continue the guide." : "Finish or close this window to continue the guide."}
+          onClose={closeGuide}
+        />
+      </GuideCard>
+    );
+  }
 
   if (!step || !shown) {
     if (active.next) return null;
@@ -358,9 +515,12 @@ export function GuidedStepLayer() {
           currentId={null}
           setupPercent={active.score.percent}
           title="You're set up"
-          body="Replay the guide any time from your account menu."
+          body={active.env.view === "chat"
+            ? "You asked your first question about your own knowledge. Keep chatting, or go back to Home. Replay the guide any time from your account menu."
+            : "Your workspace is ready. Replay the guide any time from your account menu."}
           onClose={() => updateSetupProgress({ status: "hidden", activeStep: null, review: false })}
-          primary={{ label: "Done", run: () => updateSetupProgress({ status: "hidden", activeStep: null, review: false }) }}
+          secondary={active.env.view !== "home" ? { label: "Back to Home", run: () => { updateSetupProgress({ status: "hidden", activeStep: null, review: false }); active.env.actions.goHome(); } } : undefined}
+          primary={{ label: active.env.view === "chat" ? "Continue chatting" : "Done", run: () => updateSetupProgress({ status: "hidden", activeStep: null, review: false }) }}
         />
       </GuideCard>
     );
@@ -380,18 +540,24 @@ export function GuidedStepLayer() {
     updateSetupProgress({ activeStep: following.id, mark: 0, review: following.state !== "todo" });
   };
   const previous = sequence.slice(0, Math.max(0, position)).reverse().find((entry) => entry.state !== "locked");
-  const goBack = index > 0
+  const goBack = inDialogMark
+    ? undefined
+    : phases && index > 0
+    ? () => setViewPhase(index - 1)
+    : index > 0
     ? () => updateSetupProgress({ mark: index - 1 })
     : previous
       ? () => updateSetupProgress({
         activeStep: previous.id,
-        mark: Math.max(0, marksFor(previous.id, active.env, signals.createStep).length - 1),
+        mark: Math.max(0, marksFor(previous.id, active.env).length - 1),
         review: previous.state !== "todo",
       })
       : undefined;
 
-  const primary = reviewing
-    ? { label: isLast ? "Continue" : "Next", run: goForward }
+  const primary = phases
+    ? lookBack > 0 ? { label: "Next", run: () => setViewPhase(index + 1 >= currentPhase ? null : index + 1) } : undefined
+    : reviewing
+    ? { label: !isLast ? "Next" : sequence[position + 1]?.state === "todo" || !sequence[position + 1] ? `Back to ${(sequence[position + 1] ?? active.next)?.title ?? "setup"}` : "Next", run: goForward }
     : mark?.primary
       ? mark.primary
       : !mark?.waitForAction
@@ -415,9 +581,12 @@ export function GuidedStepLayer() {
       body={mark?.body ?? step.description}
       primary={primary}
       onBack={goBack}
-      onClose={() => updateSetupProgress({ status: "paused" })}
-      onSkip={!reviewing && step.optional ? () => updateSetupProgress((current) => ({ skipped: [...current.skipped, step.id], mark: 0 })) : undefined}
-      skipLabel={step.id === "orientation" ? "Skip tour" : "Skip for now"}
+      onClose={closeGuide}
+      onSkip={reviewing ? undefined
+        : step.optional ? () => updateSetupProgress((current) => ({ skipped: [...current.skipped, step.id], mark: 0 }))
+        : step.id === "knowledge" ? deferKnowledge
+        : undefined}
+      skipLabel={step.id === "orientation" ? "Skip tour" : step.id === "knowledge" ? "Add knowledge later" : "Skip for now"}
     />
   );
 
@@ -434,12 +603,22 @@ export function GuidedStepLayer() {
         sideOffset={14}
         collisionPadding={16}
         className="w-[min(340px,calc(100vw-32px))] rounded-[16px] p-0"
-        style={{ background: "var(--luxia-surface)", borderColor: "var(--luxia-opacity-brand-secondary-24)", boxShadow: "var(--luxia-shadow-lg)", zIndex: 70 }}
+        style={{ background: "var(--luxia-surface)", borderColor: "var(--luxia-opacity-brand-secondary-24)", boxShadow: "var(--luxia-shadow-lg)", zIndex: 90, pointerEvents: "auto" }}
         onOpenAutoFocus={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => event.preventDefault()}
         onInteractOutside={(event) => event.preventDefault()}
         onFocusOutside={(event) => event.preventDefault()}
-        onEscapeKeyDown={() => updateSetupProgress({ status: "paused" })}
+        onEscapeKeyDown={(event) => {
+          // Escape over a dialog keeps closing that dialog (its own behaviour), not the guide.
+          if (signals.dialog) {
+            event.preventDefault();
+            ((buttonInDialog("Close")() ?? buttonInDialog("Cancel")()) as HTMLElement | null)?.click();
+            return;
+          }
+          closeGuide();
+        }}
+        // Over a modal dialog: clicks on the card must not count as "outside" and close the dialog.
+        onPointerDown={(event) => event.stopPropagation()}
         aria-label={`Setup guide: ${mark?.title ?? step.title}`}
         data-core-ux-guide-card=""
         data-core-ux-guide-review={reviewing ? "" : undefined}
@@ -483,7 +662,7 @@ function Spotlight({ target }: { target: Element }) {
     <div
       aria-hidden
       data-core-ux-spotlight=""
-      className="pointer-events-none fixed z-[65] rounded-[12px] transition-[top,left,width,height] duration-200 ease-out motion-reduce:transition-none"
+      className="pointer-events-none fixed z-[85] rounded-[12px] transition-[top,left,width,height] duration-200 ease-out motion-reduce:transition-none"
       style={{
         top: box.top - pad,
         left: box.left - pad,
@@ -502,8 +681,9 @@ function GuideCard({ children }: { children: ReactNode }) {
       role="dialog"
       aria-modal="false"
       aria-label="Setup guide"
-      className="fixed bottom-[88px] right-6 z-[70] w-[min(340px,calc(100vw-32px))] rounded-[16px] border"
-      style={{ background: "var(--luxia-surface)", borderColor: "var(--luxia-opacity-brand-secondary-24)", boxShadow: "var(--luxia-shadow-lg)" }}
+      className="fixed bottom-[88px] right-6 z-[90] w-[min(340px,calc(100vw-32px))] rounded-[16px] border"
+      style={{ background: "var(--luxia-surface)", borderColor: "var(--luxia-opacity-brand-secondary-24)", boxShadow: "var(--luxia-shadow-lg)", pointerEvents: "auto" }}
+      onPointerDown={(event) => event.stopPropagation()}
       data-core-ux-guide-card=""
       data-docked=""
     >
@@ -534,7 +714,7 @@ function GuidePosition({ steps, currentId, markIndex, markCount }: { steps: Setu
   );
 }
 
-function GuideCardBody({ steps, currentId, setupPercent, markIndex = 0, markCount = 1, reviewing = false, title, body, primary, onBack, onClose, onSkip, skipLabel = "Skip for now" }: {
+function GuideCardBody({ steps, currentId, setupPercent, markIndex = 0, markCount = 1, reviewing = false, title, body, primary, secondary, onBack, onClose, onSkip, skipLabel = "Skip for now" }: {
   steps: SetupStep[];
   currentId: SetupStepId | null;
   /** Completed setup (real work), kept for tests and screen readers; not drawn as a second bar. */
@@ -545,6 +725,7 @@ function GuideCardBody({ steps, currentId, setupPercent, markIndex = 0, markCoun
   title: string;
   body: string;
   primary?: { label: string; run: () => void };
+  secondary?: { label: string; run: () => void };
   onBack?: () => void;
   /** Closes the whole guide, keeping its exact position ("Resume setup" on Home brings it back). */
   onClose?: () => void;
@@ -590,12 +771,15 @@ function GuideCardBody({ steps, currentId, setupPercent, markIndex = 0, markCoun
         <h2 className="mt-1 luxia-type-title-section" style={{ color: INK }} aria-live="polite">{title}</h2>
         <p className="mt-1 luxia-type-body-dense" style={{ color: "var(--luxia-text-secondary)" }}>{body}</p>
       </div>
+      {onSkip || onBack || primary || secondary ? (
       <div className="mt-4 flex items-center gap-1 border-t px-3 py-2.5" style={{ borderColor: "var(--luxia-border-default)" }}>
         {onSkip ? <Button type="button" variant="tertiary" size="compact" onClick={onSkip} data-core-ux-guide-skip="">{skipLabel}</Button> : null}
         <span className="flex-1" />
         {onBack ? <Button type="button" variant="secondary" size="compact" onClick={onBack} data-core-ux-guide-back="">Back</Button> : null}
+        {secondary ? <Button type="button" variant="secondary" size="compact" onClick={secondary.run} data-core-ux-guide-secondary="">{secondary.label}</Button> : null}
         {primary ? <Button type="button" variant="primary" size="compact" onClick={primary.run} data-core-ux-guide-primary="">{primary.label}</Button> : null}
       </div>
+      ) : <div className="h-4" aria-hidden />}
     </div>
   );
 }
@@ -660,9 +844,9 @@ export function SetupWelcome() {
 }
 
 /**
- * Constellation create · guidance inline under the step indicator (a floating card would cover the
- * form). During guided setup it shows the step and Pause; for anyone else creating knowledge it is a
- * quiet "Show guidance" link that opens the same text, so experienced users never restart setup.
+ * Constellation create · for anyone not in guided setup: a quiet "Show guidance" link that opens
+ * short help for the current step inline. During guided setup the spotlight coach marks lead the
+ * form instead (GuidedStepLayer), so nothing is shown here.
  */
 export function CreateConstellationGuide({ step, type, mode, existingAvailable }: {
   step: string;
@@ -674,44 +858,27 @@ export function CreateConstellationGuide({ step, type, mode, existingAvailable }
   const [help, setHelp] = useState(false);
   if (!setup) return null;
   const guided = setup.progress.status === "active" && (setup.progress.activeStep ?? setup.next?.id) === "knowledge";
+  if (guided) return null;
   const text = createGuideText(step, type, mode, existingAvailable);
-  if (!guided && !help) {
+  if (!help) {
     return (
       <div className="mb-3 flex justify-end">
         <Button type="button" variant="tertiary" size="compact" onClick={() => setHelp(true)} data-core-ux-create-help="">Show guidance</Button>
       </div>
     );
   }
-  const shown = setup.steps.filter((entry) => entry.state !== "not-applicable");
-  const position = shown.findIndex((entry) => entry.id === "knowledge") + 1;
   return (
     <div
       className="mb-4 flex items-start gap-3 rounded-[12px] border px-4 py-3"
       style={{ background: "var(--luxia-opacity-brand-secondary-04)", borderColor: "var(--luxia-opacity-brand-secondary-24)" }}
       role="status"
-      data-core-ux-guide-card=""
-      data-core-ux-guide-inline={guided ? "setup" : "help"}
+      data-core-ux-guide-inline="help"
     >
       <div className="min-w-0 flex-1">
-        {guided ? <p className="luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{`Step ${position} of ${shown.length} · Add knowledge`}</p> : null}
         <p className="luxia-type-body-dense-strong" style={{ color: INK }}>{text.title}</p>
         <p className="luxia-type-body-dense" style={{ color: "var(--luxia-text-secondary)" }}>{text.body}</p>
       </div>
-      {guided
-        ? (
-          <button
-            type="button"
-            onClick={() => updateSetupProgress({ status: "paused" })}
-            aria-label="Close the setup guide. You can resume it from Home."
-            title="Close guide"
-            className="inline-flex size-7 shrink-0 items-center justify-center rounded-full outline-none transition-colors hover:bg-[var(--luxia-opacity-brand-secondary-08)] focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]"
-            style={{ color: "var(--luxia-text-muted)" }}
-            data-core-ux-guide-close=""
-          >
-            <X size={15} strokeWidth={2} aria-hidden />
-          </button>
-        )
-        : <Button type="button" variant="tertiary" size="compact" onClick={() => setHelp(false)} data-core-ux-create-help-hide="">Hide</Button>}
+      <Button type="button" variant="tertiary" size="compact" onClick={() => setHelp(false)} data-core-ux-create-help-hide="">Hide</Button>
     </div>
   );
 }

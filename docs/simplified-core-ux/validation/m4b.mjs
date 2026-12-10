@@ -57,15 +57,15 @@ await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "
 const still = await card();
 if (!still) await b.click("[data-core-ux-resume-setup]");
 await sleep(600);
-for (let i = 0; i < 2; i++) { await b.click("[data-core-ux-guide-primary]"); await sleep(700); }
-b.ok(/Make Home yours/.test((await card()) || ""), "tour reaches its last mark", await card());
+await b.click("[data-core-ux-guide-primary]"); await sleep(700);
+b.ok(/Your workspace/.test((await card()) || ""), "tour reaches its last mark (three sections)", await card());
 await shot("tour-last-mark");
-for (let i = 0; i < 4; i++) { await b.click("[data-core-ux-guide-back]"); await sleep(700); }
+for (let i = 0; i < 3; i++) { await b.click("[data-core-ux-guide-back]"); await sleep(700); }
 b.ok(/Set up your profile/.test((await card()) || "") && (await has('[data-core-ux-guide-completed="skipped"]')), "Back reaches the previous step (review, Skipped)", await card());
 await shot("back-to-step1-review");
 await b.click("[data-core-ux-guide-primary]"); await sleep(900);
 b.ok(/Find your way/.test((await card()) || ""), "Continue returns to the tour");
-for (let i = 0; i < 4; i++) { await b.click("[data-core-ux-guide-primary]"); await sleep(700); }
+for (let i = 0; i < 3; i++) { await b.click("[data-core-ux-guide-primary]"); await sleep(700); }
 b.ok(/Create your first Project/.test((await card()) || ""), "tour done → Project step", await card());
 const p1 = await percent();
 b.ok(Number(p1) > 0, "progress increased after the tour", p1);
@@ -75,7 +75,8 @@ await b.click("[data-core-ux-guide-close]"); await sleep(700);
 b.ok((await card()) === null, "Continue later closes the guide");
 b.ok(await has("[data-core-ux-resume-setup]"), "Home offers Resume setup");
 const section = await b.ev(`document.querySelector('[data-home-section="get-started"]')?.innerText.replace(/\\s+/g," ")`);
-b.ok(/1 of 5 steps done · 1 skipped/.test(section || ""), "Home section uses the same total and names skipped", (section || "").slice(0, 160));
+b.ok(/Essential setup: 0 of 3 done · Optional: 1 done, 1 skipped/.test(section || ""), "Home separates essential and optional progress", (section || "").slice(0, 200));
+b.ok(await b.ev(`[...document.querySelectorAll("[data-sonner-toast]")].some((t)=>/Setup guide closed/.test(t.innerText)&&/Resume setup/.test(t.innerText))`), "closing shows a notice with Resume setup");
 await shot("continue-later-resume");
 await b.click("[data-core-ux-resume-setup]"); await sleep(900);
 b.ok(/Create your first Project/.test((await card()) || ""), "Resume setup returns to the same step", await card());

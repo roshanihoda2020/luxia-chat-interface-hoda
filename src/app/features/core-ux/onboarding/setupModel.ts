@@ -11,6 +11,8 @@ export interface SetupStep {
   state: SetupStepState;
   /** Why the step is locked or not applicable. */
   reason?: string;
+  /** A required step the user chose to do later (still todo, never credited). */
+  deferred?: boolean;
 }
 
 /**
@@ -56,6 +58,7 @@ export function buildSetupSteps(facts: SetupFacts, progress: SetupProgress): Set
       minutes: 3,
       state: facts.usableKnowledge ? "done" : knowledgePossible ? "todo" : "not-applicable",
       reason: facts.usableKnowledge || knowledgePossible ? undefined : "A Project Owner or Manager adds knowledge",
+      deferred: !facts.usableKnowledge && (progress.deferred ?? []).includes("knowledge"),
     },
     {
       id: "question",
@@ -78,6 +81,16 @@ export function setupScore(steps: SetupStep[]): { done: number; total: number; p
   const done = counted.filter((step) => step.state === "done").length;
   const total = counted.length;
   return { done, total, percent: total === 0 ? 100 : Math.round((done / total) * 100) };
+}
+
+/**
+ * The essential journey (Project, knowledge, first question) that applies to this user. Optional
+ * steps never block completion; skipped ones are never counted as done.
+ */
+export function essentialScore(steps: SetupStep[]): { done: number; total: number; complete: boolean } {
+  const essential = steps.filter((step) => !step.optional && step.state !== "not-applicable");
+  const done = essential.filter((step) => step.state === "done").length;
+  return { done, total: essential.length, complete: done === essential.length };
 }
 
 export function nextSetupStep(steps: SetupStep[]): SetupStep | null {

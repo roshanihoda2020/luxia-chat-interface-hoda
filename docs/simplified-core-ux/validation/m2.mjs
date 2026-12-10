@@ -30,20 +30,22 @@ b.ok(/Find your way/.test((await card()) || ""), "tour mark 1 after profile", aw
 b.ok(await inView(), "card in viewport");
 b.ok(await b.ev(`!!document.querySelector("[data-core-ux-guide-target]")`), "target outlined");
 await shot("tour-1-navigation");
-for (const [i, t] of [[2, "Ask Luxia"], [3, "Search"], [4, "Make Home yours"]]) {
+for (const [i, t] of [[2, "Ask Luxia"], [3, "Your workspace"]]) {
   await b.click("[data-core-ux-guide-primary]"); await sleep(600);
   b.ok(new RegExp(t).test((await card()) || ""), "tour mark " + i, await card());
   b.ok(await inView(), "card in viewport " + i);
   await shot(`tour-${i}-${t.toLowerCase().replace(/\W+/g, "-")}`);
 }
 await b.click("[data-core-ux-guide-back]"); await sleep(400);
-b.ok(/Search/.test((await card()) || ""), "back");
+b.ok(/Ask Luxia/.test((await card()) || ""), "back");
 await b.click("[data-core-ux-guide-primary]"); await sleep(400);
 await b.click("[data-core-ux-guide-primary]"); await sleep(800);
 b.ok(/Create your first Project/.test((await card()) || ""), "project mark", await card());
 await shot("project-mark");
 await b.click("[data-core-ux-guide-close]"); await sleep(500);
 b.ok((await card()) === null, "pause hides card");
+// The close notice (top right) would cover the header controls: dismiss it like a user would.
+await b.ev(`document.querySelectorAll("[data-sonner-toast] [data-close-button]").forEach((x)=>x.click())`); await sleep(600);
 await b.ev(`document.querySelector('[data-home-section="get-started"]').scrollIntoView({block:"start"})`); await sleep(400);
 await shot("paused-section");
 await b.click('[data-home-guide-hide]'); await sleep(700);
@@ -61,22 +63,24 @@ console.log("after project:", await b.ev(`location.pathname`), await card());
 b.ok(/Add knowledge/.test((await card()) || ""), "knowledge offered", await card());
 await shot("knowledge-offer-overview");
 await b.click("[data-core-ux-guide-primary]"); await sleep(1300);
-b.ok(/Choose the kind/.test((await card()) || ""), "create basics guidance", await card());
+b.ok(/What kind of knowledge/.test((await card()) || ""), "create basics guidance", await card());
 b.ok(await inView(), "create card in viewport");
 await shot("create-basics");
-await b.clickText("button, [role=radio]", "PDF"); await sleep(300);
-await b.ev(`(()=>{const i=[...document.querySelectorAll("input")].find(e=>/Constellation name/.test(e.placeholder||"")); i&&i.setAttribute("data-val-cname","1")})()`);
-await b.type("[data-val-cname]", "Policies");
-await b.clickText("button", "Continue"); await sleep(1000);
-b.ok(/Upload your PDFs/.test((await card()) || ""), "PDF data guidance", await card());
+await b.clickText('[data-guide-create-target="type"] [role=radio]', "PDF"); await sleep(400);
+await b.type("#constellation-name", "Policies");
+await b.ev(`document.activeElement.blur()`); await sleep(500);
+b.ok(/Name it, then Continue/.test((await card()) || ""), "guide points at the details and the form's Continue", await card());
+await b.click('[data-guide-create-target="primary"]'); await sleep(1000);
+b.ok(/Name the Data Source/.test((await card()) || ""), "PDF data guidance", await card());
 await shot("create-add-data");
+await b.type("#ds-name-pdf", "Policy documents");
+await b.ev(`document.activeElement.blur()`); await sleep(500);
+b.ok(/Upload your PDFs/.test((await card()) || ""), "upload guidance", await card());
 const doc = await b.send("DOM.getDocument", {});
 const q = await b.send("DOM.querySelector", { nodeId: doc.result.root.nodeId, selector: "input[type=file]" });
 await b.send("DOM.setFileInputFiles", { nodeId: q.result.nodeId, files: [pdf] }); await sleep(1000);
-await b.ev(`(()=>{const i=[...document.querySelectorAll("input")].find(e=>/Data source name/.test(e.placeholder||"")); i&&i.setAttribute("data-val-dsname","1")})()`);
-await b.type("[data-val-dsname]", "Policy documents");
-await b.clickText("button", "Continue"); await sleep(1000);
-b.ok(/Review/.test((await card()) || ""), "review guidance");
+await b.click('[data-guide-create-target="primary"]'); await sleep(1000);
+b.ok(/Create your Constellation/.test((await card()) || ""), "review guidance", await card());
 await shot("create-review");
 await b.ev(`(()=>{const e=[...document.querySelectorAll("button")].filter(x=>/^Create/.test(x.innerText.trim())).pop(); e&&e.setAttribute("data-val-create","1")})()`);
 await b.click("[data-val-create]"); await sleep(1800);
@@ -85,16 +89,17 @@ b.ok(await b.ev(`[...document.querySelectorAll("[data-sonner-toast]")].some((t)=
 b.ok(/knowledge is ready/.test((await card()) || ""), "after create: what is done and what can wait", await card());
 await shot("question-offer");
 await b.click("[data-core-ux-guide-primary]"); await sleep(1600);
-for (const [i, t] of [[1, "What this chat uses"], [2, "The Capsule"], [3, "Ask your first question"]]) {
+for (const [i, t] of [[1, "The knowledge in this chat"], [2, "Ask your first question"]]) {
   b.ok(new RegExp(t).test((await card()) || ""), "chat mark " + i, await card());
   b.ok(await inView(), "chat card in viewport " + i);
   await shot(`chat-mark-${i}`);
-  if (i < 3) { await b.click("[data-core-ux-guide-primary]"); await sleep(500); }
+  if (i < 2) { await b.click("[data-core-ux-guide-primary]"); await sleep(500); }
 }
+b.ok(await b.ev(`(()=>{const t=document.querySelector('textarea[placeholder="Ask something"]');if(!t)return false;const r=t.getBoundingClientRect();const e=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!e&&(e===t||t.contains(e))})()`), "the composer is not covered by the card");
 await b.type('textarea[placeholder="Ask something"]', "What do our policies say about travel?");
 await b.ev(`document.querySelector('textarea[placeholder="Ask something"]').dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}))`);
 await sleep(2500);
-b.ok(/You're set up/.test((await card()) || ""), "completion");
+b.ok(/You're set up/.test((await card()) || "") && (await b.ev(`(()=>{const t=[...document.querySelectorAll("[data-core-ux-guide-card] button")].map(x=>x.innerText.trim());return t.includes("Continue chatting")&&t.includes("Back to Home")})()`)), "completion with Continue chatting and Back to Home", await card());
 await shot("complete");
 await b.click("[data-core-ux-guide-primary]"); await sleep(500);
 await b.go("/?core-ux=preview");
