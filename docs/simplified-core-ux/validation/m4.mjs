@@ -6,7 +6,7 @@ const out = process.argv[2];
 const b = await openBrowser({ port: 9440, outDir: out, user: "user-05" });
 const has = (sel) => b.ev(`!!document.querySelector(${JSON.stringify(sel)})`);
 const variant = (sel) => b.ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});return e?[...e.classList].find(c=>/luxia-button--(primary|secondary)$/.test(c)):null})()`);
-const TILE_ORDER = ["navigator", "galaxy", "constellations", "chats", "outputs", "vidgets", "activity"];
+const TILE_ORDER = ["galaxy", "navigator", "vidgets", "constellations", "chats", "outputs", "activity"];
 const order = () => b.ev(`[...document.querySelectorAll("[data-project-overview-tile]")].map(x=>x.dataset.projectOverviewTile)`);
 // Tile footer actions (the actionable empty state is checked on its own).
 const footerButtons = () => b.ev(`[...document.querySelectorAll("section button")].filter(x=>!x.closest("header")&&!x.hasAttribute("data-core-ux-add-constellation")).map(x=>x.innerText.trim()).filter(t=>/^(Add Constellation|New Chat)$/.test(t))`);

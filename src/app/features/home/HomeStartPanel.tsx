@@ -75,6 +75,11 @@ export interface HomeContinueItem {
 
 interface HomeStartPanelProps {
   projects: HomeProjectCard[];
+  /**
+   * The user already works in Luxia (a Project and a Chat, from their real data): the getting-started
+   * questions give way, so the composer and the work below it sit higher.
+   */
+  established?: boolean;
   selectedProjectId: string | null;
   onSelectProject: (projectId: string) => void;
   /** Projects to list first in the context menu (last chosen, then those of recent work). */
@@ -337,6 +342,7 @@ const NARROW_COMPOSER_FLAT = "@max-[519px]:m-0! @max-[519px]:rounded-t-none! @ma
  */
 export function HomeStartPanel({
   projects,
+  established = false,
   selectedProjectId,
   onSelectProject,
   recentProjectIds,
@@ -366,7 +372,7 @@ export function HomeStartPanel({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const aiMode = mode === "luxia-ai";
   const coreUxPreview = useCoreUxPreview();
-  const showStarters = aiMode && messages.length === 0 && !pending;
+  const showStarters = aiMode && messages.length === 0 && !pending && !established;
   const pc = !aiMode && project && projectChat ? projectChat(project.id) : null;
   const hasKnowledge = pc ? pc.options.length > 0 : Boolean(project && project.constellationCount > 0);
   const canAsk = aiMode
@@ -883,7 +889,7 @@ export function HomeStartPanel({
         data-history-hidden={historyHidden ? "" : undefined}
       >
       <div
-        className={`relative isolate min-w-0 rounded-[24px] border px-4 pb-6 pt-5 sm:px-8 sm:pb-8 sm:pt-7 @[900px]/homehero:px-10 ${HOME_HEADER_INSET}`}
+        className={`relative isolate min-w-0 rounded-[24px] border px-4 pb-5 pt-5 sm:px-8 sm:pb-6 sm:pt-6 @[900px]/homehero:px-10 ${HOME_HEADER_INSET}`}
         style={{
           borderColor: SOFT_BORDER,
           background: [
@@ -927,7 +933,7 @@ export function HomeStartPanel({
           </div>
         ) : null}
         {!inlineConversation ? (
-          <div className={`mb-4 ${HOME_HEADER_ROW}`} data-home-hero-identity="" data-home-header-row="hero">
+          <div className={`mb-3 ${HOME_HEADER_ROW}`} data-home-hero-identity="" data-home-header-row="hero">
             <span
               aria-hidden
               className="flex size-10 shrink-0 items-center justify-center rounded-[12px] border"
@@ -977,7 +983,7 @@ export function HomeStartPanel({
         <div
           // scroll-mt: when the app scrolls the chat into view (resume, expand), phones (< 768px, where the
           // shared navigation opener floats top-left) stop it below that button instead of under it.
-          className={`${inlineConversation ? "" : "mt-6 "}min-w-0 scroll-mt-4 rounded-[20px] border transition-[border-color,box-shadow] duration-200 ${COMPOSER_EASE} motion-reduce:transition-none max-md:scroll-mt-[68px] ${cardRegions ? "p-0" : refined ? "p-2.5 sm:p-3" : "px-3 pb-3 pt-3 sm:px-5 sm:pb-4 sm:pt-4"}`}
+          className={`${inlineConversation ? "" : "mt-4 "}min-w-0 scroll-mt-4 rounded-[20px] border transition-[border-color,box-shadow] duration-200 ${COMPOSER_EASE} motion-reduce:transition-none max-md:scroll-mt-[68px] ${cardRegions ? "p-0" : refined ? "p-2.5 sm:p-3" : "px-3 pb-3 pt-3 sm:px-5 sm:pb-4 sm:pt-4"}`}
           style={{
             // Refined, no conversation: the card IS the composer box (tinted), so there is one border only.
             background: refined && !inlineConversation ? COMPOSER_BOX_BG : "var(--luxia-surface)",
@@ -1176,7 +1182,7 @@ export function HomeStartPanel({
           <div
             role="group"
             aria-label="Suggested questions"
-            className="mt-5 flex min-w-0 flex-wrap gap-2.5 sm:gap-3"
+            className="mt-4 flex min-w-0 flex-wrap gap-2.5 sm:gap-3"
             data-home-ai-starters=""
           >
             {suggestions.map((suggestion, index) => {

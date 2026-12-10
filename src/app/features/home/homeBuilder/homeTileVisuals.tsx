@@ -445,6 +445,41 @@ export function HomeTileEmptyState({ art, artClassName, wide, title, body, actio
   );
 }
 
+/**
+ * The empty state of a Small tile: the illustration (from 13.5rem of card width; the surface must be
+ * an `@container`), the title, then the action as a link or, without one, the sentence.
+ */
+export function HomeTileEmptyStateSmall({ art, title, body, action, dataAttribute = "data-home-collection-empty", actionData }: {
+  art?: (className: string) => ReactNode;
+  title: string;
+  body: string;
+  action?: { label: string; onClick: () => void };
+  dataAttribute?: string;
+  actionData?: string;
+}) {
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 items-center gap-3" {...{ [dataAttribute]: "" }}>
+      {art ? <span className="hidden @min-[13.5rem]:block">{art("w-[52px]")}</span> : null}
+      <div className="min-w-0 flex-1">
+        <p className="line-clamp-2 font-bold" style={{ fontSize: 14, lineHeight: "19px", color: HT.text }}>{title}</p>
+        {action ? (
+          <button
+            type="button"
+            onClick={action.onClick}
+            className={`relative z-[1] mt-0.5 inline-flex items-center gap-1 rounded-[6px] text-[12px] font-semibold leading-4 ${HOME_TILE_FOCUS_RING}`}
+            style={{ color: HT.link }}
+            {...(actionData ? { [actionData]: "" } : {})}
+          >
+            {action.label}<ChevronRight size={12} strokeWidth={2} aria-hidden />
+          </button>
+        ) : (
+          <p className="line-clamp-2 luxia-type-meta" style={{ color: HT.secondary }}>{body}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** Icon-led context text in a row's second line (information only). */
 export function HomeTileMeta({ icon, children }: { icon?: ReactNode; children: string }) {
   return (
@@ -522,7 +557,7 @@ export function HomeTileStackCard({ leading, title, onOpen, ariaLabel, meta, asi
         <ItemName title={title} onOpen={onOpen} ariaLabel={ariaLabel} step="md" />
         {meta ? <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 luxia-type-meta" style={{ color: HT.secondary }}>{meta}</span> : null}
       </span>
-      {aside}
+      {aside ? <span className="shrink-0 text-right tabular-nums luxia-type-meta" style={{ color: HT.secondary }}>{aside}</span> : null}
       {control}
       {onOpen ? <ItemChevron size={16} /> : null}
     </div>

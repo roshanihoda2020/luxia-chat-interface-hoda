@@ -32,6 +32,7 @@ import {
   type HomeTileTitleStep,
   type HomeTileViewAll,
   HomeTileEmptyState,
+  HomeTileEmptyStateSmall,
   HomeTileStackCard,
 } from "./homeTileVisuals";
 import { ChevronRight, Clock3 } from "lucide-react";
@@ -368,13 +369,7 @@ function EntityEmptyTile({ density, label, empty, art }: { density: "small" | "m
   if (density === "small") {
     return (
       <HomeTileSurface density="small" label={label} className={`@container ${ENTITY_TILE_CLASS}`}>
-        <div className={`flex min-h-0 min-w-0 flex-1 items-center gap-3`} data-home-entity-empty="">
-          <span className="hidden @min-[13.5rem]:block">{art("w-[52px]")}</span>
-          <div className="min-w-0 flex-1">
-            <p className="line-clamp-2 font-bold" style={{ fontSize: 14, lineHeight: "19px", color: HT.text }}>{empty.title}</p>
-            <p className="line-clamp-2 luxia-type-meta" style={{ color: HT.secondary }}>{empty.body}</p>
-          </div>
-        </div>
+        <HomeTileEmptyStateSmall art={art} title={empty.title} body={empty.body} dataAttribute="data-home-entity-empty" />
       </HomeTileSurface>
     );
   }

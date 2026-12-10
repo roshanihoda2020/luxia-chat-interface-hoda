@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
-import { HOME_TILE_FOCUS_RING, HomeTileEmptyState, MoreRow, OpenCue } from "./homeTileVisuals";
+import { HOME_TILE_FOCUS_RING, HomeTileEmptyState, HomeTileEmptyStateSmall, MoreRow, OpenCue } from "./homeTileVisuals";
 import {
   HT,
   HomeTileSurface,
@@ -257,19 +256,7 @@ export function CollectionHomeTile({
     if (density === "small") {
       return (
         <HomeTileSurface density="small" label={label} className="@container">
-          <div className={`flex min-h-0 min-w-0 flex-1 items-center gap-3`} data-home-collection-empty="">
-            {emptyArt ? <span className="hidden @min-[13.5rem]:block">{emptyArt("w-[52px]")}</span> : null}
-            <div className="min-w-0 flex-1">
-              <p className="line-clamp-2 font-bold" style={{ fontSize: 14, lineHeight: "19px", color: HT.text }}>{empty.title}</p>
-              {empty.action ? (
-                <button type="button" onClick={empty.action.onClick} className={`relative z-[1] mt-0.5 inline-flex items-center gap-1 rounded-[6px] text-[12px] font-semibold leading-4 ${HOME_TILE_FOCUS_RING}`} style={{ color: HT.link }}>
-                  {empty.action.label}<ChevronRight size={12} strokeWidth={2} aria-hidden />
-                </button>
-              ) : (
-                <p className="line-clamp-2 luxia-type-meta" style={{ color: HT.secondary }}>{empty.body}</p>
-              )}
-            </div>
-          </div>
+          <HomeTileEmptyStateSmall art={emptyArt} title={empty.title} body={empty.body} action={empty.action} />
         </HomeTileSurface>
       );
     }
