@@ -953,7 +953,7 @@ export function HomeStartPanel({
         >
           {aiMode || project ? "What would you like to find out?" : "You're not in a Project yet"}
         </h2>}
-        {!inlineConversation ? (
+        {!inlineConversation && !(coreUxPreview && established) ? (
           <p className="mt-2 max-w-[600px] luxia-type-body-default" style={{ color: "var(--luxia-text-secondary)" }} data-home-hero-description="">
             {aiMode
               ? "Get instant answers, explore capabilities, and learn how to make the most of Luxia."

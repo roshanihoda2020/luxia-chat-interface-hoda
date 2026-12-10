@@ -90,9 +90,9 @@ export interface HomeDefaultFacts {
   hasVidgets?: boolean;
   /**
    * The entities shown as Individual tiles (ENABLE_REFINED_LUXIA_DEFAULT); a missing one is left out.
-   * `soleProject`: the user's only Project, when they have exactly one (minimal default).
+   * `soleProject` / `soleChat`: the user's only Project / Chat, when they have exactly one (minimal default).
    */
-  targets?: Partial<Record<"project" | "galaxy" | "chat" | "dashboard" | "vidget" | "soleProject", HomeTileTarget>>;
+  targets?: Partial<Record<"project" | "galaxy" | "chat" | "dashboard" | "vidget" | "soleProject" | "soleChat", HomeTileTarget>>;
   /** Simplified Core UX preview: the minimal default (see createMinimalDefaultHomeLayout). */
   minimal?: boolean;
 }
@@ -167,37 +167,94 @@ export function createDefaultHomeLayout(
 }
 
 /**
- * Simplified Core UX preview · minimal default for new or reset users (saved layouts are never
- * replaced). Below the setup guide, Ask Luxia and Search: Your Projects beside Recent chats, with no
- * Individual tile repeating an item of its collection. Everything else (Galaxies, tools, Dashboards,
- * Vidgets, Discover) stays one click away in Customize Home.
+ * Simplified Core UX preview · default for new or reset users (saved layouts are never replaced),
+ * chosen by content so Home grows with the user's work.
  *
- *   ┌────────── 6 ───────────┬────────── 6 ───────────┐
- *   │ Projects (updated)     │ Recent chats           │
- *   └────────────────────────┴────────────────────────┘
+ * Getting started (no Project, or a Project without Chats yet): only what exists, compact.
+ *   One Project is an Individual Project tile (Medium); several, the Projects collection. One Chat is
+ *   an Individual Chat tile (Medium); several, Recent chats. Each takes the rest of the row beside a
+ *   Medium tile (Two-thirds), or the full row alone.
  *
- * With exactly one Project there is nothing to list yet: that Project is an Individual Project tile
- * (Medium; Recent chats Two-thirds beside it), and the Projects collection takes its place once a
- * second Project exists.
+ * Established (several Projects and several Chats): work first, then every Project's Galaxy beside
+ * the tools, then the Project-wide resources the user has; a family with nothing to show is left out
+ * and its partner takes the full row.
+ *   ┌────────── 6 ──────────┬────────── 6 ──────────┐
+ *   │ Projects (updated)    │ Recent chats          │
+ *   ├────────── 8 ──────────┴─────┬───── 4 ────────┤
+ *   │ Galaxies (Featured)         │ Tools (Soft)   │
+ *   ├────────── 6 ──────────┬─────┴────────────────┤
+ *   │ Dashboards            │ Vidgets              │
+ *   └───────────────────────┴──────────────────────┘
  */
-function createMinimalDefaultHomeLayout(facts: HomeDefaultFacts): HomeLayout {
+type MinimalEntry = { id: string; type: HomeTileType; size: HomeTileSize; config: HomeTileConfig; target?: HomeTileTarget };
+
+function packRows(rows: ReadonlyArray<ReadonlyArray<MinimalEntry | false | undefined>>): HomeTile[] {
   const tiles: HomeTile[] = [];
-  const both = Boolean(facts.hasProjects && facts.hasChats);
-  const alone = (type: HomeTileType): HomeTileSize => (getHomeTileDefinition(type).allowedSizes.includes("wide") ? "wide" : "large");
-  const sole = facts.targets?.soleProject;
-  if (facts.hasProjects && sole) {
-    tiles.push(defaultTile(DEFAULT_HOME_TILE_IDS.project, "project", 0, 0, "medium", { surface: "default" }, sole));
-  } else if (facts.hasProjects) {
-    tiles.push(defaultTile(DEFAULT_HOME_TILE_IDS.projects, "projects-collection", 0, 0, both ? "large" : alone("projects-collection"), { view: "updated", surface: "default" }));
+  let y = 0;
+  for (const row of rows) {
+    const present = row.filter((entry): entry is MinimalEntry => Boolean(entry));
+    if (present.length === 0) continue;
+    let x = 0;
+    for (const entry of present) {
+      const allowed = getHomeTileDefinition(entry.type).allowedSizes;
+      // Alone in its row: the widest size the tile offers up to Full width.
+      const size: HomeTileSize = present.length > 1 ? entry.size : allowed.includes("wide") ? "wide" : allowed.includes("two-thirds") ? "two-thirds" : entry.size;
+      const tile = defaultTile(entry.id, entry.type, x, y, size, entry.config, entry.target);
+      tiles.push(tile);
+      x += tile.w;
+    }
+    y += 4;
   }
-  if (facts.hasChats) {
-    // Beside a Medium Project tile, Recent chats takes the rest of the row (Two-thirds, where offered).
-    const besideSole = Boolean(both && sole && getHomeTileDefinition("chats-collection").allowedSizes.includes("two-thirds"));
-    const x = besideSole ? 4 : both ? 6 : 0;
-    const size: HomeTileSize = besideSole ? "two-thirds" : both ? "large" : alone("chats-collection");
-    tiles.push(defaultTile(DEFAULT_HOME_TILE_IDS.chats, "chats-collection", x, 0, size, { surface: "default" }));
+  return tiles;
+}
+
+function createMinimalDefaultHomeLayout(facts: HomeDefaultFacts): HomeLayout {
+  const soleProject = facts.targets?.soleProject;
+  const soleChat = facts.targets?.soleChat;
+  const sections = { ...DEFAULT_HOME_SECTIONS, discover: "hidden" as const };
+  const surface = { surface: "default" as const };
+  const established = Boolean(facts.hasProjects && facts.hasChats && !soleProject && !soleChat);
+  if (!established) {
+    const project: MinimalEntry | false = Boolean(facts.hasProjects) && (soleProject
+      ? { id: DEFAULT_HOME_TILE_IDS.project, type: "project", size: "medium", config: surface, target: soleProject }
+      : { id: DEFAULT_HOME_TILE_IDS.projects, type: "projects-collection", size: "large", config: { view: "updated", ...surface } });
+    const chat: MinimalEntry | false = Boolean(facts.hasChats) && (soleChat
+      ? { id: DEFAULT_HOME_TILE_IDS.chat, type: "chat", size: "medium", config: surface, target: soleChat }
+      : { id: DEFAULT_HOME_TILE_IDS.chats, type: "chats-collection", size: "large", config: surface });
+    // A Medium tile beside a collection: the collection takes the rest of the row.
+    const widen = (entry: MinimalEntry | false, partner: MinimalEntry | false): MinimalEntry | false =>
+      entry && partner && partner.size === "medium" && entry.size === "large" && getHomeTileDefinition(entry.type).allowedSizes.includes("two-thirds")
+        ? { ...entry, size: "two-thirds" }
+        : entry;
+    const row = [widen(project, chat), widen(chat, project)];
+    const bothMedium = row.every((entry) => entry && entry.size === "medium");
+    // Two Medium tiles share the row and keep their size (no stretching of single items).
+    const tiles = bothMedium
+      ? row.filter((entry): entry is MinimalEntry => Boolean(entry)).map((entry, index) => defaultTile(entry.id, entry.type, index * 4, 0, "medium", entry.config, entry.target))
+      : packRows([row]).map((tile) => (getHomeTileDefinition(tile.type).model === "item" ? { ...tile, ...sizeOf("medium") } : tile));
+    return { schemaVersion: HOME_LAYOUT_SCHEMA_VERSION, tiles, sections };
   }
-  return { schemaVersion: HOME_LAYOUT_SCHEMA_VERSION, tiles, sections: { ...DEFAULT_HOME_SECTIONS, discover: "hidden" } };
+  const tools: MinimalEntry = { id: DEFAULT_HOME_TILE_IDS.tools, type: "tools-collection", size: "medium", config: { surface: "soft" } };
+  const tiles = packRows([
+    [
+      { id: DEFAULT_HOME_TILE_IDS.projects, type: "projects-collection", size: "large", config: { view: "updated", ...surface } },
+      { id: DEFAULT_HOME_TILE_IDS.chats, type: "chats-collection", size: "large", config: surface },
+    ],
+    [
+      { id: DEFAULT_HOME_TILE_IDS.galaxies, type: "galaxies-collection", size: "two-thirds", config: { surface: "featured" } },
+      tools,
+    ],
+    [
+      facts.hasDashboards && { id: DEFAULT_HOME_TILE_IDS.dashboards, type: "dashboards-collection", size: "large", config: surface },
+      facts.hasVidgets && { id: DEFAULT_HOME_TILE_IDS.vidgets, type: "vidgets-collection", size: "large", config: surface },
+    ],
+  ]);
+  return { schemaVersion: HOME_LAYOUT_SCHEMA_VERSION, tiles, sections };
+}
+
+function sizeOf(size: HomeTileSize) {
+  const preset = getHomeTileSizePreset(size);
+  return { w: preset.w, h: preset.h };
 }
 
 /**
