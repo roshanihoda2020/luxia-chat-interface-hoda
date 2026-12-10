@@ -1,5 +1,5 @@
 import { Eye } from "lucide-react";
-import { setCoreUxPreview, useCoreUxPreview } from "./previewMode";
+import { coreUxVariant, setCoreUxPreview, setCoreUxVariant, useCoreUxPreview, type CoreUxVariant } from "./previewMode";
 
 /**
  * Slim tab on the top edge, shown only while the Simplified Core UX preview is on.
@@ -35,6 +35,22 @@ export function CoreUxPreviewBanner({ demo }: {
           <span className="hidden sm:inline">Show original</span>
           <span className="sm:hidden">Original</span>
         </button>
+        <span aria-hidden className="hidden h-3.5 w-px bg-white/25 sm:block" />
+        <label className="flex items-center gap-1 font-medium text-white/90">
+          <span className="hidden sm:inline">Variant</span>
+          <select
+            data-core-ux-variant=""
+            value={coreUxVariant()}
+            onChange={(event) => setCoreUxVariant(event.target.value as CoreUxVariant)}
+            aria-label="Comparison variant"
+            className="rounded-md border border-white/25 bg-transparent px-1 py-0.5 text-[11px] text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:text-[12px] [&>option]:text-[#2B1A4E]"
+          >
+            <option value="b">B · Current</option>
+            <option value="c">C · Sidebar</option>
+            <option value="d">D · Expert layout</option>
+            <option value="e">E · Combined</option>
+          </select>
+        </label>
         {demo ? (
           <>
             <span aria-hidden className="hidden h-3.5 w-px bg-white/25 sm:block" />

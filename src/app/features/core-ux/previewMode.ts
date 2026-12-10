@@ -73,3 +73,64 @@ export function useCoreUxPreview(): boolean {
     () => false,
   );
 }
+
+/**
+ * Comparison variants inside the preview (design review only; no effect outside the preview):
+ *   b · Simplified Core UX as of checkpoint 50f096c
+ *   c · b + workspace sidebar (Projects and conversations in the left navigation)
+ *   d · b + expert layout and onboarding corrections
+ *   e · c + d combined (default)
+ * Activation: ?ux=b|c|d|e (kept for the tab). The original experience stays ?core-ux=original.
+ */
+export type CoreUxVariant = "b" | "c" | "d" | "e";
+export const CORE_UX_VARIANT_PARAM = "ux";
+const VARIANT_KEY = "luxia-core-ux-variant";
+const VARIANTS: CoreUxVariant[] = ["b", "c", "d", "e"];
+
+function readVariant(): CoreUxVariant {
+  if (!CORE_UX_PREVIEW_BUILD) return "b";
+  try {
+    const param = new URLSearchParams(window.location.search).get(CORE_UX_VARIANT_PARAM) as CoreUxVariant | null;
+    if (param && VARIANTS.includes(param)) {
+      window.sessionStorage.setItem(VARIANT_KEY, param);
+      return param;
+    }
+    const saved = window.sessionStorage.getItem(VARIANT_KEY) as CoreUxVariant | null;
+    return saved && VARIANTS.includes(saved) ? saved : "e";
+  } catch {
+    return "e";
+  }
+}
+
+const variant = readVariant();
+
+export function coreUxVariant(): CoreUxVariant {
+  return active ? variant : "b";
+}
+/** Workspace sidebar (Projects and conversations in the left navigation): variants c and e. */
+export function isWorkspaceSidebar(): boolean {
+  const current = coreUxVariant();
+  return active && (current === "c" || current === "e");
+}
+/** Expert layout and onboarding corrections: variants d and e. */
+export function isExpertLayout(): boolean {
+  const current = coreUxVariant();
+  return active && (current === "d" || current === "e");
+}
+export function useWorkspaceSidebar(): boolean {
+  return useCoreUxPreview() && isWorkspaceSidebar();
+}
+export function useExpertLayout(): boolean {
+  return useCoreUxPreview() && isExpertLayout();
+}
+/** Switches the comparison variant (reloads, like Show original, so no state leaks between variants). */
+export function setCoreUxVariant(next: CoreUxVariant): void {
+  if (!CORE_UX_PREVIEW_BUILD) return;
+  try {
+    window.sessionStorage.setItem(VARIANT_KEY, next);
+    const url = new URL(window.location.href);
+    url.searchParams.set(CORE_UX_PREVIEW_PARAM, "preview");
+    url.searchParams.set(CORE_UX_VARIANT_PARAM, next);
+    window.location.assign(url.toString());
+  } catch { /* prototype only */ }
+}

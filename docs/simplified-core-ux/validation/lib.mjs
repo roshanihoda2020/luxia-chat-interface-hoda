@@ -21,7 +21,7 @@ export async function openBrowser({ port, outDir, user = "user-05", width = 1440
   const send = (method, params = {}) => new Promise((res) => { const i = ++id; pending.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
   const ev = async (expression) => { const r = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }); if (r.result?.exceptionDetails) console.log("EVAL ERR", r.result.exceptionDetails.exception?.description?.split("\n")[0]); return r.result?.result?.value; };
   await send("Page.enable"); await send("Runtime.enable");
-  await send("Page.addScriptToEvaluateOnNewDocument", { source: `try{localStorage.setItem("luxia.prototype-signed-in.v1","1");localStorage.setItem("luxia.prototype-demo-identity.v1",${JSON.stringify(user)});localStorage.setItem("luxia-home-visited:v1:user:"+${JSON.stringify(user)},"true")}catch(e){}` });
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: `try{localStorage.setItem("luxia.prototype-signed-in.v1","1");localStorage.setItem("luxia.prototype-demo-identity.v1",${JSON.stringify(user)});localStorage.setItem("luxia-home-visited:v1:user:"+${JSON.stringify(user)},"true");${process.env.UX ? `if(!new URLSearchParams(location.search).get("ux"))sessionStorage.setItem("luxia-core-ux-variant",${JSON.stringify(process.env.UX)});` : ""}}catch(e){}` });
   const viewport = async (w, h = height) => send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
   await viewport(width);
   const go = async (route, wait = 2500) => {

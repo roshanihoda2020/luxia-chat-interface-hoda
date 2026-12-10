@@ -159,7 +159,8 @@ import {
 } from "@/app/features/settings";
 import { Toaster, toast } from "sonner";
 import { CoreUxPreviewBanner } from "./features/core-ux/CoreUxPreviewBanner";
-import { CORE_UX_DEMO_USER_PREFIX, isCoreUxPreview, useCoreUxPreview } from "./features/core-ux/previewMode";
+import { CORE_UX_DEMO_USER_PREFIX, isCoreUxPreview, isWorkspaceSidebar, useCoreUxPreview, useWorkspaceSidebar } from "./features/core-ux/previewMode";
+import type { SidebarWorkspace } from "./features/navigation/WorkspaceNav";
 import { UnifiedContextControl } from "./features/core-ux/UnifiedContextControl";
 import { publishSetupEnv, replaySetup, useSetupStatus } from "./features/core-ux/onboarding/onboardingStore";
 import { GuidedStepLayer } from "./features/core-ux/onboarding/GuidedSetup";
@@ -333,7 +334,7 @@ import { ToolsPage } from "@/app/features/tools";
 import { connectedTabsClass, ENABLE_CONNECTED_WORKSPACE_TABS } from "@/app/features/chat/connectedWorkspaceTabs"; // [connected-tabs experiment]
 import { ConnectedWorkspaceColumn } from "@/app/features/chat/ConnectedWorkspaceColumn"; // [connected-tabs experiment]
 import { ENABLE_WORKSPACE_DEFAULT_LAYOUT, SHOW_FIND_CHATS_HEADER_ACTION, WORKSPACE_CHATS_PANEL_MIN_VIEWPORT } from "@/app/features/chat/workspaceLayoutDefaults"; // [workspace default layout]
-import { getLuxiaAiConversation, LUXIA_AI_WORKSPACE_AVAILABLE, LuxiaAiWorkspacePage, setHomeLuxiaAiConversation } from "@/app/features/luxia-ai";
+import { getLuxiaAiConversation, LUXIA_AI_WORKSPACE_AVAILABLE, LuxiaAiWorkspacePage, setHomeLuxiaAiConversation, useLuxiaAiConversations } from "@/app/features/luxia-ai";
 import { ExplorePage } from "@/app/features/explore/ExplorePage";
 import { useExploreFeed } from "@/app/features/explore/useExploreFeed";
 import type { ExploreAction, ExploreContentSectionId, ExploreReturnTo, ExploreSectionId } from "@/app/features/explore/types";
@@ -1441,7 +1442,9 @@ export default function App() {
   const [workspaceChatsToken, setWorkspaceChatsToken] = useState(0);
   const wasInChatWorkspaceRef = useRef(false);
   useLayoutEffect(() => {
-    if (!ENABLE_WORKSPACE_DEFAULT_LAYOUT) return;
+    // The workspace sidebar (preview variants c and e) already lists the conversations: the Chat view
+    // keeps the navigation as the user left it instead of collapsing it and opening the Chats panel.
+    if (!ENABLE_WORKSPACE_DEFAULT_LAYOUT || isWorkspaceSidebar()) return;
     if (inChatWorkspace && !wasInChatWorkspaceRef.current) {
       setWorkspaceNavCollapsed(true);
       if (window.innerWidth >= WORKSPACE_CHATS_PANEL_MIN_VIEWPORT) setWorkspaceChatsToken((token) => token + 1);
@@ -7502,6 +7505,72 @@ export default function App() {
     [sidebarSwitchableProjects, workingAccessibleOverviewConstellations],
   );
   const coreUxPreview = useCoreUxPreview();
+  // Simplified Core UX · workspace sidebar (preview variants c and e): every accessible Project with
+  // its conversations, and one recent list across Ask Luxia, Galaxy and Constellation chats. Built
+  // from the existing stores; opening uses the existing handlers, so Chat Tabs stay in sync.
+  const workspaceSidebarOn = useWorkspaceSidebar();
+  const sidebarAskLuxia = useLuxiaAiConversations(prototypeUserId);
+  const sidebarWorkspace: SidebarWorkspace | undefined = (() => {
+    if (!workspaceSidebarOn) return undefined;
+    const started = (chat: Chat) => INITIAL_CHATS.some((seed) => seed.id === chat.id) || (chatMessages[chat.id]?.length ?? 0) > 0;
+    const saved = workingAccessibleChats.filter((chat) => !chat.draft);
+    const projects = accessibleHomeProjects.filter((project) => project.status !== "archived");
+    const projectName = new Map(projects.map((project) => [project.id, project.name]));
+    const seededOrder = new Map(recentWork.map((item, index) => [item.chatId, index]));
+    const projectChats = saved
+      .filter((chat) => projectName.has(chat.projectId) && started(chat))
+      .map((chat) => ({
+        key: `chat:${chat.id}`,
+        id: chat.id,
+        title: chat.label,
+        kind: (chat.chatType === "galaxy" ? "galaxy" : "constellation") as "galaxy" | "constellation",
+        projectName: projectName.get(chat.projectId),
+        at: chatActivityAt[chat.id] ?? 0,
+        order: seededOrder.get(chat.id) ?? Number.MAX_SAFE_INTEGER,
+      }));
+    const asks = sidebarAskLuxia.conversations.map((conversation) => ({
+      key: `ask:${conversation.id}`,
+      id: conversation.id,
+      title: conversation.title,
+      kind: "ask" as const,
+      projectName: undefined,
+      at: conversation.updatedAt,
+      order: Number.MAX_SAFE_INTEGER,
+    }));
+    // Activity with a real time first (newest first), then seeded demo Chats in their existing order.
+    const recent = [...projectChats, ...asks]
+      .sort((a, b) => (b.at - a.at) || (a.order - b.order))
+      .map(({ key, id, title, kind, projectName: name }) => ({ key, id, title, kind, projectName: name }));
+    return {
+      projects: projects.map((project) => ({
+        id: project.id,
+        name: project.name,
+        chats: saved.filter((chat) => chat.projectId === project.id).map((chat) => ({
+          id: chat.id,
+          title: chat.label,
+          kind: chat.chatType === "galaxy" ? "galaxy" as const : "constellation" as const,
+          started: started(chat),
+        })),
+      })),
+      recent,
+      activeProjectId: activeProjectId ?? null,
+      activeChatId: appView === "chat" ? activeChat : null,
+      activeAskId: appView === "home" || appView === "luxia-ai" ? sidebarAskLuxia.homeConversationId : null,
+      canCreateProject: canCreateProject(prototypeUserId),
+      onOpenProject: (projectId) => whenUnsavedNavigationAllows(() => handleOpenProjectOverview(projectId, "overview")),
+      onOpenChat: (chatId) => whenUnsavedNavigationAllows(() => handleSelectChat(chatId)),
+      onOpenAsk: (conversationId) => whenUnsavedNavigationAllows(() => handleOpenLuxiaAi(conversationId)),
+      onNewProject: () => setShowNewProjectModal(true),
+      onAllProjects: () => whenUnsavedNavigationAllows(() => navigateHomeView("projects")),
+      onNewChat: () => whenUnsavedNavigationAllows(() => {
+        // A fresh Ask Luxia box on Home, with the unified context selector (Luxia help or a Project).
+        setHomeLuxiaAiConversation(prototypeUserId, null);
+        navigateHomeView("overview");
+        window.setTimeout(() => document.querySelector<HTMLTextAreaElement>("[data-home-ask-composer] textarea")?.focus(), 120);
+      }),
+      onAllChats: () => whenUnsavedNavigationAllows(() => navigateHomeView("your-work")),
+    };
+  })();
   /** Simplified Core UX picker: member Projects with their usable knowledge count. */
   const composerPickerProjects: HomeProjectCard[] = useMemo(
     () => accessibleHomeProjects.flatMap((project) => {
@@ -8044,6 +8113,7 @@ export default function App() {
         </button>
       ) : null}
       <LeftNav
+        workspace={sidebarWorkspace}
         collapsed={leftNavCollapsed}
         onToggleCollapsed={handleLeftNavToggle}
         isMobileDrawer={isMobileNav}

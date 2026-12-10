@@ -29,6 +29,7 @@ import {
   TooltipTrigger,
 } from "@/app/components/ui/tooltip";
 import { AccountMenu } from "@/app/features/navigation/AccountMenu";
+import { WorkspaceNav, type SidebarWorkspace } from "@/app/features/navigation/WorkspaceNav";
 import { LX } from "@/app/features/active-data-tables/luxiaTokens";
 import type { ProjectNavSection } from "@/app/features/project-overview/types";
 import { formatOrganizationRoleLabel, NO_PROJECT_ROLE_LABEL } from "@/app/features/permissions/currentUser";
@@ -262,6 +263,8 @@ export type LeftNavProps = {
    * since is closed again. Manual toggles always win inside the workspace.
    */
   workspaceChatsPanel?: { openToken: number; inWorkspace: boolean };
+  /** Simplified Core UX preview (variants c and e): Projects and conversations in the sidebar. */
+  workspace?: SidebarWorkspace;
 };
 
 /** Explore Luxia: a compass, drawn at the nav icon size and colour like the Luxia icons. */
@@ -1062,6 +1065,7 @@ export function LeftNav({
   onLogout,
   onSecondaryRailOpenChange,
   workspaceChatsPanel,
+  workspace,
 }: LeftNavProps) {
   const reactId = useId();
   const constellationsPanelId = `${reactId}-constellations-rail`;
@@ -2155,6 +2159,12 @@ export function LeftNav({
                   </Fragment>
                 ))}
               </nav>
+
+              {workspace ? (
+                <div className={navPadding}>
+                  <WorkspaceNav workspace={workspace} collapsed={railCollapsed} onNavigate={() => { closeFlyout(); onMobileClose?.(); }} />
+                </div>
+              ) : null}
 
               {showProjectNav ? (
                 <>

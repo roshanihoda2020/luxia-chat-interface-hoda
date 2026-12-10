@@ -36,7 +36,8 @@ the preview; original comparison mode stays the `main` baseline). Labels:
 | `ce26d58` | Search position and Ask Luxia refinements gated to the preview (M4k) | 3 |
 | `9560a68`, `e63d828` | One guide card in three placements, inline completion, Previous tip rules, Create Chat path, Data Source explanation, purple progress (M4k) | 1, 2, 4, 8 |
 | `c86e527` | Optional internal creation actions in the tile catalog (M4k2) | 5, 3 |
-| next `feat(tiles)` | Two-zone Overview composition, preview capacities, Chats count; established Home default and single-item defaults (M4k2) | 5, 3, 8 |
+| `6f6dff3`, `56fe824`, `50f096c` | Two-zone Overview composition, preview capacities, Chats count; established Home default and single-item defaults; compact inline guidance (M4k2) | 5, 3, 1, 8 |
+| next `feat(navigation)` | Comparison variants and workspace sidebar (M5a) | 7, 4, 8 |
 
 Shared dependency: `src/app/App.tsx` is touched by most areas (it owns routing, app state and the
 handlers the new UI calls); each change there is a small, separately readable block guarded by
@@ -207,9 +208,23 @@ handlers the new UI calls); each change there is a small, separately readable bl
   `chat-context/ComposerContextRow.tsx`.
 - **Tests:** `pos.mjs` (111).
 
+## 4b. Workspace navigation — production-intended (preview variants c, e)
+- **Objective:** Projects and conversations reachable from the sidebar everywhere (Claude-like
+  principles, Luxia visuals); the sidebar finds and opens, Chat Tabs switch open conversations.
+- **Files:** new `navigation/WorkspaceNav.tsx` (`SidebarWorkspace`); `navigation/LeftNav.tsx` (`workspace`
+  prop, rendered after the global nav); `App.tsx` (`sidebarWorkspace` from accessible Projects,
+  accessible saved Chats, `chatActivityAt`, `recentWork` order and the Ask Luxia store
+  `useLuxiaAiConversations`; handlers `handleOpenProjectOverview`, `handleSelectChat`, `handleOpenLuxiaAi`,
+  New Project dialog, `navigateHomeView`; the chat-view auto-collapse is skipped in these variants).
+- **Supported conversation types:** Ask Luxia, Galaxy, PDF / CSV / Database Constellation chats. Writing
+  Assistant and VerifAI have no navigable conversation history of their own (not listed).
+- **Backend:** a production list endpoint for Projects with conversation summaries and a unified
+  recent-conversations feed across types.
+- **Tests:** `m5s.mjs`.
+
 ## 7. Preview-only Demo Infrastructure — preview-only, never ships
 - **Objective:** design review and A/B comparison.
-- **UX:** preview banner (Show original; Restart First-Time Demo; Return to original user); one
+- **UX:** preview banner (Show original; Variant b/c/d/e; Restart First-Time Demo; Return to original user); one
   short row on phones so it does not cover the page.
 - **Commits:** `1eeab47`, `a608f7f`.
 - **Files:** `core-ux/previewMode.ts`, `core-ux/CoreUxPreviewBanner.tsx`, `App.tsx`

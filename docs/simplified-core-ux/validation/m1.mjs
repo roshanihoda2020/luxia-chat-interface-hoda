@@ -5,7 +5,7 @@ const TA = `textarea[placeholder="Ask something"]`;
 const trig = () => b.ev(`document.querySelector("[data-core-ux-context-trigger]")?.innerText.replace(/\\s+/g," ").trim()`);
 const draft = () => b.ev(`document.querySelector('${TA}')?.value`);
 await b.go("/projects/project-05/chats?core-ux=preview");
-await b.clickText("button", "Chat name 13"); await sleep(1500);
+await b.clickText("button:not([data-core-ux-workspace-nav] button)", "Chat name 13"); await sleep(1500);
 b.ok(await b.ev(`!!document.querySelector("[data-core-ux-context-trigger]")`), "unified control shown");
 b.ok(!(await b.ev(`!!document.querySelector("[data-luxia-ctx-project]")`)), "old project selector gone");
 b.ok(await b.ev(`!!document.querySelector("[data-core-ux-capsule-identity]")`), "capsule identity read-only");
@@ -44,7 +44,7 @@ console.log("returned:", await trig(), "draft:", await draft());
 b.ok((await draft()) === "draft B", "draft B still in its original Project chat", await draft());
 // original mode
 await b.go("/projects/project-05/chats?core-ux=original");
-await b.clickText("button", "Chat name 13"); await sleep(1500);
+await b.clickText("button:not([data-core-ux-workspace-nav] button)", "Chat name 13"); await sleep(1500);
 b.ok(await b.ev(`!!document.querySelector("[data-luxia-ctx-project]") || !!document.querySelector("[data-luxia-ctx-knowledge]")`), "original selectors back");
 b.ok(await b.ev(`!!document.querySelector("button[data-luxia-inspector-knowledge]")`), "original capsule switcher back");
 b.ok(!(await b.ev(`!!document.querySelector("[data-core-ux-banner]")`)), "no banner in original");
