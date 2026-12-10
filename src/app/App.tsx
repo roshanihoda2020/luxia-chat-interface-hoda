@@ -10220,7 +10220,9 @@ export default function App() {
         constellations={projectAssistantConstellations}
         // Ask Navigator helps navigate a Project (Project Overview and other Project pages);
         // it is not offered inside the Chat environment (Constellation or Galaxy Chat).
-        visible={showProjectContext && appView !== "chat"}
+        // Simplified Core UX preview: not over Create Constellation, where the floating button sat on
+        // top of the form's Continue / Create action.
+        visible={showProjectContext && appView !== "chat" && !(coreUxPreview && appView === "constellation-create")}
         open={projectAssistantOpen}
         onOpenChange={setProjectAssistantOpen}
         messages={projectAssistantMessages}
