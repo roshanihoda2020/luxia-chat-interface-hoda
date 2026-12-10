@@ -1785,6 +1785,7 @@ export function HomePage({
               steps={setupSection.steps}
               onHide={setupSection.onHide}
               progressText={setupSection.progressText}
+              progress={setupSection.progress}
               completeText={setupSection.completeText}
               footer={setupSection.footer}
             />

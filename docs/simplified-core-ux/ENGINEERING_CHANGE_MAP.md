@@ -48,7 +48,11 @@ handlers the new UI calls); each change there is a small, separately readable bl
 - **Mock:** progress in localStorage `luxia-core-ux-setup:v1:user:<id>`; "first entry" = no record.
 - **Backend for production:** per-user setup progress storage; a real first-login signal; profile
   persistence; definition of "first question" (message sent vs answered).
-- **Tests:** `validation/m2.mjs` (32, three sizes), `m4b.mjs` (30), `m2c.mjs`.
+- **Progress model:** tutorial position (coach mark) vs completed setup (Home, real work only;
+  skipped never done) vs workspace readiness (Home line). Close (×) keeps the position; "Resume
+  setup" on Home. Spotlight: `Spotlight` in `GuidedSetup.tsx` (pointer-events-none, follows the
+  target, includes opened poppers); `guidedSetup.css` no longer styles the target.
+- **Tests:** `validation/m2.mjs` (32, three sizes), `m4b.mjs` (46), `m2c.mjs`.
 
 ## 2. Guided Knowledge Setup — production-intended
 - **Objective:** guide knowledge creation inside the existing Constellation create flow.

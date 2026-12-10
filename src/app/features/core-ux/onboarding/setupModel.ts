@@ -69,8 +69,12 @@ export function buildSetupSteps(facts: SetupFacts, progress: SetupProgress): Set
   ];
 }
 
+/**
+ * Completed setup: steps finished by real work out of every step that applies to this user (the same
+ * total the guide's "Step N of M" uses). Skipped steps count in the total but are never done.
+ */
 export function setupScore(steps: SetupStep[]): { done: number; total: number; percent: number } {
-  const counted = steps.filter((step) => step.state !== "not-applicable" && step.state !== "skipped");
+  const counted = steps.filter((step) => step.state !== "not-applicable");
   const done = counted.filter((step) => step.state === "done").length;
   const total = counted.length;
   return { done, total, percent: total === 0 ? 100 : Math.round((done / total) * 100) };

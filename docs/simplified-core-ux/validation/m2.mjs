@@ -42,7 +42,7 @@ await b.click("[data-core-ux-guide-primary]"); await sleep(400);
 await b.click("[data-core-ux-guide-primary]"); await sleep(800);
 b.ok(/Create your first Project/.test((await card()) || ""), "project mark", await card());
 await shot("project-mark");
-await b.click("[data-core-ux-guide-pause]"); await sleep(500);
+await b.click("[data-core-ux-guide-close]"); await sleep(500);
 b.ok((await card()) === null, "pause hides card");
 await b.ev(`document.querySelector('[data-home-section="get-started"]').scrollIntoView({block:"start"})`); await sleep(400);
 await shot("paused-section");

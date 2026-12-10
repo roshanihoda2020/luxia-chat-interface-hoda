@@ -197,7 +197,8 @@ Capture progressively; the final ZIP must reflect the latest version.
 | M4 | Simplified Project experience | Done |
 | M4b | First-time experience: welcome, Back/review, Replay, Restart First-Time Demo | Done; awaiting the product owner's design review |
 | M4c | Guidance inside real workflows (knowledge creation by type, settings: required vs later) | Done |
-| M4d | Onboarding refinement from review: progress clarity, Continue later / Resume Setup, card cleanup, spotlight | Next |
+| M4d | Onboarding refinement from review: progress clarity, close / Resume setup, contextual skip, card cleanup, spotlight | Done |
+| M4e | Interactive spotlight guidance inside Create Constellation (Basics / Add Data / Review, PDF / CSV / Database / existing), feature first-use guides | Next |
 | M5 | Product-wide simplification | To do |
 | M6 | Validation, audit ZIP and review | To do |
 
@@ -254,6 +255,27 @@ Capture progressively; the final ZIP must reflect the latest version.
 - After creating a Constellation the toast offers "Start a chat" (preview only).
 - Original Overview unchanged with the preview off.
 
+### M4d · Onboarding refinement and spotlight (done)
+
+- **Progress, three separate things:** (1) the coach mark shows only the *tutorial position* (one bar,
+  one segment per applicable step; the current segment fills with its marks, so every Next moves it);
+  (2) *completed setup* is on Home: "N of M steps done · K skipped" with the same total M as the
+  card's "Step n of M"; skipped steps count in M and are never done; complete = nothing left to do;
+  (3) *workspace readiness* is its own line on Home.
+- **Close (×)** in the card corner closes the whole guide and its spotlight and keeps the exact
+  position; Home shows a primary **Resume setup** that returns to it. "Continue later" was removed.
+- **Contextual skip:** "Skip for now" (optional profile), "Skip tour" (orientation); required steps
+  have no skip (closing leaves them not done). Only the relevant actions per step: profile = Skip for
+  now · Edit profile; tour = Skip tour · Back · Next; review = Back · Continue.
+- No duplicated title (the step name is shown only when the card title is a different mark).
+- **Spotlight:** soft dim of the page (rgba 24,14,44 at 0.3, no blur) around the target with a 2 px
+  purple ring, drawn by one pointer-events-none element (the page and the target stay usable);
+  follows the target every frame, eases between targets (instant with reduced motion), widens to
+  include a dropdown/popover opened from the page; modal dialogs pause the guide, popovers do not.
+  The "Ask Luxia" mark anchors the whole composer so its card never covers the "+" or context control.
+- Validation: `m4b.mjs` 46 / 46 (adds position-on-Next, skip not done, close/resume, skipped step
+  revisitable, spotlight pass-through, spotlight with dropdown, Home/card totals).
+
 ### M4c · Guided knowledge setup (done)
 
 - Constellation create: the inline guide adapts to step, type (PDF / CSV / Database) and Data Source
@@ -301,10 +323,13 @@ Capture progressively; the final ZIP must reflect the latest version.
 
 ## 7. Remaining tasks
 
-1. M4d onboarding refinement (product-owner review): separate tutorial position from completed
-   setup and workspace readiness (one progress indicator per card, consistent with the Home
-   section), "Continue later" + "Resume setup", cleaner card (no duplicated headings), and the soft
-   spotlight overlay (target sharp and interactive, rest gently dimmed, follows dialogs/dropdowns).
+1. M4e (product-owner review): replace the static inline banner in Create Constellation with
+   spotlight coach marks inside the real form — Basics (what a Constellation is, type, name,
+   optional description, Continue), Add Data (Data Source concept, PDF / CSV / Database / existing,
+   required fields, validation), Review (check, Create, success → first conversation) — all inside
+   Step 4 of 5, advancing on real actions. Audit other places guidance stops. Then lightweight,
+   dismissible, replayable first-use guides (Data Sources, Constellations, Galaxy, Capsule,
+   Dashboard, Vidgets) on the same guidance system.
 2. M5: "View all conversations" links (History footer, Chats panel), wording ("Open in Project"),
    empty states, spacing; before/after captures.
 3. M6: typecheck and build; preview-off parity vs `f1ce174`; journeys for user-06, user-05, user-04;

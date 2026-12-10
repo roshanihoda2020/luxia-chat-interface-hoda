@@ -125,7 +125,13 @@ export function GetStartedHomeTile({
   progressText,
   completeText,
   footer,
+  progress,
 }: {
+  /**
+   * Progress from the caller (done, total, and whether nothing is left to do), when steps that do not
+   * apply are still listed or a skipped step should not block completion.
+   */
+  progress?: { done: number; total: number; complete: boolean };
   density: HomeTileDensity;
   steps: HomeGuideStep[];
   onHide: () => void;
@@ -134,8 +140,9 @@ export function GetStartedHomeTile({
   completeText?: ReactNode;
   footer?: ReactNode;
 }) {
-  const done = steps.filter((step) => step.done).length;
-  if (steps.length > 0 && done === steps.length) {
+  const done = progress?.done ?? steps.filter((step) => step.done).length;
+  const total = progress?.total ?? steps.length;
+  if (progress ? progress.complete : steps.length > 0 && done === steps.length) {
     return (
       <HomeTileSurface
         density={density}
@@ -160,7 +167,7 @@ export function GetStartedHomeTile({
       corner={{ icon: (size) => <ListChecks size={size} strokeWidth={2} /> }}
     >
       <div className={`flex min-w-0 items-center justify-between gap-3 ${HOME_TILE_CORNER_CLEARANCE[density]}`}>
-        <SetupProgress done={done} total={steps.length} text={progressText} />
+        <SetupProgress done={done} total={total} text={progressText} />
         <HideGuideButton label="Get started" onHide={onHide} />
       </div>
       <ol className="mt-3 grid min-w-0 gap-2.5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))" }}>

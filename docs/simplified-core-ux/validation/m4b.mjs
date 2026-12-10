@@ -7,10 +7,13 @@ const out = process.argv[2];
 const b = await openBrowser({ port: 9443, outDir: out, user: "user-06" });
 let n = 0; const shot = (name) => b.shot(`m4b-${String(++n).padStart(2, "0")}-${name}`);
 const card = () => b.ev(`document.querySelector("[data-core-ux-guide-card]:not([data-core-ux-welcome])")?.innerText.replace(/\\s+/g," ").trim() ?? null`);
-const percent = () => b.ev(`document.querySelector("[data-core-ux-guide-progress]")?.getAttribute("data-core-ux-guide-progress")`);
+const percent = () => b.ev(`document.querySelector("[data-core-ux-setup-percent]")?.getAttribute("data-core-ux-setup-percent")`);
+const position = () => b.ev(`(()=>{const bar=document.querySelector("[data-core-ux-guide-position]"); if(!bar) return null; return [...bar.children].map(s=>Math.round(parseFloat(s.firstElementChild.style.width)))})()`);
+const spot = () => b.ev(`(()=>{const s=document.querySelector("[data-core-ux-spotlight]"); const t=document.querySelector("[data-core-ux-guide-target]"); if(!s||!t) return null; const r=s.getBoundingClientRect(), q=t.getBoundingClientRect(); const top=document.elementFromPoint(q.left+q.width/2,q.top+q.height/2); return {box:[r.left,r.top,r.right,r.bottom].map(Math.round), contains: r.left<=q.left&&r.top<=q.top&&r.right>=q.right&&r.bottom>=q.bottom, passThrough: getComputedStyle(s).pointerEvents==="none", targetClickable: !!top&&(t===top||t.contains(top))}})()`);
 const has = (sel) => b.ev(`!!document.querySelector(${JSON.stringify(sel)})`);
 const userName = () => b.ev(`document.querySelector('[aria-label^="Account menu"]')?.innerText.replace(/\\s+/g," ").trim()`);
 const keys = (filter) => b.ev(`JSON.stringify(Object.fromEntries(Object.keys(localStorage).filter((k)=>${filter}).sort().map((k)=>[k,localStorage.getItem(k)])))`);
+const actions = () => b.ev(`[...document.querySelectorAll("[data-core-ux-guide-card] [data-core-ux-guide-body] > div:last-child button")].map((e)=>e.innerText.trim()).join("|")`);
 const inView = () => b.ev(`(()=>{const c=document.querySelector("[data-core-ux-guide-card],[data-core-ux-welcome]");if(!c)return null;const r=c.getBoundingClientRect();return r.top>=0&&r.left>=0&&r.bottom<=innerHeight&&r.right<=innerWidth})()`);
 
 // 1. First entry
@@ -21,11 +24,40 @@ await shot("welcome");
 await b.click("[data-core-ux-welcome-start]"); await sleep(1200);
 b.ok(/Set up your profile/.test((await card()) || ""), "guide starts at step 1", await card());
 b.ok(!(await has("[data-core-ux-guide-back]")), "no Back on the very first mark");
+b.ok((await actions()) === "Skip for now|Edit profile", "profile: only Skip for now and Edit profile", await actions());
+b.ok(await has("[data-core-ux-guide-close]"), "close (×) in the corner");
 await shot("step1-profile");
 // 2. Skip, tour, Back across steps
 await b.click("[data-core-ux-guide-skip]"); await sleep(1000);
 b.ok(/Find your way/.test((await card()) || ""), "skip moves to the tour", await card());
-for (let i = 0; i < 3; i++) { await b.click("[data-core-ux-guide-primary]"); await sleep(700); }
+b.ok((await percent()) === "0", "skipping is not counting as done", await percent());
+b.ok((await actions()) === "Skip tour|Back|Next", "tour: Skip tour, Back, Next", await actions());
+// Close keeps the position; Resume setup returns to it.
+await b.click("[data-core-ux-guide-close]"); await sleep(700);
+b.ok((await card()) === null && !(await has("[data-core-ux-spotlight]")), "close removes the guide and the spotlight");
+b.ok(await has("[data-core-ux-resume-setup]"), "Home shows Resume setup after closing");
+b.ok(await b.ev(`[...document.querySelectorAll('[data-home-guide-step="core-ux-profile"] button')].some((e)=>/Edit profile/.test(e.innerText))`), "skipped step stays available on Home");
+await shot("closed-resume-setup");
+await b.click("[data-core-ux-resume-setup]"); await sleep(900);
+b.ok(/Find your way/.test((await card()) || ""), "Resume setup returns to the same mark", await card());
+const s1 = await spot();
+b.ok(s1 && s1.contains && s1.passThrough && s1.targetClickable, "spotlight around the target, page stays clickable", s1);
+const pos1 = await position();
+await b.click("[data-core-ux-guide-primary]"); await sleep(700);
+const pos2 = await position();
+b.ok(pos1 && pos2 && pos2[1] > pos1[1], "position advances on Next (within a step)", { pos1, pos2 });
+b.ok((await percent()) === "0", "completed setup unchanged by Next", await percent());
+b.ok(!/Step 2 of 5 · Ask Luxia/.test((await card()) || "") && /Step 2 of 5 · Get to know Luxia/.test((await card()) || ""), "label names the step once, title names the mark", await card());
+// A dropdown opened from the highlighted control stays inside the spotlight.
+await b.click("[data-home-ask-plus]"); await sleep(700);
+const sd = await b.ev(`(()=>{const s=document.querySelector("[data-core-ux-spotlight]")?.getBoundingClientRect(); const m=document.querySelector("[data-home-ask-plus-menu]")?.getBoundingClientRect(); if(!s||!m) return null; return s.left<=m.left+1&&s.top<=m.top+1&&s.right>=m.right-1&&s.bottom>=m.bottom-1})()`);
+b.ok(sd === true, "spotlight widens to an opened dropdown", sd);
+await shot("spotlight-with-dropdown");
+await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(500);
+const still = await card();
+if (!still) await b.click("[data-core-ux-resume-setup]");
+await sleep(600);
+for (let i = 0; i < 2; i++) { await b.click("[data-core-ux-guide-primary]"); await sleep(700); }
 b.ok(/Make Home yours/.test((await card()) || ""), "tour reaches its last mark", await card());
 await shot("tour-last-mark");
 for (let i = 0; i < 4; i++) { await b.click("[data-core-ux-guide-back]"); await sleep(700); }
@@ -38,9 +70,16 @@ b.ok(/Create your first Project/.test((await card()) || ""), "tour done → Proj
 const p1 = await percent();
 b.ok(Number(p1) > 0, "progress increased after the tour", p1);
 await shot("step3-project");
-// 3. Pause and resume
-await b.click("[data-core-ux-guide-pause]"); await sleep(700);
-b.ok((await card()) === null, "Pause hides the guide");
+// 3. Continue later and Resume setup (same position)
+await b.click("[data-core-ux-guide-close]"); await sleep(700);
+b.ok((await card()) === null, "Continue later closes the guide");
+b.ok(await has("[data-core-ux-resume-setup]"), "Home offers Resume setup");
+const section = await b.ev(`document.querySelector('[data-home-section="get-started"]')?.innerText.replace(/\\s+/g," ")`);
+b.ok(/1 of 5 steps done · 1 skipped/.test(section || ""), "Home section uses the same total and names skipped", (section || "").slice(0, 160));
+await shot("continue-later-resume");
+await b.click("[data-core-ux-resume-setup]"); await sleep(900);
+b.ok(/Create your first Project/.test((await card()) || ""), "Resume setup returns to the same step", await card());
+await b.click("[data-core-ux-guide-close]"); await sleep(600);
 await b.click('[data-home-guide-step="core-ux-project"] button'); await sleep(900);
 await b.type('[role=dialog] input', "First-time demo Project");
 await b.clickText('[role=dialog] button', "Create"); await sleep(1800);

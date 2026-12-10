@@ -1,11 +1,4 @@
-/* Simplified Core UX · the element a guide step points at. An outline on the real element (no
-   overlay), so it moves, scrolls and resizes with the interface. */
-[data-core-ux-guide-target] {
-  outline: 2px solid var(--luxia-purple-60);
-  outline-offset: 3px;
-  box-shadow: 0 0 0 7px var(--luxia-opacity-brand-secondary-16);
-  transition: outline-color 160ms ease, box-shadow 160ms ease;
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-core-ux-guide-target] { transition: none; }
-}
+/* Simplified Core UX · the element a guide step points at carries [data-core-ux-guide-target] as a
+   marker only. The ring and the soft dim around it are drawn by the guide's Spotlight
+   (GuidedSetup.tsx), which follows the element as it moves, scrolls and resizes, so the element
+   itself is never restyled (no layout shift). */
