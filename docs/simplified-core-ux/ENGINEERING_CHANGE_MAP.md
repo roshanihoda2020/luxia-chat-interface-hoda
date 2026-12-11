@@ -313,6 +313,10 @@ Traceability: `REFINED_R_TRACEABILITY.md`.
   - `ProjectAssistantHost.tsx`: Ask Navigator icon-only below 1280px; `globals.css` bottom padding on the expert Overview.
   - `journey.ts`: the New chat guide target uses data attributes, not the label.
   - **Test:** `validation/m8r.mjs`.
+- **M9 · final review fixes (d, e).**
+  - `globals.css`: the Later / Also row headers keep two caption lines, so the cards start together.
+  - `ProjectOverviewTiles.tsx`: the expert Galaxy title is "Galaxy · <Project>".
+  - Assessments without code: `M9_FEASIBILITY.md` (post-knowledge landing, Quick Start).
 - **Validation helper:** `lib.mjs` removes its temporary Chrome profile on exit.
 - **Tests:** `validation/m6n.mjs` (unified sidebar), `validation/m6s.mjs` (honest states) and `validation/m6o.mjs` (Overview composition). `m5s.mjs` is superseded. `m4j.mjs` and `m4.mjs` are adapted.
 

@@ -51,9 +51,11 @@ const roCheck = async (label) => {
     // Review evidence: the same page with the guide on, then off.
     const name = `ro-${String(++roShot).padStart(2, "0")}-${label.replace(/[^a-z0-9]+/gi, "-").slice(0, 40)}`;
     const cards = `[...document.querySelectorAll("[data-core-ux-guide-card]")].map((c)=>c.closest("[data-radix-popper-content-wrapper]")||c)`;
+    await sleep(700); // let the card finish fading in
     await b.shot(`${name}-on`);
-    await b.ev(`${cards}.forEach((c)=>c.style.setProperty("display","none"))`); await b.shot(`${name}-off`);
-    await b.ev(`${cards}.forEach((c)=>c.style.removeProperty("display"))`);
+    // visibility (not display): the card keeps its size, so its placement is not recomputed.
+    await b.ev(`${cards}.forEach((c)=>c.style.setProperty("visibility","hidden"))`); await b.shot(`${name}-off`);
+    await b.ev(`${cards}.forEach((c)=>c.style.removeProperty("visibility"))`);
   }
   const narrow = await b.ev("innerWidth < 640");
   const detail = await b.ev(`(()=>{const R=(e)=>{if(!e)return null;const r=e.getBoundingClientRect();return [Math.round(r.left),Math.round(r.top),Math.round(r.right),Math.round(r.bottom)]};return {card:R(document.querySelector("[data-core-ux-guide-card]")),target:R(document.querySelector("[data-core-ux-guide-target]")),targetTag:document.querySelector("[data-core-ux-guide-target]")?.outerHTML.slice(0,120),sidebar:R(document.querySelector("[data-unified-sidebar]")),tabs:[...document.querySelectorAll("[role=tab]")].slice(0,3).map(R)}})()`);

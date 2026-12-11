@@ -23,3 +23,9 @@
 [data-project-overview-composition="expert"] {
   padding-bottom: 4.5rem;
 }
+
+/* Refined R (final review): in the Later / Also row every header keeps two caption lines, so the cards
+   below start at the same height whether a description wraps or not. */
+[data-project-overview-composition="expert"] [data-project-overview-later] .luxia-home-tile-heading p.luxia-type-caption {
+  min-height: 2lh;
+}

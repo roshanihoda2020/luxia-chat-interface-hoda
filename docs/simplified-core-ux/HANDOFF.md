@@ -513,7 +513,11 @@ Vision A, B and C reviewed the sidebar independently (read-only, variant c, comm
   - Rail below 1280; phone knowledge sheet with full focus handling; Ask Navigator icon-only below 1280 and never covering the Overview's end; stable guide target for New chat; no sideways scrolling at 200% zoom.
   - Tests: `m8r` 18/18. Full regression green (973 checks, 0 failures): `m4i` e 1440 109 · 1280 104 · 1024 104 · 390 99, b 91, c 91; `m4` 48, `m6s` 11, `m6n` 46, `m6o` 22, `m6g` 15, `m6c` 9, `m7h` 13, `m8r` 18, `m1` 23, `m4b` 21, `m4c` 14, `pos` 111, `m4j` e 13 · b 11. Typecheck and build pass.
   - `m4i` can save each stage with the guide on and off (`RO_SHOTS=1`) as review evidence.
-- **Next:** M9, Quick Start feasibility, post-knowledge landing, final regression and the review package.
+- **M9 (feasibility, final regression, review package):** done.
+  - Assessments: `M9_FEASIBILITY.md`. Post-knowledge landing stays on Settings, with one "Start a chat" step. Quick Start is feasible only as an explicit, confirmed flow. Both are owner decisions.
+  - Final review (Visions A, B, C) fixes: Later-row alignment and the Galaxy title. Pre-existing items are recorded as owner decisions in the traceability matrix.
+  - Package: `Desktop/Luxia/07_Final_Deliverables/2026-12-11_Luxia_RefinedR_FinalReviewPackage_V1_Review.zip`, with the separate report `2026-12-11_Luxia_RefinedR_ImplementationReport_V1_Review.md`.
+- **Refined R is complete on `feature/simplified-core-ux`.** Nothing is merged into `main`, and nothing is deployed. Promoting variant e is an owner decision.
 
 ## Review folder and file management (Desktop/Luxia, from 11 Dec 2026)
 - **Structure:** `00_START_HERE` (README, FILE_INDEX, MOVED_FILES), `01_Project_Requirements`, `02_UX_Expert_Audits`, `03_Design_Proposals`, `05_Implementation_Reviews`, `07_Final_Deliverables` and `08_Archive`.

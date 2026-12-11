@@ -94,4 +94,17 @@ Nothing is marked fixed only because code changed. "Verified" means a test or a 
 - **M8 expert review (Visions A, B, C).** B approved with a fix; A and C asked for fixes in the phone sheet.
   - **Fixed after the review:** focus moves into the sheet, is kept inside, and returns to the opener (A, B, C); Escape closes the sheet wherever focus is (A, C); the Galaxy sheet no longer opens by itself when a question is asked (C); the Galaxy panel fills the sheet, which has an opaque background and top safe-area padding (B, C); the test no longer focuses the sheet by hand (B, C).
   - **Recorded, not changed:** a visible "Knowledge" label on the opener (A) collides with the preview bar while the opener is fixed at the top; it fits once the opener moves into the chat header, a later option. The phone chat header takes about 290px (B): collapsing breadcrumbs and moving Constellation Settings into ⋯ is a header redesign and an owner decision. The panels' close controls keep their existing names ("Collapse …"). The tab close button is 20px with a mouse and 32px on touch (shared with variant b).
+- **Final review (M9; Visions A, B, C on the package, screenshots and code).** A and B: ready with fixes. C: ready for owner review.
+  - **Fixed:**
+    - The Later / Also row did not line up: a one-line description made Recent activity start 12px higher. Every header in that row now keeps two caption lines, so the cards start together (O6).
+    - The Small Galaxy title was shortened to "Supplier contracts…". The expert title now leads with the word: "Galaxy · <Project>".
+    - A stale picker screenshot was recaptured.
+    - The report's claims were corrected: review notes exist for M1, M3, M5–M8 and the final review; Original mode is unchanged by code gating and is not covered by its own test.
+  - **Recorded as owner decisions (all pre-existing, not introduced by Refined R):**
+    - On phones, inactive Chat Tabs show only their icons.
+    - Recent rows can share a shortened name ("Galaxy name …"); the Project name beside each row tells them apart.
+    - One Galaxy appears under two names (the chat's name and "Galaxy · <Project>").
+    - Home's Projects tile also lists Projects, as a status view.
+    - For Analysts, the Galaxy "Settings" button opens a read-only view without saying so.
+    - The tab close button is 20px with a mouse.
 

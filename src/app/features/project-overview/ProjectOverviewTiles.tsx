@@ -267,7 +267,8 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
   // Galaxy: Home's Individual Galaxy tile (Medium) with this Project's configuration as its details.
   const galaxyItem: HomeGalaxyTileItem = {
     id: project.id,
-    title: `${project.name} Galaxy`,
+    // Expert: the word Galaxy first, so a shortened title in a Small tile still says what it is.
+    title: props.expert ? `Galaxy · ${project.name}` : `${project.name} Galaxy`,
     projectName: project.name,
     constellationCount: props.constellations.length,
     sourceCount: project.sourceCount ?? 0,
