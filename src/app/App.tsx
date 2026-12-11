@@ -159,7 +159,7 @@ import {
 } from "@/app/features/settings";
 import { Toaster, toast } from "sonner";
 import { CoreUxPreviewBanner } from "./features/core-ux/CoreUxPreviewBanner";
-import { CORE_UX_DEMO_USER_PREFIX, isCoreUxPreview, isWorkspaceSidebar, useCoreUxPreview, useWorkspaceSidebar } from "./features/core-ux/previewMode";
+import { CORE_UX_DEMO_USER_PREFIX, isCoreUxPreview, isExpertLayout, isWorkspaceSidebar, useCoreUxPreview, useWorkspaceSidebar } from "./features/core-ux/previewMode";
 import type { SidebarWorkspace } from "./features/navigation/WorkspaceNav";
 import { UnifiedContextControl } from "./features/core-ux/UnifiedContextControl";
 import { publishSetupEnv, replaySetup, useSetupStatus } from "./features/core-ux/onboarding/onboardingStore";
@@ -1368,6 +1368,8 @@ export default function App() {
   // Guided setup resumed from the account menu in the phone drawer: the drawer closes so the guide
   // continues on the page.
   const setupStatus = useSetupStatus();
+  const setupGuideActiveRef = useRef(false);
+  setupGuideActiveRef.current = setupStatus === "active";
   useEffect(() => {
     if (setupStatus === "active") setMobileNavOpen(false);
   }, [setupStatus]);
@@ -5779,7 +5781,10 @@ export default function App() {
       settingsById: nextSettings,
       constellations: nextAll,
     });
-    if (isCoreUxPreview()) {
+    if (isCoreUxPreview() && isExpertLayout() && setupGuideActiveRef.current) {
+      // Expert layout: while guided setup is open its card already offers Start a chat (one action).
+      toast.success("Constellation created.");
+    } else if (isCoreUxPreview()) {
       // Simplified Core UX: a clear next step. The handler is read at click time, after the new
       // Constellation is in state.
       toast.success("Constellation created.", {

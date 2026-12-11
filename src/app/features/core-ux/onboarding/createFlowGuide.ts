@@ -61,7 +61,7 @@ const sentence = (parts: string[]) => {
  * stage frames the whole form, including its own Continue / Previous step / Cancel; the instruction
  * follows what the form still needs. The form is never filled in or submitted by the guide.
  */
-export function createStageGuide(stage: CreateFlowState["step"], flow: CreateFlowState | null): CreateStageGuide {
+export function createStageGuide(stage: CreateFlowState["step"], flow: CreateFlowState | null, concise = false): CreateStageGuide {
   const errors = flow?.errors ?? {};
   const shown = (key: keyof CreateFlowState["errors"]) => Boolean(flow?.visibleErrors.includes(key) && errors[key]);
   const type = flow?.type ?? null;
@@ -80,6 +80,16 @@ export function createStageGuide(stage: CreateFlowState["step"], flow: CreateFlo
     };
   }
 
+  if (stage === "data" && concise) {
+    // Expert layout: one short sentence; the form's own labels carry the detail.
+    const existing = flow?.mode === "existing";
+    const body = existing
+      ? "Choose a Data Source already in Luxia. Only compatible ones are listed."
+      : type === "database"
+        ? "A Data Source stores your database connection. Name it and choose the tables Luxia may query."
+        : "A Data Source stores your files so other Constellations can reuse them. Name it, then add the files.";
+    return { ...createStageGuide(stage, flow), body };
+  }
   if (stage === "data") {
     const existing = flow?.mode === "existing";
     const what = type === "pdf" ? "documents" : type === "csv" ? "table" : "database";

@@ -6,7 +6,7 @@ import { Button } from "@/app/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/app/components/ui/dialog";
 import { Popover, PopoverAnchor, PopoverContent } from "@/app/components/ui/popover";
 import type { HomeGuideStep } from "@/app/features/home/homeBuilder/GuideHomeTiles";
-import { useCoreUxPreview } from "../previewMode";
+import { isExpertLayout, useCoreUxPreview, useExpertLayout } from "../previewMode";
 import { updateSetupProgress, useSetupStore, type SetupEnv, type SetupProgress, type SetupStepId } from "./onboardingStore";
 import { buildSetupSteps, essentialScore, isExperienced, nextSetupStep, setupScore, type SetupStep } from "./setupModel";
 import { useCreateFlow } from "./createFlowGuide";
@@ -413,6 +413,7 @@ export function GuidedStepLayer() {
 
   const otherDialog = dialog === "other";
   const narrow = useNarrowViewport();
+  const expert = useExpertLayout();
   const located = Boolean(substep && substep.here && !otherDialog);
   const anchorKey = `${substep?.id}:${reading}:${active?.env.view}:${dialog}:${narrow}`;
   const anchor = useAnchorElement(located ? substep?.target : undefined, anchorKey);
@@ -477,6 +478,20 @@ export function GuidedStepLayer() {
     anchor.setAttribute("data-core-ux-guide-target", "");
     return () => anchor.removeAttribute("data-core-ux-guide-target");
   }, [anchor, showing, anchorKey, inline]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Keyboard users: when a step appears and focus was lost to the page (after Start guided setup or
+  // Create Project), focus moves to the guide; focus in a field or control is never taken away.
+  useEffect(() => {
+    if (!expert || !substep || reading) return;
+    const timer = window.setTimeout(() => {
+      const current = document.activeElement;
+      if (current && current !== document.body) return;
+      const card = Array.from(document.querySelectorAll<HTMLElement>("[data-core-ux-guide-card]")).pop();
+      const target = card?.querySelector<HTMLElement>("[data-core-ux-guide-primary]") ?? card?.querySelector<HTMLElement>("h2[tabindex]");
+      target?.focus({ preventScroll: true });
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [substep?.id, expert, reading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The inline completion appears below the answer: keep it in view.
   useEffect(() => {
@@ -559,7 +574,8 @@ export function GuidedStepLayer() {
   const goBack = previousPosition && (!livePosition || order(previousPosition) < order(livePosition) || reading) ? () => point(previousPosition) : undefined;
 
   const stageState = stage.state;
-  const lastTourMark = substep.id === "orientation:workspace";
+  // The tour can have two or three tips (expert layout): Done on whichever comes last.
+  const lastTourMark = stage.id === "orientation" && shownPosition.index === shownSubsteps.length - 1;
   const acknowledge = () => updateSetupProgress((current) => ({
     seen: current.seen.includes(substep.id) ? current.seen : [...current.seen, substep.id],
     ...(lastTourMark ? { orientationDone: true } : {}),
@@ -599,11 +615,15 @@ export function GuidedStepLayer() {
         : undefined}
       skipLabel={stage.id === "orientation" ? "Skip tour" : stage.id === "knowledge" ? "Add knowledge later" : "Skip for now"}
       kind={substep.kind}
-      layout={inline || homeSlot ? "inline" : "card"}
+      layout={inline && substep.strip ? "strip" : inline || homeSlot ? "inline" : "card"}
+      tip={expert && stage.id === "orientation" && shownSubsteps.length > 1 ? { index: shownPosition.index + 1, count: shownSubsteps.length } : undefined}
+      dots={!expert}
     />
   );
   const guideState = { "data-core-ux-guide-substep": substep.id, "data-core-ux-guide-kind": substep.kind, "data-core-ux-guide-review": reading ? "" : undefined };
 
+  // A self-explanatory step (expert layout: the one-field New Project dialog) is framed, with no card.
+  if (substep.quiet && anchor && live) return <Spotlight target={anchor} />;
   if (homeSlot && elsewhere) {
     return createPortal(
       <div className="min-w-0 overflow-hidden rounded-[12px] border" style={{ background: "var(--luxia-surface)", borderColor: "var(--luxia-opacity-brand-secondary-24)", borderLeft: "3px solid var(--luxia-purple-50, #8E63EB)" }} data-core-ux-guide-card="" data-placement="inline" {...guideState}>
@@ -622,7 +642,9 @@ export function GuidedStepLayer() {
             aria-label={`Setup guide: ${title}`}
             className="min-w-0 overflow-hidden rounded-[12px] border"
             // Compact, never the full width of a column or form: guidance, not another section.
-            style={{ maxWidth: slot.matches("[data-core-ux-form-guide-slot]") ? 600 : 420, background: "var(--luxia-surface)", borderColor: "var(--luxia-opacity-brand-secondary-24)", borderLeft: "3px solid var(--luxia-purple-50, #8E63EB)" }}
+            style={substep.strip
+              ? { marginTop: 12, background: "var(--luxia-opacity-brand-secondary-04)", borderColor: "var(--luxia-opacity-brand-secondary-12)" }
+              : { maxWidth: slot.matches("[data-core-ux-form-guide-slot]") ? 600 : 420, background: "var(--luxia-surface)", borderColor: "var(--luxia-opacity-brand-secondary-24)", borderLeft: "3px solid var(--luxia-purple-50, #8E63EB)" }}
             data-core-ux-guide-card=""
             data-placement="inline"
             {...guideState}
@@ -921,7 +943,8 @@ function Spotlight({ target, include }: { target: Element; include?: Element | n
         left: box.left - pad,
         width: box.width + pad * 2,
         height: box.height + pad * 2,
-        boxShadow: "0 0 0 2px var(--luxia-purple-50, #8E63EB), 0 0 0 100vmax rgba(24, 14, 44, 0.3)",
+        // Expert layout: a lighter dim, so the page stays readable around the highlighted target.
+        boxShadow: `0 0 0 2px var(--luxia-purple-50, #8E63EB), 0 0 0 100vmax rgba(24, 14, 44, ${isExpertLayout() ? 0.16 : 0.3})`,
       }}
     />
   );
@@ -948,7 +971,7 @@ function StageDots({ steps, currentId }: { steps: SetupStep[]; currentId: SetupS
  * when it is a real control, and only the controls this moment needs. The same body is used
  * anchored, inline and in the phone sheet.
  */
-function GuideCardBody({ steps, currentId, setupPercent, status, title, body, hint, note, kind, primary, secondary, onBack, onClose, onSkip, skipLabel = "Skip for now", layout = "card" }: {
+function GuideCardBody({ steps, currentId, setupPercent, status, title, body, hint, note, kind, primary, secondary, onBack, onClose, onSkip, skipLabel = "Skip for now", layout = "card", tip, dots = true }: {
   steps: SetupStep[];
   currentId: SetupStepId | null;
   /** Completed setup (real work), kept for tests and screen readers; not drawn. */
@@ -968,12 +991,33 @@ function GuideCardBody({ steps, currentId, setupPercent, status, title, body, hi
   onClose?: () => void;
   onSkip?: () => void;
   skipLabel?: string;
-  layout?: "card" | "inline";
+  /** strip: one line (progress and controls) inside a target that already explains the step. */
+  layout?: "card" | "inline" | "strip";
+  /** Several tips in one stage (the tour): "Tip 2 of 3", so the step number does not look stuck. */
+  tip?: { index: number; count: number };
+  dots?: boolean;
 }) {
   const shown = steps.filter((entry) => entry.state !== "not-applicable");
   const number = currentId ? shown.findIndex((entry) => entry.id === currentId) + 1 : shown.length;
   const current = currentId ? shown.find((entry) => entry.id === currentId) : undefined;
-  const label = currentId ? `Step ${number} of ${shown.length} · ${current?.title ?? ""}` : "Setup complete";
+  const label = currentId
+    ? `Step ${number} of ${shown.length} · ${current?.title ?? ""}${tip ? ` · Tip ${tip.index} of ${tip.count}` : ""}`
+    : "Setup complete";
+  if (layout === "strip") {
+    return (
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2" data-core-ux-guide-body="" data-core-ux-setup-percent={setupPercent}>
+        <p className="min-w-0 flex-1 truncate luxia-type-caption" style={{ color: "var(--luxia-purple-70)" }} data-core-ux-guide-step="">{`Guided setup · ${label}`}</p>
+        {onSkip ? (
+          <button type="button" onClick={onSkip} className="rounded-[6px] px-0.5 luxia-type-caption font-semibold underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]" style={{ color: "var(--luxia-text-secondary)" }} data-core-ux-guide-skip="">{skipLabel}</button>
+        ) : null}
+        {onClose ? (
+          <button type="button" onClick={onClose} aria-label="Close the setup guide. You can resume it from Home or your account menu." title="Close guide" className="inline-flex size-6 shrink-0 items-center justify-center rounded-full outline-none hover:bg-[var(--luxia-opacity-brand-secondary-08)] focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]" style={{ color: "var(--luxia-text-muted)" }} data-core-ux-guide-close="">
+            <X size={14} strokeWidth={2} aria-hidden />
+          </button>
+        ) : null}
+      </div>
+    );
+  }
   const controls = Boolean(onSkip || onBack || primary || secondary);
   return (
     <div className={layout === "inline" ? "px-4 py-3" : "px-4 pb-3 pt-3"} data-core-ux-guide-body="" data-core-ux-setup-percent={setupPercent}>
@@ -985,7 +1029,7 @@ function GuideCardBody({ steps, currentId, setupPercent, status, title, body, hi
             {status === "done" ? "Done" : "Skipped"}
           </span>
         ) : (
-          <StageDots steps={steps} currentId={currentId} />
+          dots ? <StageDots steps={steps} currentId={currentId} /> : null
         )}
         {onClose ? (
           <button
@@ -1001,7 +1045,7 @@ function GuideCardBody({ steps, currentId, setupPercent, status, title, body, hi
           </button>
         ) : null}
       </div>
-      <h2 className="mt-1 luxia-type-body-default-strong" style={{ color: "var(--luxia-text-primary)" }} aria-live="polite">{title}</h2>
+      <h2 tabIndex={-1} className="mt-1 luxia-type-body-default-strong outline-none" style={{ color: "var(--luxia-text-primary)" }} aria-live="polite">{title}</h2>
       {body ? <p className="mt-0.5 max-w-[68ch] luxia-type-body-dense" style={{ color: "var(--luxia-text-secondary)" }}>{body}</p> : null}
       {hint ? (
         <p className="mt-2 flex max-w-[68ch] items-start gap-1.5 luxia-type-body-dense-strong" style={{ color: INK }} data-core-ux-guide-hint={kind ?? ""} aria-live="polite">

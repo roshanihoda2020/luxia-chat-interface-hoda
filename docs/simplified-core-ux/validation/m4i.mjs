@@ -26,9 +26,12 @@ const fileInput = async (file) => {
   const q = await b.send("DOM.querySelector", { nodeId: doc.result.root.nodeId, selector: "input[type=file]" });
   await b.send("DOM.setFileInputFiles", { nodeId: q.result.nodeId, files: [file] }); await sleep(1000);
 };
-// The rule the journey is built on: a live card always shows the way forward.
+// Expert layout and onboarding corrections are in variants d and e (default e); b is the earlier state.
+const EXPERT = ["d", "e"].includes(process.env.UX || "e");
+// The rule the journey is built on: a live card always shows the way forward (or, for an inline
+// strip inside a target, the target's own primary action is that way forward).
 const forward = async (label) => {
-  const ok = await b.ev(`!!document.querySelector("[data-core-ux-guide-primary],[data-core-ux-guide-hint]")`);
+  const ok = await b.ev(`!!document.querySelector("[data-core-ux-guide-primary],[data-core-ux-guide-hint]") || (!!document.querySelector('[data-core-ux-guide-card][data-placement="inline"]') && !!document.querySelector("[data-core-ux-guide-target] [data-core-ux-add-constellation]"))`);
   b.ok(ok, `${label}: a way forward is visible`, await card());
   b.ok(await inView(), `${label}: card on screen`);
 };
@@ -60,8 +63,9 @@ await b.click("[data-core-ux-guide-back]"); await sleep(500);
 b.ok((await substep()) === "orientation:navigation", "tutorial Back");
 await clickPrimary();
 b.ok((await substep()) === "orientation:ask" && !(await reading()), "Next returns to the live card");
-await clickPrimary();
-await at("orientation:workspace", "tour 3");
+// The expert tour has a third tip only where there is something to show (sidebar section or tiles).
+if (!EXPERT || (await primary()) !== "Done") { await clickPrimary(); await at("orientation:workspace", "tour 3"); }
+if (EXPERT) b.ok(/Tip \d of \d/.test((await card()) || ""), "tip counting inside the tour", await card());
 b.ok((await primary()) === "Done", "last tour card: Done");
 await clickPrimary();
 
@@ -73,6 +77,11 @@ b.ok(/^Select New Project (above|below|on the left|on the right|\(highlighted\))
 b.ok((await primary()) === null, "no duplicate action in the card");
 await shot("project-action");
 await b.click('[data-guide="new-project"]'); await sleep(900);
+if (EXPERT) {
+  // A one-field dialog explains itself: framed by the spotlight, no card on top of it.
+  b.ok(!(await b.ev(`!!document.querySelector("[data-core-ux-guide-card]")`)) && (await target()) === "new-project", "New Project dialog framed, no card", await target());
+  await shot("project-form");
+} else {
 await at("project:name", "project form");
 b.ok((await target()) === "new-project", "spotlight frames the whole New Project dialog", await target());
 b.ok(/Enter a name, then select Create Project/.test((await hint()) || ""), "form hint names the dialog's own button", await hint());
@@ -86,6 +95,7 @@ b.ok((await substep()) === "project:start" && (await reading()), "tutorial Back 
 b.ok(await b.ev(`document.querySelector('[data-guide-dialog="new-project"] input')?.value`) === `Onboarding ${TYPE}`, "tutorial Back keeps the dialog and the name");
 await clickPrimary();
 b.ok((await substep()) === "project:name" && !(await reading()), "Back to current step returns to the form");
+}
 // Cancel: the journey returns to the real action, nothing lost elsewhere.
 await b.clickText('[data-guide-dialog="new-project"] button', "Cancel"); await sleep(800);
 b.ok((await substep()) === "project:start", "cancelling the dialog returns to New Project");
@@ -97,7 +107,11 @@ await b.clickText('[data-guide-dialog="new-project"] button', "Create Project");
 await at("knowledge:find", "knowledge action");
 b.ok(/Step 3 of 4/.test((await card()) || ""), "Step 3 of 4", await card());
 b.ok((await target()) === "add-constellation", "spotlight on the Constellations empty state", await target());
-b.ok(/Select Add Constellation/.test((await hint()) || ""), "hint names Add Constellation", await hint());
+if (EXPERT) {
+  b.ok(await b.ev(`!!document.querySelector('[data-core-ux-guide-slot="constellations-empty"] [data-core-ux-guide-card]')`), "guidance inside the empty state (no inserted section)");
+} else {
+  b.ok(/Select Add Constellation/.test((await hint()) || ""), "hint names Add Constellation", await hint());
+}
 b.ok(/Add knowledge later/.test((await card()) || ""), "defer offered");
 await shot("knowledge-find");
 await b.click("[data-core-ux-add-constellation]"); await sleep(1500);
