@@ -731,8 +731,38 @@ Temporary Chrome profiles from the validation helper once reached about 95 GB (8
   - The Galaxy has a tab only once opened (D19). Closing the active tab selects its left neighbour, else the
     right one, else the Project's Chats page.
   - Close other tabs keeps pinned tabs and offers Undo; nothing is deleted.
+- **P2-M1 independent review (AI, Vision A/B/C lenses): accept with fixes.** Fixed after the review:
+  - the composer knowledge picker is guarded in the same Project too;
+  - phone: closing the knowledge sheet keeps the Capsule (and an unsaved edit) mounted instead of discarding it;
+  - Keep editing returns focus to the control the user activated; Escape in tab rename returns focus to the tab;
+  - "+" and sidebar New chat (inside a Project) open the Create Chat form without asking; the guard asks only
+    when a chat is actually created or reused;
+  - one term in the dialog: "Discard unsaved Constellation changes?";
+  - toast "Tab closed. The chat is kept."; a reason on a disabled "Close other tabs".
+  - **Not done, by decision:** "Save and leave". The prototype's Save is simulated (nothing persists after
+    leaving), so the option would promise something the prototype cannot keep. Recommended for production.
+  - Remaining P3 (shared dialog): on phones the destructive button stacks above "Keep editing" (shared
+    `DiscardChangesDialog` layout, used across Luxia; not changed in this milestone).
+- **P2-M2 · sidebar behaviour & Find a Project: done.** See `ENGINEERING_CHANGE_MAP.md` §4e.
+  - The Project list has 4 rows everywhere and keeps its order while the user moves between listed Projects; the
+    current Project opens in place and stays in view. A Project opened from Find is inserted at the top.
+  - Visit order and expansion are remembered per user (D18).
+  - **Simpler alternative applied (owner to confirm):** only the current Project has an expand chevron; other
+    Projects are not expandable in place. Reason: several expanded Projects would create the uncontrolled,
+    deep list the simplicity criterion forbids, and expanding another Project's pages would mix two Projects'
+    navigation. Per-Project, per-user memory of the expansion is kept.
+  - Latest 4 chats under the current Project's Chats row (D15). Known trade-off for review: the same chat can
+    also appear in Recent (Recent stays a stable, cross-Project history; only one row is ever current).
+  - Find a Project: overlay, no caps, counts, Recently opened, keyboard, wrapping long names.
 
 ## 10. Test results (latest checkpoint)
+
+- **P2-M2 + P2-M1 review fixes:** tsc and build pass. Full regression **1146 checks in 26 runs**; after the openly
+  updated assertions below, all pass: `p2m1` 28 (review fixes added), `p2m2` 31 (new); `m6n` 46 (two assertions
+  updated: the Chats row also has a chevron; the panel is titled "Find a Project"); `pos` 111 (its chat click is
+  limited to the page, since the sidebar now also lists latest chats); `m8r` 18 (a "column" now means a visible
+  panel: the closed phone sheet keeps the Capsule mounted, hidden); all other scripts unchanged and passing.
+  Original mode: 10 screens byte-identical to the frozen reference build.
 
 - **P2-M1 (Phase 2 safety & integrity):** tsc and build pass. Full regression **1118 checks in 25 runs**:
   `p2m1` 22 (new); `m4i` e 109 · 104 · 103 · 99, b 91, c 91; `m4` 48; `m6s` 11; `m6n` 46; `m6o` 21; `m6g` 17;

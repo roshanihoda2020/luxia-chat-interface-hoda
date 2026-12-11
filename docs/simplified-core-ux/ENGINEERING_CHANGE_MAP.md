@@ -355,7 +355,35 @@ Plan and design: the Phase 2 Expert Review package (owner-approved 11 Dec 2026).
     with Undo.
   - **Galaxy tab and close order.** `keepsTab` no longer keeps the Galaxy; `nextOpenChatAfter` prefers the left
     neighbour in refined variants.
+  - **Review fixes.** `whenUnsavedNavigationAllows(proceed, { capsule: false })` for opening the Create Chat
+    form; the guard wraps chat creation (`handleNewChatCreate`, reuse of an empty chat) instead. Phone sheet:
+    `phoneInspectorSheet` keeps one element tree (opener + hidden sheet) and the Capsule renders expanded inside
+    it, so closing the sheet does not unmount the edit. The leave dialog records the focused element and
+    restores it after Keep editing.
   - Test: `validation/p2m1.mjs`.
+- **P2-M2 · sidebar behaviour & Find a Project (c, e)**
+  - **Stable Project list.** `App.tsx` keeps a per-user visit order (`luxia-sidebar-unified:v1:<user>:project-visits`)
+    and a session order (`sidebarProjectOrder`): the visit order at the start of the session; a Project opened
+    from outside the visible rows is inserted at the top. `UnifiedSidebar` shows `SIDEBAR_PROJECT_ROWS` (4) rows
+    in that order on every page; the current Project opens **in place** (no row moves) and is scrolled into view.
+    Replaces the old rule (current Project first, then the Projects of the visible Recent list), which reordered
+    the list on every switch.
+  - **Expansion per user and Project.** `useScopedChoice` keys (`<user>:project-open:<id>`,
+    `<user>:project-more-open:<id>`, `<user>:project-chats-open:<id>`, `<user>:organization-open`) replace the global
+    flags. Only the current Project has a chevron (simpler alternative to a chevron on every Project; see
+    HANDOFF Phase 2 progress).
+  - **Latest chats under the current Project (D15).** The Chats row gets a chevron and up to 4 latest chats of the
+    Project (depth 2), open by default while one of them is shown. The Chats row with its count is the way to all
+    chats. One current row: the open chat is current under Chats; its Recent row is then not current.
+  - **Row anatomy.** Two fixed 28 × 36 px trailing slots (search, chevron) on the Project's pages, so counts align.
+  - **Find a Project (`LeftNav.tsx`).** For the unified sidebar: title "Find a Project"; empty query shows
+    Recently opened (4, from the visit order) and All Projects (N) A–Z without a cap; a search lists every match
+    with an announced count ("13 Projects match"); long names wrap to two lines with a tooltip; ↑/↓ move between
+    the field and the rows; Enter opens; Escape closes and returns focus.
+  - **Panels over the page.** Browse panels render in an absolutely positioned layer next to the sidebar
+    (`data-sidebar-overlay-panel`), so the page no longer shifts by 280 px; a pointer press outside closes them.
+    `App.tsx` no longer adds the panel width to the layout width for the unified sidebar.
+  - Test: `validation/p2m2.mjs`.
 
 ## 7. Preview-only Demo Infrastructure — preview-only, never ships
 - **Objective:** design review and A/B comparison.

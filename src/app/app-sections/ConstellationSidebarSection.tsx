@@ -1002,12 +1002,17 @@ export function ConstellationSidebar({
   const constellationDirtyRef = useRef(false);
   constellationDirtyRef.current = constellationDirty;
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
+  const leaveReturnFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!navigationGuardRef) return;
     const guard: UnsavedNavigationGuard = {
       isDirty: () => constellationDirtyRef.current,
-      requestLeaveConfirmation: (onConfirmed) => setPendingLeave(() => onConfirmed),
+      requestLeaveConfirmation: (onConfirmed) => {
+        const current = document.activeElement;
+        leaveReturnFocusRef.current = current instanceof HTMLElement && current !== document.body ? current : null;
+        setPendingLeave(() => onConfirmed);
+      },
     };
     navigationGuardRef.current = guard;
     return () => {
@@ -1019,13 +1024,25 @@ export function ConstellationSidebar({
     <DiscardChangesDialog
       open={pendingLeave !== null}
       onOpenChange={(open) => {
-        if (!open) setPendingLeave(null);
+        if (open) return;
+        setPendingLeave(null);
+        const target = leaveReturnFocusRef.current;
+        leaveReturnFocusRef.current = null;
+        // The dialog returns focus on its own schedule; restore once it has settled on <body>.
+        for (const delay of [0, 60, 180, 360]) {
+          window.setTimeout(() => {
+            if (document.activeElement && document.activeElement !== document.body) return;
+            if (target && document.contains(target)) target.focus();
+            else document.querySelector<HTMLElement>("[data-luxia-inspector] textarea, [data-luxia-inspector] button")?.focus();
+          }, delay);
+        }
       }}
-      title="Discard unsaved Capsule changes?"
+      title="Discard unsaved Constellation changes?"
       description={`Your changes to ${constellation.label} haven't been saved. If you leave now, they will be lost.`}
       discardLabel="Discard and leave"
       onDiscard={() => {
         const proceed = pendingLeave;
+        leaveReturnFocusRef.current = null;
         setPendingLeave(null);
         constellationDirtyRef.current = false;
         proceed?.();

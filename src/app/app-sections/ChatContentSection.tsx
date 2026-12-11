@@ -367,7 +367,10 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
                     onBlur={() => commitRename(chat.id, "cancel")}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") commitRename(chat.id, "keep");
-                      if (e.key === "Escape") { setRenameError(null); setRenaming(null); }
+                      if (e.key === "Escape") {
+                        setRenameError(null); setRenaming(null);
+                        if (refined) { const id = chat.id; window.requestAnimationFrame(() => barRef.current?.querySelector<HTMLElement>(`[data-chat-tab="${CSS.escape(id)}"] button`)?.focus()); }
+                      }
                     }}
                     aria-label="Chat name"
                     aria-invalid={renameError ? true : undefined}
@@ -485,7 +488,8 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
                     {target.pinned ? <PinOff size={14} aria-hidden /> : <Pin size={14} aria-hidden />}{target.pinned ? "Unpin tab" : "Pin tab"}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem data-chat-tab-menu-item="close-others" disabled={others === 0 || !onCloseOthers} onSelect={() => { menuReturnRef.current = target.id; onCloseOthers?.(target.id); setMenu(null); }}>
+                  <DropdownMenuItem data-chat-tab-menu-item="close-others" disabled={others === 0 || !onCloseOthers}
+                    title={others === 0 ? "No other unpinned tabs are open" : undefined} onSelect={() => { menuReturnRef.current = target.id; onCloseOthers?.(target.id); setMenu(null); }}>
                     <XSquare size={14} aria-hidden />Close other tabs
                   </DropdownMenuItem>
                   <DropdownMenuItem data-chat-tab-menu-item="close" onSelect={() => { menuReturnRef.current = null; onClose(target.id); setMenu(null); }}>

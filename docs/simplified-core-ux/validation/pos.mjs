@@ -63,7 +63,7 @@ for (const [w, h] of VIEWPORTS) {
   await check(`${tag} Home picker (scrolled)`, "[data-core-ux-home-context]", "[data-home-ask-context-menu]", { long: true });
   // Project Chat: the trigger sits at the bottom of the screen.
   await b.go("/projects/project-05/chats?core-ux=preview");
-  await b.clickText("button", "Chat name 13"); await sleep(1500);
+  await b.clickText("button:not([data-unified-sidebar] *)", "Chat name 13"); await sleep(1500); // outside the sidebar (Phase 2 lists latest chats there too)
   await check(`${tag} Chat context picker (bottom)`, "[data-core-ux-context-trigger]", "[data-home-ask-context-menu]");
   await b.shot(`pos-${tag}-chat`);
 }

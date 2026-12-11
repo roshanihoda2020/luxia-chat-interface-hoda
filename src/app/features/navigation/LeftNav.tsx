@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactElement,
   type ReactNode,
   type Ref,
@@ -785,17 +786,21 @@ function ProjectSwitcherRow({
   active,
   href,
   onClick,
+  wrap = false,
 }: {
   label: string;
   roleLabel: string;
   active?: boolean;
   href?: string;
   onClick?: () => void;
+  /** Long names wrap to two lines (the distinguishing end stays visible) instead of truncating. */
+  wrap?: boolean;
 }) {
   const activeBg = "rgba(255,255,255,0.07)";
   const idleHoverBg = "rgba(255,255,255,0.05)";
-  const className =
-    "w-full flex items-center gap-3 rounded-[10px] px-3.5 h-[40px] text-left no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(150,219,251,0.45)]";
+  const className = wrap
+    ? "w-full flex items-center gap-3 rounded-[10px] px-3.5 min-h-[40px] py-1.5 text-left no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#96dbfb]"
+    : "w-full flex items-center gap-3 rounded-[10px] px-3.5 h-[40px] text-left no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(150,219,251,0.45)]";
   const style = { background: active ? activeBg : "transparent" } as const;
   const ariaLabel = active
     ? `${label}, current Project, ${roleLabel}`
@@ -809,10 +814,11 @@ function ProjectSwitcherRow({
           color={active ? "rgba(255,255,255,0.92)" : "rgba(255,255,255,0.55)"}
         />
       </span>
-      <span className="min-w-0 flex-1 truncate">
+      <span className={`min-w-0 flex-1 ${wrap ? "" : "truncate"}`}>
         <span
-          className="block truncate luxia-type-nav-sidebar"
-          style={{ color: active ? "rgba(255,255,255,0.92)" : "rgba(255,255,255,0.7)" }}
+          className={`block luxia-type-nav-sidebar ${wrap ? "line-clamp-2 break-words" : "truncate"}`}
+          style={{ color: active ? "rgba(255,255,255,0.92)" : wrap ? "rgba(255,255,255,0.78)" : "rgba(255,255,255,0.7)" }}
+          title={wrap ? label : undefined}
         >
           {label}
         </span>
@@ -852,6 +858,7 @@ function ProjectSwitcherRow({
         href={href}
         aria-label={ariaLabel}
         aria-current={active ? "page" : undefined}
+        data-switcher-row=""
         className={className}
         style={style}
         onClick={(e) => {
@@ -894,6 +901,8 @@ function SidebarSecondaryRail({
   closeLabel,
   searchAction,
   toolbar,
+  status,
+  listKeyboard = false,
 }: {
   id: string;
   title: string;
@@ -911,14 +920,30 @@ function SidebarSecondaryRail({
   searchAction?: ReactNode;
   /** [chats bulk delete] row under the search, outside the scrolling list (selection toolbar). */
   toolbar?: ReactNode;
+  /** Announced result line under the search (e.g. "13 Projects match"). */
+  status?: string | null;
+  /** ↑/↓ move between the search field and the list rows. */
+  listKeyboard?: boolean;
 }) {
   const searching = query.trim().length > 0;
+  const onListKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (!listKeyboard || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
+    const root = event.currentTarget;
+    const items = [...root.querySelectorAll<HTMLElement>("[data-switcher-row]")];
+    if (items.length === 0) return;
+    const index = items.indexOf(document.activeElement as HTMLElement);
+    event.preventDefault();
+    const next = event.key === "ArrowDown" ? (index < 0 ? 0 : Math.min(items.length - 1, index + 1)) : index - 1;
+    if (next < 0) root.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+    else items[next].focus();
+  };
 
   return (
     <div
       id={id}
       role="navigation"
       aria-label={title}
+      onKeyDown={listKeyboard ? onListKey : undefined}
       className={
         mode === "desktop"
           ? "relative z-[1] flex h-full min-h-0 flex-shrink-0 flex-col overflow-hidden"
@@ -988,6 +1013,11 @@ function SidebarSecondaryRail({
         {searchAction}
         </div>
         {toolbar}
+        {status !== undefined ? (
+          <p role="status" aria-live="polite" className="mt-2 min-h-[16px] px-0.5 luxia-type-caption" style={{ color: "rgba(255,255,255,0.64)" }} data-secondary-status="">
+            {status ?? ""}
+          </p>
+        ) : null}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2 luxia-scrollbar luxia-scrollbar-dark luxia-scrollbar-vertical">
         {isEmptyList ? (
@@ -1241,8 +1271,21 @@ export function LeftNav({
   }, [switchableProjects, projectId]);
 
   const projectSearchRows = useMemo(
-    () => filterFlyoutSearch(switchableProjects, projectQuery, SECONDARY_SEARCH_RESULT_LIMIT),
-    [switchableProjects, projectQuery],
+    () => filterFlyoutSearch(switchableProjects, projectQuery, workspace ? Number.MAX_SAFE_INTEGER : SECONDARY_SEARCH_RESULT_LIMIT),
+    [switchableProjects, projectQuery, workspace],
+  );
+  // Unified sidebar: Find a Project lists every Project (A–Z) after the ones recently opened, never a silent cap.
+  const projectsAZ = useMemo(
+    () => (workspace ? sortChatsByName(switchableProjects) : []),
+    [switchableProjects, workspace],
+  );
+  const recentProjectIds = workspace?.recentProjectIds;
+  const recentlyOpenedProjects = useMemo(
+    () => (recentProjectIds ?? [])
+      .map((recentId) => switchableProjects.find((item) => item.id === recentId))
+      .filter((item): item is LeftNavProjectPreview => Boolean(item))
+      .slice(0, 4),
+    [recentProjectIds, switchableProjects],
   );
 
   const getFlyoutTrigger = useCallback(
@@ -1429,6 +1472,20 @@ export function LeftNav({
     restoreFocusKindRef.current = null;
     (getFlyoutTrigger(kind) ?? (unifiedTriggerRef.current?.isConnected ? unifiedTriggerRef.current : null))?.focus();
   }, [flyout, getFlyoutTrigger]);
+
+  // Unified sidebar: a browse panel over the page closes on a pointer press outside the sidebar.
+  const shellRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!workspace || !flyout || isMobileDrawer) return;
+    const onDown = (event: PointerEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target || shellRef.current?.contains(target)) return;
+      if (target.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [data-radix-popper-content-wrapper], [data-sonner-toaster]')) return;
+      closeFlyout();
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, [workspace, flyout, isMobileDrawer, closeFlyout]);
 
   // Unified sidebar: an opened browse panel takes focus at its search field.
   useEffect(() => {
@@ -1808,13 +1865,39 @@ export function LeftNav({
         active={projectId === item.id}
         href={getProjectPath(item.id)}
         onClick={() => selectProjectAndClose(item.id)}
+        wrap={Boolean(workspace)}
       />
     );
   }
 
-  const projectRows = projectQuery.trim()
-    ? projectSearchRows.map(renderProjectRow)
-    : projectBrowseRows.map(renderProjectRow);
+  const projectGroupLabel = (text: string) => (
+    <p className="px-3.5 pb-1 pt-2.5 luxia-type-overline-form" style={{ color: "rgba(255,255,255,0.64)" }} data-find-project-group="">{text}</p>
+  );
+  const projectRows = workspace
+    ? (projectQuery.trim()
+      ? projectSearchRows.map(renderProjectRow)
+      : (
+        <>
+          {recentlyOpenedProjects.length > 0 ? (
+            <div role="group" aria-label="Recently opened Projects">
+              {projectGroupLabel("Recently opened")}
+              <div className="space-y-px">{recentlyOpenedProjects.map(renderProjectRow)}</div>
+            </div>
+          ) : null}
+          <div role="group" aria-label={`All Projects, ${projectsAZ.length}`}>
+            {projectGroupLabel(`All Projects (${projectsAZ.length})`)}
+            <div className="space-y-px">{projectsAZ.map(renderProjectRow)}</div>
+          </div>
+        </>
+      ))
+    : projectQuery.trim()
+      ? projectSearchRows.map(renderProjectRow)
+      : projectBrowseRows.map(renderProjectRow);
+  const projectStatus = workspace
+    ? (projectQuery.trim()
+      ? `${projectSearchRows.length} ${projectSearchRows.length === 1 ? "Project matches" : "Projects match"}`
+      : null)
+    : undefined;
 
   const projectListEmpty = projectQuery.trim()
     ? projectSearchRows.length === 0
@@ -1827,7 +1910,7 @@ export function LeftNav({
       <SidebarSecondaryRail
         id={projectsPanelId}
         mode="desktop"
-        title="Projects"
+        title={workspace ? "Find a Project" : "Projects"}
         searchPlaceholder="Search Projects"
         noMatchLabel="No matching Projects"
         query={projectQuery}
@@ -1836,6 +1919,8 @@ export function LeftNav({
         isEmptyList={projectListEmpty}
         onClose={closeSecondaryRail}
         closeLabel="Close Projects navigation"
+        status={projectStatus}
+        listKeyboard={Boolean(workspace)}
       />
     ) : !isMobileDrawer && flyout === "constellations" ? (
       <SidebarSecondaryRail
@@ -1952,7 +2037,7 @@ export function LeftNav({
               <SidebarSecondaryRail
                 id={projectsPanelId}
                 mode="mobile"
-                title="Projects"
+                title={workspace ? "Find a Project" : "Projects"}
                 searchPlaceholder="Search Projects"
                 noMatchLabel="No matching Projects"
                 query={projectQuery}
@@ -1961,6 +2046,8 @@ export function LeftNav({
                 isEmptyList={projectListEmpty}
                 onClose={closeSecondaryRail}
                 closeLabel="Close Projects navigation"
+                status={projectStatus}
+                listKeyboard={Boolean(workspace)}
               />
             </div>
           ) : null}
@@ -2629,9 +2716,14 @@ export function LeftNav({
   );
 
   const desktopShell = (
-    <div className="relative flex h-dvh min-h-0 flex-shrink-0">
+    <div className="relative flex h-dvh min-h-0 flex-shrink-0" ref={shellRef}>
       {aside}
-      {desktopSecondaryRail}
+      {workspace && desktopSecondaryRail ? (
+        // Unified sidebar: browse panels open over the page, so the page never moves.
+        <div className="absolute left-full top-0 z-[30] h-full" style={{ boxShadow: "16px 0 40px rgba(8,5,18,0.28)" }} data-sidebar-overlay-panel="">
+          {desktopSecondaryRail}
+        </div>
+      ) : desktopSecondaryRail}
     </div>
   );
 

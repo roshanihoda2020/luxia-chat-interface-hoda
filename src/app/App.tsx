@@ -160,7 +160,16 @@ import {
 import { Toaster, toast } from "sonner";
 import { CoreUxPreviewBanner } from "./features/core-ux/CoreUxPreviewBanner";
 import { CORE_UX_DEMO_USER_PREFIX, isCoreUxPreview, isExpertLayout, isWorkspaceSidebar, useCoreUxPreview, useWorkspaceSidebar } from "./features/core-ux/previewMode";
-import type { SidebarWorkspace } from "./features/navigation/UnifiedSidebar";
+import { SIDEBAR_PROJECT_ROWS, type SidebarWorkspace } from "./features/navigation/UnifiedSidebar";
+
+function readStoredIdList(key: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(key) ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((value): value is string => typeof value === "string") : [];
+  } catch {
+    return [];
+  }
+}
 import { UnifiedContextControl } from "./features/core-ux/UnifiedContextControl";
 import { publishSetupEnv, replaySetup, useSetupStatus } from "./features/core-ux/onboarding/onboardingStore";
 import { GuidedStepLayer } from "./features/core-ux/onboarding/GuidedSetup";
@@ -1510,7 +1519,7 @@ export default function App() {
   const leftNavWidth = isMobileNav
     ? 0
     : (leftNavCollapsed ? SIDEBAR_WIDTH_COLLAPSED : SIDEBAR_WIDTH_EXPANDED)
-      + (leftNavSecondaryOpen ? SIDEBAR_SECONDARY_WIDTH : 0);
+      + (leftNavSecondaryOpen && !isWorkspaceSidebar() ? SIDEBAR_SECONDARY_WIDTH : 0);
   const clampedInspectorWidth = clampInspectorWidth(sidebarWidth, viewportWidth, leftNavWidth);
   const clampedGalaxyWidth = clampGalaxyWidth(galaxyPanelWidth, viewportWidth, leftNavWidth);
   const isGalaxyNarrow = viewportWidth <= GALAXY_NARROW_BREAKPOINT;
@@ -1526,8 +1535,7 @@ export default function App() {
   function phoneInspectorSheet(panel: ReactNode, galaxy: boolean): ReactNode {
     if (!phoneInspector) return panel;
     const collapsed = galaxy ? renderedGalaxyCollapsed : sidebarCollapsed;
-    if (collapsed) {
-      return (
+    const opener = collapsed ? (
         <button
           type="button"
           className="fixed right-3 top-3 z-[45] flex h-11 w-11 items-center justify-center rounded-[12px] text-white outline-none focus-visible:ring-2 focus-visible:ring-[rgba(150,219,251,0.7)] focus-visible:ring-offset-2"
@@ -1539,15 +1547,18 @@ export default function App() {
         >
           <PanelRightOpen size={18} strokeWidth={1.9} aria-hidden />
         </button>
-      );
-    }
+    ) : null;
+    // The same element tree open or closed, so closing the sheet never discards an unsaved Capsule edit.
     return (
+      <>
+      {opener}
       <div
         className="fixed inset-0 z-[46] flex"
-        role="dialog"
-        aria-modal="true"
-        aria-label={galaxy ? "Galaxy details" : "Knowledge"}
-        data-phone-inspector-sheet={galaxy ? "galaxy" : "knowledge"}
+        hidden={collapsed}
+        role={collapsed ? undefined : "dialog"}
+        aria-modal={collapsed ? undefined : true}
+        aria-label={collapsed ? undefined : galaxy ? "Galaxy details" : "Knowledge"}
+        data-phone-inspector-sheet={collapsed ? undefined : galaxy ? "galaxy" : "knowledge"}
         style={{ paddingTop: "env(safe-area-inset-top)", background: "var(--luxia-background)" }}
         onKeyDown={(event) => {
           if (event.key === "Tab") {
@@ -1569,6 +1580,7 @@ export default function App() {
       >
         {panel}
       </div>
+      </>
     );
   }
   // Phone sheet focus: into the sheet when it opens, back to its opener when it closes.
@@ -2739,7 +2751,7 @@ export default function App() {
     const eligible = workingAccessibleOverviewConstellations.filter((item) => item.projectId === projectId);
     const knowledge = resolveNewChatKnowledge(eligible, rememberedConstellationRef.current[projectId]);
     if (knowledge.kind === "use") {
-      handleNewChatCreate({ chatType: "constellation", projectId, constellationId: knowledge.constellation.id });
+      whenUnsavedNavigationAllows(() => handleNewChatCreate({ chatType: "constellation", projectId, constellationId: knowledge.constellation.id }));
       return;
     }
     setPendingNewChat({ projectId, draft: "" });
@@ -2900,12 +2912,14 @@ export default function App() {
         && (chatMessages[chat.id]?.length ?? 0) === 0
         && !(draftsByChatId[chat.id] ?? "").trim());
       if (reusable) {
-        if (!activateChat(reusable.id)) return;
-        rememberedConstellationRef.current[projectId] = constellationId;
-        if (draft) setChatDraft(reusable.id, draft);
+        whenUnsavedNavigationAllows(() => {
+          if (!activateChat(reusable.id)) return;
+          rememberedConstellationRef.current[projectId] = constellationId;
+          if (draft) setChatDraft(reusable.id, draft);
+        });
         return;
       }
-      handleNewChatCreate({ chatType: "constellation", projectId, constellationId }, draft);
+      whenUnsavedNavigationAllows(() => handleNewChatCreate({ chatType: "constellation", projectId, constellationId }, draft));
       return;
     }
     if (knowledge.reason === "several-options") {
@@ -2955,11 +2969,11 @@ export default function App() {
   }
 
   /** Sidebar / chrome navigation while create or capability-manage drafts are dirty. */
-  function whenUnsavedNavigationAllows(proceed: () => void) {
+  function whenUnsavedNavigationAllows(proceed: () => void, options?: { capsule?: boolean }) {
     runWithUnsavedNavigationGuard(constellationCreateGuardRef.current, () => {
       runWithUnsavedNavigationGuard(capabilityManageGuardRef.current, () => {
         runWithUnsavedNavigationGuard(documentReviewGuardRef.current, () => {
-          runWithUnsavedNavigationGuard(capsuleGuardRef.current, proceed);
+          runWithUnsavedNavigationGuard(options?.capsule === false ? null : capsuleGuardRef.current, proceed);
         });
       });
     });
@@ -6307,7 +6321,7 @@ export default function App() {
     }
     setClosedChatIds((prev) => new Set(prev).add(id));
     if (isLastOpen && closing.projectId) handleOpenChatsList(closing.projectId);
-    toast("Chat closed", {
+    toast(refinedChatUx ? "Tab closed. The chat is kept." : "Chat closed", {
       id: "luxia-chat-closed",
       duration: 4000,
       action: { label: "Undo", onClick: () => { activateChat(id); } },
@@ -7728,7 +7742,37 @@ export default function App() {
   // its conversations, and one recent list across Ask Luxia, Galaxy and Constellation chats. Built
   // from the existing stores; opening uses the existing handlers, so Chat Tabs stay in sync.
   const workspaceSidebarOn = useWorkspaceSidebar();
+  // Project visit order, remembered per user (sidebar order and Find a Project: Recently opened).
+  const projectVisitsKey = `luxia-sidebar-unified:v1:${prototypeUserId}:project-visits`;
+  const [projectVisits, setProjectVisits] = useState<string[]>(() => readStoredIdList(projectVisitsKey));
+  // The sidebar's order for this session: the visit order at the start, changed only by inserting a
+  // Project that was opened from outside the visible rows.
+  const [sidebarProjectOrder, setSidebarProjectOrder] = useState<string[]>(() => readStoredIdList(projectVisitsKey));
+  const projectVisitsKeyRef = useRef(projectVisitsKey);
+  useEffect(() => {
+    if (projectVisitsKeyRef.current === projectVisitsKey) return;
+    projectVisitsKeyRef.current = projectVisitsKey;
+    const stored = readStoredIdList(projectVisitsKey);
+    setProjectVisits(stored);
+    setSidebarProjectOrder(stored);
+  }, [projectVisitsKey]);
+  useEffect(() => {
+    if (!workspaceSidebarOn || !contextProjectId) return;
+    setProjectVisits((prev) => {
+      if (prev[0] === contextProjectId) return prev;
+      const next = [contextProjectId, ...prev.filter((projectId) => projectId !== contextProjectId)].slice(0, 30);
+      try { window.localStorage.setItem(projectVisitsKey, JSON.stringify(next)); } catch { /* prototype only */ }
+      return next;
+    });
+  }, [contextProjectId, workspaceSidebarOn, projectVisitsKey]);
   const sidebarAskLuxia = useLuxiaAiConversations(prototypeUserId);
+  const sidebarBaseOrderRef = useRef<string[]>([]);
+  useEffect(() => {
+    if (!workspaceSidebarOn || !contextProjectId) return;
+    const base = sidebarBaseOrderRef.current;
+    if (base.slice(0, SIDEBAR_PROJECT_ROWS).includes(contextProjectId)) return;
+    setSidebarProjectOrder([contextProjectId, ...base.filter((projectId) => projectId !== contextProjectId)]);
+  }, [contextProjectId, workspaceSidebarOn]);
   const sidebarWorkspace: SidebarWorkspace | undefined = (() => {
     if (!workspaceSidebarOn) return undefined;
     const started = (chat: Chat) => INITIAL_CHATS.some((seed) => seed.id === chat.id) || (chatMessages[chat.id]?.length ?? 0) > 0;
@@ -7762,12 +7806,18 @@ export default function App() {
     const recent = [...projectChats, ...asks]
       .sort((a, b) => (b.at - a.at) || (a.order - b.order))
       .map(({ key, id, title, kind, projectId, projectName: name }) => ({ key, id, title, kind, projectId, projectName: name }));
+    const orderRank = new Map(sidebarProjectOrder.map((projectId, index) => [projectId, index]));
+    const orderedProjects = projects
+      .slice()
+      .sort((a, b) => (b.updatedAtTimestamp ?? 0) - (a.updatedAtTimestamp ?? 0))
+      .sort((a, b) => (orderRank.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (orderRank.get(b.id) ?? Number.MAX_SAFE_INTEGER));
+    sidebarBaseOrderRef.current = orderedProjects.map((project) => project.id);
+    const currentIndex = contextProjectId ? orderedProjects.findIndex((project) => project.id === contextProjectId) : -1;
+    if (currentIndex >= SIDEBAR_PROJECT_ROWS) orderedProjects.unshift(...orderedProjects.splice(currentIndex, 1));
     return {
-      // After the Projects used in Recent, the most recently updated first (a new Project shows at once).
-      projects: projects
-        .slice()
-        .sort((a, b) => (b.updatedAtTimestamp ?? 0) - (a.updatedAtTimestamp ?? 0))
-        .map((project) => ({ id: project.id, name: project.name })),
+      projects: orderedProjects.map((project) => ({ id: project.id, name: project.name })),
+      recentProjectIds: projectVisits,
+      storageScope: prototypeUserId,
       recent,
       activeChatId: appView === "chat" ? activeChat : null,
       activeAskId: appView === "home" || appView === "luxia-ai" ? sidebarAskLuxia.homeConversationId : null,
@@ -7777,17 +7827,16 @@ export default function App() {
       onOpenChat: (chatId) => whenUnsavedNavigationAllows(() => handleSelectChat(chatId)),
       onOpenAsk: (conversationId) => whenUnsavedNavigationAllows(() => handleOpenLuxiaAi(conversationId)),
       onNewProject: () => setShowNewProjectModal(true),
-      onNewChat: () => whenUnsavedNavigationAllows(() => {
-        // Inside a Project the new chat stays in that Project (the Project's own New Chat rules).
-        if (showProjectContext && contextProjectId) {
-          handleNewChatFromProject(contextProjectId);
-          return;
-        }
+      onNewChat: () => (showProjectContext && contextProjectId
+        // Inside a Project the new chat stays in that Project (the Project's own New Chat rules); the
+        // leave guard asks when the chat is created, not when the Create Chat form opens.
+        ? whenUnsavedNavigationAllows(() => handleNewChatFromProject(contextProjectId), { capsule: false })
+        : whenUnsavedNavigationAllows(() => {
         // Elsewhere: a fresh Ask Luxia box on Home, with the unified context selector.
         setHomeLuxiaAiConversation(prototypeUserId, null);
         navigateHomeView("overview");
         window.setTimeout(() => document.querySelector<HTMLTextAreaElement>("[data-home-ask-composer] textarea")?.focus(), 120);
-      }),
+      })),
       onAllChats: () => whenUnsavedNavigationAllows(() => navigateHomeView("your-work")),
     };
   })();
@@ -8321,7 +8370,7 @@ export default function App() {
       chats={tabsFollowOpened ? projectOpenChats.filter((chat) => keepsTab(chat) || chat.id === activeChat) : projectOpenChats} activeId={activeChat}
       galaxyTabLabel="galaxy"
       onSelect={(id) => whenUnsavedNavigationAllows(() => handleSelectChat(id))}
-      onNew={() => whenUnsavedNavigationAllows(() => handleNewChatInProject())}
+      onNew={handleNewChatInProject}
       onClose={(id) => (id === activeChat ? whenUnsavedNavigationAllows(() => handleCloseChat(id)) : handleCloseChat(id))}
       onPin={handleChatPin}
       onRename={(id, label) => renameChat(id, label)}
@@ -10066,7 +10115,7 @@ export default function App() {
                   chatLabel={activeData.chatType === "galaxy" ? "Galaxy" : activeData.label}
                   canAddKnowledge={(projectId) => canCreateConstellation(composerPickerProjects.find((p) => p.id === projectId)?.viewerProjectRole)}
                   onAddKnowledge={(projectId) => whenUnsavedNavigationAllows(() => handleOpenConstellationsList(projectId))}
-                  onCommit={(projectId, option) => (projectId === activeData.projectId
+                  onCommit={(projectId, option) => (projectId === activeData.projectId && !refinedChatUx
                     ? handleComposerSelectContext(projectId, option)
                     : whenUnsavedNavigationAllows(() => handleComposerSelectContext(projectId, option)))}
                 />
@@ -10233,7 +10282,7 @@ export default function App() {
               key={`${activeData?.id ?? "chat"}-${activeConstellation.id}`}
               width={clampedInspectorWidth}
               onResizeStart={handleSidebarResizeStart}
-              collapsed={sidebarCollapsed}
+              collapsed={phoneInspector ? false : sidebarCollapsed}
               onCollapse={handleInspectorCollapseToggle}
               constellation={activeConstellation}
               allConstellations={allConstellations.filter((item) =>
@@ -10354,7 +10403,7 @@ export default function App() {
       ) : null}
       {showNewChatModal && (
         <NewChatModal
-          onCreate={handleNewChatCreate}
+          onCreate={(payload: NewChatPayload, draftOverride?: string) => whenUnsavedNavigationAllows(() => handleNewChatCreate(payload, draftOverride))}
           onClose={() => {
             setShowNewChatModal(false);
             setPendingNewChat(null);

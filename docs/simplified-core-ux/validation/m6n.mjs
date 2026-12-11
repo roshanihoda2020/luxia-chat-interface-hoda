@@ -29,7 +29,8 @@ await shot("home");
 await b.go(P("/projects/project-05"), 2500);
 b.ok(!(await has('[aria-label^="Current Project"]')) && !(await b.ev(`[...document.querySelectorAll('[data-guide="navigation"] button')].some((x)=>/^Open .* panel$/.test(x.getAttribute("aria-label")||""))`)), "no Project selector and no flyout chevrons");
 b.ok(JSON.stringify(await current()) === JSON.stringify(["Project name 05, Project overview"]), "Overview: the Project row is the one current row", await current());
-b.ok((await b.ev(`document.querySelectorAll('[data-guide="navigation"] [data-sidebar-disclosure]').length`)) === 1, "only the open Project has a chevron");
+// Phase 2: the Chats row also has a chevron (latest chats); among Project rows only the open one does.
+b.ok((await b.ev(`document.querySelectorAll('[data-guide="navigation"] [data-guide-project-id] > [data-sidebar-row] [data-sidebar-disclosure]').length`)) === 1, "only the open Project has a chevron");
 b.ok(await b.ev(`(()=>{const c=document.querySelector('[data-sidebar-disclosure] svg');const row=c.closest("[data-sidebar-row]").getBoundingClientRect();return c.getBoundingClientRect().left>row.left+row.width/2})()`), "the chevron sits on the right");
 const heights = await b.ev(`[...new Set([...document.querySelectorAll('[data-unified-sidebar] [data-sidebar-row]')].map((x)=>Math.round(x.getBoundingClientRect().height)).filter((h)=>h>0))]`);
 b.ok(JSON.stringify(heights) === "[36]", "every row is 36 px", heights);
@@ -77,9 +78,9 @@ b.ok(await has('input[placeholder="Search Projects"]'), "Find a Project opens th
 b.ok((await b.ev(`document.activeElement?.getAttribute("placeholder")`)) === "Search Projects", "focus moves to the panel's search");
 b.ok((await b.ev(`document.querySelector("[data-sidebar-find-project] button").getAttribute("aria-expanded")`)) === "true", "Find a Project announces the open panel");
 await b.type('input[placeholder="Search Projects"]', "name 07"); await sleep(400);
-const results = await b.ev(`[...document.querySelectorAll('[aria-label="Projects"] a')].map((x)=>x.getAttribute("aria-label"))`);
+const results = await b.ev(`[...document.querySelectorAll('[aria-label="Find a Project"] a')].map((x)=>x.getAttribute("aria-label"))`);
 b.ok(results.length >= 1 && results.every((r) => /07/.test(r)), "search filters the Projects", results);
-await b.ev(`document.querySelector('[aria-label="Projects"] a').click()`); await sleep(1800);
+await b.ev(`document.querySelector('[aria-label="Find a Project"] a').click()`); await sleep(1800);
 b.ok((await path()) === "/projects/project-07", "picking a result opens that Project", await path());
 b.ok(await b.ev(`!!document.querySelector('[data-sidebar-active-project]')&&document.querySelector('[data-sidebar-active-project]').innerText.includes("07")`), "the picked Project becomes the open Project in the tree");
 

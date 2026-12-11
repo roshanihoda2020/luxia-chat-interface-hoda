@@ -39,7 +39,7 @@ await openChatWithEdit();
 const pathA = await b.ev("location.pathname");
 await b.clickText("[data-chat-tab] button", "Chat name 02"); await sleep(900);
 let d = await dialogText();
-b.ok(/Discard unsaved Capsule changes\?/.test(d), "dirty Capsule + tab click: the leave dialog appears", d);
+b.ok(/Discard unsaved Constellation changes\?/.test(d), "dirty Capsule + tab click: the leave dialog appears", d);
 await shot("guard-dialog-tab");
 await clickButton("Keep editing"); await sleep(700);
 b.ok((await instruction()) === "Unsaved instruction edit" && (await b.ev("location.pathname")) === pathA, "Keep editing: the edit and the page are kept");
@@ -58,7 +58,7 @@ for (const [label, act] of [
   const before = await b.ev("location.pathname");
   await act(); await sleep(900);
   d = await dialogText();
-  b.ok(/Discard unsaved Capsule changes\?/.test(d) && (await b.ev("location.pathname")) === before, `dirty Capsule + ${label}: the dialog appears and nothing has moved yet`, { d, path: await b.ev("location.pathname") });
+  b.ok(/Discard unsaved Constellation changes\?/.test(d) && (await b.ev("location.pathname")) === before, `dirty Capsule + ${label}: the dialog appears and nothing has moved yet`, { d, path: await b.ev("location.pathname") });
   await clickButton("Keep editing"); await sleep(500);
 }
 
@@ -67,9 +67,42 @@ await openChatWithEdit();
 const chatPath = await b.ev("location.pathname");
 await b.ev("history.back()"); await sleep(1300);
 d = await dialogText();
-b.ok(/Discard unsaved Capsule changes\?/.test(d), "dirty Capsule + Back: the dialog appears", d);
+b.ok(/Discard unsaved Constellation changes\?/.test(d), "dirty Capsule + Back: the dialog appears", d);
 await clickButton("Keep editing"); await sleep(900);
 b.ok((await b.ev("location.pathname")) === chatPath && (await instruction()) === "Unsaved instruction edit", "Back + Keep editing: same chat, edit kept", await b.ev("location.pathname"));
+
+// 5b · Review fixes: focus returns after Keep editing; the composer knowledge picker is guarded;
+// "+" opens the Create Chat form without asking (the guard asks only when a chat is created).
+await openChatWithEdit();
+await b.ev(`document.querySelector('[aria-label="Chat name 02, in Project name 01"]').focus()`);
+await b.ev(`document.querySelector('[aria-label="Chat name 02, in Project name 01"]').click()`); await sleep(800);
+await clickButton("Keep editing"); await sleep(500);
+const fKeep = await focusInfo();
+b.ok(!fKeep.body && /Chat name 02/.test(fKeep.text), "Keep editing: focus returns to the control the user activated", fKeep);
+await b.click("[data-core-ux-context-trigger]"); await sleep(700);
+const optionPicked = await b.ev(`(() => { const o = [...document.querySelectorAll("[data-home-ask-context-menu] [data-luxia-ctx-knowledge-option]")].find((x) => x.offsetParent && !/Constellation name 01/.test(x.innerText) && x.getAttribute("aria-disabled") !== "true"); o?.click(); return o?.innerText.split("\\n")[0] ?? null; })()`); await sleep(900);
+d = await dialogText();
+b.ok(optionPicked && /Discard unsaved Constellation changes\?/.test(d), "composer knowledge picker: guarded too", { optionPicked, d });
+await clickButton("Keep editing"); await sleep(500);
+b.ok((await instruction()) === "Unsaved instruction edit", "composer knowledge picker + Keep editing: edit kept");
+await b.ev(`document.querySelector("[data-chat-tab-new]").click()`); await sleep(900);
+b.ok(!(await dialogText()) && (await b.ev(`!!document.querySelector("[role=dialog]")`)), "+ (new tab): the Create Chat form opens without asking first");
+await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(600);
+
+// 5c · Phone: closing the knowledge sheet keeps the unsaved edit.
+await b.viewport(390, 844); await sleep(600);
+await b.go("/chats/chat-01" + E, 2500);
+await b.click("[data-phone-inspector-opener]"); await sleep(700);
+await b.click('[aria-label="Expand instruction"]'); await sleep(500);
+await b.type("[data-luxia-inspector] textarea", "Phone edit"); await sleep(500);
+await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(700);
+b.ok(!(await b.ev(`!!document.querySelector("[data-phone-inspector-sheet]")`)), "phone: Escape closes the knowledge sheet");
+await b.click("[data-phone-inspector-opener]"); await sleep(700);
+const phoneText = await b.ev(`(() => { const t = document.querySelector("[data-phone-inspector-sheet] [data-luxia-inspector] textarea"); if (t) return t.value; document.querySelector('[data-phone-inspector-sheet] [aria-label="Expand instruction"]')?.click(); return null; })()`);
+await sleep(400);
+const phoneText2 = phoneText ?? await b.ev(`document.querySelector("[data-phone-inspector-sheet] [data-luxia-inspector] textarea")?.value ?? null`);
+b.ok(phoneText2 === "Phone edit", "phone: reopening the sheet shows the unsaved edit (not lost)", phoneText2);
+await b.viewport(1440, 900); await sleep(600);
 
 // 6 · Tab menu: Shift+F10 opens a real menu, real actions only, Escape returns focus to the tab.
 await b.go("/" + E, 2500);
@@ -100,7 +133,7 @@ const afterClose = await activeTab();
 b.ok(mid > 0 && afterClose === order[mid - 1], "close active tab: its left neighbour becomes active", { order, afterClose });
 const fClose = await focusInfo();
 b.ok(!fClose.body, "close active tab: focus is not left on <body>", fClose);
-b.ok(/tab closed|Chat closed/i.test(await b.ev(`[...document.querySelectorAll("[data-sonner-toast]")].map((t) => t.innerText).join(" ")`)), "close active tab: the toast confirms (with Undo)");
+b.ok(/Tab closed\. The chat is kept\./.test(await b.ev(`[...document.querySelectorAll("[data-sonner-toast]")].map((t) => t.innerText).join(" ")`)), "close active tab: the toast confirms (with Undo)");
 
 // 8 · Close other tabs: only the chosen tab stays; nothing is deleted (the chat is still in Recent).
 await b.ev(`document.querySelector("[data-chat-tab][data-active] button").focus()`);
