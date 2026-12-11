@@ -1,3 +1,4 @@
+import { isExpertLayout } from "./previewMode";
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { LuxiaConstellationIcon, LuxiaGalaxyIcon } from "@/assets/icons";
@@ -7,6 +8,12 @@ import type { HomeProjectCard } from "@/app/features/home/types";
 
 /** Short explanation shown in every context picker of the Simplified Core UX. */
 export const KNOWLEDGE_EXPLANATION = "Galaxy picks a suitable Constellation for each question. A Constellation answers only from its own data.";
+/** Refined R: the same choice in everyday words (Galaxy keeps its name). */
+export function knowledgeExplanation(): string {
+  return isExpertLayout()
+    ? "Galaxy answers from all the knowledge you can access in this Project. A Constellation answers only from its own data."
+    : KNOWLEDGE_EXPLANATION;
+}
 
 /**
  * Simplified Core UX · one context control under the Project Chat message box:
@@ -70,7 +77,7 @@ export function UnifiedContextControl({
                   ? `Choosing other knowledge starts a new chat. "${chatLabel}" keeps its messages; your unsent text moves to the new chat.`
                   : "Choose what this chat answers from."}
             </p>
-            <p className="mt-0.5 luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{KNOWLEDGE_EXPLANATION}</p>
+            <p className="mt-0.5 luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{knowledgeExplanation()}</p>
           </div>
         )}
       >

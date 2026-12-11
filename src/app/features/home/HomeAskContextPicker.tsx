@@ -5,6 +5,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { LuxiaConstellationIcon, LuxiaGalaxyIcon, LuxiaProjectsIcon } from "@/assets/icons";
 import { KnowledgeOptionsMenu, type KnowledgeContextOption } from "@/app/features/chat-context/ComposerContextRow";
 import type { HomeProjectChatController } from "./HomeProjectChat";
+import { isExpertLayout } from "@/app/features/core-ux/previewMode";
 import type { HomeProjectCard } from "./types";
 
 /**
@@ -89,7 +90,10 @@ export function HomeAskContextPicker({
       .filter((entry): entry is HomeProjectCard => Boolean(entry))
       .slice(0, 3)
     : [];
-  const rest = recent.length > 0 ? projects.filter((entry) => !recent.includes(entry)) : projects;
+  const rest = (recent.length > 0 ? projects.filter((entry) => !recent.includes(entry)) : projects)
+    // Refined R: Projects that cannot answer yet stay listed (with how to add knowledge) but come last.
+    .slice()
+    .sort((a, b) => (isExpertLayout() ? Number(a.constellationCount === 0) - Number(b.constellationCount === 0) : 0));
   const chosen = projectId ? projects.find((entry) => entry.id === projectId) ?? null : null;
   const chat = chosen ? projectChat(chosen.id) : null;
 

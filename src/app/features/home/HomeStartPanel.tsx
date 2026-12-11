@@ -53,7 +53,7 @@ import type { HomeProjectCard } from "./types";
 import { HomeProjectConversation, OpenFullChatButton, type HomeProjectChatController } from "./HomeProjectChat";
 import { HomeAskContextIndicator, HomeAskContextPicker, type HomeAskPickerStep } from "./HomeAskContextPicker";
 import { useCoreUxPreview } from "@/app/features/core-ux/previewMode";
-import { KNOWLEDGE_EXPLANATION } from "@/app/features/core-ux/UnifiedContextControl";
+import { knowledgeExplanation } from "@/app/features/core-ux/UnifiedContextControl";
 import type { KnowledgeContextOption } from "@/app/features/chat-context/ComposerContextRow";
 import { ResponseActionButton } from "@/app/features/chat/ResponseActionsFooter";
 import { isEligibleWritingAssistantContent } from "@/app/features/writing-assistant/chatHandoff";
@@ -978,7 +978,7 @@ export function HomeStartPanel({
           anchorSelector={coreUxPreview ? "[data-core-ux-home-context], [data-home-ask-context-indicator]" : undefined}
           general={coreUxPreview ? { label: "Luxia help", description: "Questions about using Luxia", selected: aiMode, onSelect: removeContext } : undefined}
           guidance={coreUxPreview ? () => (
-            <p className="px-2.5 pb-1.5 pt-0.5 luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }} data-core-ux-context-guidance="">{KNOWLEDGE_EXPLANATION}</p>
+            <p className="px-2.5 pb-1.5 pt-0.5 luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }} data-core-ux-context-guidance="">{knowledgeExplanation()}</p>
           ) : undefined}
         >
         <div

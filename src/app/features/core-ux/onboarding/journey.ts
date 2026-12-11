@@ -308,7 +308,7 @@ export function substepsFor(stage: SetupStepId, ctx: JourneyContext): Substep[] 
           kind: "action",
           title: "Start your first chat",
           body: "Your knowledge is ready. Conversations about this Project start here.",
-          hint: "Select New Chat {where}.",
+          hint: isExpertLayout() ? "Select New chat {where}." : "Select New Chat {where}.",
           target: newChatInProject,
           side: "top",
           done: inChat || dialog === "create-chat" || asked,

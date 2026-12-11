@@ -100,7 +100,7 @@ b.ok(await has('[aria-label^="Rename"]') && (await chatsButtons()).includes("New
 // Expert layout (variant d): verified defects corrected, catalog extensions on.
 await b.go("/projects/project-07?core-ux=preview&ux=d", 2500);
 b.ok(!(await has('[aria-label^="Rename"]')), "expert: no rename control without permission (project-07)");
-b.ok(!(await chatsButtons()).includes("New Chat") && !(await has("[data-core-ux-start-chat]")), "expert: no New Chat while no knowledge is available (project-07)", await chatsButtons());
+b.ok(!(await chatsButtons()).some((t) => /^new chat$/i.test(t)) && !(await has("[data-core-ux-start-chat]")), "expert: no New Chat while no knowledge is available (project-07)", await chatsButtons());
 b.ok(await b.ev(`[...document.querySelectorAll('[data-project-overview-tiles] [data-home-tile-layered]')].every(x=>getComputedStyle(x,'::before').content==="none")`), "expert: no collection backing behind empty collections");
 await b.go("/projects/project-06?core-ux=preview&ux=d", 2500);
 b.ok(!(await has('[aria-label^="Rename"]')), "expert: no rename control for a Member (project-06)");
@@ -113,7 +113,7 @@ await b.type('[role=dialog] input', "Expert empty Project");
 await b.clickText('[role=dialog] button', "Create Project"); await sleep(2000);
 b.ok(await has("[data-home-empty-primary][data-core-ux-add-constellation]"), "expert empty Project: Add Constellation is the one primary action, with its marker");
 b.ok(await b.ev(`(()=>{const s=document.querySelector('[data-core-ux-guide-slot="constellations-empty"]');return !!s&&!!s.closest('article')&&!!s.closest('[data-project-overview-tile="constellations"]')})()`) && !(await has('[data-core-ux-guide-slot="constellations"]')), "expert: guide slot inside the Constellations empty state (no sibling slot)");
-b.ok(!(await chatsButtons()).includes("New Chat") && /Once this Project has documents or data/.test(await text()) && !/Not started|waits for knowledge/.test(await text()), "expert empty Project: no New Chat, the Chats tile says what it needs, no unused Chat counted", await chatsButtons());
+b.ok(!(await chatsButtons()).some((t) => /^new chat$/i.test(t)) && /Once this Project has documents or data/.test(await text()) && !/Not started|waits for knowledge/.test(await text()), "expert empty Project: no New Chat, the Chats tile says what it needs, no unused Chat counted", await chatsButtons());
 await b.shot("m4-overview-expert-empty");
 await b.go("/?core-ux=original", 2500);
 b.ok((await b.ev(`document.querySelectorAll("[data-home-ai-starter]").length`)) === 3, "original Home: starter questions unchanged");

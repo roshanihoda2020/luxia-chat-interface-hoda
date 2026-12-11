@@ -140,7 +140,7 @@ export function KnowledgeOptionsMenu({ options, value, onSelect, hasMessages, ch
             {o.source ? <span className="luxia-ctx-tag">{o.source}</span> : null}
           </span>
           {o.kind === "galaxy" ? (
-            <span className="block luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>Picks a suitable Constellation for each question</span>
+            <span className="block luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{o.description ?? "Picks a suitable Constellation for each question"}</span>
           ) : o.description ? (
             <span className="block truncate luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{o.description}</span>
           ) : null}

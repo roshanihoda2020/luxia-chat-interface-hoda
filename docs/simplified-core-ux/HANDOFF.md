@@ -502,7 +502,11 @@ Vision A, B and C reviewed the sidebar independently (read-only, variant c, comm
 - **Tests:**
   - `m4i` e, with an R-O check at every stage: 1440 → 109, 1280 → 104, 1024 → 104, 390 → 99.
   - Full regression green; build passes.
-- **Next:** M6, chat entry points, Context Selector and Chat Tabs.
+- **M6 (chat entry points, Context Selector, Chat Tabs):** done, after an expert review by Visions A, B and C and a fix pass.
+  - Tabs list opened chats plus pinned chats and the Galaxy; Galaxy explained as "All knowledge you can access in this Project"; Projects without knowledge sorted last in the Home picker.
+  - Navigator retained (not equivalent to Ask). Cross-Project stable tabs: stopped and reported as an owner decision.
+  - Tests: `m6c` 9/9; regression below.
+- **Next:** M7, Home composition and the established-user experience.
 
 ## Review folder and file management (Desktop/Luxia, from 11 Dec 2026)
 - **Structure:** `00_START_HERE` (README, FILE_INDEX, MOVED_FILES), `01_Project_Requirements`, `02_UX_Expert_Audits`, `03_Design_Proposals`, `05_Implementation_Reviews`, `07_Final_Deliverables` and `08_Archive`.

@@ -297,6 +297,12 @@ Traceability: `REFINED_R_TRACEABILITY.md`.
   - **Chat:** `data-chat-empty-prompt` added on the chat's empty-state prompts.
   - **Tests:** `m4i` checks R-O at every stage (layout identity and no-cover); `m4j` checks the completion.
 - **Galaxy readiness (S6):** `galaxyNotReady` / `guideGalaxyToKnowledge` / `toastAddKnowledgeFirst` in `App.tsx`. Test: `m6g`.
+- **M6 · chat entry points (c, d, e unless noted).**
+  - **Chat Tabs:** `openedChatIds` and `keepsTab` in `App.tsx`. Tabs are the chats opened this session, plus pinned chats and the Project's Galaxy; a chat opened from a link starts in the set. The tab-close fallbacks use the same rule. Variant b keeps every Project chat as a tab.
+  - **Galaxy wording (d, e):** the composer context caption (`App.tsx`, `ComposerContextRow.tsx`) and `knowledgeExplanation()` in `UnifiedContextControl.tsx` (used by the Home picker) say "All knowledge you can access in this Project". Galaxy's name, routing and settings are unchanged.
+  - **Home picker (d, e):** Projects without usable knowledge are sorted last (`HomeAskContextPicker.tsx`).
+  - **Not changed:** Navigator (different purpose); cross-Project tabs (owner decision).
+  - **Test:** `validation/m6c.mjs`.
 - **Validation helper:** `lib.mjs` removes its temporary Chrome profile on exit.
 - **Tests:** `validation/m6n.mjs` (unified sidebar), `validation/m6s.mjs` (honest states) and `validation/m6o.mjs` (Overview composition). `m5s.mjs` is superseded. `m4j.mjs` and `m4.mjs` are adapted.
 

@@ -49,7 +49,7 @@ const roCheck = async (label) => {
   const narrow = await b.ev("innerWidth < 640");
   const detail = await b.ev(`(()=>{const R=(e)=>{if(!e)return null;const r=e.getBoundingClientRect();return [Math.round(r.left),Math.round(r.top),Math.round(r.right),Math.round(r.bottom)]};return {card:R(document.querySelector("[data-core-ux-guide-card]")),target:R(document.querySelector("[data-core-ux-guide-target]")),targetTag:document.querySelector("[data-core-ux-guide-target]")?.outerHTML.slice(0,120),sidebar:R(document.querySelector("[data-unified-sidebar]")),tabs:[...document.querySelectorAll("[role=tab]")].slice(0,3).map(R)}})()`);
   // The same hard no-cover list the product uses (GuidedSetup GUIDE_NO_GO_HARD).
-  const HARD = `[role="tablist"], [role="tab"], input:not([type=hidden]):not([type=search]):not([aria-label^="Search"]), select:not([data-core-ux-variant]), [data-guide-create-step] textarea, [data-guide-create-target], button[aria-label="Open navigation"], nav[aria-label*="readcrumb"]`;
+  const HARD = `[role="tablist"], [role="tab"], [data-chat-tab-bar], input:not([type=hidden]):not([type=search]):not([aria-label^="Search"]), select:not([data-core-ux-variant]), [data-guide-create-step] textarea, [data-guide-create-target], button[aria-label="Open navigation"], nav[aria-label*="readcrumb"]`;
   b.ok(await cardClearOf(`[data-core-ux-guide-target]${narrow ? "" : ", [data-unified-sidebar]"}, ${HARD}`), `R-O ${label}: the card covers neither its target${narrow ? "" : ", the navigation"}, tabs, fields nor primary actions`, detail);
 };
 const at = async (id, label) => { const s = await substep(); b.ok(s === id, label, { substep: s, card: await card(), state: s === id ? undefined : await state() }); await roCheck(label); await forward(label); };

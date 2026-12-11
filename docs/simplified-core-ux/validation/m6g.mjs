@@ -61,7 +61,7 @@ await dismiss();
 
 // 4 · Overview: no ask action is offered
 await b.click(`[data-guide-project-id="${projectId}"] button`); await sleep(1500);
-b.ok(!(await has("[data-core-ux-start-chat]")) && !(await has('[aria-label="Ask Navigator"]')) && !(await b.ev(`[...document.querySelectorAll("[data-project-overview-tiles] button")].some((x)=>/^(Open Galaxy|New Chat)$/.test(x.innerText.trim()))`)), "Overview: no Galaxy, Navigator or New Chat action before knowledge");
+b.ok(!(await has("[data-core-ux-start-chat]")) && !(await has('[aria-label="Ask Navigator"]')) && !(await b.ev(`[...document.querySelectorAll("[data-project-overview-tiles] button")].some((x)=>/^(Open Galaxy|New Chat)$/i.test(x.innerText.trim()))`)), "Overview: no Galaxy, Navigator or New Chat action before knowledge");
 b.ok(await has("[data-home-empty-primary][data-core-ux-add-constellation]"), "Overview: the one next step is adding documents or data");
 await shot("overview-not-ready");
 

@@ -1105,6 +1105,17 @@ export default function App() {
   const [pendingBulkChatDelete, setPendingBulkChatDelete] = useState<{ ids: string[]; done: (failedIds: string[]) => void } | null>(null);
   /** Closed tabs: hidden from the open capsules but kept (messages, knowledge) and reopenable. */
   const [closedChatIds, setClosedChatIds] = useState<ReadonlySet<string>>(() => new Set());
+  /**
+   * Refined R (preview c, d, e): Chat Tabs show the chats the user actually opened (this session), not
+   * every chat in the Project. Pinned chats and the Project's Galaxy always keep their tab. Closing a tab
+   * still goes through `closedChatIds`; opening the chat again brings the tab back.
+   */
+  const [openedChatIds, setOpenedChatIds] = useState<ReadonlySet<string>>(
+    () => new Set(INITIAL_SHELL.appView === "chat" && INITIAL_SHELL.activeChat ? [INITIAL_SHELL.activeChat] : []),
+  );
+  const tabsFollowOpened = isCoreUxPreview() && (isWorkspaceSidebar() || isExpertLayout());
+  const keepsTab = (chat: { id: string; pinned?: boolean; chatType?: string }) =>
+    !tabsFollowOpened || openedChatIds.has(chat.id) || Boolean(chat.pinned) || chat.chatType === "galaxy";
   /** Deleted Chats, including seeded ones, never reappear during this session. */
   const [deletedChatIds, setDeletedChatIds] = useState<ReadonlySet<string>>(() => new Set());
   const [showNewProjectModal, setShowNewProjectModal] = useState(false);
@@ -4829,6 +4840,7 @@ export default function App() {
       next.delete(chat.id);
       return next;
     });
+    setOpenedChatIds((prev) => (prev.has(chat.id) ? prev : new Set([...prev, chat.id])));
     if (chat.projectId) {
       setActiveProjectId(chat.projectId);
       lastActiveChatByProjectRef.current[chat.projectId] = chat.id;
@@ -6153,7 +6165,7 @@ export default function App() {
     // Capsules are Project-scoped, so the next tab comes from the same Project (never another
     // Project). Closing the Project's LAST open tab shows that Project's Chats page instead of
     // an empty Chat view. A small toast offers Undo (reopens the same Chat).
-    const sameProjectOpen = openAccessibleChats.filter((c) => c.projectId === closing.projectId);
+    const sameProjectOpen = openAccessibleChats.filter((c) => c.projectId === closing.projectId && keepsTab(c));
     const isLastOpen = sameProjectOpen.filter((c) => c.id !== id).length === 0;
     if (activeChat === id && !isLastOpen) {
       const nextChat = nextOpenChatAfter(id, closing.projectId, sameProjectOpen);
@@ -6189,7 +6201,7 @@ export default function App() {
     }
     if (workingAccessibleChats.filter((c) => c.id !== id).length === 0) return;
     if (activeChat === id) {
-      const sameProjectOpen = openAccessibleChats.filter((c) => c.projectId === target.projectId);
+      const sameProjectOpen = openAccessibleChats.filter((c) => c.projectId === target.projectId && keepsTab(c));
       const nextChat = nextOpenChatAfter(id, target.projectId, sameProjectOpen)
         ?? workingAccessibleChats.find((c) => c.id !== id && c.projectId === target.projectId);
       if (nextChat) focusChat(nextChat);
@@ -6242,7 +6254,7 @@ export default function App() {
     if (workingAccessibleChats.filter((c) => !removing.has(c.id)).length === 0) return ids;
     const active = activeChat ? chats.find((c) => c.id === activeChat) : undefined;
     if (active && removing.has(active.id)) {
-      const sameProjectOpen = openAccessibleChats.filter((c) => c.projectId === active.projectId && (c.id === active.id || !removing.has(c.id)));
+      const sameProjectOpen = openAccessibleChats.filter((c) => c.projectId === active.projectId && (c.id === active.id || !removing.has(c.id)) && keepsTab(c));
       const nextChat = nextOpenChatAfter(active.id, active.projectId, sameProjectOpen)
         ?? workingAccessibleChats.find((c) => !removing.has(c.id) && c.projectId === active.projectId);
       if (nextChat && !removing.has(nextChat.id)) focusChat(nextChat);
@@ -7939,7 +7951,8 @@ export default function App() {
     const galaxyChat = findGalaxyChatForProject(projectId, chats, homeProjects);
     // Refined R: the Galaxy is offered as a context only once it can answer (see galaxyNotReady).
     if (galaxyChat && galaxyChat.projectId === projectId && !deletedChatIds.has(galaxyChat.id) && isChatWorkingAccessible(galaxyChat) && !galaxyNotReady(projectId)) {
-      options.push({ kind: "galaxy", id: galaxyChat.id, label: "Galaxy" });
+      // Refined R: Galaxy keeps its name; the description says what it means in everyday words.
+      options.push({ kind: "galaxy", id: galaxyChat.id, label: "Galaxy", description: isExpertLayout() ? "All knowledge you can access in this Project" : undefined });
     }
     for (const item of workingAccessibleOverviewConstellations) {
       if (item.projectId !== projectId) continue;
@@ -8119,7 +8132,7 @@ export default function App() {
   /** The Project Chat / Galaxy tab strip: one element, placed by the connected-tabs experiment flag. */
   const chatTabBar = (
     <ChatTabBar
-      chats={projectOpenChats} activeId={activeChat}
+      chats={tabsFollowOpened ? projectOpenChats.filter((chat) => keepsTab(chat) || chat.id === activeChat) : projectOpenChats} activeId={activeChat}
       galaxyTabLabel="galaxy"
       onSelect={handleSelectChat} onNew={handleNewChatInProject}
       onClose={handleCloseChat}

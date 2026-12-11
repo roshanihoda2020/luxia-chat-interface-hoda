@@ -764,7 +764,7 @@ function useNarrowViewport() {
  */
 /** Never covered: tabs, form fields and the form's own primary actions, the phone menu, breadcrumbs. */
 export const GUIDE_NO_GO_HARD = [
-  '[role="tablist"]', '[role="tab"]', 'input:not([type=hidden]):not([type=search]):not([aria-label^="Search"])', "select:not([data-core-ux-variant])",
+  '[role="tablist"]', '[role="tab"]', "[data-chat-tab-bar]", 'input:not([type=hidden]):not([type=search]):not([aria-label^="Search"])', "select:not([data-core-ux-variant])",
   "[data-guide-create-step] textarea", "[data-guide-create-target]", 'button[aria-label="Open navigation"]',
   'nav[aria-label*="readcrumb"]',
 ].join(",");

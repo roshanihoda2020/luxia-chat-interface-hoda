@@ -53,7 +53,7 @@ await b.ev(`(()=>{const a=document.querySelector('[data-project-overview-tile="c
 await createConstellation("CSV", "Sales");
 await openOverview(); await sleep(1800); await dismiss();
 b.ok((await substep()) === "question:start", "Overview: start the first chat");
-b.ok(/^Select New Chat/.test((await hint()) || ""), "hint names New Chat", await hint());
+b.ok(/^Select New Chat/i.test((await hint()) || ""), "hint names New chat", await hint());
 await shot("overview-start-chat");
 await b.click("[data-core-ux-guide-target]"); await sleep(1200);
 b.ok(await b.ev(`!!document.querySelector('[data-guide-dialog="create-chat"]')`), "several Constellations: the Create Chat dialog opens");

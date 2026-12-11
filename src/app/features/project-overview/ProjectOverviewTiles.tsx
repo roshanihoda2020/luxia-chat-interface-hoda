@@ -422,7 +422,7 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
   const createChat = props.expert && !ready
     ? undefined
     : {
-      label: "New Chat",
+      label: props.expert ? "New chat" : "New Chat",
       onClick: props.onNewChat,
       data: ready ? "data-core-ux-start-chat" : "data-project-overview-new-chat",
       emphasis: props.expert && ready && started.length === 0 ? "primary" as const : undefined,
