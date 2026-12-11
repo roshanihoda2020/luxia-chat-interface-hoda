@@ -1,6 +1,6 @@
 import { useMemo, useEffect, useRef, useState, type ReactNode } from "react";
 import { useCoreUxPreview, useExpertLayout } from "@/app/features/core-ux/previewMode";
-import { useSetupChip, useSetupPanel } from "@/app/features/core-ux/onboarding/GuidedSetup";
+import { useGuidedSetup, useSetupChip, useSetupPanel } from "@/app/features/core-ux/onboarding/GuidedSetup";
 import { Button } from "@/app/components/ui/button";
 import {
   LuxiaPageFrame,
@@ -440,6 +440,7 @@ export function HomePage({
   })();
   const coreUxPreview = useCoreUxPreview();
   const setupChip = useSetupChip();
+  const guidedSetup = useGuidedSetup();
   const setupPanel = useSetupPanel();
   const homeBuilder = useHomeLayout(homeLayoutUserId, homeStage, {
     hasProjects: activeProjects.length > 0,
@@ -2101,7 +2102,11 @@ export function HomePage({
 
       <HomeStartPanel
         projects={galaxyProjects}
-        established={galaxyProjects.length > 0 && workWithPin.some((item) => item.kind === "chat")}
+        // Refined R: Ask Luxia keeps its introduction and starter questions until the user has actually
+        // asked a question; owning a Project or an unused Chat does not mean they know Luxia yet.
+        established={expertLayout
+          ? Boolean(guidedSetup?.env.facts.askedQuestion)
+          : galaxyProjects.length > 0 && workWithPin.some((item) => item.kind === "chat")}
         selectedProjectId={startProject?.id ?? null}
         onSelectProject={chooseStartProject}
         assistant={{

@@ -238,6 +238,39 @@ handlers the new UI calls); each change there is a small, separately readable bl
   recent-conversations feed across types.
 - **Tests:** `m5s.mjs`.
 
+## 4d. Refined Architecture R — production-intended (preview variants c, d, e)
+Traceability: `REFINED_R_TRACEABILITY.md`.
+
+- **M1 · unified sidebar (variants c and e)**
+  - **What changed.** `navigation/UnifiedSidebar.tsx` replaces three things:
+    - the global list (`NAV_TOP_ITEMS`);
+    - the "Current project" block, with its selector and flyout chevrons;
+    - the appended `WorkspaceNav`.
+
+    `WorkspaceNav.tsx` is removed. Its types now live in `UnifiedSidebar.tsx`.
+  - **One row component, one rule.**
+    - The label or icon navigates.
+    - A right chevron (16 px glyph, 36 / 44 px target) only toggles.
+    - A group without a page (More, Organization) is a single toggle.
+    - Exactly one `aria-current` row.
+  - **The open Project.**
+    - It is pinned first. Up to 2 other Projects follow, ordered by recent use.
+    - Its children: Galaxy, Constellations, Chats, Dashboards, and More. More holds Vidgets, Pipelines and Members & Roles, and opens automatically on those pages.
+    - "Find a Project (N)" and the section search buttons reuse the existing `SidebarSecondaryRail` panels, so search and Chats bulk delete are kept.
+    - Opening a panel moves focus to its search field, and focus returns to the trigger on close.
+  - **Recent.** Up to 6 conversations of every kind, plus "All conversations".
+  - **Organization.** Users and Access Levels (readable by members) and Pipeline Admin (admin-only). `canAdministerPipelines` now defaults to `false` (fails closed).
+  - **Rail.** The same destinations. Groups open the same lists.
+  - **Phone drawer.** A modal dialog with focus moved inside and trapped, and 44 px rows.
+  - **Context-aware New chat** (`App.tsx` sidebarWorkspace). Inside a Project it uses `handleNewChatFromProject`; elsewhere it opens Ask Luxia on Home.
+  - **Variant b and original mode** keep the previous sidebar.
+- **M2 · honest states and readiness (c, d, e)**
+  - **Chats nobody started** (auto-created with a Project) are left out of `sidebarProjectChats`. That list feeds the sidebar counts, the Chats panel and the Chat finder. They are also left out of the expert Overview Chats tile. The resources themselves are kept, and New Chat reuses them.
+  - **Ask Navigator** is not offered while the Project has no usable knowledge.
+  - **`nextSetupStep`** never returns the optional tour once a required step is done (d, e).
+  - **Home Ask Luxia `established`** follows readiness: the user has asked a question (d, e). V2's rule of "has a Project" was not applied.
+- **Tests:** `validation/m6n.mjs` (unified sidebar) and `validation/m6s.mjs` (honest states). `m5s.mjs` is superseded. `m4j.mjs` and `m4.mjs` are adapted.
+
 ## 7. Preview-only Demo Infrastructure — preview-only, never ships
 - **Objective:** design review and A/B comparison.
 - **UX:** preview banner (Show original; Variant b/c/d/e; Restart First-Time Demo; Return to original user); one

@@ -85,7 +85,13 @@ export function essentialScore(steps: SetupStep[]): { done: number; total: numbe
   return { done, total: essential.length, complete: done === essential.length };
 }
 
-export function nextSetupStep(steps: SetupStep[]): SetupStep | null {
+export function nextSetupStep(steps: SetupStep[], options?: { requiredFirstAfterProgress?: boolean }): SetupStep | null {
+  // Refined R: once real work has started, an optional step (the tour) is never shown as the step to
+  // do now while a required one is still open.
+  if (options?.requiredFirstAfterProgress && steps.some((step) => !step.optional && step.state === "done")) {
+    const required = steps.find((step) => !step.optional && step.state === "todo");
+    if (required) return required;
+  }
   return steps.find((step) => step.state === "todo") ?? null;
 }
 

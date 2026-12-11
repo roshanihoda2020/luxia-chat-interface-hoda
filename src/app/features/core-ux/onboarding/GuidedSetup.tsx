@@ -22,7 +22,7 @@ export function useGuidedSetup() {
   if (!preview || !env) return null;
   const steps = buildSetupSteps(env.facts, progress);
   const score = setupScore(steps);
-  const next = nextSetupStep(steps);
+  const next = nextSetupStep(steps, { requiredFirstAfterProgress: isExpertLayout() });
   const experienced = isExperienced(env.facts);
   return { env, progress, steps, score, next, experienced };
 }

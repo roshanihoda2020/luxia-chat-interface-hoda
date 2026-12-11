@@ -484,6 +484,13 @@ Vision A, B and C reviewed the sidebar independently (read-only, variant c, comm
   - V2 (the late Tile Agent's uncommitted changes) is preserved as `versions/V2-late-tile-agent.patch`. Restore instructions are in `versions/README.md`.
   - The working tree was returned to V1 (`9b41053`).
   - Implementation builds on V1. V2's fixed heights and its readiness rule are rejected.
+- **M1 (unified sidebar) and M2 (honest states, readiness):** done. Details are in `ENGINEERING_CHANGE_MAP.md` §4d.
+- **M1 expert review:** Visions A, B and C reviewed the live app. Their fixes are applied.
+- **Tests:**
+  - New: `m6n` 46/46, `m6s` 11/11.
+  - Regression: `m4` 48, `m4i` e 84 · b 91 · c 91, `m1` 23, `m4j` 11, `m4b` 21, `m4c` 14, `pos` 111.
+  - Typecheck and build pass.
+- **Next:** M3, controlled adaptive Project Overview on the Universal Tile Catalog.
 
 ## 10. Test results (latest checkpoint)
 

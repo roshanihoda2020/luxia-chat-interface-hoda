@@ -385,7 +385,8 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
     openLabel: `Open ${chat.label}`,
     onOpen: () => props.onOpenChat(chat.id),
   });
-  const chatsShown = started.length > 0 ? started : props.chats;
+  // Refined R (expert variants): a Chat nobody started is neither listed nor counted.
+  const chatsShown = props.expert ? started : started.length > 0 ? started : props.chats;
   // The same total as the Project's Chats page and navigation; Chats created with the Project and never
   // used are counted but not listed beside started ones.
   const notStarted = props.chats.length - started.length;
@@ -394,7 +395,7 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
     : started.length === 0
       ? `${plural(props.chats.length, "Chat")} · Not started`
       : `${plural(props.chats.length, "Chat")} · ${notStarted} not started`;
-  const chatCountLine = props.expert && !ready && props.chats.length > 0 ? `${plural(props.chats.length, "Chat")} · waits for knowledge` : chatCount;
+  const chatCountLine = props.expert ? (started.length > 0 ? plural(started.length, "Chat") : "") : chatCount;
   // The internal New Chat; once there is knowledge it is the first-question action for guidance.
   // Expert layout: New Chat only once there is knowledge to answer from (before that, the tile says so).
   const createChat = props.expert && !ready
