@@ -7,6 +7,10 @@ import { openBrowser, sleep } from "./lib.mjs";
 import path from "node:path";
 const out = process.argv[2];
 const b = await openBrowser({ port: 9497, outDir: out, user: "user-05" });
+const EXPERT = ["d", "e"].includes(process.env.UX || "e");
+// R-O: the page under the guide is identical with the card on screen and with it hidden.
+const layoutUnchanged = (selector) => b.ev(`(()=>{const els=[...document.querySelectorAll(${JSON.stringify(selector)})];const m=()=>els.map((e)=>{const r=e.getBoundingClientRect();return [Math.round(r.top),Math.round(r.left),Math.round(r.width),Math.round(r.height)].join()}).join("|");const before=m();const cards=[...document.querySelectorAll("[data-core-ux-guide-card]")].map((c)=>c.closest("[data-radix-popper-content-wrapper]")||c);cards.forEach((c)=>c.style.setProperty("display","none"));const after=m();cards.forEach((c)=>c.style.removeProperty("display"));return els.length>0&&before===after})()`);
+const cardClearOf = (selector) => b.ev(`(()=>{const c=document.querySelector("[data-core-ux-guide-card]");if(!c)return false;const r=c.getBoundingClientRect();return [...document.querySelectorAll(${JSON.stringify(selector)})].every((e)=>{const t=e.getBoundingClientRect();return !(r.left<t.right&&t.left<r.right&&r.top<t.bottom&&t.top<r.bottom)})})()`);
 let n = 0; const shot = (name) => b.shot(`m4j-${String(++n).padStart(2, "0")}-${name}`);
 const substep = () => b.ev(`document.querySelector("[data-core-ux-guide-substep]")?.getAttribute("data-core-ux-guide-substep")??null`);
 const hint = () => b.ev(`document.querySelector("[data-core-ux-guide-hint]")?.innerText.trim()??null`);
@@ -68,6 +72,10 @@ await b.click("[data-core-ux-guide-primary]"); await sleep(700);
 b.ok((await substep()) === "question:ask" && !(await b.ev(`!!document.querySelector('[data-core-ux-guide-substep="complete"]')`)), "not complete before a question is sent");
 await b.type('textarea[placeholder="Ask something"]', "Which region sold most?");
 await b.enter('textarea[placeholder="Ask something"]'); await sleep(2600);
-b.ok(await b.ev(`(()=>{const c=document.querySelector('[data-core-ux-guide-substep="complete"]');return !!c&&c.getAttribute("data-placement")==="inline"&&!!c.closest("[data-core-ux-completion-slot]")})()`), "completion inline under the answer");
+if (EXPERT) {
+  b.ok(await b.ev(`!!document.querySelector('[data-core-ux-guide-substep="complete"]')&&!document.querySelector('[data-core-ux-guide-substep="complete"]').closest("[data-core-ux-completion-slot]")`), "R-O: completion floats (not in the conversation)");
+  b.ok(await layoutUnchanged('textarea[placeholder="Ask something"], [role="tab"]'), "R-O: the chat layout is identical with the completion on and off");
+  b.ok(await cardClearOf('textarea[placeholder="Ask something"]'), "R-O: the completion does not cover the composer");
+} else b.ok(await b.ev(`(()=>{const c=document.querySelector('[data-core-ux-guide-substep="complete"]');return !!c&&c.getAttribute("data-placement")==="inline"&&!!c.closest("[data-core-ux-completion-slot]")})()`), "completion inline under the answer");
 await shot("complete-inline");
 process.exit(b.done() ? 1 : 0);

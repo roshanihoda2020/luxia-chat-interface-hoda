@@ -581,7 +581,7 @@ export function EmptyState({ onPrompt }: { onPrompt: (p: string) => void }) {
       </p>
       <div className="grid grid-cols-2 gap-2.5 w-full max-w-[480px]">
         {EMPTY_PROMPTS.map((p) => (
-          <button key={p} onClick={() => onPrompt(p)}
+          <button key={p} onClick={() => onPrompt(p)} data-chat-empty-prompt=""
             className="text-left px-4 py-3 rounded-[14px] luxia-type-body-dense transition-all outline-none"
             style={{ color: LX.primary, fontWeight: 600, background: "white", border: `1px solid ${LX.border}`, boxShadow: "0 2px 8px rgba(15,23,42,0.06)" }}
             onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = LX.secondary; (e.currentTarget as HTMLElement).style.boxShadow = `0 0 0 3px rgba(142,99,235,0.08)`; }}

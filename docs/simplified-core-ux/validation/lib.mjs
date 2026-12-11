@@ -2,7 +2,7 @@
 // protocol, no dependencies). Each run uses a fresh temporary Chrome profile.
 // Env: CHROME_PATH (default: standard Windows install), BASE_URL (default http://127.0.0.1:5300).
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -10,10 +10,28 @@ export const CHROME = process.env.CHROME_PATH || (process.env.CHROME_PATH || "C:
 export const BASE = process.env.BASE_URL || "http://127.0.0.1:5300";
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** Removes test profiles older than 3 hours (no test run lasts that long; only `lx-cux-*` folders). */
+export function sweepStaleProfiles(maxAgeMs = 3 * 60 * 60 * 1000) {
+  const dir = tmpdir();
+  let names = [];
+  try { names = readdirSync(dir).filter((name) => /^lx-cux-[A-Za-z0-9]+$/.test(name)); } catch { return; }
+  for (const name of names) {
+    const full = path.join(dir, name);
+    try { if (Date.now() - statSync(full).mtimeMs > maxAgeMs) rmSync(full, { recursive: true, force: true }); } catch { /* in use or gone */ }
+  }
+}
+
 /** Opens headless Chrome on `port`, signed in as `user` (prototype demo identity). */
 export async function openBrowser({ port, outDir, user = "user-05", width = 1440, height = 1000 }) {
   if (outDir) mkdirSync(outDir, { recursive: true });
-  const proc = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(path.join(tmpdir(), "lx-cux-"))}`, "--no-first-run", "--hide-scrollbars", "--force-device-scale-factor=1", "about:blank"], { stdio: "ignore" });
+  // A throwaway profile per run (they once piled up to ~95 GB). Removed on every kind of exit:
+  // normal end, failure, Ctrl+C, timeout signals. Profiles left by a crashed run are swept first.
+  sweepStaleProfiles();
+  const profileDir = mkdtempSync(path.join(tmpdir(), "lx-cux-"));
+  const cleanup = () => { try { proc.kill("SIGKILL"); } catch { /* already gone */ } try { rmSync(profileDir, { recursive: true, force: true }); } catch { /* best effort */ } };
+  process.on("exit", cleanup);
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP", "SIGALRM"]) process.once(signal, () => { cleanup(); process.exit(1); });
+  const proc = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profileDir}`, "--no-first-run", "--hide-scrollbars", "--force-device-scale-factor=1", "about:blank"], { stdio: "ignore" });
   let target; for (let i = 0; i < 60 && !target; i++) { try { target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((x) => x.type === "page"); } catch { await sleep(300); } }
   const ws = new WebSocket(target.webSocketDebuggerUrl); await new Promise((r) => ws.addEventListener("open", r, { once: true }));
   let id = 0; const pending = new Map(); const errors = [];

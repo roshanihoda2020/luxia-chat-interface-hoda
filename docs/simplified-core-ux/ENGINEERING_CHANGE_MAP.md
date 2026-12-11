@@ -281,6 +281,23 @@ Traceability: `REFINED_R_TRACEABILITY.md`.
   - **Header.** `HomeTileSectionHeader` has a new optional `fluid` prop: min-height, and wrapping titles. It is off by default, so Home is unchanged.
   - **Galaxy and Chats copy.** Galaxy has a description and no instruction or Helios. Chats has a description that works when empty.
   - **Role fix.** The viewer's membership role is used for the Overview's Galaxy settings (`App.tsx`).
+- **M5 · R-O floating onboarding (d, e)**, in `onboarding/GuidedSetup.tsx` and `journey.ts`.
+  - **Floating only:**
+    - `inline` and `homeSlot` placements are off;
+    - completion is an `AnchoredCard` above the composer;
+    - `GuideBar` has `reserveSpace=false` (no page margin) and `strict` mode.
+  - **Placement rules:**
+    - the room check uses the card's real height;
+    - `keepOffSidebar` with `sidebarOverlap`;
+    - the `NO_GO` list with `coversNoGo` is used by `fittedSide` and the sheet.
+  - **Journey:**
+    - knowledge:find targets the Add action, with no strip;
+    - "ready" is anchored below the settings tablist;
+    - the Capsule tip is skipped when the Capsule is not visible.
+  - **Chat:** `data-chat-empty-prompt` added on the chat's empty-state prompts.
+  - **Tests:** `m4i` checks R-O at every stage (layout identity and no-cover); `m4j` checks the completion.
+- **Galaxy readiness (S6):** `galaxyNotReady` / `guideGalaxyToKnowledge` / `toastAddKnowledgeFirst` in `App.tsx`. Test: `m6g`.
+- **Validation helper:** `lib.mjs` removes its temporary Chrome profile on exit.
 - **Tests:** `validation/m6n.mjs` (unified sidebar), `validation/m6s.mjs` (honest states) and `validation/m6o.mjs` (Overview composition). `m5s.mjs` is superseded. `m4j.mjs` and `m4.mjs` are adapted.
 
 ## 7. Preview-only Demo Infrastructure — preview-only, never ships

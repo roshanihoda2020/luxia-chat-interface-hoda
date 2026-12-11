@@ -324,7 +324,7 @@ Vision A, B and C reviewed the sidebar independently (read-only, variant c, comm
   Recent chats tiles when shown, otherwise Search with "appear once you create them".
 - Galaxy and its Chat record are created with every Project (`handleCreateProject`); the Galaxy is a
   chat record with the Galaxy's id plus session and settings records. Not changed.
-- Review screenshots: `Desktop/Luxia/Project_Overview_States/` (five states), `Desktop/Luxia/Luxia_Project_Overview_Review.zip` (original vs simplified, header patterns).
+- Review screenshots: `Desktop/Luxia/05_Implementation_Reviews/2026-12-10_Luxia_ProjectOverview_FiveStates/` (five states), `Desktop/Luxia/05_Implementation_Reviews/2026-12-10_Luxia_ProjectOverview_Review.zip` (original vs simplified, header patterns).
 - Tests: `m4.mjs` 18 / 18, `m2.mjs` 33 ×3 sizes, `m4e.mjs` 47 per type, `m4b.mjs` 39 + 8.
 
 ### M4e / M4f · Task-driven guidance, guided not forced (done)
@@ -498,7 +498,35 @@ Vision A, B and C reviewed the sidebar independently (read-only, variant c, comm
 - **Galaxy readiness bug (owner-reported):** fixed and verified (`m6g` 15/15, plus a live expert attempt to break it).
   - **Root cause and test gap:** recorded in the traceability matrix (S6).
 - **M4 (plain-language first-time Project):** done.
-- **Next:** M5, independent floating onboarding.
+- **M5 (R-O floating onboarding):** done, after an expert review by Visions A, B and C and a fix pass.
+- **Tests:**
+  - `m4i` e, with an R-O check at every stage: 1440 → 109, 1280 → 104, 1024 → 104, 390 → 99.
+  - Full regression green; build passes.
+- **Next:** M6, chat entry points, Context Selector and Chat Tabs.
+
+## Review folder and file management (Desktop/Luxia, from 11 Dec 2026)
+- **Structure:** `00_START_HERE` (README, FILE_INDEX, MOVED_FILES), `01_Project_Requirements`, `02_UX_Expert_Audits`, `03_Design_Proposals`, `05_Implementation_Reviews`, `07_Final_Deliverables` and `08_Archive`.
+  - `04_Approved_Designs` is created only when the owner approves a design in writing.
+  - `06_Testing_and_Validation` is created only when a test report is exported.
+- **Naming:** `YYYY-MM-DD_Luxia_Area_DocumentType_Version_Status.ext`.
+  - Status words: Proposal, Review, Delivered, Approved (only after written approval), Superseded.
+- **New deliverables:**
+  - Milestone and implementation reviews go to `05_Implementation_Reviews`.
+  - The final Refined R review package goes to `07_Final_Deliverables`.
+  - Update `00_START_HERE/FILE_INDEX.md` each time.
+- **Housekeeping:**
+  - No extracted copies next to ZIPs, and no duplicate archives.
+  - Delete test screenshots and temporary builds after each milestone.
+  - The validation helper (`validation/lib.mjs`) now removes its temporary Chrome profile on exit. These profiles had grown to about 95 GB.
+
+## Temporary artifacts and disk space (permanent rules, from 11 Dec 2026)
+Temporary Chrome profiles from the validation helper once reached about 95 GB (815 folders). To stop that recurring:
+1. **Use the shared helper.** Every browser check uses `validation/lib.mjs`. It removes its `lx-cux-*` profile on a normal exit, a failure, Ctrl+C or a timeout signal, and sweeps profiles left by crashed runs (older than 3 hours) when it starts. Do not launch headless Chrome by hand with a new user-data dir.
+2. **Clean up after a run.** Kill only test browsers: `pkill -f -- "--headless=new.*lx-cux-"`. Never touch the user's own Chrome.
+3. **Keep only unique evidence.** Test screenshots and temporary builds go in the session scratchpad and are deleted after each milestone. Only screenshots that belong in a review package are kept, once.
+4. **No duplicates.** Never leave an extracted folder next to its ZIP, and never create a second archive of the same content.
+5. **Check disk space after each milestone.** Run `df -h /` and report it if free space falls below 20 GB.
+6. **Desktop deliverables.** Follow the Desktop/Luxia structure and naming (see "Review folder and file management"), and update `00_START_HERE/FILE_INDEX.md`.
 
 ## 10. Test results (latest checkpoint)
 

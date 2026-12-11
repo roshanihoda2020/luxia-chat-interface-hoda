@@ -53,7 +53,7 @@ export interface Substep {
    * Not here: where to go, with a way to get there. The card points at `anchor` (default: the
    * navigation), so it is never a free-floating panel.
    */
-  away?: { title?: string; body: string; go: { label: string; run: () => void }; anchor?: () => Element | null; side?: CardSide };
+  away?: { title?: string; body: string; go: { label: string; run: () => void }; anchor?: () => Element | null; side?: CardSide; align?: "start" | "center" | "end" };
   /** Here, but the real control is not on screen (for example a collapsed menu on a phone). */
   shortcut?: { label: string; run: () => void };
   /** Self-explanatory step (a one-field dialog): frame the target, show no card. */
@@ -250,7 +250,7 @@ export function substepsFor(stage: SetupStepId, ctx: JourneyContext): Substep[] 
           kind: "form",
           ...text,
           target: () => document.querySelector(`[data-guide-create-step="${stage}"]`),
-          slot: "[data-core-ux-form-guide-slot]",
+          slot: isExpertLayout() ? undefined : "[data-core-ux-form-guide-slot]",
           done: facts.usableKnowledge || (creating && reached > index),
           here: creating && noOtherDialog,
           away: { body: "Constellations are created from your Project.", go: { label: "Open your Project", run: () => actions.openProject("knowledge") } },
@@ -266,17 +266,16 @@ export function substepsFor(stage: SetupStepId, ctx: JourneyContext): Substep[] 
             : "In Luxia, knowledge lives in Constellations. Each one is connected to a Data Source, which stores your files or database connection.",
           hint: isExpertLayout() ? "Select Add documents or data {where}." : "Select Add Constellation {where}.",
           // The whole Constellations tile: its empty state explains, its action is the way forward.
+          // Refined R (R-O): the floating card points at the action itself and never sits in the tile.
           target: () => {
             const action = document.querySelector("[data-core-ux-add-constellation]");
-            return action?.closest("article") ?? action;
+            return isExpertLayout() ? action : action?.closest("article") ?? action;
           },
           side: "bottom",
           // Expert layout: a one-line strip inside the empty state (no inserted sibling, no reflow);
           // the empty state's own text and Add Constellation already say what to do.
-          slot: isExpertLayout() && document.querySelector('[data-core-ux-guide-slot="constellations-empty"]')
-            ? '[data-core-ux-guide-slot="constellations-empty"]'
-            : '[data-core-ux-guide-slot="constellations"]',
-          strip: isExpertLayout() && Boolean(document.querySelector('[data-core-ux-guide-slot="constellations-empty"]')),
+          slot: isExpertLayout() ? undefined : '[data-core-ux-guide-slot="constellations"]',
+          strip: false,
           done: creating || facts.usableKnowledge,
           here: view === "project" && noOtherDialog,
           away: { body: "Knowledge is added inside a Project. Open yours to see where.", go: { label: "Open your Project", run: () => actions.openProject("knowledge") } },
@@ -296,9 +295,11 @@ export function substepsFor(stage: SetupStepId, ctx: JourneyContext): Substep[] 
           title: "Your knowledge is ready",
           body: "Everything on this page is optional and can be changed later. Next, ask your first question about it.",
           go: { label: "Start a chat", run: actions.askFirstQuestion },
-          anchor: () => document.querySelector("main h1, h1"),
-          // Expert layout: beside the title, clear of the breadcrumbs below it.
-          side: (isExpertLayout() ? "right" : "bottom") as CardSide,
+          // Refined R (R-O): below the settings tabs at the far end, so the title, breadcrumbs and tabs
+          // all stay visible and usable.
+          anchor: () => (isExpertLayout() ? document.querySelector('[role="tablist"]') : null) ?? document.querySelector("main h1, h1"),
+          side: (isExpertLayout() ? "bottom" : "bottom") as CardSide,
+          align: isExpertLayout() ? "end" as const : undefined,
         }
         : { body: "Chats about your knowledge start from your Project.", go: { label: "Open your Project", run: () => actions.openProject("question") } };
       const steps: Substep[] = [
@@ -338,7 +339,9 @@ export function substepsFor(stage: SetupStepId, ctx: JourneyContext): Substep[] 
           body: "The Capsule shows the Constellation this chat answers from: its documents or data, and its instructions.",
           target: () => visible(document.querySelector("[data-luxia-inspector-heading]")?.closest("aside")),
           side: "left",
-          done: asked || seen.includes("question:capsule"),
+          // Refined R: a tip about the Capsule is skipped when the Capsule is not on screen (phones,
+          // narrow windows); it never describes something the user cannot see.
+          done: asked || seen.includes("question:capsule") || (isExpertLayout() && !visible(document.querySelector("[data-luxia-inspector-heading]")?.closest("aside"))),
           here: inChat && noOtherDialog,
           away: chatAway,
         },
