@@ -74,6 +74,11 @@ const VERIFAI: HomeTileTarget = { scope: "tool", entityId: "verifai" };
 
 /** Facts that shape a default beyond its stage. Each is independent of the others. */
 export interface HomeDefaultFacts {
+  /**
+   * Simplified Core UX expert layout (preview variants d and e): the established default leads with
+   * Recent chats, keeps Projects, shows the latest Galaxy as one tile instead of the Galaxies list.
+   */
+  expert?: boolean;
   /** The user can see at least one active Project. */
   hasProjects?: boolean;
   /**
@@ -226,15 +231,49 @@ function createMinimalDefaultHomeLayout(facts: HomeDefaultFacts): HomeLayout {
       entry && partner && partner.size === "medium" && entry.size === "large" && getHomeTileDefinition(entry.type).allowedSizes.includes("two-thirds")
         ? { ...entry, size: "two-thirds" }
         : entry;
+    // Expert layout (R1): a lone single-item tile is paired with Tools instead of leaving 8 columns empty.
+    const loneItem = facts.expert && Boolean(project) !== Boolean(chat) && ((project && project.size === "medium") || (chat && chat.size === "medium"));
+    if (loneItem) {
+      const only = (project || chat) as MinimalEntry;
+      const tiles = [
+        defaultTile(only.id, only.type, 0, 0, "medium", only.config, only.target),
+        defaultTile(DEFAULT_HOME_TILE_IDS.tools, "tools-collection", 4, 0, "two-thirds", { surface: "soft" }),
+      ];
+      return { schemaVersion: HOME_LAYOUT_SCHEMA_VERSION, tiles, sections };
+    }
     const row = [widen(project, chat), widen(chat, project)];
     const bothMedium = row.every((entry) => entry && entry.size === "medium");
     // Two Medium tiles share the row and keep their size (no stretching of single items).
     const tiles = bothMedium
-      ? row.filter((entry): entry is MinimalEntry => Boolean(entry)).map((entry, index) => defaultTile(entry.id, entry.type, index * 4, 0, "medium", entry.config, entry.target))
+      ? [
+        ...row.filter((entry): entry is MinimalEntry => Boolean(entry)).map((entry, index) => defaultTile(entry.id, entry.type, index * 4, 0, "medium", entry.config, entry.target)),
+        // Expert layout (R1): Tools completes the row of two single items (12 columns, no gap).
+        ...(facts.expert ? [defaultTile(DEFAULT_HOME_TILE_IDS.tools, "tools-collection", 8, 0, "medium", { surface: "soft" })] : []),
+      ]
       : packRows([row]).map((tile) => (getHomeTileDefinition(tile.type).model === "item" ? { ...tile, ...sizeOf("medium") } : tile));
     return { schemaVersion: HOME_LAYOUT_SCHEMA_VERSION, tiles, sections };
   }
   const tools: MinimalEntry = { id: DEFAULT_HOME_TILE_IDS.tools, type: "tools-collection", size: "medium", config: { surface: "soft" } };
+  if (facts.expert) {
+    // R2: continue first (Recent chats beside Projects), then what the user produces, then the latest
+    // Galaxy as one tile beside Tools. The Galaxies collection stays in the catalog, not in the default.
+    const latestGalaxy = facts.targets?.galaxy;
+    const expertTiles = packRows([
+      [
+        { id: DEFAULT_HOME_TILE_IDS.chats, type: "chats-collection", size: "large", config: surface },
+        { id: DEFAULT_HOME_TILE_IDS.projects, type: "projects-collection", size: "large", config: { view: "updated", ...surface } },
+      ],
+      [
+        facts.hasDashboards && { id: DEFAULT_HOME_TILE_IDS.dashboards, type: "dashboards-collection", size: "large", config: surface },
+        facts.hasVidgets && { id: DEFAULT_HOME_TILE_IDS.vidgets, type: "vidgets-collection", size: "large", config: surface },
+      ],
+      [
+        latestGalaxy && { id: DEFAULT_HOME_TILE_IDS.galaxy, type: "galaxy", size: "medium", config: { surface: "featured" }, target: latestGalaxy },
+        { ...tools, size: latestGalaxy ? "two-thirds" : tools.size },
+      ],
+    ]);
+    return { schemaVersion: HOME_LAYOUT_SCHEMA_VERSION, tiles: expertTiles, sections };
+  }
   const tiles = packRows([
     [
       { id: DEFAULT_HOME_TILE_IDS.projects, type: "projects-collection", size: "large", config: { view: "updated", ...surface } },

@@ -1,5 +1,5 @@
 import { useMemo, useEffect, useRef, useState, type ReactNode } from "react";
-import { useCoreUxPreview } from "@/app/features/core-ux/previewMode";
+import { useCoreUxPreview, useExpertLayout } from "@/app/features/core-ux/previewMode";
 import { useSetupChip, useSetupPanel } from "@/app/features/core-ux/onboarding/GuidedSetup";
 import { Button } from "@/app/components/ui/button";
 import {
@@ -438,6 +438,7 @@ export function HomePage({
     };
   })();
   const coreUxPreview = useCoreUxPreview();
+  const expertLayout = useExpertLayout();
   const setupChip = useSetupChip();
   const setupPanel = useSetupPanel();
   const homeBuilder = useHomeLayout(homeLayoutUserId, homeStage, {
@@ -453,6 +454,7 @@ export function HomePage({
     }),
     targets: defaultTargets,
     minimal: coreUxPreview,
+    expert: expertLayout,
   });
   /** This user's saved Luxia AI conversations (the standalone assistant; never Project content). */
   const luxiaAi = useLuxiaAiConversations(homeLayoutUserId);
