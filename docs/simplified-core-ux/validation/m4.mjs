@@ -16,7 +16,8 @@ const internalActions = () => b.ev(`[...document.querySelectorAll("[data-project
 const headingCreateButtons = () => b.ev(`[...document.querySelectorAll("[data-project-overview-tiles] .luxia-home-tile-heading button")].map(x=>x.innerText.trim()).filter(t=>/Add Constellation|New Chat|Create Vidget/.test(t))`);
 const text = () => b.ev(`document.body.innerText.replace(/\\s+/g," ")`);
 // Populated: no header shortcuts; containers keep their compact footer actions.
-await b.go("/projects/project-05?core-ux=preview", 3000);
+// Variant b (checkpoint 50f096c behaviour; kept for the tab) unless a section sets another variant.
+await b.go("/projects/project-05?core-ux=preview&ux=b", 3000);
 b.ok(!(await has("[data-core-ux-new-chat]")) && !(await b.ev(`[...document.querySelectorAll("header button")].some(x=>/^(Add Constellation|New Chat)$/.test(x.innerText.trim()))`)), "no header shortcuts");
 b.ok(await b.ev(`!!document.querySelector('[aria-label="Project options"]')`), "··· kept (Edit, Archive, Delete)");
 b.ok(JSON.stringify(await internalActions()) === JSON.stringify(["Add Constellation", "New Chat"]), "populated (Owner): compact internal Add Constellation and New Chat", await internalActions());
@@ -92,6 +93,28 @@ await b.clickText("button", "Done"); await sleep(1000);
 const customized = await homeTiles();
 await b.go("/?core-ux=preview", 2500);
 b.ok((await homeTiles()) === customized && !JSON.parse(customized).includes("projects-collection"), "customized Home layout unchanged after reload", await homeTiles());
+// Variant b keeps the checkpoint behaviour these defects are corrected in only for the expert layout.
+await b.go("/projects/project-07?core-ux=preview&ux=b", 2500);
+const chatsButtons = () => b.ev(`[...document.querySelectorAll('[data-project-overview-tile="chats"] button')].map(x=>x.innerText.trim())`);
+b.ok(await has('[aria-label^="Rename"]') && (await chatsButtons()).includes("New Chat"), "variant b unchanged: rename control and New Chat as at the checkpoint", await chatsButtons());
+// Expert layout (variant d): verified defects corrected, catalog extensions on.
+await b.go("/projects/project-07?core-ux=preview&ux=d", 2500);
+b.ok(!(await has('[aria-label^="Rename"]')), "expert: no rename control without permission (project-07)");
+b.ok(!(await chatsButtons()).includes("New Chat") && !(await has("[data-core-ux-start-chat]")), "expert: no New Chat while no knowledge is available (project-07)", await chatsButtons());
+b.ok(await b.ev(`[...document.querySelectorAll('[data-project-overview-tiles] [data-home-tile-layered]')].every(x=>getComputedStyle(x,'::before').content==="none")`), "expert: no collection backing behind empty collections");
+await b.go("/projects/project-06?core-ux=preview&ux=d", 2500);
+b.ok(!(await has('[aria-label^="Rename"]')), "expert: no rename control for a Member (project-06)");
+b.ok(await b.ev(`getComputedStyle(document.querySelector('[data-project-overview-tile="constellations"] [data-home-tile-layered]'),'::before').content!=="none"`), "expert: collection backing behind 10 Constellations");
+await b.go("/projects/project-05?core-ux=preview&ux=d", 2500);
+b.ok(await has('[aria-label^="Rename"]'), "expert: Owner keeps the rename control (project-05)");
+await b.go("/?core-ux=preview&ux=d", 2500);
+await b.clickText("button", "New Project"); await sleep(800);
+await b.type('[role=dialog] input', "Expert empty Project");
+await b.clickText('[role=dialog] button', "Create Project"); await sleep(2000);
+b.ok(await has("[data-home-empty-primary][data-core-ux-add-constellation]"), "expert empty Project: Add Constellation is the one primary action, with its marker");
+b.ok(await b.ev(`(()=>{const s=document.querySelector('[data-core-ux-guide-slot="constellations-empty"]');return !!s&&!!s.closest('article')&&!!s.closest('[data-project-overview-tile="constellations"]')})()`) && !(await has('[data-core-ux-guide-slot="constellations"]')), "expert: guide slot inside the Constellations empty state (no sibling slot)");
+b.ok(!(await chatsButtons()).includes("New Chat") && /waits for knowledge/.test(await text()), "expert empty Project: no New Chat, the Chats tile says what it needs", await chatsButtons());
+await b.shot("m4-overview-expert-empty");
 await b.go("/?core-ux=original", 2500);
 b.ok((await b.ev(`document.querySelectorAll("[data-home-ai-starter]").length`)) === 3, "original Home: starter questions unchanged");
 process.exit(b.done() ? 1 : 0);

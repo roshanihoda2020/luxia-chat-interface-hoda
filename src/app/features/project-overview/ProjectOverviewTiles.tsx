@@ -62,6 +62,12 @@ import type {
  * is a handler the Overview already receives; an absent handler means the user may not perform it.
  */
 export interface ProjectOverviewTilesProps {
+  /**
+   * Expert layout corrections (preview variants d and e): one primary next step in empty states,
+   * collection backing only behind two or more items, no New Chat before there is knowledge, and the
+   * onboarding slot inside the Constellations empty state.
+   */
+  expert?: boolean;
   project: HomeProjectCard;
   chats: ProjectOverviewChat[];
   /** Constellations of this Project the user can use. */
@@ -307,7 +313,7 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
   const addConstellation = props.onAddConstellation;
   // The internal Add Constellation (empty state's action, or the compact action beside View all).
   const createConstellation = addConstellation
-    ? { label: "Add Constellation", onClick: addConstellation, data: "data-core-ux-add-constellation" }
+    ? { label: "Add Constellation", onClick: addConstellation, data: "data-core-ux-add-constellation", emphasis: props.expert ? "primary" as const : undefined }
     : undefined;
   const constellationsTile = () => {
     const sorted = props.constellations.slice().sort((a, b) => b.updatedAtTimestamp - a.updatedAtTimestamp);
@@ -347,6 +353,7 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
           viewAll={props.onViewAllConstellations ? { label: "View all", ariaLabel: "View all Constellations", onClick: props.onViewAllConstellations } : undefined}
           emptyArt={(className) => <ConstellationsArt className={className} />}
           create={restricted ? undefined : createConstellation}
+          emptyAfter={props.expert ? <div data-core-ux-guide-slot="constellations-empty" className="empty:hidden" /> : undefined}
           empty={restricted
             ? {
               title: "No Constellations available to you",
@@ -363,7 +370,7 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
   const constellations = (className: string) => (
     <div key="constellations" className={`flex min-w-0 flex-col ${className}`}>
       {constellationsTile()}
-      <div data-core-ux-guide-slot="constellations" className="min-w-0 empty:hidden" />
+      {props.expert ? null : <div data-core-ux-guide-slot="constellations" className="min-w-0 empty:hidden" />}
     </div>
   );
 
@@ -387,8 +394,17 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
     : started.length === 0
       ? `${plural(props.chats.length, "Chat")} · Not started`
       : `${plural(props.chats.length, "Chat")} · ${notStarted} not started`;
+  const chatCountLine = props.expert && !ready && props.chats.length > 0 ? `${plural(props.chats.length, "Chat")} · waits for knowledge` : chatCount;
   // The internal New Chat; once there is knowledge it is the first-question action for guidance.
-  const createChat = { label: "New Chat", onClick: props.onNewChat, data: ready ? "data-core-ux-start-chat" : "data-project-overview-new-chat" };
+  // Expert layout: New Chat only once there is knowledge to answer from (before that, the tile says so).
+  const createChat = props.expert && !ready
+    ? undefined
+    : {
+      label: "New Chat",
+      onClick: props.onNewChat,
+      data: ready ? "data-core-ux-start-chat" : "data-project-overview-new-chat",
+      emphasis: props.expert && ready && started.length === 0 ? "primary" as const : undefined,
+    };
   const chats = (className: string) => (
     <OverviewTile key="chats" section="chats" layered className={className}>
       <ChatsCollectionHomeTile
@@ -398,12 +414,14 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
         listOnly={started.length === 0}
         label="Chats"
         summary={plural(chatsShown.length, "Chat")}
-        count={chatCount}
+        count={chatCountLine}
         viewAll={props.onViewAllChats ? { label: "View all", ariaLabel: "View all Chats", onClick: props.onViewAllChats } : undefined}
         create={createChat}
         empty={ready
           ? { title: "Ask your first question", body: "Ask about the documents or data in this Project." }
-          : { title: "No Chats yet", body: "Chats answer from this Project's Constellations. Once one is added, start a Chat here." }}
+          : props.expert
+            ? { title: "No Chats yet", body: "Chats start once this Project has a Constellation you can use." }
+            : { title: "No Chats yet", body: "Chats answer from this Project's Constellations. Once one is added, start a Chat here." }}
       />
     </OverviewTile>
   );
@@ -507,10 +525,68 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
     </OverviewTile>
   ) : null;
 
+  if (props.expert) {
+    // Expert layout (R3): the order never changes and emphasis follows the Project's state. Rows add up
+    // to 12 columns; families with nothing to show yet wait in one "Later in this Project" row of Small
+    // tiles, and the Galaxy takes the featured surface only once it can answer.
+    const galaxySmall = (
+      <OverviewTile key="galaxy" section="galaxy" individual galaxyState="not-ready">
+        <GalaxyHomeTile
+          density="small"
+          galaxy={galaxyItem}
+          unavailableReason="Ready once this Project has a Constellation you can use."
+        />
+      </OverviewTile>
+    );
+    const span = (node: ReactNode, cols: 4 | 6 | 8 | 12, key: string) => (
+      <div key={key} className={`min-w-0 ${cols === 4 ? "xl:col-span-4" : cols === 6 ? "xl:col-span-6" : cols === 8 ? "xl:col-span-8" : "xl:col-span-12"}`}>{node}</div>
+    );
+    const later: ReactNode[] = [];
+    const rows: ReactNode[] = [];
+    if (!ready) {
+      rows.push(span(constellations(""), 8, "constellations"), span(chats(""), 4, "chats"));
+      later.push(galaxySmall);
+      later.push(outputs(""), vidgets(""), activity(""));
+    } else {
+      rows.push(span(constellations(""), 4, "constellations"), span(chats(""), 8, "chats"));
+      const hasOutputs = props.outputs.length > 0;
+      const hasActivity = props.activity.length > 0;
+      const hasVidgets = props.vidgets.length > 0;
+      let navigatorPlaced = false;
+      if (hasOutputs) rows.push(span(outputs("", "large"), 8, "outputs"), span(galaxy(""), 4, "galaxy"));
+      else {
+        rows.push(span(galaxy(""), 6, "galaxy"));
+        if (navigator) { rows.push(span(navigator, 6, "navigator")); navigatorPlaced = true; } else rows.push(span(null, 6, "spacer"));
+        later.push(outputs(""));
+      }
+      const support = [hasVidgets ? vidgets("") : null, navigatorPlaced ? null : navigator].filter(Boolean);
+      if (hasActivity) {
+        rows.push(span(activity(""), 8, "activity"), span(<div className="flex min-w-0 flex-col gap-6">{support}</div>, 4, "support"));
+      } else {
+        later.push(activity(""));
+        if (support.length) rows.push(...support.map((node, index) => span(node, support.length === 1 ? 6 : 6, `support-${index}`)));
+      }
+      if (!hasVidgets) later.push(vidgets(""));
+    }
+    // The Later row keeps one rhythm (four Small tiles per row); a lone tile is never stretched.
+    const laterCols = "md:grid-cols-2 xl:grid-cols-4";
+    return (
+      <div className="flex min-w-0 flex-col gap-8" data-project-overview-tiles="" data-project-overview-state={ready ? "ready" : "no-knowledge"} data-project-overview-composition="expert" data-home-tile-lip="count">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-x-4 gap-y-6 xl:grid-cols-12">{rows}</div>
+        {later.length ? (
+          <section aria-labelledby="project-overview-later" className="min-w-0" data-project-overview-later="">
+            <h2 id="project-overview-later" className="mb-3 luxia-type-overline-form" style={{ color: "var(--luxia-text-muted)" }}>Later in this Project</h2>
+            <div className={`grid min-w-0 grid-cols-1 items-start gap-x-4 gap-y-6 ${laterCols}`}>{later}</div>
+          </section>
+        ) : null}
+      </div>
+    );
+  }
+
   // One composition for every state (sections never move when resources change); each tile shows
   // the variant and preview capacity its content calls for.
   return (
-    <div className="grid min-w-0 grid-cols-1 items-start gap-x-4 gap-y-6 xl:grid-cols-12" data-project-overview-tiles="" data-project-overview-state={ready ? "ready" : "no-knowledge"}>
+    <div className="grid min-w-0 grid-cols-1 items-start gap-x-4 gap-y-6 xl:grid-cols-12" data-project-overview-tiles="" data-project-overview-state={ready ? "ready" : "no-knowledge"} data-home-tile-lip={props.expert ? "count" : undefined}>
       <div className="flex min-w-0 flex-col gap-6 xl:col-span-8">
         <div className="grid min-w-0 grid-cols-1 items-start gap-x-4 gap-y-6 md:grid-cols-2">
           {constellations("")}

@@ -20,7 +20,7 @@ import {
 } from "./ProjectModules";
 import { RecentActivityCard } from "./RecentActivityCard";
 import { ProjectOverviewTiles } from "./ProjectOverviewTiles";
-import { useCoreUxPreview } from "@/app/features/core-ux/previewMode";
+import { useCoreUxPreview, useExpertLayout } from "@/app/features/core-ux/previewMode";
 import type {
   ProjectActivityItem,
   ProjectOverviewBrowseMode,
@@ -132,6 +132,8 @@ export function ProjectOverviewPage({
 }: ProjectOverviewPageProps) {
   // Simplified Core UX preview: the Overview as fixed Home tiles. Without it, the original Overview.
   const tilesOverview = useCoreUxPreview();
+  // Expert layout corrections (preview variants d and e).
+  const expert = useExpertLayout();
   const [browseMode, setBrowseMode] = useState<ProjectOverviewBrowseMode>(
     DESIGNED_BROWSE_MODES.includes(initialBrowseMode) ? initialBrowseMode : "overview",
   );
@@ -287,12 +289,14 @@ export function ProjectOverviewPage({
         <ProjectHeader
           project={resolvedProject}
           onNavigateHome={onNavigateHome}
-          onRenameProject={(name) => onRenameProject?.(projectRef, name)}
+          // Expert layout: rename only for users who may rename (App passes the handler only then).
+          onRenameProject={expert ? (onRenameProject ? (name) => onRenameProject(projectRef, name) : undefined) : (name) => onRenameProject?.(projectRef, name)}
           onEditProject={onEditProject}
           onArchiveProject={onArchiveProject}
           onDeleteProject={onDeleteProject}
         />
         <ProjectOverviewTiles
+          expert={expert}
           project={resolvedProject}
           chats={projectChats}
           constellations={projectConstellations}
