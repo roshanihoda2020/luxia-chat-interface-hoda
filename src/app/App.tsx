@@ -2776,8 +2776,9 @@ export default function App() {
       return;
     }
     const projectName = getProjectNameById(projectId, homeProjects) || "This Project";
-    toast.message(`${projectName} has no Constellation you can chat with yet.`, {
-      description: draft ? "Your question is still here on Home." : undefined,
+    toast.message(isExpertLayout() ? `Add documents or data to ${projectName} first` : `${projectName} has no Constellation you can chat with yet.`, {
+      id: `add-knowledge-first-${projectId}`,
+      description: draft ? "Your question is still here on Home." : isExpertLayout() ? "Then you can ask questions about them." : undefined,
     });
   }
 
@@ -4845,6 +4846,28 @@ export default function App() {
    * deleted, checks Project membership / Constellation use access, loads a seeded Chat if
    * needed, then focuses it. Returns false when blocked (nothing changes).
    */
+  /**
+   * Refined R (preview c, d, e): a Project's Galaxy exists from the start, but it can only hold a
+   * conversation once the Project has knowledge this user can use. Until then every way into a Galaxy
+   * chat leads to the Project Overview, whose empty state shows how to add documents or data.
+   */
+  function galaxyNotReady(projectId: string): boolean {
+    if (!isCoreUxPreview() || !(isExpertLayout() || isWorkspaceSidebar())) return false;
+    return !workingAccessibleOverviewConstellations.some((item) => item.projectId === projectId);
+  }
+  /** One message for "nothing to answer from yet", wherever the user meets it. */
+  function toastAddKnowledgeFirst(projectId: string) {
+    const projectName = getProjectNameById(projectId, homeProjects) || "This Project";
+    toast.message(`Add documents or data to ${projectName} first`, {
+      id: `add-knowledge-first-${projectId}`,
+      description: "Then you can ask questions about them.",
+    });
+  }
+  function guideGalaxyToKnowledge(projectId: string) {
+    toastAddKnowledgeFirst(projectId);
+    handleOpenProjectOverview(projectId, "overview");
+  }
+
   function activateChat(chatId: string, options?: { syncUrl?: boolean; replaceUrl?: boolean }): boolean {
     if (deletedChatIds.has(chatId)) {
       toast.message("This chat was deleted.");
@@ -4866,6 +4889,10 @@ export default function App() {
     }
     if (chat.chatType === "galaxy" && chat.projectId && !canAccessProject(chat.projectId, projectMembershipsState, prototypeUserId)) {
       toast.error(PROJECT_ACTION_DENIED_MESSAGE);
+      return false;
+    }
+    if (chat.chatType === "galaxy" && chat.projectId && galaxyNotReady(chat.projectId)) {
+      guideGalaxyToKnowledge(chat.projectId);
       return false;
     }
     if (!ensureChatOpen(chatId)) return false;
@@ -5348,6 +5375,10 @@ export default function App() {
       return;
     }
 
+    if (galaxyNotReady(projectId)) {
+      guideGalaxyToKnowledge(projectId);
+      return;
+    }
     const galaxyChat = findGalaxyChatForProject(projectId, chats, homeProjects);
 
     // Projects without a seeded Galaxy record: create it (after the access check), then open it.
@@ -6031,6 +6062,11 @@ export default function App() {
   }
 
   function handleNewChatCreate(payload: NewChatPayload, draftOverride?: string) {
+    if (payload.chatType === "galaxy" && galaxyNotReady(payload.projectId)) {
+      setShowNewChatModal(false);
+      guideGalaxyToKnowledge(payload.projectId);
+      return;
+    }
     const created = createChatRecord(payload);
     if (!created) return;
     const id = created.id;
@@ -7109,7 +7145,10 @@ export default function App() {
    */
   const homeProjectChatCounts = useMemo(() => {
     const counts: Record<string, number> = {};
+    // Refined R (preview c, d, e): a Chat nobody started is not counted (same rule as the sidebar).
+    const honestStates = isWorkspaceSidebar() || isExpertLayout();
     for (const chat of overviewChats) {
+      if (honestStates && chat.started === false) continue;
       const accessible = isWorkingChatAccessible({
         chatType: chat.chatSource === "galaxy" ? "galaxy" : "constellation",
         projectId: chat.projectId,
@@ -7788,6 +7827,11 @@ export default function App() {
   }
 
   function sendHomeProjectChat(projectId: string) {
+    // The question stays in the box; the user is told what is needed first.
+    if (galaxyNotReady(projectId)) {
+      toastAddKnowledgeFirst(projectId);
+      return;
+    }
     const current = resolveHomeSession(projectId);
     const text = current.draft.trim();
     if (!text || !current.knowledge) return;
@@ -7823,6 +7867,10 @@ export default function App() {
 
   /** Open the SAME chat in the full Chat (no duplicate, nothing sent; the draft goes along). */
   function openHomeChatInFullChat(projectId: string) {
+    if (galaxyNotReady(projectId)) {
+      guideGalaxyToKnowledge(projectId);
+      return;
+    }
     const current = resolveHomeSession(projectId);
     const chat = ensureHomeChat(projectId);
     if (!chat) return;
@@ -7889,7 +7937,8 @@ export default function App() {
     if (!projectId) return [];
     const options: KnowledgeContextOption[] = [];
     const galaxyChat = findGalaxyChatForProject(projectId, chats, homeProjects);
-    if (galaxyChat && galaxyChat.projectId === projectId && !deletedChatIds.has(galaxyChat.id) && isChatWorkingAccessible(galaxyChat)) {
+    // Refined R: the Galaxy is offered as a context only once it can answer (see galaxyNotReady).
+    if (galaxyChat && galaxyChat.projectId === projectId && !deletedChatIds.has(galaxyChat.id) && isChatWorkingAccessible(galaxyChat) && !galaxyNotReady(projectId)) {
       options.push({ kind: "galaxy", id: galaxyChat.id, label: "Galaxy" });
     }
     for (const item of workingAccessibleOverviewConstellations) {
@@ -8412,7 +8461,8 @@ export default function App() {
                   : homeProjects}
                 galaxyNameById={galaxyNameById}
                 galaxyInstructionById={galaxyInstructionById}
-                chats={workingAccessibleOverviewChats}
+                // Refined R: the Chats page lists the same conversations as the sidebar and Overview.
+                chats={isWorkspaceSidebar() || isExpertLayout() ? workingAccessibleOverviewChats.filter((chat) => chat.started !== false) : workingAccessibleOverviewChats}
                 constellations={workingAccessibleOverviewConstellations}
                 initialBrowseMode="overview"
                 onBrowseModeChange={setProjectBrowseMode}

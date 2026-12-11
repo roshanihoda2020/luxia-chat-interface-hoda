@@ -52,6 +52,8 @@ export interface UnifiedSidebarProject {
   label: string;
   section: ProjectNavSection | null;
   showGalaxy: boolean;
+  /** The Galaxy can hold a conversation (the Project has knowledge this user can use). */
+  galaxyReady: boolean;
   showPipelines: boolean;
   counts: { constellations: number; chats: number; dashboards: number; vidgets: number; pipelines: number };
   onSection: (section: ProjectNavSection) => void;
@@ -354,7 +356,7 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
           <>
             <Divider rail label={project.label} />
             <SidebarRow rail icon={LuxiaProjectsIcon} label={`${project.label}, Project overview`} state={projectRowState === "selected" ? "selected" : "idle"} onNavigate={go(() => project.onSection("overview"))} />
-            {project.showGalaxy ? <SidebarRow rail icon={LuxiaGalaxyIcon} label="Galaxy" state={railState("galaxy")} onNavigate={go(() => project.onSection("galaxy"))} /> : null}
+            {project.showGalaxy ? <SidebarRow rail icon={LuxiaGalaxyIcon} label={project.galaxyReady ? "Galaxy" : "Galaxy, ready once documents or data are added"} state={railState("galaxy")} onNavigate={go(() => project.onSection("galaxy"))} /> : null}
             <SidebarRow rail icon={LuxiaConstellationIcon} label="Constellations" state={railState("constellations")} onNavigate={go(() => project.onSection("constellations"))} />
             <SidebarRow rail icon={LuxiaChatIcon} label="Chats" state={railState("chats")} onNavigate={go(() => project.onSection("chats"))} />
             <SidebarRow rail icon={LuxiaDashboardIcon} label="Dashboards" state={railState("dashboard")} onNavigate={go(() => project.onSection("dashboard"))} />
@@ -378,7 +380,7 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
   const projectChildren = project ? (
     <div id={childrenId} hidden={!projectOpen} className="space-y-px" role="group" aria-label={`${project.label} pages`}>
       {project.showGalaxy ? (
-        <SidebarRow icon={LuxiaGalaxyIcon} label="Galaxy" depth={1} reserveAction touch={touch} state={sectionState("galaxy")} onNavigate={go(() => project.onSection("galaxy"))} dataAttrs={{ "data-sidebar-section": "galaxy" }} />
+        <SidebarRow icon={LuxiaGalaxyIcon} label="Galaxy" meta={project.galaxyReady ? undefined : "Not ready"} ariaLabel={project.galaxyReady ? undefined : "Galaxy, ready once documents or data are added"} depth={1} reserveAction touch={touch} state={sectionState("galaxy")} onNavigate={go(() => project.onSection("galaxy"))} dataAttrs={{ "data-sidebar-section": "galaxy", ...(project.galaxyReady ? {} : { "data-sidebar-not-ready": "" }) }} />
       ) : null}
       <SidebarRow icon={LuxiaConstellationIcon} label="Constellations" count={project.counts.constellations} depth={1} reserveAction touch={touch} state={sectionState("constellations")} onNavigate={go(() => project.onSection("constellations"))}
         search={searchFor("constellations", "Search Constellations", project.counts.constellations)} dataAttrs={{ "data-sidebar-section": "constellations" }} />

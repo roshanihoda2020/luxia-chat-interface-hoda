@@ -2123,6 +2123,7 @@ export function LeftNav({
                     label: projectLabel ?? "",
                     section: activeProjectSection ?? null,
                     showGalaxy,
+                    galaxyReady: constellationsCount > 0,
                     showPipelines,
                     counts: { constellations: constellationsCount, chats: chatsCount, dashboards: dashboardCount, vidgets: vidgetsCount, pipelines: pipelinesCount },
                     onSection: (section) => { closeFlyout(); onProjectSectionClick?.(section); },
