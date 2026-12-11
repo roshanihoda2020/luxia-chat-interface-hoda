@@ -160,7 +160,7 @@ import {
 import { Toaster, toast } from "sonner";
 import { CoreUxPreviewBanner } from "./features/core-ux/CoreUxPreviewBanner";
 import { CORE_UX_DEMO_USER_PREFIX, isCoreUxPreview, isExpertLayout, isWorkspaceSidebar, useCoreUxPreview, useWorkspaceSidebar } from "./features/core-ux/previewMode";
-import type { SidebarWorkspace } from "./features/navigation/WorkspaceNav";
+import type { SidebarWorkspace } from "./features/navigation/UnifiedSidebar";
 import { UnifiedContextControl } from "./features/core-ux/UnifiedContextControl";
 import { publishSetupEnv, replaySetup, useSetupStatus } from "./features/core-ux/onboarding/onboardingStore";
 import { GuidedStepLayer } from "./features/core-ux/onboarding/GuidedSetup";
@@ -7131,8 +7131,12 @@ export default function App() {
 
   const sidebarProjectChats = useMemo(() => {
     if (!contextProjectId || !contextProjectMembership) return [];
+    // Refined R (preview c, d, e): a Chat created with the Project but never used is not listed or
+    // counted as a conversation (it stays a real resource and is reused by New Chat).
+    const honestStates = isWorkspaceSidebar() || isExpertLayout();
     return overviewChats
       .filter((chat) => chat.projectId === contextProjectId)
+      .filter((chat) => !(honestStates && chat.started === false))
       .filter((chat) => isWorkingChatAccessible({
         chatType: chat.chatSource === "galaxy" ? "galaxy" : "constellation",
         projectId: chat.projectId,
@@ -7529,6 +7533,7 @@ export default function App() {
         id: chat.id,
         title: chat.label,
         kind: (chat.chatType === "galaxy" ? "galaxy" : "constellation") as "galaxy" | "constellation",
+        projectId: chat.projectId,
         projectName: projectName.get(chat.projectId),
         at: chatActivityAt[chat.id] ?? 0,
         order: seededOrder.get(chat.id) ?? Number.MAX_SAFE_INTEGER,
@@ -7538,6 +7543,7 @@ export default function App() {
       id: conversation.id,
       title: conversation.title,
       kind: "ask" as const,
+      projectId: undefined,
       projectName: undefined,
       at: conversation.updatedAt,
       order: Number.MAX_SAFE_INTEGER,
@@ -7545,30 +7551,25 @@ export default function App() {
     // Activity with a real time first (newest first), then seeded demo Chats in their existing order.
     const recent = [...projectChats, ...asks]
       .sort((a, b) => (b.at - a.at) || (a.order - b.order))
-      .map(({ key, id, title, kind, projectName: name }) => ({ key, id, title, kind, projectName: name }));
+      .map(({ key, id, title, kind, projectId, projectName: name }) => ({ key, id, title, kind, projectId, projectName: name }));
     return {
-      projects: projects.map((project) => ({
-        id: project.id,
-        name: project.name,
-        chats: saved.filter((chat) => chat.projectId === project.id).map((chat) => ({
-          id: chat.id,
-          title: chat.label,
-          kind: chat.chatType === "galaxy" ? "galaxy" as const : "constellation" as const,
-          started: started(chat),
-        })),
-      })),
+      projects: projects.map((project) => ({ id: project.id, name: project.name })),
       recent,
-      activeProjectId: activeProjectId ?? null,
       activeChatId: appView === "chat" ? activeChat : null,
       activeAskId: appView === "home" || appView === "luxia-ai" ? sidebarAskLuxia.homeConversationId : null,
+      allChatsActive: appView === "home" && homeBrowseMode === "your-work",
       canCreateProject: canCreateProject(prototypeUserId),
       onOpenProject: (projectId) => whenUnsavedNavigationAllows(() => handleOpenProjectOverview(projectId, "overview")),
       onOpenChat: (chatId) => whenUnsavedNavigationAllows(() => handleSelectChat(chatId)),
       onOpenAsk: (conversationId) => whenUnsavedNavigationAllows(() => handleOpenLuxiaAi(conversationId)),
       onNewProject: () => setShowNewProjectModal(true),
-      onAllProjects: () => whenUnsavedNavigationAllows(() => navigateHomeView("projects")),
       onNewChat: () => whenUnsavedNavigationAllows(() => {
-        // A fresh Ask Luxia box on Home, with the unified context selector (Luxia help or a Project).
+        // Inside a Project the new chat stays in that Project (the Project's own New Chat rules).
+        if (showProjectContext && contextProjectId) {
+          handleNewChatFromProject(contextProjectId);
+          return;
+        }
+        // Elsewhere: a fresh Ask Luxia box on Home, with the unified context selector.
         setHomeLuxiaAiConversation(prototypeUserId, null);
         navigateHomeView("overview");
         window.setTimeout(() => document.querySelector<HTMLTextAreaElement>("[data-home-ask-composer] textarea")?.focus(), 120);
@@ -10306,7 +10307,9 @@ export default function App() {
         // it is not offered inside the Chat environment (Constellation or Galaxy Chat).
         // Simplified Core UX preview: not over Create Constellation, where the floating button sat on
         // top of the form's Continue / Create action.
-        visible={showProjectContext && appView !== "chat" && !(coreUxPreview && appView === "constellation-create")}
+        // Refined R: not offered while the Project has no knowledge it could answer from.
+        visible={showProjectContext && appView !== "chat" && !(coreUxPreview && appView === "constellation-create")
+          && !(coreUxPreview && isExpertLayout() && projectAssistantConstellations.length === 0)}
         open={projectAssistantOpen}
         onOpenChange={setProjectAssistantOpen}
         messages={projectAssistantMessages}

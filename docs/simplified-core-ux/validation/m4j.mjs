@@ -17,6 +17,10 @@ const fileInput = async (f) => {
   const q = await b.send("DOM.querySelector", { nodeId: doc.result.root.nodeId, selector: "input[type=file]" });
   await b.send("DOM.setFileInputFiles", { nodeId: q.result.nodeId, files: [f] }); await sleep(1000);
 };
+// The Project Overview from the sidebar: the open Project's row (unified sidebar) or "Overview".
+const openOverview = async () => (await b.ev(`!!document.querySelector("[data-sidebar-active-project] button")`))
+  ? b.click("[data-sidebar-active-project] button")
+  : b.clickText("aside a, aside button", "Overview");
 async function createConstellation(type, name) {
   await b.clickText('[data-guide-create-step] [role=radio]', type); await sleep(400);
   await b.type("#constellation-name", name); await sleep(300);
@@ -40,10 +44,10 @@ await createConstellation("PDF", "Policies");
 b.ok((await substep()) === "question:start", "after the first Constellation: the first-question stage");
 // A second Constellation, from the Project in the navigation (the guide waits on the question stage).
 // In-memory prototype data: navigate inside the app, never by reloading.
-await b.clickText("aside a, aside button", "Overview"); await sleep(1800); await dismiss();
+await openOverview(); await sleep(1800); await dismiss();
 await b.ev(`(()=>{const a=document.querySelector('[data-project-overview-tile="constellations"] button, [data-project-overview-tile="constellations"] a');const add=[...document.querySelectorAll("button")].find((x)=>/^Add Constellation/.test(x.innerText.trim()));(add||a)?.click()})()`); await sleep(1500);
 await createConstellation("CSV", "Sales");
-await b.clickText("aside a, aside button", "Overview"); await sleep(1800); await dismiss();
+await openOverview(); await sleep(1800); await dismiss();
 b.ok((await substep()) === "question:start", "Overview: start the first chat");
 b.ok(/^Select New Chat/.test((await hint()) || ""), "hint names New Chat", await hint());
 await shot("overview-start-chat");

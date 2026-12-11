@@ -1,0 +1,6 @@
+
+/* Simplified Core UX · unified sidebar rows: one hover and one selected treatment for every row. */
+.luxia-sidebar-row { transition: background-color 120ms ease; }
+.luxia-sidebar-row[data-selected] { background: rgba(255, 255, 255, 0.12); }
+.luxia-sidebar-row:not([data-selected]):hover { background: rgba(255, 255, 255, 0.06); }
+@media (prefers-reduced-motion: reduce) { .luxia-sidebar-row { transition: none; } }

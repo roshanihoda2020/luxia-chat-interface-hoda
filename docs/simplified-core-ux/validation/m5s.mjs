@@ -1,3 +1,5 @@
+// SUPERSEDED by m6n.mjs (Refined Architecture R, M1): variants c and e now use the unified sidebar,
+// so the checks below (selector + appended tree) no longer apply there. Kept for the history of M5a.
 // M5s · Workspace sidebar (preview variants c and e): Projects with their conversations and one
 // recent list across Ask Luxia, Galaxy and Constellation chats, inside the existing navigation.
 // Gating, open vs expand, Chat Tabs sync without duplicates, drafts kept, Ask Luxia reopen,

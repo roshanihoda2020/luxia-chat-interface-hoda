@@ -29,7 +29,8 @@ import {
   TooltipTrigger,
 } from "@/app/components/ui/tooltip";
 import { AccountMenu } from "@/app/features/navigation/AccountMenu";
-import { WorkspaceNav, type SidebarWorkspace } from "@/app/features/navigation/WorkspaceNav";
+import type { SidebarWorkspace } from "@/app/features/navigation/UnifiedSidebar";
+import { UnifiedSidebar } from "@/app/features/navigation/UnifiedSidebar";
 import { LX } from "@/app/features/active-data-tables/luxiaTokens";
 import type { ProjectNavSection } from "@/app/features/project-overview/types";
 import { formatOrganizationRoleLabel, NO_PROJECT_ROLE_LABEL } from "@/app/features/permissions/currentUser";
@@ -1015,7 +1016,7 @@ export function LeftNav({
   toolsActive,
   exploreActive,
   exploreUnreadCount = 0,
-  canAdministerPipelines = true,
+  canAdministerPipelines = false,
   collapsePipelinesCollector = false,
   projectId,
   projectLabel,
@@ -1074,8 +1075,17 @@ export function LeftNav({
   const vidgetsPanelId = `${reactId}-vidgets-rail`;
   const pipelinesPanelId = `${reactId}-pipelines-rail`;
   const projectsPanelId = `${reactId}-projects-rail`;
+  const flyoutPanelIds: Record<FlyoutKind, string> = {
+    projects: projectsPanelId,
+    constellations: constellationsPanelId,
+    chats: chatsPanelId,
+    dashboard: dashboardPanelId,
+    vidgets: vidgetsPanelId,
+    pipelines: pipelinesPanelId,
+  };
 
   const asideRef = useRef<HTMLElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const constellationsAnchorRef = useRef<HTMLDivElement>(null);
   const chatsAnchorRef = useRef<HTMLDivElement>(null);
@@ -1097,6 +1107,8 @@ export function LeftNav({
   const restoreFocusKindRef = useRef<FlyoutKind | null>(null);
 
   const [flyout, setFlyout] = useState<FlyoutKind | null>(null);
+  /** Unified sidebar: the control that opened a browse panel (focus returns to it on close). */
+  const unifiedTriggerRef = useRef<HTMLElement | null>(null);
   /** [workspace default layout] true while the Chats panel is open only because the workspace default opened it. */
   const autoOpenedChatsRef = useRef(false);
   // [chats bulk delete] selection mode in the Chats panel; ids survive search changes.
@@ -1415,8 +1427,18 @@ export function LeftNav({
     const kind = restoreFocusKindRef.current;
     if (!kind) return;
     restoreFocusKindRef.current = null;
-    getFlyoutTrigger(kind)?.focus();
+    (getFlyoutTrigger(kind) ?? (unifiedTriggerRef.current?.isConnected ? unifiedTriggerRef.current : null))?.focus();
   }, [flyout, getFlyoutTrigger]);
+
+  // Unified sidebar: an opened browse panel takes focus at its search field.
+  useEffect(() => {
+    if (!workspace || !flyout) return;
+    const frame = window.requestAnimationFrame(() => {
+      document.querySelector<HTMLInputElement>(`[id="${CSS.escape(flyoutPanelIds[flyout])}"] input[type="search"]`)?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when a panel opens
+  }, [flyout]);
 
   useEffect(() => {
     if (!flyout) return;
@@ -1435,6 +1457,26 @@ export function LeftNav({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [flyout, closeFlyout, chatSelecting, exitChatSelection]);
+
+  // Unified sidebar phone drawer: a modal dialog. Focus moves to its first row and stays inside.
+  useEffect(() => {
+    if (!workspace || !isMobileDrawer || !mobileOpen) return;
+    const drawer = drawerRef.current;
+    if (!drawer) return;
+    const focusables = () => [...drawer.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input, [tabindex]:not([tabindex="-1"])')].filter((element) => element.offsetParent !== null);
+    const frame = window.requestAnimationFrame(() => drawer.querySelector<HTMLElement>("[data-unified-sidebar] button")?.focus());
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      const items = focusables();
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
+    drawer.addEventListener("keydown", onKey);
+    return () => { window.cancelAnimationFrame(frame); drawer.removeEventListener("keydown", onKey); };
+  }, [workspace, isMobileDrawer, mobileOpen]);
 
   useEffect(() => {
     if (!isMobileDrawer || !mobileOpen) return;
@@ -2070,6 +2112,38 @@ export function LeftNav({
                   Skip to content
                 </a>
               ) : null}
+              {workspace ? (
+                // Simplified Core UX (Refined R): one navigation model replaces the global list, the
+                // Project block with its flyout triggers and the appended workspace tree.
+                <UnifiedSidebar
+                  workspace={workspace}
+                  mode={isMobileDrawer ? "drawer" : railCollapsed ? "rail" : "full"}
+                  project={showProjectNav && projectId ? {
+                    id: projectId,
+                    label: projectLabel ?? "",
+                    section: activeProjectSection ?? null,
+                    showGalaxy,
+                    showPipelines,
+                    counts: { constellations: constellationsCount, chats: chatsCount, dashboards: dashboardCount, vidgets: vidgetsCount, pipelines: pipelinesCount },
+                    onSection: (section) => { closeFlyout(); onProjectSectionClick?.(section); },
+                  } : null}
+                  active={{ home: homeActive, dataSources: dataSourcesActive, tools: toolsActive, explore: exploreActive, users: organizationUsersActive, accessLevels: accessLevelsActive, adminPipelines: adminPipelinesActive }}
+                  exploreUnread={exploreUnreadCount}
+                  canAdministerPipelines={canAdministerPipelines}
+                  openPanel={flyout}
+                  panelIds={flyoutPanelIds}
+                  onTogglePanel={(kind, trigger) => { unifiedTriggerRef.current = trigger; toggleFlyout(kind); }}
+                  onHome={() => { closeFlyout(); onHomeClick?.(); }}
+                  onDataSources={() => { closeFlyout(); onDataSourcesClick?.(); }}
+                  onTools={() => { closeFlyout(); onToolsClick?.(); }}
+                  onExplore={() => { closeFlyout(); onExploreClick?.(); }}
+                  onUsers={() => { closeFlyout(); onOrganizationUsersClick?.(); }}
+                  onAccessLevels={() => { closeFlyout(); onAccessLevelsClick?.(); }}
+                  onAdminPipelines={() => { closeFlyout(); onAdminPipelinesClick?.(); }}
+                  onNavigated={() => { closeFlyout(); onMobileClose?.(); }}
+                />
+              ) : null}
+              {!workspace ? (
               <nav className={`${navPadding} space-y-px`} aria-label="Global workspace">
                 {NAV_TOP_ITEMS.filter(
                   (item) => item.id !== "adminpipelines" || canAdministerPipelines,
@@ -2177,15 +2251,9 @@ export function LeftNav({
                   </Fragment>
                 ))}
               </nav>
-
-              {/* Workspace sidebar: inside a Project its own sections come first, the workspace after. */}
-              {workspace && !showProjectNav ? (
-                <div className={navPadding}>
-                  <WorkspaceNav workspace={workspace} collapsed={railCollapsed} onNavigate={() => { closeFlyout(); onMobileClose?.(); }} />
-                </div>
               ) : null}
 
-              {showProjectNav ? (
+              {showProjectNav && !workspace ? (
                 <>
                   <div
                     className={`my-2.5 ${railCollapsed ? "mx-2" : "mx-4"}`}
@@ -2532,11 +2600,7 @@ export function LeftNav({
                   </div>
                 </>
               ) : null}
-              {workspace && showProjectNav ? (
-                <div className={navPadding}>
-                  <WorkspaceNav workspace={workspace} collapsed={railCollapsed} onNavigate={() => { closeFlyout(); onMobileClose?.(); }} />
-                </div>
-              ) : null}
+
             </div>
           </>
         </div>
@@ -2584,6 +2648,8 @@ export function LeftNav({
         ) : null}
         <div
           className="fixed inset-y-0 left-0 z-[50] h-dvh"
+          ref={drawerRef}
+          {...(workspace ? { role: "dialog", "aria-modal": mobileOpen ? true : undefined, "aria-label": "Navigation" } : {})}
           style={{
             transform: mobileOpen ? "translateX(0)" : "translateX(-105%)",
             transition: "transform 200ms ease",
