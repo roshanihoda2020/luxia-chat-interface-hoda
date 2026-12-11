@@ -8405,7 +8405,11 @@ export default function App() {
                   totalConstellations: overviewConstellations.filter((item) => item.projectId === activeProjectId).length,
                 } : undefined}
                 projectId={activeProjectId}
-                projects={homeProjects}
+                // Refined R: every action on the Overview uses the viewer's membership role (Galaxy
+                // settings included), the same source as Add Constellation and Create Vidget.
+                projects={isExpertLayout()
+                  ? homeProjects.map((project) => (project.id === activeProjectId ? { ...project, viewerProjectRole: projectRoleFor(project.id) ?? project.viewerProjectRole } : project))
+                  : homeProjects}
                 galaxyNameById={galaxyNameById}
                 galaxyInstructionById={galaxyInstructionById}
                 chats={workingAccessibleOverviewChats}

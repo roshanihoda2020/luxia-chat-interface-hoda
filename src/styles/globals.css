@@ -4,3 +4,10 @@
 .luxia-sidebar-row[data-selected] { background: rgba(255, 255, 255, 0.12); }
 .luxia-sidebar-row:not([data-selected]):hover { background: rgba(255, 255, 255, 0.06); }
 @media (prefers-reduced-motion: reduce) { .luxia-sidebar-row { transition: none; } }
+
+/* Simplified Core UX · Refined R Project Overview: tiles that share a row fill the row (same top and
+   bottom); the row height is its tallest content, never a fixed value. Explicit hooks, not DOM depth. */
+[data-project-overview-composition="expert"] [data-overview-preset] > [data-overview-wrap],
+[data-project-overview-composition="expert"] [data-overview-preset] [data-overview-section],
+[data-project-overview-composition="expert"] [data-overview-body],
+[data-project-overview-composition="expert"] [data-overview-body] > * { flex: 1 1 auto; }

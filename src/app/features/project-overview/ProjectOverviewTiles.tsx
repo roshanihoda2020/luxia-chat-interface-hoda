@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
 import { Clock3, Users } from "lucide-react";
 import {
   LuxiaChatIcon,
@@ -104,8 +104,8 @@ export interface ProjectOverviewTilesProps {
 const SECTION_ICON = 22;
 
 const SECTIONS = {
-  navigator: { title: "Project Navigator", icon: <ProjectNavigatorIcon size={SECTION_ICON} /> },
-  galaxy: { title: "Galaxy", icon: <LuxiaGalaxyIcon size={SECTION_ICON} color="currentColor" /> },
+  navigator: { title: "Project Navigator", subtitle: "Help finding your way in this Project.", shortSubtitle: "Find your way around.", icon: <ProjectNavigatorIcon size={SECTION_ICON} /> },
+  galaxy: { title: "Galaxy", subtitle: "Answers from all of this Project's knowledge.", shortSubtitle: "All of this Project's knowledge.", icon: <LuxiaGalaxyIcon size={SECTION_ICON} color="currentColor" /> },
   constellations: {
     title: "Constellations",
     subtitle: "The knowledge this Project answers from.",
@@ -114,7 +114,8 @@ const SECTIONS = {
   },
   chats: {
     title: "Chats",
-    subtitle: "Most recently opened first.",
+    subtitle: "Conversations with this Project's knowledge.",
+    shortSubtitle: "Your conversations here.",
     icon: <LuxiaChatIcon size={SECTION_ICON} color="currentColor" />,
   },
   outputs: {
@@ -138,6 +139,9 @@ const SECTIONS = {
 
 type SectionKey = keyof typeof SECTIONS;
 
+/** Refined R (expert variants): section headings grow with larger text instead of spilling over. */
+const FluidHeadings = createContext(false);
+
 /**
  * One fixed tile: the Home section heading (with the section's own actions at its end) above a Home
  * tile. Collections sit on Home's layered collection surface, in its content-height form; a tile for
@@ -151,8 +155,11 @@ function OverviewTile({
   actions,
   galaxyState,
   className = "",
+  minBody,
   children,
 }: {
+  /** Refined R: the catalog preset's body height as a minimum (rows align; content may grow). */
+  minBody?: number;
   /** The Galaxy's readiness, for guidance and checks ("not-ready" without usable knowledge). */
   galaxyState?: "not-ready";
   section: SectionKey;
@@ -164,11 +171,14 @@ function OverviewTile({
   children: ReactNode;
 }) {
   const headingId = `project-overview-tile-${section}`;
+  const fluid = useContext(FluidHeadings);
   return (
-    <section aria-labelledby={headingId} className={`flex min-w-0 flex-col ${className}`} data-project-overview-tile={section} data-core-ux-galaxy-state={galaxyState}>
-      <HomeTileSectionHeader section={{ ...SECTIONS[section], individual }} id={headingId} actions={actions} />
+    <section aria-labelledby={headingId} className={`flex min-w-0 flex-col ${className}`} data-project-overview-tile={section} data-overview-section="" data-core-ux-galaxy-state={galaxyState}>
+      <HomeTileSectionHeader section={{ ...SECTIONS[section], individual }} id={headingId} actions={actions} fluid={fluid} />
       <div
-        className="flex min-h-0 min-w-0 flex-col"
+        className={`flex min-h-0 min-w-0 flex-col ${minBody ? "flex-1" : ""}`}
+        style={minBody ? { minHeight: minBody } : undefined}
+        data-overview-body=""
         data-home-tile-layered={layered ? "" : undefined}
         data-home-layer-surface={layered ? surface : undefined}
         data-home-layer-fit={layered ? "content" : undefined}
@@ -276,19 +286,24 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
     <div className="flex min-w-0 flex-col gap-2.5">
       <HomeTileFacts facts={[
         { label: "Capabilities", value: plural(galaxyHeliosCapabilityCount(), "Tool") },
-        { label: "Routing", value: "Best-match, by Helios" },
+        props.expert
+          ? { label: "Answers from", value: plural(props.constellations.length, "Constellation") }
+          : { label: "Routing", value: "Best-match, by Helios" },
       ]} />
-      <div className="min-w-0 space-y-0.5">
-        <HomeTileOverline>Instruction</HomeTileOverline>
-        <HomeTileText lines={2}>{instruction}</HomeTileText>
-      </div>
-      {props.onCreateVidgetFromGalaxy ? (
+      {/* Refined R: the instruction lives in Galaxy settings; Vidgets are created from the Vidgets tile. */}
+      {props.expert ? null : (
+        <div className="min-w-0 space-y-0.5">
+          <HomeTileOverline>Instruction</HomeTileOverline>
+          <HomeTileText lines={2}>{instruction}</HomeTileText>
+        </div>
+      )}
+      {props.onCreateVidgetFromGalaxy && !props.expert ? (
         <OpenCue label="Create Vidget from this Galaxy" onClick={props.onCreateVidgetFromGalaxy} className="self-start" />
       ) : null}
     </div>
   ) : undefined;
-  const galaxy = (className: string) => (
-    <OverviewTile key="galaxy" section="galaxy" surface="featured" individual className={className} galaxyState={ready ? undefined : "not-ready"}>
+  const galaxy = (className: string, minBody?: number) => (
+    <OverviewTile key="galaxy" section="galaxy" surface="featured" individual={!props.expert} className={className} minBody={minBody} galaxyState={ready ? undefined : "not-ready"}>
       <GalaxyHomeTile
         density="medium"
         galaxy={galaxyItem}
@@ -315,13 +330,13 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
   const createConstellation = addConstellation
     ? { label: "Add Constellation", onClick: addConstellation, data: "data-core-ux-add-constellation", emphasis: props.expert ? "primary" as const : undefined }
     : undefined;
-  const constellationsTile = () => {
+  const constellationsTile = (minBody?: number, density: "medium" | "large" = "medium") => {
     const sorted = props.constellations.slice().sort((a, b) => b.updatedAtTimestamp - a.updatedAtTimestamp);
     if (sorted.length === 1) {
       const only = sorted[0];
       const chatsWithIt = started.filter((chat) => chat.constellationId === only.id);
       return (
-        <OverviewTile section="constellations">
+        <OverviewTile section="constellations" minBody={minBody}>
           <ConstellationHomeTile
             density="medium"
             item={constellationItem(only)}
@@ -343,9 +358,9 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
     }
     const restricted = sorted.length === 0 && props.totalConstellations > 0;
     return (
-      <OverviewTile section="constellations" layered>
+      <OverviewTile section="constellations" layered minBody={minBody}>
         <ConstellationsCollectionHomeTile
-          density="medium"
+          density={density}
           grouped={false}
           maxItems={4}
           items={sorted.map(constellationItem)}
@@ -367,9 +382,9 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
     );
   };
   // The onboarding guide places its coach mark here, under the Constellations tile.
-  const constellations = (className: string) => (
-    <div key="constellations" className={`flex min-w-0 flex-col ${className}`}>
-      {constellationsTile()}
+  const constellations = (className: string, minBody?: number, density: "medium" | "large" = "medium") => (
+    <div key="constellations" className={`flex min-w-0 flex-col ${className}`} data-overview-wrap="">
+      {constellationsTile(minBody, density)}
       {props.expert ? null : <div data-core-ux-guide-slot="constellations" className="min-w-0 empty:hidden" />}
     </div>
   );
@@ -406,8 +421,8 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
       data: ready ? "data-core-ux-start-chat" : "data-project-overview-new-chat",
       emphasis: props.expert && ready && started.length === 0 ? "primary" as const : undefined,
     };
-  const chats = (className: string) => (
-    <OverviewTile key="chats" section="chats" layered className={className}>
+  const chats = (className: string, minBody?: number) => (
+    <OverviewTile key="chats" section="chats" layered className={className} minBody={minBody}>
       <ChatsCollectionHomeTile
         density="medium"
         maxItems={4}
@@ -446,32 +461,37 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
     ? { label: "Create Vidget", onClick: props.onCreateVidget, data: "data-project-overview-create-vidget" }
     : undefined;
   // The collection's Small form at every count: its empty state, its single card, or compact rows.
-  const vidgets = (className: string) => (
-    <OverviewTile key="vidgets" section="vidgets" layered className={className}>
+  const vidgets = (className: string, minBody?: number, density: "small" | "medium" | "large" | "wide" = "small", twoThirds = false) => (
+    <OverviewTile key="vidgets" section="vidgets" layered className={className} minBody={minBody}>
       <VidgetsCollectionHomeTile
-        density="small"
+        density={density}
+        twoThirds={twoThirds}
         items={props.vidgets.map(vidgetItem)}
         label="Vidgets"
         viewAll={props.onViewAllVidgets ? { label: "View all", ariaLabel: "View all Vidgets", onClick: props.onViewAllVidgets } : undefined}
         empty={{
           title: "No Vidgets yet",
-          body: props.onCreateVidget
-            ? "Deploy Galaxy or a Constellation as an assistant on a website, WhatsApp or VoIP."
-            : "A Project Owner or Manager can create Vidgets for this Project.",
+          body: props.expert
+            ? !ready ? "Available once this Project has knowledge." : props.onCreateVidget ? "Assistants for your website or WhatsApp." : "Owners and Managers create these."
+            : props.onCreateVidget
+              ? "Deploy Galaxy or a Constellation as an assistant on a website, WhatsApp or VoIP."
+              : "A Project Owner or Manager can create Vidgets for this Project.",
         }}
-        create={createVidget}
+        create={props.expert && !ready ? undefined : createVidget}
       />
     </OverviewTile>
   );
 
   // Outputs: Home's collection with preview cards (Full width), or its Small empty state.
-  const outputs = (className: string, width: "wide" | "large" = "wide") => (
+  const outputs = (className: string, width: "wide" | "large" | "medium" = "wide", minBody?: number, compact = false) => (
     <OverviewTile
       key="outputs"
       section="outputs"
       layered
       className={className}
-      actions={props.onOpenDashboards
+      minBody={minBody}
+      // A Small tile keeps its whole heading; Dashboards stay one step away in the sidebar.
+      actions={!compact && props.onOpenDashboards
         ? <OpenCue label={props.dashboardCount === 0 ? "Dashboards" : plural(props.dashboardCount, "Dashboard")} onClick={props.onOpenDashboards} />
         : null}
     >
@@ -492,16 +512,16 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
         summary={props.outputs.length > 0 ? `${plural(props.outputs.length, "saved output")} · last updated ${props.outputs[0].updatedAt}` : ""}
         viewAll={props.onOpenAllOutputs ? { label: "View all outputs", onClick: props.onOpenAllOutputs } : undefined}
         emptyArt={(className) => <DashboardBoardArt className={className} empty />}
-        empty={{ title: "No saved outputs yet", body: "Charts, tables and reports saved from a Chat appear here." }}
+        empty={{ title: "No saved outputs yet", body: props.expert ? "Saved from your Chats." : "Charts, tables and reports saved from a Chat appear here." }}
       />
     </OverviewTile>
   );
 
   // Recent activity: Home's collection rows (Large), or its Small empty state.
-  const activity = (className: string) => (
-    <OverviewTile key="activity" section="activity" layered className={className}>
+  const activity = (className: string, minBody?: number, density: "medium" | "large" | "wide" = "large") => (
+    <OverviewTile key="activity" section="activity" layered className={className} minBody={minBody}>
       <CollectionHomeTile
-        density={props.activity.length === 0 ? "small" : "large"}
+        density={props.activity.length === 0 ? "small" : density}
         label="Recent activity"
         icon={(size) => <Clock3 size={size} strokeWidth={1.75} />}
         items={props.activity.slice(0, 4).map((item): HomeCollectionItem => ({
@@ -515,80 +535,96 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
         }))}
         summary="Latest first"
         viewAll={props.onViewAllActivity ? { label: "View all activity", onClick: props.onViewAllActivity } : undefined}
-        empty={{ title: "No activity yet", body: "New Chats, Constellations, outputs and Vidgets in this Project appear here." }}
+        empty={{ title: "No activity yet", body: props.expert ? "Changes in this Project appear here." : "New Chats, Constellations, outputs and Vidgets in this Project appear here." }}
       />
     </OverviewTile>
   );
 
   const navigator = onAskProject ? (
-    <OverviewTile key="navigator" section="navigator" surface="soft" individual>
+    <OverviewTile key="navigator" section="navigator" surface="soft" individual={!props.expert}>
       <NavigatorTile onAskProject={onAskProject} />
     </OverviewTile>
   ) : null;
 
   if (props.expert) {
-    // Expert layout (R3): the order never changes and emphasis follows the Project's state. Rows add up
-    // to 12 columns; families with nothing to show yet wait in one "Later in this Project" row of Small
-    // tiles, and the Galaxy takes the featured surface only once it can answer.
+    // Refined R · controlled adaptive composition on the Universal Tile Catalog. Two patterns, chosen
+    // by readiness, each built only from catalog tiles at sizes the catalog allows for them:
+    //   Not ready: Constellations Large (the one next step) | Chats Large; families that cannot work
+    //              yet wait as Small tiles under "Later in this Project".
+    //   Ready:     Constellations, Chats and Galaxy as three Mediums; families with content follow in
+    //              rows that add up to 12; empty but available families (and Navigator) are Small tiles.
+    // Tiles in a row share top and bottom: the row takes its tallest content's height (no preset
+    // minimum, no fixed heights), so nothing is made taller than its content needs.
+    type Preset = "small" | "medium" | "large" | "two-thirds" | "wide";
+    const SPAN: Record<Preset, string> = {
+      small: "xl:col-span-3",
+      medium: "xl:col-span-4",
+      large: "xl:col-span-6",
+      "two-thirds": "xl:col-span-8",
+      wide: "md:col-span-2 xl:col-span-12",
+    };
+    // Two columns below xl: the odd tile at the end of a row takes the full width (no half-empty row).
+    const cell = (node: ReactNode, size: Preset, key: string, last = false) => (
+      <div key={key} className={`flex min-w-0 flex-col ${SPAN[size]} ${last && size !== "wide" ? "md:col-span-2" : ""}`} data-overview-preset={size}>{node}</div>
+    );
+    const row = (items: { node: ReactNode; size: Preset; key: string }[]) => items.map((item, index) => cell(item.node, item.size, item.key, items.length % 2 === 1 && index === items.length - 1));
     const galaxySmall = (
-      <OverviewTile key="galaxy" section="galaxy" individual galaxyState="not-ready">
+      <OverviewTile key="galaxy" section="galaxy" galaxyState="not-ready">
         <GalaxyHomeTile
           density="small"
-          galaxy={galaxyItem}
+          galaxy={{ ...galaxyItem, projectName: galaxyItem.title }}
           unavailableReason="Ready once this Project has a Constellation you can use."
         />
       </OverviewTile>
     );
-    const span = (node: ReactNode, cols: 4 | 6 | 8 | 12, key: string) => (
-      <div key={key} className={`min-w-0 ${cols === 4 ? "xl:col-span-4" : cols === 6 ? "xl:col-span-6" : cols === 8 ? "xl:col-span-8" : "xl:col-span-12"}`}>{node}</div>
-    );
-    const later: ReactNode[] = [];
     const rows: ReactNode[] = [];
+    const smalls: ReactNode[] = [];
     if (!ready) {
-      rows.push(span(constellations(""), 8, "constellations"), span(chats(""), 4, "chats"));
-      later.push(galaxySmall);
-      later.push(outputs(""), vidgets(""), activity(""));
+      rows.push(...row([
+        { node: constellations("", undefined, "large"), size: "large", key: "constellations" },
+        { node: chats(""), size: "large", key: "chats" },
+      ]));
+      smalls.push(
+        cell(galaxySmall, "small", "galaxy"),
+        cell(outputs("", "wide", undefined, true), "small", "outputs"),
+        cell(vidgets(""), "small", "vidgets"),
+        cell(activity(""), "small", "activity"),
+      );
     } else {
-      rows.push(span(constellations(""), 4, "constellations"), span(chats(""), 8, "chats"));
-      const hasOutputs = props.outputs.length > 0;
-      const hasActivity = props.activity.length > 0;
-      const hasVidgets = props.vidgets.length > 0;
-      // A row never leaves columns empty: when a partner is missing, the family that would otherwise
-      // wait in the Later row takes the space with its own empty state.
-      let navigatorPlaced = false;
-      let outputsPlaced = true;
-      if (hasOutputs) rows.push(span(outputs("", "large"), 8, "outputs"), span(galaxy(""), 4, "galaxy"));
-      else if (navigator) {
-        rows.push(span(galaxy(""), 6, "galaxy"), span(navigator, 6, "navigator"));
-        navigatorPlaced = true;
-      } else rows.push(span(outputs(""), 8, "outputs"), span(galaxy(""), 4, "galaxy"));
-      if (!hasOutputs && navigatorPlaced) outputsPlaced = false;
-      let vidgetsPlaced = hasVidgets;
-      const support = [hasVidgets ? vidgets("") : null, navigatorPlaced ? null : navigator].filter(Boolean);
-      if (hasActivity) {
-        if (!support.length) { support.push(vidgets("")); vidgetsPlaced = true; }
-        rows.push(span(activity(""), 8, "activity"), span(<div className="flex min-w-0 flex-col gap-6">{support}</div>, 4, "support"));
-      } else if (support.length === 2) {
-        rows.push(...support.map((node, index) => span(node, 6, `support-${index}`)));
-        later.push(activity(""));
-      } else if (support.length === 1) {
-        rows.push(span(activity(""), 8, "activity"), span(support[0], 4, "support"));
-      } else later.push(activity(""));
-      if (!outputsPlaced) later.unshift(outputs(""));
-      if (!vidgetsPlaced) later.push(vidgets(""));
+      rows.push(...row([
+        { node: constellations(""), size: "medium", key: "constellations" },
+        { node: chats(""), size: "medium", key: "chats" },
+        { node: galaxy(""), size: "medium", key: "galaxy" },
+      ]));
+      // Families with content, in a stable order; each gets the catalog size the count of families allows.
+      const filled: { key: string; build: (size: Preset) => ReactNode }[] = [];
+      if (props.outputs.length > 0) filled.push({ key: "outputs", build: (size) => outputs("", size === "medium" ? "medium" : size === "wide" ? "wide" : "large", undefined, size === "medium") });
+      if (props.activity.length > 0) filled.push({ key: "activity", build: (size) => activity("", undefined, size === "medium" ? "medium" : size === "wide" ? "wide" : "large") });
+      if (props.vidgets.length > 0) filled.push({ key: "vidgets", build: (size) => vidgets("", undefined, size === "two-thirds" ? "large" : size === "small" ? "small" : size, size === "two-thirds") });
+      const sizes: Preset[][] = [[], ["wide"], ["two-thirds", "medium"], ["medium", "medium", "medium"]];
+      rows.push(...row(filled.map((family, index) => ({ node: family.build(sizes[filled.length][index]), size: sizes[filled.length][index], key: family.key }))));
+      if (props.outputs.length === 0) smalls.push(cell(outputs("", "wide", undefined, true), "small", "outputs"));
+      if (props.activity.length === 0) smalls.push(cell(activity(""), "small", "activity"));
+      if (props.vidgets.length === 0) smalls.push(cell(vidgets(""), "small", "vidgets"));
+      if (navigator) smalls.push(cell(navigator, "small", "navigator"));
     }
-    // The Later row keeps one rhythm (four Small tiles per row); a lone tile is never stretched.
-    const laterCols = "md:grid-cols-2 2xl:grid-cols-4";
     return (
+      <FluidHeadings.Provider value>
       <div className="flex min-w-0 flex-col gap-8" data-project-overview-tiles="" data-project-overview-state={ready ? "ready" : "no-knowledge"} data-project-overview-composition="expert" data-home-tile-lip="count">
-        <div className="grid min-w-0 grid-cols-1 items-start gap-x-4 gap-y-6 xl:grid-cols-12">{rows}</div>
-        {later.length ? (
+        <div className="grid min-w-0 grid-cols-1 items-stretch gap-x-4 gap-y-6 md:grid-cols-2 xl:grid-cols-12">{rows}</div>
+        {smalls.length ? (
           <section aria-labelledby="project-overview-later" className="min-w-0" data-project-overview-later="">
-            <h2 id="project-overview-later" className="mb-3 luxia-type-overline-form" style={{ color: "var(--luxia-text-muted)" }}>Later in this Project</h2>
-            <div className={`grid min-w-0 grid-cols-1 items-start gap-x-4 gap-y-6 ${laterCols}`}>{later}</div>
+            <div className="mb-3">
+              <p id="project-overview-later" className="luxia-type-overline-form" style={{ color: "var(--luxia-text-secondary)" }}>{ready ? "Also in this Project" : "Later in this Project"}</p>
+              <p className="mt-0.5 luxia-type-caption" style={{ color: "var(--luxia-text-secondary)" }}>
+                {ready ? "Ready to use when you need them." : "These start working once this Project has knowledge."}
+              </p>
+            </div>
+            <div className="grid min-w-0 grid-cols-1 items-stretch gap-x-4 gap-y-6 sm:grid-cols-2 xl:grid-cols-12">{smalls}</div>
           </section>
         ) : null}
       </div>
+      </FluidHeadings.Provider>
     );
   }
 
