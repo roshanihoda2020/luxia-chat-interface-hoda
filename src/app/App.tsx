@@ -1109,15 +1109,16 @@ export default function App() {
   const [closedChatIds, setClosedChatIds] = useState<ReadonlySet<string>>(() => new Set());
   /**
    * Refined R (preview c, d, e): Chat Tabs show the chats the user actually opened (this session), not
-   * every chat in the Project. Pinned chats and the Project's Galaxy always keep their tab. Closing a tab
+   * every chat in the Project. Pinned chats keep their tab; the Galaxy has a tab only once opened. Closing a tab
    * still goes through `closedChatIds`; opening the chat again brings the tab back.
    */
   const [openedChatIds, setOpenedChatIds] = useState<ReadonlySet<string>>(
     () => new Set(INITIAL_SHELL.appView === "chat" && INITIAL_SHELL.activeChat ? [INITIAL_SHELL.activeChat] : []),
   );
   const tabsFollowOpened = isCoreUxPreview() && (isWorkspaceSidebar() || isExpertLayout());
+  const refinedChatUx = tabsFollowOpened;
   const keepsTab = (chat: { id: string; pinned?: boolean; chatType?: string }) =>
-    !tabsFollowOpened || openedChatIds.has(chat.id) || Boolean(chat.pinned) || chat.chatType === "galaxy";
+    !tabsFollowOpened || openedChatIds.has(chat.id) || Boolean(chat.pinned);
   /** Deleted Chats, including seeded ones, never reappear during this session. */
   const [deletedChatIds, setDeletedChatIds] = useState<ReadonlySet<string>>(() => new Set());
   const [showNewProjectModal, setShowNewProjectModal] = useState(false);
@@ -1437,6 +1438,36 @@ export default function App() {
   /** Unsaved-change guard in progress: the next popstate restores ("restore") or leaves ("leave"). */
   const guardHistoryModeRef = useRef<"restore" | "leave" | null>(null);
   const capabilityManageGuardRef = useRef<UnsavedNavigationGuard | null>(null);
+  /** Chat Capsule with unsaved Constellation edits (refined chat variants). */
+  const capsuleGuardRef = useRef<UnsavedNavigationGuard | null>(null);
+  const chatPageUrlRef = useRef<string | null>(null);
+  /**
+   * Refined chat variants: focus is never left on <body> after navigation or closing a tab. When the
+   * focused element disappears, focus moves to the active chat tab (chat pages) or the page heading.
+   */
+  const focusRecoveryKey = `${appView}|${activeProjectId ?? ""}|${activeChat}|${closedChatIds.size}|${projectBrowseMode}`;
+  const focusRecoveryKeyRef = useRef(focusRecoveryKey);
+  useEffect(() => {
+    if (!refinedChatUx || typeof document === "undefined") return;
+    if (focusRecoveryKeyRef.current === focusRecoveryKey) return;
+    focusRecoveryKeyRef.current = focusRecoveryKey;
+    const timer = window.setTimeout(() => {
+      const current = document.activeElement;
+      if (current && current !== document.body && document.contains(current)) return;
+      if (document.querySelector("[role='dialog'], [role='alertdialog']")) return;
+      const target = (appView === "chat" ? document.querySelector<HTMLElement>("[data-chat-tab][data-active] button") : null)
+        ?? document.querySelector<HTMLElement>("main h1, [data-luxia-page-root] h1, h1");
+      if (!target) return;
+      if (target.tagName === "H1" && !target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+      target.focus({ preventScroll: true });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [focusRecoveryKey, refinedChatUx]);
+  useEffect(() => {
+    chatPageUrlRef.current = appView === "chat" && typeof window !== "undefined"
+      ? `${window.location.pathname}${window.location.search}`
+      : null;
+  });
   /** Data Source Settings → Tag & Extract review with unsaved Markdown edits. */
   const documentReviewGuardRef = useRef<UnsavedNavigationGuard | null>(null);
   const dataSourceSettingsIdRef = useRef(dataSourceSettingsId);
@@ -2343,6 +2374,17 @@ export default function App() {
         }
       }
 
+      if (!skipGuards && appViewRef.current === "chat" && chatPageUrlRef.current) {
+        const guard = capsuleGuardRef.current;
+        const returnUrl = chatPageUrlRef.current;
+        if (guard?.isDirty() && `${pathname}${search}` !== returnUrl) {
+          holdForUnsavedChanges(guard, () => {
+            luxiaHistory.push(null, "", returnUrl);
+          }, pathname, search);
+          return;
+        }
+      }
+
       // Tag & Extract Review with unsaved edits. Moving between Review and the
       // Documents list on the same page is handled by the Documents panel.
       const reviewSourceId = dataSourceSettingsIdRef.current;
@@ -2916,7 +2958,9 @@ export default function App() {
   function whenUnsavedNavigationAllows(proceed: () => void) {
     runWithUnsavedNavigationGuard(constellationCreateGuardRef.current, () => {
       runWithUnsavedNavigationGuard(capabilityManageGuardRef.current, () => {
-        runWithUnsavedNavigationGuard(documentReviewGuardRef.current, proceed);
+        runWithUnsavedNavigationGuard(documentReviewGuardRef.current, () => {
+          runWithUnsavedNavigationGuard(capsuleGuardRef.current, proceed);
+        });
       });
     });
   }
@@ -6240,6 +6284,10 @@ export default function App() {
     const candidates = sameProject.length > 0 ? sameProject : others;
     if (candidates.length === 0) return null;
     const after = candidates.find((c) => order.indexOf(c.id) > index);
+    if (refinedChatUx) {
+      const before = candidates.filter((c) => order.indexOf(c.id) < index);
+      return before[before.length - 1] ?? after ?? null;
+    }
     return after ?? candidates[candidates.length - 1];
   }
 
@@ -6263,6 +6311,30 @@ export default function App() {
       id: "luxia-chat-closed",
       duration: 4000,
       action: { label: "Undo", onClick: () => { activateChat(id); } },
+    });
+  }
+
+  /** Close other tabs (refined chat variants): hides this Project's other unpinned tabs; nothing is deleted. */
+  function handleCloseOtherTabs(id: string) {
+    const keep = chats.find((c) => c.id === id);
+    if (!keep) return;
+    const closing = openAccessibleChats
+      .filter((c) => c.projectId === keep.projectId && c.id !== id && !c.pinned && keepsTab(c))
+      .map((c) => c.id);
+    if (closing.length === 0) return;
+    if (activeChat !== id) focusChat(keep);
+    setClosedChatIds((prev) => new Set([...prev, ...closing]));
+    toast(closing.length === 1 ? "1 tab closed. The chat is kept." : `${closing.length} tabs closed. The chats are kept.`, {
+      id: "luxia-chat-closed",
+      duration: 5000,
+      action: {
+        label: "Undo",
+        onClick: () => setClosedChatIds((prev) => {
+          const next = new Set(prev);
+          for (const chatId of closing) next.delete(chatId);
+          return next;
+        }),
+      },
     });
   }
 
@@ -8248,12 +8320,15 @@ export default function App() {
     <ChatTabBar
       chats={tabsFollowOpened ? projectOpenChats.filter((chat) => keepsTab(chat) || chat.id === activeChat) : projectOpenChats} activeId={activeChat}
       galaxyTabLabel="galaxy"
-      onSelect={handleSelectChat} onNew={handleNewChatInProject}
-      onClose={handleCloseChat}
+      onSelect={(id) => whenUnsavedNavigationAllows(() => handleSelectChat(id))}
+      onNew={() => whenUnsavedNavigationAllows(() => handleNewChatInProject())}
+      onClose={(id) => (id === activeChat ? whenUnsavedNavigationAllows(() => handleCloseChat(id)) : handleCloseChat(id))}
       onPin={handleChatPin}
       onRename={(id, label) => renameChat(id, label)}
       projects={homeProjects}
       constellations={allConstellations}
+      refined={refinedChatUx}
+      onCloseOthers={refinedChatUx ? (id) => whenUnsavedNavigationAllows(() => handleCloseOtherTabs(id)) : undefined}
     />
   );
 
@@ -9879,9 +9954,11 @@ export default function App() {
                 )
                 : undefined
             }
-            onNavigateHome={handleNavigateHome}
-            onOpenProject={handleOpenProjectFromHome}
-            onOpenConstellation={handleOpenConstellationFromProject}
+            onNavigateHome={() => whenUnsavedNavigationAllows(handleNavigateHome)}
+            onOpenProject={(...args: Parameters<typeof handleOpenProjectFromHome>) =>
+              whenUnsavedNavigationAllows(() => handleOpenProjectFromHome(...args))}
+            onOpenConstellation={(...args: Parameters<typeof handleOpenConstellationFromProject>) =>
+              whenUnsavedNavigationAllows(() => handleOpenConstellationFromProject(...args))}
             onRenameChat={(name) => renameChat(activeChat, name)}
             onDeleteChat={() => handleDeleteChat(activeChat)}
             leadingAction={
@@ -9905,17 +9982,17 @@ export default function App() {
               : []}
             onOpenGalaxySettings={
               activeData?.chatType === "galaxy" && activeData.projectId
-                ? () => handleOpenGalaxySettingsFromOverview(activeData.projectId)
+                ? () => whenUnsavedNavigationAllows(() => handleOpenGalaxySettingsFromOverview(activeData.projectId))
                 : undefined
             }
             onOpenConstellationSettings={
               activeData?.chatType === "constellation"
                 && activeData.projectId
                 && activeData.constellationId
-                ? () => handleOpenConstellationSettings(
+                ? () => whenUnsavedNavigationAllows(() => handleOpenConstellationSettings(
                   activeData.projectId,
                   activeData.constellationId!,
-                )
+                ))
                 : undefined
             }
             // [connected-tabs experiment] with the experiment on, the strip sits above the workspace instead.
@@ -10165,12 +10242,15 @@ export default function App() {
               )}
               onConstellationChange={handleConstellationChange}
               knowledgeOptions={activeData?.projectId ? composerKnowledgeOptions : undefined}
-              onSelectKnowledge={handleComposerSelectKnowledge}
+              onSelectKnowledge={refinedChatUx
+                ? (option) => whenUnsavedNavigationAllows(() => handleComposerSelectKnowledge(option))
+                : handleComposerSelectKnowledge}
+              navigationGuardRef={refinedChatUx ? capsuleGuardRef : undefined}
               knowledgeHasMessages={messages.length > 0}
               knowledgeChatLabel={activeData?.label}
               knowledgeProjectName={getProjectNameById(activeData?.projectId, homeProjects) || undefined}
               onOpenConstellationSettings={(projectId, constellationId) =>
-                handleOpenConstellationSettings(projectId, constellationId, "general")
+                whenUnsavedNavigationAllows(() => handleOpenConstellationSettings(projectId, constellationId, "general"))
               }
               projectId={activeData?.projectId ?? homeProjects[0]?.id ?? "project-01"}
               allowConstellationChange={activeData?.chatType === "constellation"}

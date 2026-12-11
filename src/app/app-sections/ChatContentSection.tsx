@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type MouseEvent as ReactMouseEvent } from "react";
 import { toast } from "sonner";
 import {
-  Plus, X, Pin, Copy, Edit3, ChevronDown, MessageSquare,
+  Plus, X, Pin, PinOff, Copy, Edit3, ChevronDown, MessageSquare, XSquare,
 } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/app/components/ui/dropdown-menu";
 import { LuxiaStarLogo } from "@/app/components/LuxiaStarLogo";
@@ -56,10 +57,13 @@ const EMPTY_PROMPTS = [
   "Walk me through the structure",
 ];
 
-export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, onRename, projects, constellations, galaxyTabLabel = "project" }: {
+export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, onRename, projects, constellations, galaxyTabLabel = "project", refined = false, onCloseOthers }: {
   chats: Chat[]; activeId: string;
   onSelect: (id: string) => void; onNew: () => void;
   onClose: (id: string) => void; onPin: (id: string) => void;
+  /** Refined chat variants: the tab menu is a keyboard-accessible menu with real actions only. */
+  refined?: boolean;
+  onCloseOthers?: (id: string) => void;
   /** Shared rename handler: returns an error message (shown inline) or null. */
   onRename: (id: string, v: string) => string | null | void;
   projects: readonly HomeProjectCard[];
@@ -88,13 +92,18 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
     setRenaming(null);
   };
   const renameRef = useRef<HTMLInputElement>(null);
+  const renamingRef = useRef<string | null>(null);
+  renamingRef.current = renaming;
+  const menuReturnRef = useRef<string | null>(null);
 
   useEffect(() => { if (renaming) renameRef.current?.focus(); }, [renaming]);
   useEffect(() => {
+    if (refined) return;
     const close = () => setMenu(null);
     window.addEventListener("click", close);
     return () => window.removeEventListener("click", close);
-  }, []);
+  }, [refined]);
+  useEffect(() => { if (menu) menuReturnRef.current = menu.id; }, [menu]);
 
   /*
    * Browser-style tabs: each keeps its natural size while there is room, then all shrink together
@@ -310,6 +319,15 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
             data-chat-tab={chat.id}
             data-active={isActive ? "" : undefined}
             onContextMenu={(e) => { e.preventDefault(); setMenu({ id: chat.id, x: e.clientX, y: e.clientY }); }}
+            onKeyDown={refined ? (e) => {
+              if (renaming === chat.id) return;
+              if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
+                e.preventDefault();
+                const box = e.currentTarget.getBoundingClientRect();
+                setMenu({ id: chat.id, x: box.left, y: box.bottom + 4 });
+              }
+            } : undefined}
+            aria-keyshortcuts={refined ? "Shift+F10" : undefined}
             style={{
               flex: CHROME_TAB_STATES_ACTIVE ? "none" : "0 1 auto", // [connected-tabs experiment · Chrome states]
               minWidth: CHROME_TAB_STATES_ACTIVE ? 0 : TAB_MIN,
@@ -441,7 +459,44 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
         <Plus size={13} style={{ color: LX.muted }} />
       </button>
 
-      {menu && (
+      {refined ? (() => {
+        const target = menu ? chats.find((c) => c.id === menu.id) : undefined;
+        const others = menu ? chats.filter((c) => c.id !== menu.id && !c.pinned).length : 0;
+        const focusTab = (id: string) => barRef.current?.querySelector<HTMLElement>(`[data-chat-tab="${CSS.escape(id)}"] button`)?.focus();
+        return (
+          <DropdownMenu open={Boolean(menu && target)} onOpenChange={(open) => { if (!open) setMenu(null); }}>
+            <DropdownMenuTrigger asChild>
+              <span aria-hidden="true" tabIndex={-1} style={{ position: "fixed", top: menu?.y ?? 0, left: menu?.x ?? 0, width: 0, height: 0 }} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="min-w-[188px]" data-chat-tab-menu=""
+              aria-label={target ? `Tab options for ${tabLabelOf(target)}` : "Tab options"}
+              onCloseAutoFocus={(e) => {
+                e.preventDefault();
+                const id = menuReturnRef.current;
+                menuReturnRef.current = null;
+                if (id && renamingRef.current !== id) window.requestAnimationFrame(() => { if (document.activeElement === document.body || !document.activeElement) focusTab(id); });
+              }}>
+              {target ? (
+                <>
+                  <DropdownMenuItem data-chat-tab-menu-item="rename" onSelect={() => { menuReturnRef.current = null; setRenaming(target.id); setRenameVal(target.label); setMenu(null); }}>
+                    <Edit3 size={14} aria-hidden />Rename
+                  </DropdownMenuItem>
+                  <DropdownMenuItem data-chat-tab-menu-item="pin" onSelect={() => { menuReturnRef.current = target.id; onPin(target.id); setMenu(null); }}>
+                    {target.pinned ? <PinOff size={14} aria-hidden /> : <Pin size={14} aria-hidden />}{target.pinned ? "Unpin tab" : "Pin tab"}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem data-chat-tab-menu-item="close-others" disabled={others === 0 || !onCloseOthers} onSelect={() => { menuReturnRef.current = target.id; onCloseOthers?.(target.id); setMenu(null); }}>
+                    <XSquare size={14} aria-hidden />Close other tabs
+                  </DropdownMenuItem>
+                  <DropdownMenuItem data-chat-tab-menu-item="close" onSelect={() => { menuReturnRef.current = null; onClose(target.id); setMenu(null); }}>
+                    <X size={14} aria-hidden />Close tab
+                  </DropdownMenuItem>
+                </>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        );
+      })() : menu && (
         <div className="fixed z-50 rounded-[12px] overflow-hidden py-1"
           style={{ top: menu.y, left: menu.x, background: "white", boxShadow: LX.shadow.md, border: `1px solid ${LX.border}`, minWidth: 156 }}
           onClick={(e) => e.stopPropagation()}>

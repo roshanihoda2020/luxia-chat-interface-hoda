@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
+import { DiscardChangesDialog } from "@/app/features/shared/DiscardChangesDialog";
+import type { UnsavedNavigationGuard } from "@/app/features/shared/unsavedNavigationGuard";
 import ReactDOM from "react-dom";
 import {
   ChevronDown, Plus, X, Search, MoreHorizontal, PanelRightClose, PanelRightOpen,
@@ -845,6 +847,7 @@ export function ConstellationSidebar({
   knowledgeHasMessages = false,
   knowledgeChatLabel,
   knowledgeProjectName,
+  navigationGuardRef,
 }: {
   width: number;
   onResizeStart: (e: React.MouseEvent) => void;
@@ -891,6 +894,8 @@ export function ConstellationSidebar({
   knowledgeChatLabel?: string;
   /** The active Chat's Project name, shown as context above the Constellation selector. */
   knowledgeProjectName?: string;
+  /** When given, unsaved Capsule edits are registered with App's leave guard. */
+  navigationGuardRef?: MutableRefObject<UnsavedNavigationGuard | null>;
 }) {
   const sectionIds = CONSTELLATION_SECTIONS[constellation.type];
 
@@ -994,6 +999,39 @@ export function ConstellationSidebar({
   }, [savedConstellationSnapshot, currentConstellationSnapshot, constellation.id]);
 
   const constellationDirty = savedConstellationSnapshot !== null && currentConstellationSnapshot !== savedConstellationSnapshot;
+  const constellationDirtyRef = useRef(false);
+  constellationDirtyRef.current = constellationDirty;
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
+
+  useEffect(() => {
+    if (!navigationGuardRef) return;
+    const guard: UnsavedNavigationGuard = {
+      isDirty: () => constellationDirtyRef.current,
+      requestLeaveConfirmation: (onConfirmed) => setPendingLeave(() => onConfirmed),
+    };
+    navigationGuardRef.current = guard;
+    return () => {
+      if (navigationGuardRef.current === guard) navigationGuardRef.current = null;
+    };
+  }, [navigationGuardRef]);
+
+  const leaveDialog = navigationGuardRef ? (
+    <DiscardChangesDialog
+      open={pendingLeave !== null}
+      onOpenChange={(open) => {
+        if (!open) setPendingLeave(null);
+      }}
+      title="Discard unsaved Capsule changes?"
+      description={`Your changes to ${constellation.label} haven't been saved. If you leave now, they will be lost.`}
+      discardLabel="Discard and leave"
+      onDiscard={() => {
+        const proceed = pendingLeave;
+        setPendingLeave(null);
+        constellationDirtyRef.current = false;
+        proceed?.();
+      }}
+    />
+  ) : null;
 
   function saveConstellation() {
     if (!constellationDirty || constellationSaving) return;
@@ -1128,6 +1166,7 @@ export function ConstellationSidebar({
             </div>
           </div>
         </aside>
+        {leaveDialog}
       </div>
     );
   }
@@ -1513,7 +1552,7 @@ export function ConstellationSidebar({
           onClose={() => setPreviewItem(null)}
         />
       )}
-
+      {leaveDialog}
     </div>
   );
 }

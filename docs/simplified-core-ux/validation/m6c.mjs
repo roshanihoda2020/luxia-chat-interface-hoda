@@ -14,12 +14,12 @@ await b.go("/chats/chat-01?core-ux=preview&ux=b", 2500);
 const tabsB = await tabs();
 b.ok(tabsB.length > 2, "variant b: the Project's chats are all tabs", tabsB);
 
-// Variant e: what the user opened, plus pinned chats and the Project's Galaxy (always kept).
+// Variant e: what the user opened, plus pinned chats. The Galaxy has a tab only once opened (Phase 2, D19).
 const kept = (list) => list.filter((x) => !/Chat name 02|Chat name 03/.test(x));
 await b.go("/chats/chat-02?core-ux=preview&ux=e", 2500);
 let t = await tabs();
 b.ok(t.length < tabsB.length && t.some((x) => /Chat name 02/.test(x)) && !t.some((x) => /Chat name 03/.test(x)), "e: a chat opened from a link is a tab; unopened, unpinned chats are not", t);
-b.ok(t.some((x) => /Chat name 01/.test(x)) && t.some((x) => /galaxy/i.test(x)), "e: pinned chats and the Galaxy keep their tab", t);
+b.ok(t.some((x) => /Chat name 01/.test(x)) && !t.some((x) => /galaxy/i.test(x)), "e: pinned chats keep their tab; the unopened Galaxy has none", t);
 const base = kept(t).length;
 await b.ev(`[...document.querySelectorAll("[data-chat-tab]")].find((x)=>/Chat name 01/.test(x.querySelector("[data-chat-tab-name]")?.getAttribute("data-chat-tab-name")||""))?.click()`); await sleep(1200);
 t = await tabs();

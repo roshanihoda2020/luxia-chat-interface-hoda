@@ -1,0 +1,131 @@
+// P2-M1 · Safety and integrity (preview variant e): unsaved Capsule edits are guarded on every exit,
+// focus is never left on <body>, the tab menu is a real keyboard menu with real actions only, the
+// Galaxy has a tab only once opened, and closing the active tab selects its left neighbour.
+// Original mode keeps its earlier tab menu.
+// Usage: node p2m1.mjs <outDir>
+import { openBrowser, sleep } from "./lib.mjs";
+const out = process.argv[2];
+let n = 0;
+const b = await openBrowser({ port: 9811, outDir: out, user: "user-05", width: 1440, height: 900 });
+const shot = (name) => b.shot(`p2m1-${String(++n).padStart(2, "0")}-${name}`);
+const E = "?core-ux=preview&ux=e";
+const dialogText = () => b.ev(`document.querySelector("[role=alertdialog]")?.innerText ?? ""`);
+const instruction = () => b.ev(`document.querySelector("[data-luxia-inspector] textarea")?.value ?? null`);
+const tabs = () => b.ev(`[...document.querySelectorAll("[data-chat-tab]")].map((t) => t.querySelector("[data-chat-tab-name]")?.dataset.chatTabName)`);
+const activeTab = () => b.ev(`document.querySelector("[data-chat-tab][data-active] [data-chat-tab-name]")?.dataset.chatTabName ?? null`);
+const focusInfo = () => b.ev(`(() => { const a = document.activeElement; return { body: !a || a === document.body, tag: a?.tagName, text: (a?.innerText || a?.getAttribute("aria-label") || "").slice(0, 40) }; })()`);
+const clickButton = (text) => b.ev(`(() => { const x = [...document.querySelectorAll("[role=alertdialog] button")].find((e) => e.innerText.trim() === ${JSON.stringify(text)}); x?.click(); return !!x; })()`);
+
+async function openChatWithEdit(chatLabel = "Chat name 01") {
+  await b.go("/" + E, 2500);
+  await b.click('[aria-label="Chat name 02, in Project name 01"]'); await sleep(1300);
+  await b.click(`[aria-label="${chatLabel}, in Project name 01"]`); await sleep(1300);
+  await b.click('[aria-label="Expand instruction"]'); await sleep(600);
+  await b.type("[data-luxia-inspector] textarea", "Unsaved instruction edit"); await sleep(600);
+}
+
+// 1 · Clean Capsule: switching tabs asks nothing (negative case).
+await b.go("/" + E, 2500);
+await b.click('[aria-label="Chat name 01, in Project name 01"]'); await sleep(1300);
+const firstTabs = await tabs();
+b.ok(firstTabs.length >= 1 && !firstTabs.includes("Galaxy"), "Galaxy tab: not shown before the Galaxy is opened", firstTabs);
+await b.click('[aria-label="Chat name 02, in Project name 01"]'); await sleep(1300);
+b.ok(!(await dialogText()), "clean Capsule: no leave dialog when switching chats");
+const pathClean = await b.ev("location.pathname");
+b.ok(/chat-02/.test(pathClean), "clean Capsule: the chat switch happened", pathClean);
+
+// 2 · Dirty Capsule + tab click: dialog; Keep editing keeps the edit and the page.
+await openChatWithEdit();
+const pathA = await b.ev("location.pathname");
+await b.clickText("[data-chat-tab] button", "Chat name 02"); await sleep(900);
+let d = await dialogText();
+b.ok(/Discard unsaved Capsule changes\?/.test(d), "dirty Capsule + tab click: the leave dialog appears", d);
+await shot("guard-dialog-tab");
+await clickButton("Keep editing"); await sleep(700);
+b.ok((await instruction()) === "Unsaved instruction edit" && (await b.ev("location.pathname")) === pathA, "Keep editing: the edit and the page are kept");
+// 3 · Discard leaves.
+await b.clickText("[data-chat-tab] button", "Chat name 02"); await sleep(900);
+await clickButton("Discard and leave"); await sleep(1300);
+b.ok(/chat-02/.test(await b.ev("location.pathname")), "Discard and leave: the tab switch completes");
+
+// 4 · Sidebar Home, Recent chat and header Settings are guarded.
+for (const [label, act] of [
+  ["sidebar Home", () => b.click('[data-unified-sidebar] button[aria-label="Home"]')],
+  ["sidebar Recent chat", () => b.click('[aria-label="Chat name 02, in Project name 01"]')],
+  ["header Settings", () => b.ev(`(() => { const x = [...document.querySelectorAll("button")].find((e) => /Constellation Settings|^Settings$/.test(e.innerText.trim()) && e.offsetParent); x?.click(); return !!x; })()`)],
+]) {
+  await openChatWithEdit();
+  const before = await b.ev("location.pathname");
+  await act(); await sleep(900);
+  d = await dialogText();
+  b.ok(/Discard unsaved Capsule changes\?/.test(d) && (await b.ev("location.pathname")) === before, `dirty Capsule + ${label}: the dialog appears and nothing has moved yet`, { d, path: await b.ev("location.pathname") });
+  await clickButton("Keep editing"); await sleep(500);
+}
+
+// 5 · Back while dirty: the dialog appears and Keep editing stays on the chat.
+await openChatWithEdit();
+const chatPath = await b.ev("location.pathname");
+await b.ev("history.back()"); await sleep(1300);
+d = await dialogText();
+b.ok(/Discard unsaved Capsule changes\?/.test(d), "dirty Capsule + Back: the dialog appears", d);
+await clickButton("Keep editing"); await sleep(900);
+b.ok((await b.ev("location.pathname")) === chatPath && (await instruction()) === "Unsaved instruction edit", "Back + Keep editing: same chat, edit kept", await b.ev("location.pathname"));
+
+// 6 · Tab menu: Shift+F10 opens a real menu, real actions only, Escape returns focus to the tab.
+await b.go("/" + E, 2500);
+await b.click('[aria-label="Chat name 01, in Project name 01"]'); await sleep(1200);
+await b.click('[aria-label="Chat name 02, in Project name 01"]'); await sleep(1200);
+await b.click('[aria-label="Chat name 04, in Project name 01"]'); await sleep(1200);
+await b.ev(`document.querySelector("[data-chat-tab][data-active] button").focus()`);
+await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "F10", code: "F10", windowsVirtualKeyCode: 121, modifiers: 8 });
+await b.send("Input.dispatchKeyEvent", { type: "keyUp", key: "F10", code: "F10", windowsVirtualKeyCode: 121, modifiers: 8 });
+await sleep(600);
+const menu = await b.ev(`(() => { const m = document.querySelector("[data-chat-tab-menu]"); return m ? { role: m.getAttribute("role"), items: [...m.querySelectorAll("[role=menuitem]")].map((i) => i.innerText.trim()), focusIn: m.contains(document.activeElement) } : null; })()`);
+b.ok(menu && menu.role === "menu", "tab menu: Shift+F10 opens a role=menu", menu);
+b.ok(menu && /^Rename,(Pin tab|Unpin tab),Close other tabs,Close tab$/.test(menu.items.join(",")), "tab menu: Rename, Pin tab / Unpin tab, Close other tabs, Close tab (no Duplicate)", menu?.items);
+b.ok(menu?.focusIn, "tab menu: focus moves into the menu");
+await shot("tab-menu");
+await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+await sleep(600);
+const fEsc = await focusInfo();
+b.ok(!(await b.ev(`!!document.querySelector("[data-chat-tab-menu]")`)) && !fEsc.body && /Chat name 04/.test(fEsc.text), "tab menu: Escape closes it and focus returns to the tab", fEsc);
+
+// 7 · Close the active middle tab: the left neighbour becomes active; focus is not lost.
+const order = await tabs();
+const mid = order.indexOf("Chat name 02");
+await b.clickText("[data-chat-tab] button", "Chat name 02"); await sleep(1000);
+await b.ev(`document.querySelector("[data-chat-tab][data-active] [data-chat-tab-close]").focus()`);
+await b.ev(`document.querySelector("[data-chat-tab][data-active] [data-chat-tab-close]").click()`); await sleep(1000);
+const afterClose = await activeTab();
+b.ok(mid > 0 && afterClose === order[mid - 1], "close active tab: its left neighbour becomes active", { order, afterClose });
+const fClose = await focusInfo();
+b.ok(!fClose.body, "close active tab: focus is not left on <body>", fClose);
+b.ok(/tab closed|Chat closed/i.test(await b.ev(`[...document.querySelectorAll("[data-sonner-toast]")].map((t) => t.innerText).join(" ")`)), "close active tab: the toast confirms (with Undo)");
+
+// 8 · Close other tabs: only the chosen tab stays; nothing is deleted (the chat is still in Recent).
+await b.ev(`document.querySelector("[data-chat-tab][data-active] button").focus()`);
+await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "F10", code: "F10", windowsVirtualKeyCode: 121, modifiers: 8 }); await sleep(500);
+await b.ev(`document.querySelector('[data-chat-tab-menu-item="close-others"]')?.click()`); await sleep(900);
+const left = await b.ev(`[...document.querySelectorAll("[data-chat-tab]")].map((t) => ({ name: t.querySelector("[data-chat-tab-name]")?.dataset.chatTabName, pinned: !!t.querySelector("svg.lucide-pin") }))`);
+b.ok(left.some((t) => t.name === afterClose) && left.every((t) => t.name === afterClose || t.pinned), "Close other tabs: only the chosen tab and pinned tabs remain", left);
+b.ok(await b.ev(`!!document.querySelector('[aria-label="Chat name 04, in Project name 01"]')`), "Close other tabs: closed chats still exist (Recent)");
+
+// 9 · Opening the Galaxy adds its tab.
+await b.ev(`(() => { const x = [...document.querySelectorAll("[data-unified-sidebar] button, [data-unified-sidebar] a")].find((e) => /^Galaxy/.test(e.innerText.trim())); x?.click(); return !!x; })()`); await sleep(1500);
+b.ok((await tabs()).includes("Galaxy"), "Galaxy tab: appears once the Galaxy is opened", await tabs());
+await shot("galaxy-opened");
+
+// 10 · Original mode keeps its earlier tab menu (no change outside the refined variants).
+const o = await openBrowser({ port: 9812, outDir: out, user: "user-05", width: 1440, height: 900 });
+await o.go("/chats/chat-01", 3000);
+const rect = await o.ev(`(() => { const r = document.querySelector("[data-chat-tab] button")?.getBoundingClientRect(); return r ? { x: r.left + 20, y: r.top + 10 } : null; })()`);
+if (rect) {
+  for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await o.send("Input.dispatchMouseEvent", { type, x: rect.x, y: rect.y, button: "right", clickCount: 1 });
+  await o.ev(`document.querySelector("[data-chat-tab]").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: ${rect.x}, clientY: ${rect.y} }))`);
+  await sleep(500);
+}
+const origMenu = await o.ev(`[...document.querySelectorAll("button")].filter((x) => /^(Rename|Toggle pin|Duplicate|Close tab)$/.test(x.innerText.trim())).map((x) => x.innerText.trim())`);
+b.ok(!(await o.ev(`!!document.querySelector("[data-chat-tab-menu]")`)) && origMenu.includes("Toggle pin"), "Original: the earlier tab menu is unchanged", origMenu);
+o.done();
+
+process.exit(b.done() ? 1 : 0);

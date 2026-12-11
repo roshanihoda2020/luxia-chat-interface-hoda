@@ -683,7 +683,62 @@ Temporary Chrome profiles from the validation helper once reached about 95 GB (8
      - the owner reviews and approves that exact version.
 5. **Now:** Final Release Preparation has **not** started. No premature cleanup of the active development environment.
 
+## Phase 2 · Chat Environment & Left Sidebar Refinement (owner-approved, 11 Dec 2026)
+- **Approval.** The owner approved the Phase 2 design direction and the eight-milestone plan from the Phase 2
+  Expert Review (`Desktop/Luxia/05_Implementation_Reviews/2026-12-11_Luxia_Phase2_ChatEnvironmentSidebar_ExpertReview_V1_Review.zip`),
+  starting from `b0d7eef`, in AUTO mode. Approval of Phase 2 is **not** merge authorization.
+- **Owner decisions (binding):**
+  - D14: keep existing permissions; no new ownership or authorization rules; defer backend-dependent changes.
+  - D15: four recent chats under the current Project plus easy access to all chats; every conversation stays reachable.
+  - D16: remove the Project step from the in-chat knowledge picker; keep it on Home.
+  - D17: one Galaxy terminology, without removing existing legitimate naming capabilities.
+  - D18: per-user persistence of Project order and expansion; switching Projects must not reorder or scroll the list unexpectedly.
+  - D19: the Galaxy has a tab only when explicitly opened.
+  - D20: compact header; breadcrumb position and hierarchy unchanged.
+  - D21: responsive rail behaviour that respects a manual user choice.
+  - D22: Close all tabs, clearly distinguished from deleting conversations.
+  - D23: Explore Luxia stays where it is.
+  - First-time "Constellation" terminology refinement approved.
+- **Mandatory: sidebar navigation simplicity** (owner instruction, binding acceptance criterion):
+  - users always understand their current Project, page and conversation;
+  - Project switching is predictable and never reorders navigation unexpectedly;
+  - navigation and expand/collapse are clearly different;
+  - the current Project, recently opened Projects and recent conversations have distinct roles;
+  - Find a Project is immediately discoverable and reaches every Project;
+  - management controls do not clutter everyday navigation (progressive disclosure);
+  - icons, labels, indentation, spacing and active states show one consistent hierarchy;
+  - efficient with many Projects and conversations; collapsed, expanded and phone states follow one model;
+  - no new navigation layers, duplicated controls or competing entry points.
+  Every milestone review must state whether navigation became simpler or more confusing for first-time and
+  experienced users. If an approved feature adds needless complexity, prefer clarity and propose a simpler
+  alternative. Passing tests alone never makes the sidebar complete.
+- **Milestones:** P2-M1 safety & integrity · P2-M2 sidebar behaviour & Find a Project · P2-M3 sidebar visual
+  quality & rail · P2-M4 conversation management · P2-M5 chat environment · P2-M6 phone, zoom, responsive ·
+  P2-M7 first-time terminology · P2-M8 regression, independent review, package. Gating: variants c, d, e
+  (`refinedChatUx` in `App.tsx`; the unified sidebar is c and e only). Original and b unchanged.
+- **Status:** see "Phase 2 progress" below and §10.
+
+### Phase 2 progress
+- **P2-M1 · safety & integrity: done.** See `ENGINEERING_CHANGE_MAP.md` §4e.
+  - Unsaved Capsule edits: the Capsule registers its dirty state with the leave guard
+    (`whenUnsavedNavigationAllows` and Back/Forward). Every exit asks "Discard unsaved Capsule changes?"
+    (Keep editing / Discard and leave): tab switch, new tab, closing the active tab, sidebar, Recent, header
+    Settings and breadcrumbs, Capsule knowledge change and settings link, Back and Forward.
+  - Focus is never left on `<body>` after navigation or closing a tab: it moves to the active tab (chat pages)
+    or the page heading. Focus is never moved when it is still on a live element.
+  - Tab menu: a real menu (right-click, Shift+F10, the Menu key) with Rename, Pin tab / Unpin tab, Close other
+    tabs and Close tab; the no-op Duplicate is gone (refined variants; Original keeps its menu).
+  - The Galaxy has a tab only once opened (D19). Closing the active tab selects its left neighbour, else the
+    right one, else the Project's Chats page.
+  - Close other tabs keeps pinned tabs and offers Undo; nothing is deleted.
+
 ## 10. Test results (latest checkpoint)
+
+- **P2-M1 (Phase 2 safety & integrity):** tsc and build pass. Full regression **1118 checks in 25 runs**:
+  `p2m1` 22 (new); `m4i` e 109 · 104 · 103 · 99, b 91, c 91; `m4` 48; `m6s` 11; `m6n` 46; `m6o` 21; `m6g` 17;
+  `m6c` 9 (one assertion updated for D19: the unopened Galaxy no longer has a tab); `m7h` 13; `m8r` 18; `m1` 23;
+  `m4b` 21; `m4c` 14; `pos` 111; `m9g` 13; `m4j` e 13 · b 11; `m9k` 34 · 34 · 33. Original mode: 10 screens
+  (Home, Overview, Chat, Galaxy, Chats at 1440 and 390) byte-identical to the frozen reference build.
 
 - M5c (final expert validation fixes): ready Overview rows never leave empty columns (the family that
   would wait in Later fills the row with its empty state); Later row is two tiles wide below 1536 px so

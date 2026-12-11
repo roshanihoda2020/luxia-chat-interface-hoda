@@ -333,6 +333,30 @@ Traceability: `REFINED_R_TRACEABILITY.md`.
 - **Validation helper:** `lib.mjs` removes its temporary Chrome profile on exit.
 - **Tests:** `validation/m6n.mjs` (unified sidebar), `validation/m6s.mjs` (honest states) and `validation/m6o.mjs` (Overview composition). `m5s.mjs` is superseded. `m4j.mjs` and `m4.mjs` are adapted.
 
+## 4e. Phase 2 · Chat Environment & Left Sidebar Refinement — production-intended (preview variants c, d, e)
+Plan and design: the Phase 2 Expert Review package (owner-approved 11 Dec 2026). Gate: `refinedChatUx` in
+`App.tsx` (`isCoreUxPreview() && (isWorkspaceSidebar() || isExpertLayout())`); sidebar items only exist in c and e.
+
+- **P2-M1 · safety & integrity**
+  - **Capsule leave guard.** `ConstellationSidebarSection.tsx` takes `navigationGuardRef` and registers
+    `{ isDirty, requestLeaveConfirmation }` with the shared `UnsavedNavigationGuard` contract; it renders the
+    shared `DiscardChangesDialog` ("Discard unsaved Capsule changes?", Keep editing / Discard and leave).
+    `App.tsx`: `capsuleGuardRef` is part of `whenUnsavedNavigationAllows`; the popstate handler holds Back/Forward
+    with `holdForUnsavedChanges` (return URL from `chatPageUrlRef`). Newly guarded exits: tab select, new tab,
+    closing the active tab, Close other tabs, header Home/Project/Constellation breadcrumbs and Settings,
+    Capsule knowledge selector and settings link.
+    - Production: Save is simulated in the prototype; a real Capsule save would also persist the edit.
+  - **Focus recovery.** An effect in `App.tsx` (refined variants) runs after a route or tab change; only when
+    focus is on `<body>` or a removed element, it focuses the active chat tab or the page `h1` (`tabindex=-1`).
+  - **Tab menu.** `ChatTabBar` (`ChatContentSection.tsx`) gets `refined` and `onCloseOthers`: a Radix
+    `DropdownMenu` anchored at the pointer or the tab (right-click, Shift+F10, ContextMenu key) with Rename ·
+    Pin tab / Unpin tab · Close other tabs · Close tab; focus returns to the tab. The old menu (with the no-op
+    Duplicate) stays for Original and b. `App.tsx` `handleCloseOtherTabs` hides the Project's other unpinned tabs
+    with Undo.
+  - **Galaxy tab and close order.** `keepsTab` no longer keeps the Galaxy; `nextOpenChatAfter` prefers the left
+    neighbour in refined variants.
+  - Test: `validation/p2m1.mjs`.
+
 ## 7. Preview-only Demo Infrastructure — preview-only, never ships
 - **Objective:** design review and A/B comparison.
 - **UX:** preview banner (Show original; Variant b/c/d/e; Restart First-Time Demo; Return to original user); one
