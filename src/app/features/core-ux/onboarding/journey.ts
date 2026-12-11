@@ -261,8 +261,10 @@ export function substepsFor(stage: SetupStepId, ctx: JourneyContext): Substep[] 
           id: "knowledge:find",
           kind: "action",
           title: "How to add knowledge",
-          body: "In Luxia, knowledge lives in Constellations. Each one is connected to a Data Source, which stores your files or database connection.",
-          hint: "Select Add Constellation {where}.",
+          body: isExpertLayout()
+            ? "Luxia answers from the documents and data you add. Each set you add becomes a Constellation."
+            : "In Luxia, knowledge lives in Constellations. Each one is connected to a Data Source, which stores your files or database connection.",
+          hint: isExpertLayout() ? "Select Add documents or data {where}." : "Select Add Constellation {where}.",
           // The whole Constellations tile: its empty state explains, its action is the way forward.
           target: () => {
             const action = document.querySelector("[data-core-ux-add-constellation]");
@@ -278,7 +280,7 @@ export function substepsFor(stage: SetupStepId, ctx: JourneyContext): Substep[] 
           done: creating || facts.usableKnowledge,
           here: view === "project" && noOtherDialog,
           away: { body: "Knowledge is added inside a Project. Open yours to see where.", go: { label: "Open your Project", run: () => actions.openProject("knowledge") } },
-          shortcut: { label: "Add Constellation", run: actions.addKnowledge },
+          shortcut: { label: isExpertLayout() ? "Add documents or data" : "Add Constellation", run: actions.addKnowledge },
         },
         formStage("basics", 0),
         formStage("data", 1),

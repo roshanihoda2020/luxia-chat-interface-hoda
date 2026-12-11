@@ -110,7 +110,7 @@ b.ok((await target()) === "add-constellation", "spotlight on the Constellations 
 if (EXPERT) {
   b.ok(await b.ev(`!!document.querySelector('[data-core-ux-guide-slot="constellations-empty"] [data-core-ux-guide-card]')`), "guidance inside the empty state (no inserted section)");
 } else {
-  b.ok(/Select Add Constellation/.test((await hint()) || ""), "hint names Add Constellation", await hint());
+  b.ok((EXPERT ? /Select Add documents or data/ : /Select Add Constellation/).test((await hint()) || ""), "hint names the add action", await hint());
 }
 b.ok(/Add knowledge later/.test((await card()) || ""), "defer offered");
 await shot("knowledge-find");

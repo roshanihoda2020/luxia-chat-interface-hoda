@@ -113,7 +113,7 @@ await b.type('[role=dialog] input', "Expert empty Project");
 await b.clickText('[role=dialog] button', "Create Project"); await sleep(2000);
 b.ok(await has("[data-home-empty-primary][data-core-ux-add-constellation]"), "expert empty Project: Add Constellation is the one primary action, with its marker");
 b.ok(await b.ev(`(()=>{const s=document.querySelector('[data-core-ux-guide-slot="constellations-empty"]');return !!s&&!!s.closest('article')&&!!s.closest('[data-project-overview-tile="constellations"]')})()`) && !(await has('[data-core-ux-guide-slot="constellations"]')), "expert: guide slot inside the Constellations empty state (no sibling slot)");
-b.ok(!(await chatsButtons()).includes("New Chat") && /Chats start once/.test(await text()) && !/Not started|waits for knowledge/.test(await text()), "expert empty Project: no New Chat, the Chats tile says what it needs, no unused Chat counted", await chatsButtons());
+b.ok(!(await chatsButtons()).includes("New Chat") && /Once this Project has documents or data/.test(await text()) && !/Not started|waits for knowledge/.test(await text()), "expert empty Project: no New Chat, the Chats tile says what it needs, no unused Chat counted", await chatsButtons());
 await b.shot("m4-overview-expert-empty");
 await b.go("/?core-ux=original", 2500);
 b.ok((await b.ev(`document.querySelectorAll("[data-home-ai-starter]").length`)) === 3, "original Home: starter questions unchanged");

@@ -328,7 +328,9 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
   const addConstellation = props.onAddConstellation;
   // The internal Add Constellation (empty state's action, or the compact action beside View all).
   const createConstellation = addConstellation
-    ? { label: "Add Constellation", onClick: addConstellation, data: "data-core-ux-add-constellation", emphasis: props.expert ? "primary" as const : undefined }
+    // Refined R: a first-time Project names the action by what the user has (documents or data); the
+    // Constellation term follows once one exists.
+    ? { label: props.expert && props.constellations.length === 0 && props.totalConstellations === 0 ? "Add documents or data" : "Add Constellation", onClick: addConstellation, data: "data-core-ux-add-constellation", emphasis: props.expert ? "primary" as const : undefined }
     : undefined;
   const constellationsTile = (minBody?: number, density: "medium" | "large" = "medium") => {
     const sorted = props.constellations.slice().sort((a, b) => b.updatedAtTimestamp - a.updatedAtTimestamp);
@@ -375,8 +377,12 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
               body: `This Project has ${plural(props.totalConstellations, "Constellation")}, but ${props.totalConstellations === 1 ? "its Data Source is" : "their Data Sources are"} not shared with you.`,
             }
             : addConstellation
-              ? { title: "Add your first Constellation", body: "Choose documents, a table or a database for Luxia to answer from." }
-              : { title: "No Constellations yet", body: "A Project Owner or Manager can add Constellations to this Project." }}
+              ? props.expert
+                ? { title: "Add what this Project should know", body: "Upload documents or a spreadsheet, or connect a database. Luxia answers your questions from them; each set you add is called a Constellation." }
+                : { title: "Add your first Constellation", body: "Choose documents, a table or a database for Luxia to answer from." }
+              : props.expert
+                ? { title: "Nothing added yet", body: "A Project Owner or Manager adds this Project's documents or data. Ask them when you need it." }
+                : { title: "No Constellations yet", body: "A Project Owner or Manager can add Constellations to this Project." }}
         />
       </OverviewTile>
     );
@@ -436,7 +442,7 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
         empty={ready
           ? { title: "Ask your first question", body: "Ask about the documents or data in this Project." }
           : props.expert
-            ? { title: "No Chats yet", body: "Chats start once this Project has a Constellation you can use." }
+            ? { title: "No Chats yet", body: "Once this Project has documents or data, ask questions about them here." }
             : { title: "No Chats yet", body: "Chats answer from this Project's Constellations. Once one is added, start a Chat here." }}
       />
     </OverviewTile>
@@ -472,7 +478,7 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
         empty={{
           title: "No Vidgets yet",
           body: props.expert
-            ? !ready ? "Available once this Project has knowledge." : props.onCreateVidget ? "Assistants for your website or WhatsApp." : "Owners and Managers create these."
+            ? !ready ? "Available once documents or data are added." : props.onCreateVidget ? "Assistants for your website or WhatsApp." : "Owners and Managers create these."
             : props.onCreateVidget
               ? "Deploy Galaxy or a Constellation as an assistant on a website, WhatsApp or VoIP."
               : "A Project Owner or Manager can create Vidgets for this Project.",
@@ -573,7 +579,7 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
         <GalaxyHomeTile
           density="small"
           galaxy={{ ...galaxyItem, projectName: galaxyItem.title }}
-          unavailableReason="Ready once this Project has a Constellation you can use."
+          unavailableReason="Ready after documents or data are added."
         />
       </OverviewTile>
     );
@@ -617,7 +623,7 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
             <div className="mb-3">
               <p id="project-overview-later" className="luxia-type-overline-form" style={{ color: "var(--luxia-text-secondary)" }}>{ready ? "Also in this Project" : "Later in this Project"}</p>
               <p className="mt-0.5 luxia-type-caption" style={{ color: "var(--luxia-text-secondary)" }}>
-                {ready ? "Ready to use when you need them." : "These start working once this Project has knowledge."}
+                {ready ? "Ready to use when you need them." : "These start working once documents or data are added."}
               </p>
             </div>
             <div className="grid min-w-0 grid-cols-1 items-stretch gap-x-4 gap-y-6 sm:grid-cols-2 xl:grid-cols-12">{smalls}</div>

@@ -495,7 +495,10 @@ Vision A, B and C reviewed the sidebar independently (read-only, variant c, comm
   - `m6o` 22/22.
   - Regression green: `m4` 48, `m6s` 11, `m6n` 46, `m4i` b 91 · e 84 · c 91, `m1` 23, `m4j` 11, `m4b` 21, `m4c` 14, `pos` 111.
   - Build passes.
-- **Next:** M4, the first-time Project experience in plain language.
+- **Galaxy readiness bug (owner-reported):** fixed and verified (`m6g` 15/15, plus a live expert attempt to break it).
+  - **Root cause and test gap:** recorded in the traceability matrix (S6).
+- **M4 (plain-language first-time Project):** done.
+- **Next:** M5, independent floating onboarding.
 
 ## 10. Test results (latest checkpoint)
 
