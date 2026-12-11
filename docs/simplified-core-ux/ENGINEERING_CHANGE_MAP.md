@@ -307,6 +307,12 @@ Traceability: `REFINED_R_TRACEABILITY.md`.
   - `defaultLayout.ts`: the expert established default starts with the latest chat (Individual Chat tile, Medium) beside Projects (Two-thirds); without a chat, a Medium Recent chats tile. New `latestChat` target from `HomePage.tsx`.
   - Sidebar Projects (`UnifiedSidebar.tsx`, `App.tsx`): the open Project, then the Projects in the visible Recent, then by latest update, so new work appears at once.
   - **Test:** `validation/m7h.mjs`.
+- **M8 · responsive and accessibility (c, d, e).**
+  - `App.tsx` `readLeftNavCollapsedPreference`: the rail is the default below 1280px when no choice is stored.
+  - `App.tsx` `phoneInspector` / `phoneInspectorSheet`: on phones the Capsule or Galaxy panel opens as a full-screen `role="dialog"` sheet from a 44px opener; focus in, trap, return; Escape; no automatic Galaxy expansion on phones. CSS: `[data-phone-inspector-sheet]` in `globals.css`.
+  - `ProjectAssistantHost.tsx`: Ask Navigator icon-only below 1280px; `globals.css` bottom padding on the expert Overview.
+  - `journey.ts`: the New chat guide target uses data attributes, not the label.
+  - **Test:** `validation/m8r.mjs`.
 - **Validation helper:** `lib.mjs` removes its temporary Chrome profile on exit.
 - **Tests:** `validation/m6n.mjs` (unified sidebar), `validation/m6s.mjs` (honest states) and `validation/m6o.mjs` (Overview composition). `m5s.mjs` is superseded. `m4j.mjs` and `m4.mjs` are adapted.
 

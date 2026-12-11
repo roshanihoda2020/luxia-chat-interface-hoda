@@ -43,9 +43,18 @@ const state = () => b.ev(`JSON.stringify({path:location.pathname,progress:Object
 // R-O at every stage (refined variants): the page is identical with the guide on and off, and the
 // floating card covers neither its target, the navigation nor the Chat Tabs.
 const PAGE = "h1, [data-guide-create-step], [data-guide-create-target], [data-overview-preset], [data-core-ux-setup-panel], [data-home-start-panel], textarea, [role=tab], [data-unified-sidebar], [role=dialog] input";
+let roShot = 0;
 const roCheck = async (label) => {
   if (!EXPERT || !(await b.ev(`!!document.querySelector("[data-core-ux-guide-card]")`))) return;
   b.ok(await layoutUnchanged(PAGE), `R-O ${label}: layout identical with the guide on and off`);
+  if (process.env.RO_SHOTS) {
+    // Review evidence: the same page with the guide on, then off.
+    const name = `ro-${String(++roShot).padStart(2, "0")}-${label.replace(/[^a-z0-9]+/gi, "-").slice(0, 40)}`;
+    const cards = `[...document.querySelectorAll("[data-core-ux-guide-card]")].map((c)=>c.closest("[data-radix-popper-content-wrapper]")||c)`;
+    await b.shot(`${name}-on`);
+    await b.ev(`${cards}.forEach((c)=>c.style.setProperty("display","none"))`); await b.shot(`${name}-off`);
+    await b.ev(`${cards}.forEach((c)=>c.style.removeProperty("display"))`);
+  }
   const narrow = await b.ev("innerWidth < 640");
   const detail = await b.ev(`(()=>{const R=(e)=>{if(!e)return null;const r=e.getBoundingClientRect();return [Math.round(r.left),Math.round(r.top),Math.round(r.right),Math.round(r.bottom)]};return {card:R(document.querySelector("[data-core-ux-guide-card]")),target:R(document.querySelector("[data-core-ux-guide-target]")),targetTag:document.querySelector("[data-core-ux-guide-target]")?.outerHTML.slice(0,120),sidebar:R(document.querySelector("[data-unified-sidebar]")),tabs:[...document.querySelectorAll("[role=tab]")].slice(0,3).map(R)}})()`);
   // The same hard no-cover list the product uses (GuidedSetup GUIDE_NO_GO_HARD).

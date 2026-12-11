@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from "react";
+import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback, type ReactNode } from "react";
 import {
   LoginPage,
   MfaInAppNudge,
@@ -411,7 +411,7 @@ import {
 import { ChatFinderOverlay } from "@/app/features/chat-finder/ChatFinderOverlay";
 import type { FinderChat } from "@/app/features/chat-finder/chatQuery";
 import { LUXIA_PAGE_HEADER_ACTION } from "@/app/components/LuxiaPageHeader";
-import { PanelLeftOpen, Search as SearchIcon } from "lucide-react";
+import { PanelLeftOpen, PanelRightOpen, Search as SearchIcon } from "lucide-react";
 import { PromptComposer, type ComposerTool } from "@/app/app-sections/ChatComposerSection";
 import {
   VERIFAI_COMMAND,
@@ -748,7 +748,9 @@ function readLeftNavCollapsedPreference(): boolean {
     const stored = localStorage.getItem(LEFT_NAV_COLLAPSED_STORAGE_KEY);
     // No choice stored yet: on tablet widths (below 1024px; phones use the drawer) start with the
     // collapsed rail, so the page keeps its width. A stored choice is always respected.
-    if (stored === null) return typeof window !== "undefined" && window.innerWidth < 1024;
+    // Refined R (preview c, d, e · N6): the rail is the default below 1280px, so 1024 keeps two columns.
+    const railBelow = isCoreUxPreview() && (isWorkspaceSidebar() || isExpertLayout()) ? 1280 : 1024;
+    if (stored === null) return typeof window !== "undefined" && window.innerWidth < railBelow;
     return stored === "true";
   } catch {
     return false;
@@ -1484,6 +1486,88 @@ export default function App() {
   const renderedGalaxyCollapsed = isGalaxyNarrow
     ? !galaxyExpandedDespiteNarrow
     : galaxyPanelCollapsed;
+  /**
+   * Refined R (preview c, d, e · M8): on phones the knowledge panel (Capsule, or the Galaxy panel) is
+   * not a column beside the chat. A "Show knowledge" button opens the same panel as a full-screen sheet,
+   * and the panel's own collapse control (or Escape) closes it.
+   */
+  const phoneInspector = isMobileNav && isCoreUxPreview() && (isWorkspaceSidebar() || isExpertLayout());
+  function phoneInspectorSheet(panel: ReactNode, galaxy: boolean): ReactNode {
+    if (!phoneInspector) return panel;
+    const collapsed = galaxy ? renderedGalaxyCollapsed : sidebarCollapsed;
+    if (collapsed) {
+      return (
+        <button
+          type="button"
+          className="fixed right-3 top-3 z-[45] flex h-11 w-11 items-center justify-center rounded-[12px] text-white outline-none focus-visible:ring-2 focus-visible:ring-[rgba(150,219,251,0.7)] focus-visible:ring-offset-2"
+          style={{ background: LX.gradient.nav, border: "1px solid rgba(255, 255, 255, 0.10)", boxShadow: "0 4px 14px rgba(8, 5, 18, 0.22)" }}
+          aria-label={galaxy ? "Show Galaxy details" : "Show knowledge"}
+          title={galaxy ? "Show Galaxy details" : "Show knowledge"}
+          data-phone-inspector-opener=""
+          onClick={() => (galaxy ? expandGalaxyIntelligencePanel({ force: true }) : handleInspectorCollapseToggle())}
+        >
+          <PanelRightOpen size={18} strokeWidth={1.9} aria-hidden />
+        </button>
+      );
+    }
+    return (
+      <div
+        className="fixed inset-0 z-[46] flex"
+        role="dialog"
+        aria-modal="true"
+        aria-label={galaxy ? "Galaxy details" : "Knowledge"}
+        data-phone-inspector-sheet={galaxy ? "galaxy" : "knowledge"}
+        style={{ paddingTop: "env(safe-area-inset-top)", background: "var(--luxia-background)" }}
+        onKeyDown={(event) => {
+          if (event.key === "Tab") {
+            // Keep keyboard focus inside the sheet while it is open.
+            const focusable = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+              'button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+            )).filter((element) => element.offsetParent !== null);
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (!first || !last) return;
+            if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+            return;
+          }
+          if (event.key !== "Escape") return;
+          event.stopPropagation();
+          if (galaxy) collapseGalaxyIntelligencePanel(); else handleInspectorCollapseToggle();
+        }}
+      >
+        {panel}
+      </div>
+    );
+  }
+  // Phone sheet focus: into the sheet when it opens, back to its opener when it closes.
+  const phoneSheetWasOpenRef = useRef(false);
+  useEffect(() => {
+    if (!phoneInspector) { phoneSheetWasOpenRef.current = false; return; }
+    const frame = window.requestAnimationFrame(() => {
+      const sheet = document.querySelector<HTMLElement>("[data-phone-inspector-sheet]");
+      if (sheet && !phoneSheetWasOpenRef.current) {
+        if (!sheet.contains(document.activeElement)) sheet.querySelector<HTMLElement>("button, [href], input, [tabindex]:not([tabindex='-1'])")?.focus();
+      } else if (!sheet && phoneSheetWasOpenRef.current) {
+        document.querySelector<HTMLElement>("[data-phone-inspector-opener]")?.focus();
+      }
+      phoneSheetWasOpenRef.current = Boolean(sheet);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [phoneInspector, renderedGalaxyCollapsed, sidebarCollapsed, activeChat]);
+  // Escape closes the sheet wherever focus is (not only inside it).
+  useEffect(() => {
+    if (!phoneInspector) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      const sheet = document.querySelector<HTMLElement>("[data-phone-inspector-sheet]");
+      if (!sheet || sheet.contains(document.activeElement)) return; // handled by the sheet itself
+      if (sheet.getAttribute("data-phone-inspector-sheet") === "galaxy") collapseGalaxyIntelligencePanel();
+      else handleInspectorCollapseToggle();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  });
   const renderedGalaxyOuterWidth = renderedGalaxyCollapsed
     ? GALAXY_COLLAPSED_WIDTH + GALAXY_OUTER_CHROME
     : clampedGalaxyWidth + GALAXY_OUTER_CHROME;
@@ -2543,6 +2627,8 @@ export default function App() {
 
   function expandGalaxyIntelligencePanel(options?: { force?: boolean }) {
     const force = options?.force === true;
+    // Phones (refined): the panel is a sheet, so it opens only when the user asks for it.
+    if (!force && phoneInspector) return;
     if (force) galaxyManualCollapseRef.current = false;
     if (!force && galaxyManualCollapseRef.current) return;
 
@@ -6652,7 +6738,8 @@ export default function App() {
     }));
 
     galaxyManualCollapseRef.current = false;
-    expandGalaxyIntelligencePanel({ force: true });
+    // Phones (refined): the panel is a sheet the user opens; asking a question does not cover the chat.
+    if (!phoneInspector) expandGalaxyIntelligencePanel({ force: true });
 
     const baseGalaxy: GalaxyRoutingMeta = {
       projectName,
@@ -6842,7 +6929,7 @@ export default function App() {
     const signal = activeGalaxySession.expandSignal;
     if (signal > galaxyExpandSignalSeenRef.current) {
       galaxyExpandSignalSeenRef.current = signal;
-      expandGalaxyIntelligencePanel({ force: true });
+      if (!phoneInspector) expandGalaxyIntelligencePanel({ force: true });
       return;
     }
 
@@ -9959,7 +10046,7 @@ export default function App() {
             </div>
             </ConnectedWorkspaceColumn>
 
-          {activeData?.chatType === "galaxy" && activeGalaxySession ? (
+          {phoneInspectorSheet(activeData?.chatType === "galaxy" && activeGalaxySession ? (
             <div
               className="flex h-full min-h-0 flex-shrink-0 flex-col self-stretch overflow-hidden"
               style={{
@@ -9977,7 +10064,7 @@ export default function App() {
                 <GalaxyActivityPanel
                   key={activeData.id}
                   session={activeGalaxySession}
-                  width={clampedGalaxyWidth}
+                  width={phoneInspector ? Math.max(0, viewportWidth - GALAXY_OUTER_CHROME) : clampedGalaxyWidth}
                   routeOptions={galaxyRouteOptions}
                   pendingManual={pendingManual}
                   instructionValue={galaxyInstructionById[activeChat]}
@@ -10110,7 +10197,7 @@ export default function App() {
                 handleCommitChatCrawler(activeConstellation.id, next)
               }
             />
-          )}
+          ), Boolean(activeData?.chatType === "galaxy" && activeGalaxySession))}
           </div>
         </div>
         )}

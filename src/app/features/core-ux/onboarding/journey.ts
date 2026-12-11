@@ -84,7 +84,8 @@ export const chatComposer = () => {
 
 const newChatInProject = () =>
   document.querySelector("[data-core-ux-start-chat]")
-  ?? Array.from(document.querySelectorAll("[data-project-overview-tile=\"chats\"] button, [data-core-ux-overview] button")).find((button) => (button as HTMLElement).innerText?.trim() === "New Chat")
+  // Stable hook, not the visible label (variants word it "New Chat" or "New chat").
+  ?? document.querySelector("[data-project-overview-new-chat]")
   ?? null;
 
 export function substepsFor(stage: SetupStepId, ctx: JourneyContext): Substep[] {

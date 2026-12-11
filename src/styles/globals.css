@@ -11,3 +11,15 @@
 [data-project-overview-composition="expert"] [data-overview-preset] [data-overview-section],
 [data-project-overview-composition="expert"] [data-overview-body],
 [data-project-overview-composition="expert"] [data-overview-body] > * { flex: 1 1 auto; }
+
+/* Refined R (M8): the knowledge panel as a full-screen sheet on phones. */
+[data-phone-inspector-sheet] > * {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+}
+
+/* Refined R (M8): the end of the Overview scrolls clear of the floating Ask Navigator button. */
+[data-project-overview-composition="expert"] {
+  padding-bottom: 4.5rem;
+}

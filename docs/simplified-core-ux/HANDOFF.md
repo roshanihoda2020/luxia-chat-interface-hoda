@@ -509,7 +509,11 @@ Vision A, B and C reviewed the sidebar independently (read-only, variant c, comm
 - **M7 (Home for established users):** done, after an expert review by Visions A, B and C and a fix pass.
   - The expert default continues the latest chat (one tile) beside Projects with status; saved layouts are never modified; new work appears in the sidebar at once.
   - Tests: `m7h` 13/13.
-- **Next:** M8, responsive and accessibility.
+- **M8 (responsive and accessibility):** done, after an expert review by Visions A, B and C and a fix pass.
+  - Rail below 1280; phone knowledge sheet with full focus handling; Ask Navigator icon-only below 1280 and never covering the Overview's end; stable guide target for New chat; no sideways scrolling at 200% zoom.
+  - Tests: `m8r` 18/18. Full regression green (973 checks, 0 failures): `m4i` e 1440 109 · 1280 104 · 1024 104 · 390 99, b 91, c 91; `m4` 48, `m6s` 11, `m6n` 46, `m6o` 22, `m6g` 15, `m6c` 9, `m7h` 13, `m8r` 18, `m1` 23, `m4b` 21, `m4c` 14, `pos` 111, `m4j` e 13 · b 11. Typecheck and build pass.
+  - `m4i` can save each stage with the guide on and off (`RO_SHOTS=1`) as review evidence.
+- **Next:** M9, Quick Start feasibility, post-knowledge landing, final regression and the review package.
 
 ## Review folder and file management (Desktop/Luxia, from 11 Dec 2026)
 - **Structure:** `00_START_HERE` (README, FILE_INDEX, MOVED_FILES), `01_Project_Requirements`, `02_UX_Expert_Audits`, `03_Design_Proposals`, `05_Implementation_Reviews`, `07_Final_Deliverables` and `08_Archive`.
