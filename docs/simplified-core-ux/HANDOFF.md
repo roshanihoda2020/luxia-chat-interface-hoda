@@ -537,11 +537,43 @@ Vision A, B and C reviewed the sidebar independently (read-only, variant c, comm
 ## Temporary artifacts and disk space (permanent rules, from 11 Dec 2026)
 Temporary Chrome profiles from the validation helper once reached about 95 GB (815 folders). To stop that recurring:
 1. **Use the shared helper.** Every browser check uses `validation/lib.mjs`. It removes its `lx-cux-*` profile on a normal exit, a failure, Ctrl+C or a timeout signal, and sweeps profiles left by crashed runs (older than 3 hours) when it starts. Do not launch headless Chrome by hand with a new user-data dir.
-2. **Clean up after a run.** Kill only test browsers: `pkill -f -- "--headless=new.*lx-cux-"`. Never touch the user's own Chrome.
+2. **Clean up after a run, narrowly.** No broad `pkill`. Stop only the browser processes and profiles that belong to the specific run: match its own `--remote-debugging-port` and its own `lx-cux-*` profile. Never touch the owner's own Chrome or other projects.
 3. **Keep only unique evidence.** Test screenshots and temporary builds go in the session scratchpad and are deleted after each milestone. Only screenshots that belong in a review package are kept, once.
 4. **No duplicates.** Never leave an extracted folder next to its ZIP, and never create a second archive of the same content.
 5. **Check disk space after each milestone.** Run `df -h /` and report it if free space falls below 20 GB.
 6. **Desktop deliverables.** Follow the Desktop/Luxia structure and naming (see "Review folder and file management"), and update `00_START_HERE/FILE_INDEX.md`.
+
+## Branch, approval and release policy (permanent, owner instruction of 11 Dec 2026)
+1. **One branch.** All approved implementation work continues on `feature/simplified-core-ux` in the existing local repository: Phase 1 corrections, Phase 2 Chat Environment & Left Sidebar Refinement, and later refinements. No other implementation branch, repository or worktree without explicit owner approval. All checkpoints and approved versions are preserved.
+2. **`main` is protected.**
+   - No merge into `main`; no modifying, pushing to, rebasing or resetting it.
+   - No production deployment of the feature branch.
+   - Variant e is not promoted to the default production experience.
+   - Approval of an audit, design proposal, milestone, phase or review package is **not** merge authorization. Only a separate, explicit final merge instruction from the owner authorizes a merge.
+3. **Development workflow:**
+   - Implement only approved changes and test each completed milestone.
+   - Commit and push to the feature branch, and verify that local and remote match.
+   - Preserve checkpoints; maintain the handoff and engineering change documentation.
+   - Follow the temporary artifact and disk-space rules.
+   - Read-only audits and planning tasks stay read-only with respect to application source code.
+4. **Final Release Preparation is a future, separately requested phase** after the owner approves the complete product. It prepares a clean, engineering-ready version.
+   - **Remove, where unnecessary:**
+     - Claude-specific instructions and temporary agent files;
+     - AI-generated attribution and AI-related comments;
+     - temporary audit scripts and screenshots;
+     - debugging artifacts;
+     - experimental or abandoned code;
+     - preview controls and development-only interfaces;
+     - redundant files and unused code;
+     - temporary dependencies, where safely removable;
+     - unnecessary development documentation.
+   - **Preserve:** legitimate attribution, third-party licenses and required notices, useful engineering documentation, functional tests, and everything the approved functionality needs.
+   - **Never, without separate explicit approval:** unrelated refactoring; rewriting Git history, squashing commits, removing historical attribution or force-pushing.
+   - **Before any merge:**
+     - propose a safe release strategy that keeps the development checkpoints and delivers a clean codebase;
+     - fully verify the cleaned version (regression, visual, responsive, accessibility, permissions);
+     - the owner reviews and approves that exact version.
+5. **Now:** Final Release Preparation has **not** started. No premature cleanup of the active development environment.
 
 ## 10. Test results (latest checkpoint)
 
