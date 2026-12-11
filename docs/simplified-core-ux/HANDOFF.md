@@ -205,6 +205,7 @@ Capture progressively; the final ZIP must reflect the latest version.
 | M4i | Declared guided journey (one pointer, typed substeps, explicit forward action), four stages without Profile, First-Time Home setup panel above Ask Luxia, Search under the header, guidance placement rules (anchored / inline above page forms / guidance bar) | Done; awaiting visual review |
 | M4t | Shared Tile Project Overview for every user and Project (fixed composition of the Home Tile components), shared tile pieces extracted | Done |
 | M4t2 | Universal Tile System review: variants chosen by content and count (Overview and Home), state-based Overview order for empty Projects, sole-Project Home default uses the individual Project tile, Ask Luxia tighter with beginner prompts only for users without a Project and a Chat | Done; awaiting visual review |
+| M5b | Expert corrections (variants d, e): verified defects (rename only with permission, no New Chat before knowledge, focus to the guide, tour copy and tip counting, single "Start a chat"); shared tiles (count-aware stack lip, primary empty-state action, Small unavailable Galaxy); Overview R3 (state-driven rows on catalog sizes, width swap, "Later in this Project" row, Galaxy featured only when usable); Home R1/R2 (lone single-item tile paired with Tools; established default led by Recent chats, no Galaxies collection, latest Galaxy + Tools); onboarding (lighter dim, no card on the one-field New Project dialog, one-line strip inside the Constellations empty state, shorter Add Data copy, settings card beside the title) | Done; awaiting the product owner's review |
 | M5a | Comparison variants inside the preview (`?ux=b|c|d|e`, banner "Variant" switch): b = checkpoint 50f096c, c = + workspace sidebar, d = + expert layout and onboarding corrections, e = both (default). Workspace sidebar (c, e): New chat, Projects (open vs expand, their conversations, New Project, All Projects), Recent chats across Ask Luxia, Galaxy and Constellation chats; Chat view keeps the sidebar open instead of the Chats panel | Done |
 | M4k2 | Tile catalog: optional internal creation actions (`HomeTileCreate`) replacing section-heading buttons; Overview composition as two independent zones (Constellations + Chats, Outputs, Recent activity | Galaxy, Navigator, Vidgets) with representative preview capacities and stable section positions; Chats count matches the sidebar ("2 Chats · 1 not started"); established-user Home default from existing tiles (Projects, Recent chats, Galaxies, Tools, Dashboards, Vidgets) with a compact Ask Luxia; single Chat / single Project use individual tiles; onboarding progress in brand purple; Home away-step guidance inside the setup panel | Done; four-state review delivered |
 | M4k | Consolidated correction: one compact guide card in three placements (anchored coach mark, inline in forms and sections, phone sheet), completion inline under the answer, "Previous tip" limited to the current screen, Create Chat path guided and tested, existing-Data-Source explanation; tile Overview built from Home tile components with content-driven variants; original comparison mode restored to the `main` Overview and Home | Done; awaiting review |
@@ -212,6 +213,26 @@ Capture progressively; the final ZIP must reflect the latest version.
 | M4h | Contextual first-use guides (Data Sources, Constellations, Galaxy, Capsule, Dashboards, Vidgets) on the same guidance system | To do |
 | M5 | Product-wide simplification | To do |
 | M6 | Validation, audit ZIP and review | To do |
+
+### M5 · Expert delta review of the workspace sidebar → R1–R3 reconciliation (UX Project Manager)
+Vision A, B and C reviewed the sidebar independently (read-only, variant c, commit 5423433).
+- **Agreed and fixed (a00f86a):** Project sections below the fold inside a Project; open Project not
+  expanded; list reordering; chats repeated in tree and Recent; aria-controls to missing ids; duplicate
+  aria-current; low-contrast captions; run-together row names; no skip link.
+- **Page purposes (agreed):** sidebar = find and switch; Home = ask, continue, a customizable picture of
+  work across Projects (status, not long lists); Project Overview = this Project's state and its one next
+  action. No Home tile is removed because the sidebar lists the same resources.
+- **R1 (first-entry Home):** unchanged (Search → compact Get started → Ask Luxia; the first Project as a
+  paired Medium tile). Vision B/C proposed dropping the header New Project while Get started shows;
+  **rejected** — the product owner asked to preserve the header New Project.
+- **R2 (established Home):** updated — no Galaxies collection in the default (all three); Recent chats
+  leads as the "continue" tile; Projects stays (status-focused, not a long list); Dashboards | Vidgets when
+  relevant; latest Galaxy individual tile | Tools. Saved layouts untouched.
+- **R3 (Project Overview):** unchanged — width swap, Later row, guidance inside the Constellations empty
+  state; the Chats tile keeps the latest few plus New Chat for this Project.
+- **Open decisions:** one sidebar tree with the active Project's sections nested (B, C, A) instead of the
+  separate Project block; sidebar New chat context (today Ask Luxia; a Project chat only from the Project);
+  a "Find a Project" row instead of "Show N more" for very large lists (C).
 
 ### M4i · Declared guided journey (done)
 
@@ -457,6 +478,9 @@ Capture progressively; the final ZIP must reflect the latest version.
 
 ## 10. Test results (latest checkpoint)
 
+- M5b checkpoint: tsc and build pass. `m4i.mjs` PDF b 91, CSV c 91, Database d 80, PDF e 84 (1440); e CSV 83
+  (1280×720), e Database 79 (390×844); `m4j.mjs` e 11; `m4b.mjs` e 21; `m4c.mjs` e 14; `m1.mjs` e 23; `pos.mjs` e 111;
+  `m5s.mjs` e 29 (c 29); `m4.mjs` 48 (variant b layout plus expert-variant checks).
 - M5a checkpoint: tsc passes; `m5s.mjs` (new, sidebar) 22; variant c: `m1.mjs` 23 (sidebar-safe clicks), `pos.mjs` 111,
   `m4i.mjs` PDF 91, `m4j.mjs` 11, `m4b.mjs` 21; variant b: `m4i.mjs` CSV 91 (unchanged). Test helper: `UX=b|c|d|e` pins the
   variant for a run.

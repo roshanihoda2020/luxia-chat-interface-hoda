@@ -37,7 +37,8 @@ the preview; original comparison mode stays the `main` baseline). Labels:
 | `9560a68`, `e63d828` | One guide card in three placements, inline completion, Previous tip rules, Create Chat path, Data Source explanation, purple progress (M4k) | 1, 2, 4, 8 |
 | `c86e527` | Optional internal creation actions in the tile catalog (M4k2) | 5, 3 |
 | `6f6dff3`, `56fe824`, `50f096c` | Two-zone Overview composition, preview capacities, Chats count; established Home default and single-item defaults; compact inline guidance (M4k2) | 5, 3, 1, 8 |
-| next `feat(navigation)` | Comparison variants and workspace sidebar (M5a) | 7, 4, 8 |
+| `5423433`, `a00f86a` | Comparison variants and workspace sidebar; delta-review fixes (M5a) | 7, 4, 8 |
+| next `feat(tiles)`, `feat(project)`, `feat(home)`, `feat(onboarding)` | Expert corrections in variants d and e (M5b) | 5, 3, 1, 2, 8 |
 
 Shared dependency: `src/app/App.tsx` is touched by most areas (it owns routing, app state and the
 handlers the new UI calls); each change there is a small, separately readable block guarded by
@@ -207,6 +208,21 @@ handlers the new UI calls); each change there is a small, separately readable bl
 - **Files:** `home/HomeAskContextPicker.tsx` (`anchorSelector`, `onCloseAutoFocus`),
   `chat-context/ComposerContextRow.tsx`.
 - **Tests:** `pos.mjs` (111).
+
+## 4c. Expert corrections — production-intended (preview variants d, e)
+- **Gate:** `isExpertLayout()` / `useExpertLayout()` in `core-ux/previewMode.ts`.
+- **Shared tiles:** `HomeTileGrid` `data-home-tile-lip="count"` (stack lip only behind ≥ 2 items,
+  `homeTileSurfaces.css`); `HomeTileCreate.emphasis: "primary"` and `HomeTileEmptyState`
+  `actionEmphasis` / `after`; `CollectionHomeTile.emptyAfter`; `GalaxyHomeTile` `unavailableReason` at Small.
+- **Overview (`ProjectOverviewTiles` `expert`):** rows of 12 on catalog sizes, Constellations 8 | Chats 4
+  without knowledge, 4 | 8 with it; Outputs 8 | Galaxy 4; Activity 8 | Vidgets + Navigator; families with
+  nothing yet in a "Later in this Project" row of Small tiles; no New Chat before knowledge; rename only
+  when App passes the handler (`userCanConfigureProject`).
+- **Home (`defaultLayout.ts` `expert` fact):** R1 lone single-item tile + Tools; R2 Recent chats | Projects,
+  Dashboards | Vidgets, latest Galaxy | Tools. Saved layouts unchanged.
+- **Onboarding:** `journey.ts` (tour adapts to what exists; `quiet` and `strip` substeps; concise Add
+  Data copy), `GuidedSetup.tsx` (focus to the guide, tip counting, lighter dim, strip layout), `App.tsx`
+  (no duplicate "Start a chat" toast action while the guide is open).
 
 ## 4b. Workspace navigation — production-intended (preview variants c, e)
 - **Objective:** Projects and conversations reachable from the sidebar everywhere (Claude-like
