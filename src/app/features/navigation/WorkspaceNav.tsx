@@ -220,7 +220,7 @@ export function WorkspaceNav({ workspace, collapsed, onNavigate }: { workspace: 
                   </div>
                   <div id={listId} className="space-y-px" hidden={!open}>
                       {chats.length === 0 ? (
-                        <p className="py-1 pl-9 pr-3 luxia-type-caption" style={{ color: "rgba(255,255,255,0.62)" }}>No conversations yet</p>
+                        <p className="py-1 pl-9 pr-3 luxia-type-caption" style={{ color: "rgba(255,255,255,0.62)" }}>No conversations started yet</p>
                       ) : null}
                       {chats.slice(0, PROJECT_CHAT_LIMIT).map((chat) => (
                         <ChatRow

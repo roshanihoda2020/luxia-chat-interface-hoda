@@ -487,7 +487,10 @@ export function GuidedStepLayer() {
       const current = document.activeElement;
       if (current && current !== document.body) return;
       const card = Array.from(document.querySelectorAll<HTMLElement>("[data-core-ux-guide-card]")).pop();
-      const target = card?.querySelector<HTMLElement>("[data-core-ux-guide-primary]") ?? card?.querySelector<HTMLElement>("h2[tabindex]");
+      // A strip inside an empty state has no button of its own: the empty state's primary action is the step.
+      const target = card?.querySelector<HTMLElement>("[data-core-ux-guide-primary]")
+        ?? card?.querySelector<HTMLElement>("h2[tabindex]")
+        ?? (substep.strip ? document.querySelector<HTMLElement>("[data-home-empty-primary]") : null);
       target?.focus({ preventScroll: true });
     }, 120);
     return () => window.clearTimeout(timer);

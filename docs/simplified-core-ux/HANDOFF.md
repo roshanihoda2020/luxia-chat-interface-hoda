@@ -478,6 +478,13 @@ Vision A, B and C reviewed the sidebar independently (read-only, variant c, comm
 
 ## 10. Test results (latest checkpoint)
 
+- M5c (final expert validation fixes): ready Overview rows never leave empty columns (the family that
+  would wait in Later fills the row with its empty state); Later row is two tiles wide below 1536 px so
+  headings are not truncated; Home's expert Galaxy tile may use the newest Galaxy; focus moves to the
+  empty state's primary action when the guide is a strip (after Create Project); sidebar copy "No
+  conversations started yet". tsc and build pass; `m4.mjs` 48; `m4i.mjs` e 84, b 91; `m5s.mjs` e 29;
+  `m1.mjs` e 23. Run each script on its own: a headless Chrome left on a script's port from an aborted
+  run is reused with its old state and gives false failures.
 - M5b checkpoint: tsc and build pass. `m4i.mjs` PDF b 91, CSV c 91, Database d 80, PDF e 84 (1440); e CSV 83
   (1280×720), e Database 79 (390×844); `m4j.mjs` e 11; `m4b.mjs` e 21; `m4c.mjs` e 14; `m1.mjs` e 23; `pos.mjs` e 111;
   `m5s.mjs` e 29 (c 29); `m4.mjs` 48 (variant b layout plus expert-variant checks).

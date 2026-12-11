@@ -552,24 +552,32 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
       const hasOutputs = props.outputs.length > 0;
       const hasActivity = props.activity.length > 0;
       const hasVidgets = props.vidgets.length > 0;
+      // A row never leaves columns empty: when a partner is missing, the family that would otherwise
+      // wait in the Later row takes the space with its own empty state.
       let navigatorPlaced = false;
+      let outputsPlaced = true;
       if (hasOutputs) rows.push(span(outputs("", "large"), 8, "outputs"), span(galaxy(""), 4, "galaxy"));
-      else {
-        rows.push(span(galaxy(""), 6, "galaxy"));
-        if (navigator) { rows.push(span(navigator, 6, "navigator")); navigatorPlaced = true; } else rows.push(span(null, 6, "spacer"));
-        later.push(outputs(""));
-      }
+      else if (navigator) {
+        rows.push(span(galaxy(""), 6, "galaxy"), span(navigator, 6, "navigator"));
+        navigatorPlaced = true;
+      } else rows.push(span(outputs(""), 8, "outputs"), span(galaxy(""), 4, "galaxy"));
+      if (!hasOutputs && navigatorPlaced) outputsPlaced = false;
+      let vidgetsPlaced = hasVidgets;
       const support = [hasVidgets ? vidgets("") : null, navigatorPlaced ? null : navigator].filter(Boolean);
       if (hasActivity) {
+        if (!support.length) { support.push(vidgets("")); vidgetsPlaced = true; }
         rows.push(span(activity(""), 8, "activity"), span(<div className="flex min-w-0 flex-col gap-6">{support}</div>, 4, "support"));
-      } else {
+      } else if (support.length === 2) {
+        rows.push(...support.map((node, index) => span(node, 6, `support-${index}`)));
         later.push(activity(""));
-        if (support.length) rows.push(...support.map((node, index) => span(node, support.length === 1 ? 6 : 6, `support-${index}`)));
-      }
-      if (!hasVidgets) later.push(vidgets(""));
+      } else if (support.length === 1) {
+        rows.push(span(activity(""), 8, "activity"), span(support[0], 4, "support"));
+      } else later.push(activity(""));
+      if (!outputsPlaced) later.unshift(outputs(""));
+      if (!vidgetsPlaced) later.push(vidgets(""));
     }
     // The Later row keeps one rhythm (four Small tiles per row); a lone tile is never stretched.
-    const laterCols = "md:grid-cols-2 xl:grid-cols-4";
+    const laterCols = "md:grid-cols-2 2xl:grid-cols-4";
     return (
       <div className="flex min-w-0 flex-col gap-8" data-project-overview-tiles="" data-project-overview-state={ready ? "ready" : "no-knowledge"} data-project-overview-composition="expert" data-home-tile-lip="count">
         <div className="grid min-w-0 grid-cols-1 items-start gap-x-4 gap-y-6 xl:grid-cols-12">{rows}</div>

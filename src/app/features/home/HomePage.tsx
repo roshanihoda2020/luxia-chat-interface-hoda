@@ -397,6 +397,7 @@ export function HomePage({
    * layouts (layoutPresets.ts): the Project the user leads, the Galaxy to ask, the most recent Chat,
    * the richest Dashboard and the Vidget they manage. Only data this user can access.
    */
+  const expertLayout = useExpertLayout();
   const defaultTargets = (() => {
     const ranked = rankProjectsByRecency(activeProjects).filter((project) => project.status !== "archived");
     const roleOf = (projectId: string) => activeProjects.find((project) => project.id === projectId)?.viewerProjectRole;
@@ -421,7 +422,7 @@ export function HomePage({
     const openedGalaxy = workWithPin
       .filter((item) => item.kind === "galaxySession" && item.lastOpenedAt)
       .sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0))[0];
-    const galaxyCandidates = ranked.filter((project) => project.constellationCount > 0 && project.id !== galaxyLead?.id);
+    const galaxyCandidates = ranked.filter((project) => project.constellationCount > 0 && (expertLayout || project.id !== galaxyLead?.id));
     const galaxyProject = (openedGalaxy && galaxyCandidates.find((project) => project.id === openedGalaxy.projectId))
       ?? galaxyCandidates[0];
     return {
@@ -438,7 +439,6 @@ export function HomePage({
     };
   })();
   const coreUxPreview = useCoreUxPreview();
-  const expertLayout = useExpertLayout();
   const setupChip = useSetupChip();
   const setupPanel = useSetupPanel();
   const homeBuilder = useHomeLayout(homeLayoutUserId, homeStage, {
