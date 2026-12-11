@@ -1,0 +1,140 @@
+diff --git a/docs/simplified-core-ux/validation/m4.mjs b/docs/simplified-core-ux/validation/m4.mjs
+index fa011aa..69cb692 100644
+--- a/docs/simplified-core-ux/validation/m4.mjs
++++ b/docs/simplified-core-ux/validation/m4.mjs
+@@ -107,6 +107,9 @@ b.ok(!(await has('[aria-label^="Rename"]')), "expert: no rename control for a Me
+ b.ok(await b.ev(`getComputedStyle(document.querySelector('[data-project-overview-tile="constellations"] [data-home-tile-layered]'),'::before').content!=="none"`), "expert: collection backing behind 10 Constellations");
+ await b.go("/projects/project-05?core-ux=preview&ux=d", 2500);
+ b.ok(await has('[aria-label^="Rename"]'), "expert: Owner keeps the rename control (project-05)");
++const rowHeights = await b.ev(`JSON.stringify(["constellations","chats","outputs","galaxy","activity"].map(t=>Math.round(document.querySelector('[data-project-overview-tile="'+t+'"] article')?.getBoundingClientRect().height ?? 0)))`);
++b.ok(rowHeights === JSON.stringify([370, 370, 370, 370, 370]), "expert established Project: rows on Home's Medium height (no content-height columns)", rowHeights);
++b.ok(await has('[data-project-overview-tile="galaxy"] [data-home-tile-surface="featured"]'), "expert established Project: the usable Galaxy is featured");
+ await b.go("/?core-ux=preview&ux=d", 2500);
+ await b.clickText("button", "New Project"); await sleep(800);
+ await b.type('[role=dialog] input', "Expert empty Project");
+@@ -114,6 +117,9 @@ await b.clickText('[role=dialog] button', "Create Project"); await sleep(2000);
+ b.ok(await has("[data-home-empty-primary][data-core-ux-add-constellation]"), "expert empty Project: Add Constellation is the one primary action, with its marker");
+ b.ok(await b.ev(`(()=>{const s=document.querySelector('[data-core-ux-guide-slot="constellations-empty"]');return !!s&&!!s.closest('article')&&!!s.closest('[data-project-overview-tile="constellations"]')})()`) && !(await has('[data-core-ux-guide-slot="constellations"]')), "expert: guide slot inside the Constellations empty state (no sibling slot)");
+ b.ok(!(await chatsButtons()).includes("New Chat") && /waits for knowledge/.test(await text()), "expert empty Project: no New Chat, the Chats tile says what it needs", await chatsButtons());
++const cardHeight = (section) => b.ev(`Math.round(document.querySelector('[data-project-overview-tile="${section}"] article')?.getBoundingClientRect().height ?? 0)`);
++b.ok((await cardHeight("constellations")) === 370 && (await cardHeight("chats")) === 370, "expert empty Project: Constellations and Chats on one Medium row height", [await cardHeight("constellations"), await cardHeight("chats")]);
++b.ok(await has('[data-project-overview-later] [data-home-galaxy-unavailable]') && !(await has('[data-home-tile-surface="featured"]')), "expert empty Project: Galaxy waits as a Small tile in Later in this Project, not featured");
+ await b.shot("m4-overview-expert-empty");
+ await b.go("/?core-ux=original", 2500);
+ b.ok((await b.ev(`document.querySelectorAll("[data-home-ai-starter]").length`)) === 3, "original Home: starter questions unchanged");
+diff --git a/src/app/features/home/HomePage.tsx b/src/app/features/home/HomePage.tsx
+index f02f8c1..ccf8c28 100644
+--- a/src/app/features/home/HomePage.tsx
++++ b/src/app/features/home/HomePage.tsx
+@@ -2101,7 +2101,9 @@ export function HomePage({
+ 
+       <HomeStartPanel
+         projects={galaxyProjects}
+-        established={galaxyProjects.length > 0 && workWithPin.some((item) => item.kind === "chat")}
++        // Expert layout (R1): once the user has a Project, Get started carries the guidance, so Ask Luxia
++        // drops its introduction and starter questions and the first Project's tile reaches the first screen.
++        established={galaxyProjects.length > 0 && (expertLayout || workWithPin.some((item) => item.kind === "chat"))}
+         selectedProjectId={startProject?.id ?? null}
+         onSelectProject={chooseStartProject}
+         assistant={{
+diff --git a/src/app/features/project-overview/ProjectOverviewTiles.tsx b/src/app/features/project-overview/ProjectOverviewTiles.tsx
+index 2136d68..d31dd65 100644
+--- a/src/app/features/project-overview/ProjectOverviewTiles.tsx
++++ b/src/app/features/project-overview/ProjectOverviewTiles.tsx
+@@ -278,10 +278,13 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
+         { label: "Capabilities", value: plural(galaxyHeliosCapabilityCount(), "Tool") },
+         { label: "Routing", value: "Best-match, by Helios" },
+       ]} />
+-      <div className="min-w-0 space-y-0.5">
+-        <HomeTileOverline>Instruction</HomeTileOverline>
+-        <HomeTileText lines={2}>{instruction}</HomeTileText>
+-      </div>
++      {/* Expert layout: the Galaxy keeps Home's Medium height, so the instruction stays in its settings. */}
++      {props.expert ? null : (
++        <div className="min-w-0 space-y-0.5">
++          <HomeTileOverline>Instruction</HomeTileOverline>
++          <HomeTileText lines={2}>{instruction}</HomeTileText>
++        </div>
++      )}
+       {props.onCreateVidgetFromGalaxy ? (
+         <OpenCue label="Create Vidget from this Galaxy" onClick={props.onCreateVidgetFromGalaxy} className="self-start" />
+       ) : null}
+@@ -538,10 +541,15 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
+         />
+       </OverviewTile>
+     );
+-    const span = (node: ReactNode, cols: 4 | 6 | 8 | 12, key: string) => (
+-      <div key={key} className={`min-w-0 ${cols === 4 ? "xl:col-span-4" : cols === 6 ? "xl:col-span-6" : cols === 8 ? "xl:col-span-8" : "xl:col-span-12"}`}>{node}</div>
++    // Home's row rhythm at desktop widths: a Medium / Two-thirds row card is 370 px and a Small card
++    // 136 px (homeTileBodyHeightPx), with the 32 px row gap, so two stacked Small tiles end level with
++    // the Medium tile beside them. Narrower screens stack the tiles at their content height.
++    const span = (node: ReactNode, cols: 4 | 6 | 8 | 12, key: string, rhythm: "medium" | "stack" = "medium") => (
++      <div key={key} className={`min-w-0 ${rhythm === "medium" ? "xl:[&>section>div:last-child]:h-[370px] xl:[&>div>section>div:last-child]:h-[370px]" : ""} ${cols === 4 ? "xl:col-span-4" : cols === 6 ? "xl:col-span-6" : cols === 8 ? "xl:col-span-8" : "xl:col-span-12"}`}>{node}</div>
+     );
++    const SMALL_ROW = "xl:[&>section>div:last-child]:h-[136px]";
+     const later: ReactNode[] = [];
++    const smalls: ReactNode[] = [];
+     const rows: ReactNode[] = [];
+     if (!ready) {
+       rows.push(span(constellations(""), 8, "constellations"), span(chats(""), 4, "chats"));
+@@ -551,36 +559,34 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
+       rows.push(span(constellations(""), 4, "constellations"), span(chats(""), 8, "chats"));
+       const hasOutputs = props.outputs.length > 0;
+       const hasActivity = props.activity.length > 0;
+-      const hasVidgets = props.vidgets.length > 0;
+-      // A row never leaves columns empty: when a partner is missing, the family that would otherwise
+-      // wait in the Later row takes the space with its own empty state.
+-      let navigatorPlaced = false;
+-      let outputsPlaced = true;
+-      if (hasOutputs) rows.push(span(outputs("", "large"), 8, "outputs"), span(galaxy(""), 4, "galaxy"));
+-      else if (navigator) {
+-        rows.push(span(galaxy(""), 6, "galaxy"), span(navigator, 6, "navigator"));
+-        navigatorPlaced = true;
+-      } else rows.push(span(outputs(""), 8, "outputs"), span(galaxy(""), 4, "galaxy"));
+-      if (!hasOutputs && navigatorPlaced) outputsPlaced = false;
+-      let vidgetsPlaced = hasVidgets;
+-      const support = [hasVidgets ? vidgets("") : null, navigatorPlaced ? null : navigator].filter(Boolean);
+-      if (hasActivity) {
+-        if (!support.length) { support.push(vidgets("")); vidgetsPlaced = true; }
+-        rows.push(span(activity(""), 8, "activity"), span(<div className="flex min-w-0 flex-col gap-6">{support}</div>, 4, "support"));
+-      } else if (support.length === 2) {
+-        rows.push(...support.map((node, index) => span(node, 6, `support-${index}`)));
+-        later.push(activity(""));
+-      } else if (support.length === 1) {
+-        rows.push(span(activity(""), 8, "activity"), span(support[0], 4, "support"));
+-      } else later.push(activity(""));
+-      if (!outputsPlaced) later.unshift(outputs(""));
+-      if (!vidgetsPlaced) later.push(vidgets(""));
++      const stack = (nodes: ReactNode[], key: string, cols: 4 | 8) => span(
++        <div className={`grid min-w-0 grid-cols-1 gap-x-4 gap-y-8 ${cols === 8 ? "md:grid-cols-2" : ""} ${SMALL_ROW}`}>{nodes}</div>,
++        cols,
++        key,
++        "stack",
++      );
++      // The Galaxy (now usable, featured) holds the right column; beside it the family with the most to
++      // show. What has nothing to show yet stays in a row of Small tiles, never stretched.
++      if (hasOutputs) {
++        rows.push(span(outputs("", "wide"), 8, "outputs"), span(galaxy(""), 4, "galaxy"));
++        if (hasActivity) rows.push(span(activity(""), 8, "activity"), stack([vidgets(""), navigator].filter(Boolean), "support", 4));
++        else smalls.push(activity(""), vidgets(""), navigator);
++      } else if (hasActivity) {
++        rows.push(span(activity(""), 8, "activity"), span(galaxy(""), 4, "galaxy"));
++        smalls.push(outputs(""), vidgets(""), navigator);
++      } else {
++        // Nothing to show yet beside the Galaxy: four Small tiles in two rows fill its height exactly.
++        rows.push(stack([outputs(""), activity(""), vidgets(""), navigator].filter(Boolean), "small-grid", 8), span(galaxy(""), 4, "galaxy"));
++      }
+     }
+     // The Later row keeps one rhythm (four Small tiles per row); a lone tile is never stretched.
+-    const laterCols = "md:grid-cols-2 2xl:grid-cols-4";
++    const laterCols = `md:grid-cols-2 xl:grid-cols-4 ${SMALL_ROW}`;
+     return (
+       <div className="flex min-w-0 flex-col gap-8" data-project-overview-tiles="" data-project-overview-state={ready ? "ready" : "no-knowledge"} data-project-overview-composition="expert" data-home-tile-lip="count">
+-        <div className="grid min-w-0 grid-cols-1 items-start gap-x-4 gap-y-6 xl:grid-cols-12">{rows}</div>
++        <div className="grid min-w-0 grid-cols-1 items-start gap-x-4 gap-y-8 xl:grid-cols-12">{rows}</div>
++        {smalls.filter(Boolean).length ? (
++          <div className={`grid min-w-0 grid-cols-1 items-start gap-x-4 gap-y-8 ${laterCols}`} data-project-overview-smalls="">{smalls.filter(Boolean)}</div>
++        ) : null}
+         {later.length ? (
+           <section aria-labelledby="project-overview-later" className="min-w-0" data-project-overview-later="">
+             <h2 id="project-overview-later" className="mb-3 luxia-type-overline-form" style={{ color: "var(--luxia-text-muted)" }}>Later in this Project</h2>

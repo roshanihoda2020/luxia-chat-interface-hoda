@@ -1,0 +1,55 @@
+# Refined Architecture R: requirements traceability
+
+**Sources:**
+- `Luxia_Holistic_UX_Architecture_and_Simplicity_Audit.zip` (11 Dec 2026)
+- `Luxia_Holistic_UX_Consolidated_Expert_Plan.md`
+- the three expert reports and the UX Project Manager's synthesis
+- the owner's "Master UX Correction & Implementation" instruction, which takes precedence over the expert plan
+
+**Statuses:**
+- Planned
+- Fixed and verified
+- Improved, needs more work
+- Deferred (with justification)
+- Blocked (architectural or owner decision)
+- Not verified
+
+Nothing is marked fixed only because code changed. "Verified" means a test or a live measurement.
+
+**Gate:** all changes stay behind the Simplified Core UX preview, variant **e** (`isWorkspaceSidebar()` / `isExpertLayout()`). Original mode and variants b, c and d keep their behaviour unless a row says otherwise.
+
+| ID | Problem (audit ref) | Correction (Refined R) | Surfaces | Existing components | M | Validation | Status |
+|---|---|---|---|---|---|---|---|
+| N1 | Two navigation models in one sidebar: selector + flyouts above an appended tree (plan §2.1-1) | One tree. Retire the selector and flyout triggers in the preview. Project destinations become tree children. | Sidebar, all pages | `LeftNav.tsx`, `WorkspaceNav.tsx`, `App.tsx` sidebarWorkspace | M1 | DOM checks (no selector or flyout trigger in e); screenshots at 4 sizes | Planned |
+| N2 | Active Project shown 2–3×, two selected rows (§2.1-2) | Exactly one `aria-current` row; ancestors bold | Sidebar | same | M1 | Count `aria-current` and selected rows = 1 | Planned |
+| N3 | Conflicting chevrons, 4 sizes, small hit areas (§2.1-3) | Right chevron toggles only (16 px glyph, 40 px target); rows 40 px; no chevron without children | Sidebar | shared row | M1 | Geometry checks | Planned |
+| N4 | Tree below the fold on Project pages (§2.1-1) | Single tree; Recent reachable without scrolling on Project pages at 1440 and 1280 | Sidebar | — | M1 | `getBoundingClientRect` of the Recent header | Planned |
+| N5 | Large Project lists without search (§2.1-7) | "Find a Project" browse panel with search, reusing the existing switcher search UI | Sidebar | `SidebarSecondaryRail` / switcher | M1 | 48-Project user test | Planned |
+| N6 | Inconsistent rail (§2.1-8) | Rail shows the same destinations; Project and Recent open a popover of the same list | Rail | `LeftNav` rail | M1 / M8 | Rail checks | Planned |
+| N7 | Org Members see Users and Access Levels (§2.1-9) | Organization group shown only to permitted roles (no permission changes) | Sidebar | `LeftNav` nav filters | M1 | user-04 vs user-05 | Planned |
+| N8 | Context-inconsistent New chat (§2.1-4) | New chat keeps the current Project context; from Home it opens Ask Luxia | Sidebar, chat | `App.tsx` onNewChat | M1 / M6 | Click tests in a Project, a chat and on Home | Planned |
+| N9 | Mobile drawer: tree off-screen, small targets, flyout replaces drawer (§2.1-10) | Drawer = the same tree; 44 px touch rows | Drawer | `LeftNav` mobile | M1 / M8 | 390 checks | Planned |
+| S1 | Contradictory empty-state counts (§2.2-12) | Unstarted auto-created chats hidden and uncounted, consistently across sidebar, Overview and tree | Sidebar, Overview | chat selectors | M2 | Count consistency test | Planned |
+| S2 | AI actions offered with no usable knowledge (§2.2-12) | No Navigator or Galaxy ask while nothing can answer; disabled with a reason | Overview, floating Navigator | Overview, Navigator FAB | M2 / M6 | Empty-Project checks | Planned |
+| S3 | Get started order reads backwards (§2.2-13) | Optional exploration never shown as the current required step | Home | `HomeStartPanel` / setup progress | M2 | First-time journey test | Planned |
+| S4 | V2 readiness regression: Ask intro hidden when a Project exists (§2.3-14) | Not applied (V1 kept). Guidance follows readiness: useful answer · usable knowledge · onboarding state | Home | `HomeStartPanel` established | M0 / M2 | Test: user with an empty Project keeps the intro | Planned (V2 not applied at M0) |
+| S5 | Unusable Context Selector entries (§2.1-7) | Unusable Projects shown, not selectable, with a reason, sorted last | Context Selector | chat-context picker | M6 | Picker test | Planned |
+| O1 | V2 fixed 370/136 heights, blank space, clipping (§2.3-15) | Not applied. Catalog presets + intrinsic sizing + row alignment where it helps | Overview | `ProjectOverviewTiles`, catalog | M3 | Whitespace and clipping measurement; 200 % text | Planned (V2 not applied at M0) |
+| O2 | Clipped "Outputs & …" heading (§2.3-15) | Headings never truncated in the Later row | Overview | `OverviewTile` heading | M3 | `scrollWidth` check | Planned |
+| O3 | Inconsistent Galaxy heading in the Later row (§2.4) | Same heading treatment as its neighbours | Overview | `OverviewTile` | M3 | Visual | Planned |
+| O4 | Inconsistent Add/Create placement 0/1/many (§2.4) | Add/Create in the tile header when populated; the empty state's primary only when empty | Overview | `HomeTileCreate` | M3 | DOM checks across states | Planned |
+| O5 | R-T: Overview must reuse the Home catalog (owner) | Only catalog tiles and presets; Activity, Navigator and Galaxy gaps assessed individually; no new tile type without approval | Overview | catalog `homeBuilder/*` | M3 | Code review + visual | Planned |
+| O6 | Controlled adaptive composition (owner correction to "positions never move") | A few composition patterns chosen by readiness and content, with predictable relationships | Overview | `ProjectOverviewTiles` | M3 | Screens: empty, no knowledge, 1, several, many, restricted | Planned |
+| P1 | Empty own Project without onboarding gives no next step (owner observation) | Plain-language empty states; the primary knowledge action in the Knowledge tile; Chats explains the relationship; honest Ask availability | Overview | catalog empty states | M4 | First-time journey with the guide off | Planned |
+| G1 | Guide attached to tiles or forms, pushing content (R-O) | Floating popovers only; layout identical with the guide on and off | All onboarding stages | `GuidedSetup.tsx`, `AnchoredCard`, `journey.ts` | M5 | Layout diff with the guide on and off (element rects identical) | Planned |
+| G2 | Guide overlap with tabs, setup panel, settings tabs (§2.4) | Collision avoidance; never cover the target, required actions, nav or tabs | Onboarding | `AnchoredCard` | M5 | Overlap checks at 4 sizes | Planned |
+| G3 | Fragile guide targets (text matching) (§2.4) | Stable `data-guide` targets only | Onboarding | `journey.ts` | M5 | grep + tests | Planned |
+| G4 | Post-knowledge landing on Settings (§2.4) | Assess safety per journey; keep Settings reachable | Knowledge flow | constellation create | M9 (assess) | Feasibility note | Planned |
+| C1 | Excessive AI entry points (§2.2-11) | One primary ask per context; Navigator merged only if equivalent | Overview, chat | Navigator, Galaxy | M6 | Capability comparison | Planned |
+| C2 | Conversation duplication: tabs show every Project chat (§2.1-5,6) | Tabs = opened chats, if compatible; otherwise report | Chat | Chat Tabs (`App.tsx`) | M6 | Tab behaviour tests | Planned |
+| C3 | Galaxy meaning unclear | "All knowledge in this Project" as an explanatory label; Galaxy identity kept | Chat, Overview | context chip | M6 | Copy review | Planned |
+| C4 | Helios in everyday UI (§2.4) | Remove it from everyday surfaces; keep it in settings and technical views | Overview Galaxy tile | `ProjectOverviewTiles` | M3 | grep | Planned |
+| H1 | Home/sidebar duplication (§2.4) | Continue + Project status direction; Home is not a second sidebar | Home | `defaultLayout.ts` | M7 | Visual + tile set | Planned |
+| H2 | Saved Home layout discoverability of new work (§2.4) | Sidebar Recent and Projects surface new work; saved layouts never modified | Home, sidebar | — | M7 | Saved-layout test | Planned |
+| R1 | Responsive: no rail at 1024, phone composer squeezed, Navigator overlapping (§2.1-10) | Breakpoints validated on content; no overlaps | All | — | M8 | 1440, 1280, 1024, 390 + narrow + text zoom | Planned |
+| Q1 | Quick start (conditional) | Feasibility assessment only; no automatic resource creation | — | — | M9 | Written result | Planned |

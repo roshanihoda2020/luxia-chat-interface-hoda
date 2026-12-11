@@ -476,6 +476,15 @@ Vision A, B and C reviewed the sidebar independently (read-only, variant c, comm
 `HomeHeader.tsx`, `homeBuilder/GuideHomeTiles.tsx`, `homeBuilder/defaultLayout.ts`,
 `homeBuilder/useHomeLayout.ts`, `docs/simplified-core-ux/*`.
 
+## Refined Architecture R (owner-authorised, 11 Dec 2026)
+- **Instruction:** the "Master UX Correction & Implementation" (Refined R) takes precedence over the expert plan.
+- **Milestones:** M0–M9.
+- **Traceability:** `REFINED_R_TRACEABILITY.md`.
+- **M0:**
+  - V2 (the late Tile Agent's uncommitted changes) is preserved as `versions/V2-late-tile-agent.patch`. Restore instructions are in `versions/README.md`.
+  - The working tree was returned to V1 (`9b41053`).
+  - Implementation builds on V1. V2's fixed heights and its readiness rule are rejected.
+
 ## 10. Test results (latest checkpoint)
 
 - M5c (final expert validation fixes): ready Overview rows never leave empty columns (the family that
