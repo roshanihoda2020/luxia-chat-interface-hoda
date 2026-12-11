@@ -97,7 +97,7 @@ export interface HomeDefaultFacts {
    * The entities shown as Individual tiles (ENABLE_REFINED_LUXIA_DEFAULT); a missing one is left out.
    * `soleProject` / `soleChat`: the user's only Project / Chat, when they have exactly one (minimal default).
    */
-  targets?: Partial<Record<"project" | "galaxy" | "chat" | "dashboard" | "vidget" | "soleProject" | "soleChat", HomeTileTarget>>;
+  targets?: Partial<Record<"project" | "galaxy" | "chat" | "latestChat" | "dashboard" | "vidget" | "soleProject" | "soleChat", HomeTileTarget>>;
   /** Simplified Core UX preview: the minimal default (see createMinimalDefaultHomeLayout). */
   minimal?: boolean;
 }
@@ -190,6 +190,15 @@ export function createDefaultHomeLayout(
  *   ├────────── 6 ──────────┬─────┴────────────────┤
  *   │ Dashboards            │ Vidgets              │
  *   └───────────────────────┴──────────────────────┘
+ *
+ * Expert (preview d, e · Refined R H1): continue, then status, so Home is not a second sidebar.
+ *   ┌──── 4 ─────┬──────────── 8 ──────────────┐
+ *   │ Latest chat │ Projects (updated, status) │
+ *   ├────────── 6 ─────────┬────────── 6 ─────────┤
+ *   │ Dashboards           │ Vidgets              │
+ *   ├──── 4 ─────┬─────────┴──── 8 ─────────────┤
+ *   │ Galaxy      │ Tools                       │
+ *   └─────────────┴─────────────────────────────┘
  */
 type MinimalEntry = { id: string; type: HomeTileType; size: HomeTileSize; config: HomeTileConfig; target?: HomeTileTarget };
 
@@ -257,11 +266,17 @@ function createMinimalDefaultHomeLayout(facts: HomeDefaultFacts): HomeLayout {
   if (facts.expert) {
     // R2: continue first (Recent chats beside Projects), then what the user produces, then the latest
     // Galaxy as one tile beside Tools. The Galaxies collection stays in the catalog, not in the default.
+    // Refined R (H1): the sidebar already lists recent conversations, so Home continues the latest
+    // chat as one Individual Chat tile (Medium, "Continue chat"), and Projects takes Two-thirds for
+    // status (role, activity, knowledge). Without a chat target, a Medium Recent chats tile.
     const latestGalaxy = facts.targets?.galaxy;
+    const latestChat = facts.targets?.latestChat;
     const expertTiles = packRows([
       [
-        { id: DEFAULT_HOME_TILE_IDS.chats, type: "chats-collection", size: "large", config: surface },
-        { id: DEFAULT_HOME_TILE_IDS.projects, type: "projects-collection", size: "large", config: { view: "updated", ...surface } },
+        latestChat
+          ? { id: DEFAULT_HOME_TILE_IDS.chat, type: "chat", size: "medium", config: surface, target: latestChat }
+          : { id: DEFAULT_HOME_TILE_IDS.chats, type: "chats-collection", size: "medium", config: surface },
+        { id: DEFAULT_HOME_TILE_IDS.projects, type: "projects-collection", size: "two-thirds", config: { view: "updated", ...surface } },
       ],
       [
         facts.hasDashboards && { id: DEFAULT_HOME_TILE_IDS.dashboards, type: "dashboards-collection", size: "large", config: surface },

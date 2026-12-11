@@ -431,6 +431,10 @@ export function HomePage({
       chat: chat ? { scope: "chat" as const, entityId: chat.chatId, projectId: chat.projectId } : undefined,
       dashboard: dashboard ? { scope: "dashboard" as const, entityId: dashboard.id, projectId: dashboard.projectId } : undefined,
       vidget: vidget ? { scope: "vidget" as const, entityId: vidget.id, projectId: vidget.projectId } : undefined,
+      latestChat: (() => {
+        const latest = pickRecentChat(selectRecentChats(workWithPin));
+        return latest ? { scope: "chat" as const, entityId: latest.chatId, projectId: latest.projectId } : undefined;
+      })(),
       soleProject: ranked.length === 1 ? { scope: "project" as const, entityId: ranked[0].id } : undefined,
       soleChat: (() => {
         const recent = selectRecentChats(workWithPin);

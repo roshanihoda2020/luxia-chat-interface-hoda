@@ -303,6 +303,10 @@ Traceability: `REFINED_R_TRACEABILITY.md`.
   - **Home picker (d, e):** Projects without usable knowledge are sorted last (`HomeAskContextPicker.tsx`).
   - **Not changed:** Navigator (different purpose); cross-Project tabs (owner decision).
   - **Test:** `validation/m6c.mjs`.
+- **M7 · Home for established users (d, e default only; saved layouts never touched).**
+  - `defaultLayout.ts`: the expert established default starts with the latest chat (Individual Chat tile, Medium) beside Projects (Two-thirds); without a chat, a Medium Recent chats tile. New `latestChat` target from `HomePage.tsx`.
+  - Sidebar Projects (`UnifiedSidebar.tsx`, `App.tsx`): the open Project, then the Projects in the visible Recent, then by latest update, so new work appears at once.
+  - **Test:** `validation/m7h.mjs`.
 - **Validation helper:** `lib.mjs` removes its temporary Chrome profile on exit.
 - **Tests:** `validation/m6n.mjs` (unified sidebar), `validation/m6s.mjs` (honest states) and `validation/m6o.mjs` (Overview composition). `m5s.mjs` is superseded. `m4j.mjs` and `m4.mjs` are adapted.
 

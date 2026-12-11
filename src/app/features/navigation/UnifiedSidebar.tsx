@@ -327,9 +327,10 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
   const projectRowState: RowState = !project ? "idle" : (!section || section === "overview" || !knownSections.includes(section)) && !inChat ? "selected" : "ancestor";
   const homeState: RowState = active.home && !workspace.allChatsActive ? (recentSelectedKey ? "ancestor" : "selected") : "idle";
 
-  // The open Project first, then the most recently used ones (from Recent), then the rest in order.
+  // The open Project first, then the ones used in the visible Recent list, then the rest in the given
+  // order (most recently updated first), so a Project created or changed just now is listed at once.
   const recentRank = new Map<string, number>();
-  workspace.recent.forEach((item, index) => { if (item.projectId && !recentRank.has(item.projectId)) recentRank.set(item.projectId, index); });
+  recent.forEach((item, index) => { if (item.projectId && !recentRank.has(item.projectId)) recentRank.set(item.projectId, index); });
   const byRecency = [...workspace.projects].sort((a, b) => (recentRank.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (recentRank.get(b.id) ?? Number.MAX_SAFE_INTEGER));
   const others = byRecency.filter((entry) => entry.id !== project?.id).slice(0, project ? PROJECT_LIMIT_IN_PROJECT : PROJECT_LIMIT);
   const listed = project ? [{ id: project.id, name: project.label }, ...others] : others;

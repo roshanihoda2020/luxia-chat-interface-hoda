@@ -7604,7 +7604,11 @@ export default function App() {
       .sort((a, b) => (b.at - a.at) || (a.order - b.order))
       .map(({ key, id, title, kind, projectId, projectName: name }) => ({ key, id, title, kind, projectId, projectName: name }));
     return {
-      projects: projects.map((project) => ({ id: project.id, name: project.name })),
+      // After the Projects used in Recent, the most recently updated first (a new Project shows at once).
+      projects: projects
+        .slice()
+        .sort((a, b) => (b.updatedAtTimestamp ?? 0) - (a.updatedAtTimestamp ?? 0))
+        .map((project) => ({ id: project.id, name: project.name })),
       recent,
       activeChatId: appView === "chat" ? activeChat : null,
       activeAskId: appView === "home" || appView === "luxia-ai" ? sidebarAskLuxia.homeConversationId : null,
