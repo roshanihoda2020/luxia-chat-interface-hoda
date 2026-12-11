@@ -27,12 +27,56 @@ export function useGuidedSetup() {
   return { env, progress, steps, score, next, experienced };
 }
 
+const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** The element itself when it can take focus, else its first focusable child (visible only). */
+function focusableIn(element: Element | null | undefined): HTMLElement | null {
+  if (!element) return null;
+  const candidates = element.matches(FOCUSABLE) ? [element] : Array.from(element.querySelectorAll(FOCUSABLE));
+  return (candidates.find((item) => (item as HTMLElement).offsetParent !== null) as HTMLElement | undefined) ?? null;
+}
+
+/**
+ * Refined R (d, e): when the guide closes, keyboard focus is never dropped. It goes to the control the
+ * guide was pointing at, else to the page heading (as the sidebar's "Skip to content" does).
+ */
+function restoreFocusAfterGuide(preferred: Element | null) {
+  if (!isExpertLayout()) return;
+  window.requestAnimationFrame(() => {
+    const control = preferred && preferred.isConnected ? focusableIn(preferred) : null;
+    if (control) { control.focus(); return; }
+    const heading = document.querySelector<HTMLElement>("h1");
+    if (!heading) return;
+    if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
+    heading.focus();
+  });
+}
+
+/**
+ * Refined R (d, e): keyboard users reach the control the guide points at. Tab past the guide's last
+ * control (or Shift+Tab before its first) moves focus to that control instead of looping round the guide
+ * or wandering through the page; the guide itself stays reachable in the normal Tab order.
+ */
+function handOffTabToTarget(event: React.KeyboardEvent<HTMLElement>, target: Element | null | undefined) {
+  if (event.key !== "Tab" || !isExpertLayout()) return;
+  const own = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((item) => item.offsetParent !== null);
+  const edge = event.shiftKey ? own[0] : own[own.length - 1];
+  if (own.length > 0 && document.activeElement !== edge && event.currentTarget.contains(document.activeElement)) return;
+  const control = focusableIn(target);
+  if (!control || event.currentTarget.contains(control)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  control.focus();
+}
+
 /**
  * Closes the whole guide (× or Escape): spotlight and card go, the page is fully usable, and the
  * exact step and substep are kept. A short notice says where to resume, with Resume right there.
  */
 function closeGuide() {
+  const target = document.querySelector("[data-core-ux-guide-target]");
   updateSetupProgress({ status: "paused" });
+  restoreFocusAfterGuide(target);
   toast("Setup guide closed", {
     id: "core-ux-guide-closed",
     description: "Resume it any time from Home or your account menu.",
@@ -45,7 +89,9 @@ function closeGuide() {
  * (no credit), the guide closes, and nothing in the workspace changes. Resume picks it up again.
  */
 function deferKnowledge() {
+  const target = document.querySelector("[data-core-ux-guide-target]");
   updateSetupProgress((current) => ({ status: "paused", deferred: [...current.deferred.filter((id) => id !== "knowledge"), "knowledge"] }));
+  restoreFocusAfterGuide(target);
   toast("Knowledge can wait", {
     id: "core-ux-knowledge-later",
     description: "Add documents or data when you have them. Meanwhile, Ask Luxia can help with using Luxia. Resume setup from Home or your account menu.",
@@ -503,22 +549,52 @@ export function GuidedStepLayer() {
     return () => anchor.removeAttribute("data-core-ux-guide-target");
   }, [anchor, showing, anchorKey, inline]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Keyboard users: when a step appears and focus was lost to the page (after Start guided setup or
-  // Create Project), focus moves to the guide; focus in a field or control is never taken away.
+  // Keyboard users: when a step appears, focus moves to the guide, from where Tab reaches the control it
+  // points at. Focus is never taken from an open dialog or from a field with text in it. When the guide
+  // has just been started or resumed (the user asked for it), an empty field that took focus on its own
+  // does not keep it; on later steps any field keeps focus.
+  const lastGuideStepRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!expert || !substep || reading) return;
-    const timer = window.setTimeout(() => {
-      const current = document.activeElement;
-      if (current && current !== document.body) return;
+    if (!showing) lastGuideStepRef.current = null;
+    if (!expert || !showing || !substep || reading) return;
+    const justAppeared = lastGuideStepRef.current === null;
+    lastGuideStepRef.current = substep.id;
+    /** "placed": focus is in the guide; "blocked": the user is in a dialog or field; "waiting": no card yet. */
+    const moveToGuide = (): "placed" | "blocked" | "waiting" => {
       const card = Array.from(document.querySelectorAll<HTMLElement>("[data-core-ux-guide-card]")).pop();
+      if (!card) return "waiting";
+      const current = document.activeElement;
+      if (current && card.contains(current)) return "placed";
+      const field = Boolean(current?.matches('input, textarea, select, [contenteditable="true"]'));
+      const typedIn = field && Boolean((current as HTMLInputElement).value);
+      if (current && current !== document.body && (
+        (field && (!justAppeared || typedIn))
+        || current.closest('[role="dialog"]:not([data-core-ux-guide-card]), [role="alertdialog"]')
+      )) return "blocked";
       // A strip inside an empty state has no button of its own: the empty state's primary action is the step.
-      const target = card?.querySelector<HTMLElement>("[data-core-ux-guide-primary]")
-        ?? card?.querySelector<HTMLElement>("h2[tabindex]")
-        ?? (substep.strip ? document.querySelector<HTMLElement>("[data-home-empty-primary]") : null);
-      target?.focus({ preventScroll: true });
-    }, 120);
-    return () => window.clearTimeout(timer);
-  }, [substep?.id, expert, reading]); // eslint-disable-line react-hooks/exhaustive-deps
+      const target = card.querySelector<HTMLElement>("[data-core-ux-guide-primary]")
+        ?? card.querySelector<HTMLElement>("h2[tabindex]")
+        ?? (substep.strip ? document.querySelector<HTMLElement>("[data-home-empty-primary]") : null)
+        // The phone sheet on an action step has neither: its first control, so Tab continues from the guide.
+        ?? card.querySelector<HTMLElement>("button");
+      if (!target) return "waiting";
+      target.focus({ preventScroll: true });
+      return target === document.activeElement ? "placed" : "waiting";
+    };
+    // The card can mount late (a slow device), and a closing menu or dialog can restore its own focus a
+    // moment after the guide placed it. So the guide watches until it has placed focus, keeps it briefly,
+    // then stops; reaching the highlighted control by Tab also ends the watch.
+    const startedAt = performance.now();
+    let placedAt = 0;
+    const watch = window.setInterval(() => {
+      const now = performance.now();
+      const onTarget = Boolean(placedAt && document.activeElement?.closest("[data-core-ux-guide-target]"));
+      const state = onTarget ? "blocked" : moveToGuide();
+      if (state === "placed" && !placedAt) placedAt = now;
+      if (state === "blocked" || (placedAt && now - placedAt > 700) || now - startedAt > 4000) window.clearInterval(watch);
+    }, 150);
+    return () => window.clearInterval(watch);
+  }, [substep?.id, showing, expert, reading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The inline completion appears below the answer: keep it in view.
   useEffect(() => {
@@ -546,7 +622,10 @@ export function GuidedStepLayer() {
     // Nothing left to do: a short inline note under the answer (never over the conversation). Away
     // from a chat the Home panel shows the completed state instead.
     if (active.next || reading || !completionSlot) return null;
-    const finish = () => updateSetupProgress({ status: "hidden", activeStep: null, viewing: null });
+    const finish = () => {
+      updateSetupProgress({ status: "hidden", activeStep: null, viewing: null });
+      restoreFocusAfterGuide(completionSlot);
+    };
     if (expert) {
       // Refined R (R-O): a floating note above the composer; the conversation layout does not change.
       return (
@@ -819,6 +898,7 @@ function AnchoredCard({ target, anchorKey, side, align = "start", label, state, 
         onInteractOutside={(event) => event.preventDefault()}
         onFocusOutside={(event) => event.preventDefault()}
         onEscapeKeyDown={(event) => { event.preventDefault(); onEscape(); }}
+        onKeyDownCapture={(event) => handOffTabToTarget(event, target.current?.contextElement)}
         // Over a modal dialog: clicks on the card must not count as "outside" and close the dialog.
         onPointerDown={(event) => event.stopPropagation()}
         aria-label={label}
@@ -944,6 +1024,7 @@ function GuideBar({ children, collapsed, onCollapsedChange, state, summary, onCl
         pointerEvents: "auto",
       }}
       onPointerDown={(event) => event.stopPropagation()}
+      onKeyDownCapture={(event) => handOffTabToTarget(event, document.querySelector("[data-core-ux-guide-target]"))}
       data-core-ux-guide-card=""
       data-placement="bar"
       data-collapsed={folded ? "" : undefined}

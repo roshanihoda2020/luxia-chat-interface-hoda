@@ -68,7 +68,9 @@ await fresh("/projects/project-01?core-ux=preview&ux=e", 1024, 768);
 const nav = await b.ev(`(()=>{const l=document.querySelector('button[aria-label="Ask Navigator"]');if(!l)return null;const r=l.getBoundingClientRect();const sc=[...document.querySelectorAll("*")].find(e=>e.scrollHeight>e.clientHeight+50&&/(auto|scroll)/.test(getComputedStyle(e).overflowY)&&e.contains(document.querySelector('[data-project-overview-tiles]')));if(sc)sc.scrollTop=sc.scrollHeight;const tiles=[...document.querySelectorAll('[data-project-overview-tiles] [data-overview-preset]')];const last=Math.max(...tiles.map(t=>t.getBoundingClientRect().bottom));return {w: Math.round(r.width), top: Math.round(r.top), lastBottom: Math.round(last)}})()`);
 await sleep(300);
 const nav2 = await b.ev(`(()=>{const l=document.querySelector('button[aria-label="Ask Navigator"]');if(!l)return null;const r=l.getBoundingClientRect();const tiles=[...document.querySelectorAll('[data-project-overview-tiles] [data-overview-preset]')];return {w: Math.round(r.width), top: Math.round(r.top), lastBottom: Math.round(Math.max(...tiles.map(t=>t.getBoundingClientRect().bottom)))}})()`);
-b.ok(nav2 === null || (nav2.w <= 48 && nav2.lastBottom <= nav2.top), "e 1024 Overview: Ask Navigator is icon-only and the last tiles scroll clear of it", nav2 ?? nav);
+// When the Overview's own Navigator entry is on screen the floating button is hidden by design.
+const inlineNavigator = await b.ev(`[...document.querySelectorAll("button, a")].some((x)=>/Open Navigator/.test(x.innerText||"")&&x.getBoundingClientRect().top<innerHeight&&x.getBoundingClientRect().bottom>0)`);
+b.ok(nav2 ? (nav2.w <= 48 && nav2.lastBottom <= nav2.top) : inlineNavigator, "e 1024 Overview: Ask Navigator is icon-only and the last tiles scroll clear of it (or the Overview's own entry is shown instead)", { nav2, inlineNavigator });
 await b.shot("m8r-05-e-1024-overview-end");
 
 // 200% zoom equivalent: no sideways scrolling.

@@ -10,7 +10,7 @@ const b = await openBrowser({ port: 9792, outDir: out, user: "user-05", width: 1
 let n = 0; const shot = (name) => b.shot(`m6s-${String(++n).padStart(2, "0")}-${name}`);
 const has = (sel) => b.ev(`!!document.querySelector(${JSON.stringify(sel)})`);
 const dismiss = () => b.ev(`document.querySelectorAll("[data-sonner-toast] [data-close-button]").forEach((x)=>x.click())`).then(() => sleep(300));
-const currentStage = () => b.ev(`document.querySelector('[data-core-ux-setup-stages] [aria-current="step"]')?.getAttribute("data-home-guide-step") ?? null`);
+const currentStage = () => b.ev(`document.querySelector('[data-core-ux-setup-stages] li[data-core-ux-stage-state="current"]')?.innerText.replace(/\s+/g," ").trim() ?? null`);
 
 // Experienced user: compact Ask Luxia (they have asked questions).
 await b.go("/?core-ux=preview&ux=e", 2500);
@@ -28,14 +28,17 @@ b.ok(/^\/projects\//.test(await b.ev("location.pathname")), "the new Project ope
 const sidebarChats = await b.ev(`document.querySelector('[data-sidebar-section="chats"] button')?.innerText.replace(/\\s+/g," ").trim() ?? null`);
 b.ok(/^Chats\s*0$/.test(sidebarChats ?? ""), "sidebar: the unused Chat is not counted", sidebarChats);
 const overviewChats = await b.ev(`document.querySelector('[data-project-overview-tile="chats"]')?.innerText ?? ""`);
-b.ok(!/Not started|waits for knowledge|1 Chat/.test(overviewChats), "Overview: the unused Chat is neither listed nor counted", overviewChats.slice(0, 200));
+b.ok(overviewChats.length > 0 && !/Not started|waits for knowledge|1 Chat/.test(overviewChats), "Overview: the unused Chat is neither listed nor counted", overviewChats.slice(0, 200));
 b.ok(!(await has('[aria-label="Ask Navigator"]')), "no Ask Navigator without knowledge");
 b.ok(!(await b.ev(`[...document.querySelectorAll('[data-guide="navigation"] [aria-current="page"]')].length !== 1`)), "sidebar: one current row in the new Project");
 await shot("empty-project");
 
 // Back on Home: the next step is the required one, and Ask Luxia still introduces itself.
 await b.click('[data-unified-sidebar] button[aria-label="Home"]'); await sleep(1500); await dismiss();
-b.ok((await currentStage()) !== "core-ux-orientation", "Get started: the optional tour is not the current step", await currentStage());
+// Corrected (Phase 1 correction, P1-5): after "Explore on my own" Home shows no Get started panel, so the
+// earlier "tour is not the current step" check passed without finding one. That rule (S3) is checked on
+// the guided path in m4b ("skipped tour: optional, offered again"). Here the real behaviour is asserted.
+b.ok((await currentStage()) === null && !(await has("[data-core-ux-setup-panel]")), "after Explore on my own: Home shows no Get started panel (the choice is kept)");
 b.ok(await has("[data-home-hero-description]") && (await b.ev(`document.querySelectorAll("[data-home-ai-starter]").length`)) > 0, "with a Project but no question asked: introduction and starters stay");
 await shot("home-after-project");
 

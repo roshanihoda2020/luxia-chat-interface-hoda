@@ -8164,6 +8164,29 @@ export default function App() {
   ]);
 
   // External shared review: no LeftNav / Project membership required (prototype).
+  /**
+   * Refined R (preview c, d, e · S6): one readiness rule for every way into a Galaxy conversation, including
+   * links, Back/Forward, a reload, Chat Tabs and switching Projects. A Galaxy whose Project has no usable
+   * knowledge is never shown as ready: before paint, the Project Overview (which says what to add) replaces
+   * the Galaxy address in history, with the same message as every other entry point.
+   */
+  const notReadyGalaxyProjectId = appView === "chat" && activeData?.chatType === "galaxy" && activeData.projectId
+    && galaxyNotReady(activeData.projectId)
+    ? activeData.projectId
+    : null;
+  useLayoutEffect(() => {
+    if (!notReadyGalaxyProjectId) return;
+    // After the toast host has subscribed (on a first load the redirect runs before it).
+    window.setTimeout(() => toastAddKnowledgeFirst(notReadyGalaxyProjectId), 0);
+    if (typeof window !== "undefined") {
+      luxiaHistory.replace({ luxiaView: "project", projectId: notReadyGalaxyProjectId }, "", getProjectPath(notReadyGalaxyProjectId));
+    }
+    setActiveProjectId(notReadyGalaxyProjectId);
+    setProjectBrowseMode("overview");
+    setAppView("project");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notReadyGalaxyProjectId]);
+
   if (appView === "shared-review" && sharedReviewShareId) {
     return (
       <>

@@ -219,7 +219,7 @@ b.ok(/Step 4 of 4/.test((await card()) || ""), "Step 4 of 4", await card());
 await shot("ready");
 await clickPrimary(); await sleep(1000);
 // Refined R: the Capsule tip is skipped when the Capsule is not on screen (narrow windows, phones).
-if (EXPERT && (await substep()) === "question:ask") b.ok(true, "capsule tip skipped: the Capsule is not on screen");
+if (EXPERT && (await substep()) === "question:ask") b.ok(await b.ev(`(()=>{const a=document.querySelector("[data-luxia-inspector-heading]")?.closest("aside");if(!a)return true;const r=a.getBoundingClientRect();return r.width<40||r.right<=0||r.left>=innerWidth})()`), "capsule tip skipped because the Capsule is not on screen");
 else { await at("question:capsule", "capsule"); await clickPrimary(); }
 await at("question:ask", "composer");
 b.ok(/Type a question, then press Send/.test((await hint()) || ""), "composer hint", await hint());

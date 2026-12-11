@@ -317,6 +317,19 @@ Traceability: `REFINED_R_TRACEABILITY.md`.
   - `globals.css`: the Later / Also row headers keep two caption lines, so the cards start together.
   - `ProjectOverviewTiles.tsx`: the expert Galaxy title is "Galaxy · <Project>".
   - Assessments without code: `M9_FEASIBILITY.md` (post-knowledge landing, Quick Start).
+- **Phase 1 correction milestone (after the independent acceptance audit).**
+  - **Galaxy readiness on every route** (c, d, e), `App.tsx`:
+    - `notReadyGalaxyProjectId` plus a `useLayoutEffect` placed before App's early returns.
+    - When the active conversation is a Galaxy whose Project has no usable knowledge (`galaxyNotReady`), it replaces the history entry with the Project Overview and shows `toastAddKnowledgeFirst` (deferred one tick so the toast host is subscribed on a first load).
+    - Covers links, reload, Back/Forward, Chat Tabs, switching Projects and reopening. The click guards are unchanged.
+    - Test: `validation/m9g.mjs`.
+  - **Keyboard-completable guided setup** (d, e), `onboarding/GuidedSetup.tsx`:
+    - `handOffTabToTarget` on `AnchoredCard` and `GuideBar` (capture phase, before Radix's focus loop).
+    - `focusableIn` / `restoreFocusAfterGuide`, used by `closeGuide`, `deferKnowledge` and the completion `finish`.
+    - The step-focus effect runs only while the guide is visible (`showing`). It moves focus from page controls but never from a dialog or a field with text; an empty field that took focus by itself is overridden only when the guide has just been started or resumed.
+    - It watches every 150 ms until focus is placed in the guide (the card can mount late), holds it for 700 ms against a late focus restore from a closing menu, and stops as soon as the user Tabs to the highlighted control (at most 4 s).
+    - Test: `validation/m9k.mjs`.
+  - **Test integrity:** `m6c`, `m6o` (200% text check retired), `m4i`, `m6g`, `m6s`, `m6n` and `m8r` assertions repaired; `m9g` adds variant-e P1 checks.
 - **Validation helper:** `lib.mjs` removes its temporary Chrome profile on exit.
 - **Tests:** `validation/m6n.mjs` (unified sidebar), `validation/m6s.mjs` (honest states) and `validation/m6o.mjs` (Overview composition). `m5s.mjs` is superseded. `m4j.mjs` and `m4.mjs` are adapted.
 

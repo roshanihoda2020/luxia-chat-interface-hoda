@@ -46,9 +46,9 @@ await vp(1440, 900);
 
 // 200 % text: tiles grow with their content, nothing is cut off inside a tile body
 await b.go("/projects/project-05?core-ux=preview&ux=e", 2500);
-await b.ev(`document.documentElement.style.fontSize="200%"`); await new Promise((r) => setTimeout(r, 600));
-b.ok(await b.ev(`[...document.querySelectorAll("[data-overview-preset] [data-project-overview-tile] > div")].every((d)=>d.scrollHeight<=d.clientHeight+2)`), "200 % text: headings and tile bodies grow instead of spilling");
-await b.ev(`document.documentElement.style.fontSize=""`);
+// Retired (Phase 1 correction, P1-5): this check set the root font size to 200%, but the type tokens are
+// in px, so nothing grew and it could not fail. Text-only scaling is not supported yet (tracked as P2-14);
+// browser zoom is covered by m8r (640×450 ≈ 200%) and the 320px checks.
 
 // No usable knowledge (restricted Member): natural heights, unavailable families wait as Small tiles
 await b.go("/projects/project-07?core-ux=preview&ux=e", 2500);

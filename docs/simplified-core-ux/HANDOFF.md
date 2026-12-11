@@ -518,6 +518,114 @@ Vision A, B and C reviewed the sidebar independently (read-only, variant c, comm
   - Final review (Visions A, B, C) fixes: Later-row alignment and the Galaxy title. Pre-existing items are recorded as owner decisions in the traceability matrix.
   - Package: `Desktop/Luxia/07_Final_Deliverables/2026-12-11_Luxia_RefinedR_FinalReviewPackage_V1_Review.zip`, with the separate report `2026-12-11_Luxia_RefinedR_ImplementationReport_V1_Review.md`.
 - **Refined R is complete on `feature/simplified-core-ux`.** Nothing is merged into `main`, and nothing is deployed. Promoting variant e is an owner decision.
+- **Independent acceptance audit (read-only):** `Desktop/Luxia/05_Implementation_Reviews/2026-12-11_Luxia_RefinedR_IndependentAcceptanceAudit_V1_Review.zip`. It is the original record and is not modified.
+  - **Verdict:** accept with conditions.
+  - **Findings:** 5 P1 findings (2 code, 3 documentation/test integrity) and 0 P0.
+- **Phase 1 correction milestone (owner-authorised, 11 Dec 2026):** Refined R is conditionally accepted as the Phase 1 checkpoint. Only the five P1 items were in scope.
+  - **P1-1 · Galaxy readiness on every route** (`App.tsx` `notReadyGalaxyProjectId`, a layout effect before the early returns).
+    - Covers links, reload, Back/Forward, Chat Tabs, switching Projects and reopening.
+    - A not-ready Galaxy is replaced before paint by the Project Overview at its own address (history replaced), with the standard "Add documents or data… first" message.
+    - Test `m9g`.
+  - **P1-2 · Keyboard-completable guided setup** (`GuidedSetup.tsx`, d and e only).
+    - `handOffTabToTarget`: Tab past the card or phone sheet goes to the highlighted control; there is no loop.
+    - When a step appears, focus moves to the guide, but never out of a dialog or a field with text. This runs only while the guide is visible. It watches until the guide has focus, holds it briefly against late focus restores, and stops when the user Tabs to the highlighted control.
+    - `restoreFocusAfterGuide`: Escape, ×, "Add knowledge later" and completion return focus to the target, the composer or the page heading.
+    - Test `m9k`.
+  - **P1-3, P1-4, P1-5 · documentation and test integrity.** Traceability corrected (N3, N6, N7, S3, S5, S6, O1, H1, C1, P1, G1, gate statement). Weak assertions repaired or retired (see the traceability review notes).
+- **Correction milestone results:**
+  - **Full regression:** **1088 checks in 24 runs, 0 failures**, with typecheck and build passing.
+    - New tests: `m9g` 13; `m9k` 34 · 34 · 33 at 1440, 1024 and 390.
+    - Existing tests: `m4i` e 109 · 104 · 104 · 99, b 91, c 91; `m4` 48; `m6s` 11; `m6n` 46; `m6o` 21; `m6g` 17; `m6c` 9; `m7h` 13; `m8r` 18; `m1` 23; `m4b` 21; `m4c` 14; `pos` 111; `m4j` e 13 · b 11.
+  - **Before the fixes**, on the audited code `45874fc`: `m9g` failed 5 of 13 checks and `m9k` failed 19 of 32 at 1440.
+  - **`m9k` under load:** also passes with three browsers running in parallel.
+  - **Original mode:** 9 screens are byte-identical to the frozen reference build.
+- **Known limitations of the correction tests:**
+  - `m9k` sets the chosen file on the file input, because an operating-system file dialog cannot be driven headless.
+  - The Constellation type options are separate Tab stops; arrow keys are not wired. This is pre-existing and recorded as P3.
+
+## Open issue register (from the independent acceptance audit; preserved, not part of the correction milestone)
+**Status:** none of these is fixed. Each needs separate owner approval. IDs follow the audit (`08_Prioritized_Issues_P0-P3.md`).
+
+**Promotion / merge gates (all required before variant e becomes the default or anything is merged):**
+- **G-1:** executable permission tests. Cases:
+  - Analyst under an Org Admin: read-only Galaxy settings; no Add, Rename or Create Vidget;
+  - Member Organization pages read-only;
+  - no Pipeline Admin for Members;
+  - pending membership;
+  - a private Data Source.
+- **G-2:** Original/flag-off verification:
+  - a production-style build without `VITE_CORE_UX_PREVIEW`;
+  - a `LeftNav` DOM diff in Original against `8eb7095`;
+  - a decision on the ungated toast de-duplication.
+- **G-3:** retire variants c and d (incoherent partial mixes). **Not before owner approval.**
+- **G-4:** a written promotion strategy (flip the flag vs remove the gates) and a full re-run.
+- **G-5:** a short moderated session with first-time users, including a keyboard or screen-reader user.
+
+**P2 (important; Phase 2 or a later approved milestone):**
+- **Chat Tabs (Phase 2):**
+  - P2-1: closing the active tab can open a chat the user never opened.
+  - P2-2: the Galaxy is a closable auto-tab in every Project.
+- **Phone chat (Phase 2):**
+  - P2-3: phone chat conversation space (about 300px at 390, 70–90px at 320); icon-only inactive tabs; no scroll cue at 320.
+  - P2-4: at 200% zoom (640×450) the chat shows no messages.
+  - P2-5: the phone knowledge opener is icon-only and late in focus order; no focus ring in the dark panel inside the sheet.
+  - P2-6: tab close is 20px with a mouse (24px minimum, decision 12).
+- **Home:**
+  - P2-7: Home "Continue chat" is below the fold at ≤1280×720; the Chat tile is 436px for one link.
+- **Overview and Galaxy:**
+  - P2-8: exact duplicate ask entries on the Overview (Galaxy title + Open Galaxy; Navigator card + pill); the "Also in this Project" row holds only Navigator.
+  - P2-9 (ENG-DEP, platform): readiness counts Constellations whose sources are syncing, disconnected, empty or another user's private source.
+  - **P2-10: Galaxy Settings still offers Create Vidget before the Project has knowledge.**
+  - P2-11: Projects without knowledge are selectable in the Home picker (the requirement said not selectable).
+- **Onboarding:**
+  - P2-12: the guide's no-cover rule protects controls, not explanations (headings, the "Later" explanation, the form stepper, starters).
+  - P2-13: Resume always detours via Home; the tour copy describes the full sidebar while 1024 shows the rail. (Escape focus loss was fixed in this milestone.)
+- **Accessibility:**
+  - P2-14 (ENG-DEP, design system): text-only scaling is not supported (px type, root fixed at 16px).
+- **Galaxy naming and chat (Phase 2):**
+  - P2-15: the Galaxy panel shows a hard-coded "1000 constellations".
+  - P2-16: at least six labels for one Galaxy (decision 9).
+  - P2-17: the Create Chat modal asks for a type every time and shows a disabled Project field.
+- **Sidebar (Phase 2):**
+  - P2-18: the 1024 rail has no Recent or Projects list.
+- **Catalog:**
+  - P2-19: "Outputs & Dashboards" overlaps the Dashboards catalog family (decision 1).
+- **Tests:**
+  - P2-20: test coverage gaps — CSV and Database journeys; deep links in chat; reload; rename and delete sync; keyboard Tab order beyond onboarding; permission negatives.
+- **Pre-existing, needs users:**
+  - P2-21: the first Data Source defaults to "Organizational" inside guided setup, unexplained.
+- **Overview layout:**
+  - P2-22: equal-height rows leave 100–182px blank in some cards.
+
+**P3 (optional):**
+- N3: 36px rows vs 40px.
+- N6: rail popover untested.
+- "View settings" for read-only roles (decision 13).
+- Picker wording: "No knowledge available" → "No knowledge yet".
+- Later row: "Recent activity" sits under "start working once…"; "Vidgets" is jargon; "More" gives no hint of its contents.
+- "Skip to content" is the second Tab stop.
+- A collapsed guide bar stays collapsed for the rest of the journey.
+- The Organization group is noise for first-time Members.
+- Pre-existing: Rename is shown to Analysts in Original/b/c; the preview banner covers phone controls.
+- The Constellation type options have no arrow-key support.
+- The package "first-time" screenshot says "Welcome back" (a test-helper artefact).
+
+**The 13 owner decisions, with the PM's recommendations (all open):**
+1. O5 catalog types: none new; align Outputs & Dashboards naming later.
+2. Cross-Project tabs: keep tabs Project-scoped.
+3. G4 landing in chat for first-time owners: a gated experiment, with users.
+4. Q1 Quick Start: not now.
+5. Phone chat header: make it compact within the breadcrumb requirement (Phase 2, high).
+6. Visible Knowledge label: in the header (Phase 2).
+7. "You were added to Project X": only on real membership events.
+8. Promote e: not yet; gates G-1 to G-5.
+9. One Galaxy name: "Galaxy" inside a Project, "Galaxy · <Project>" outside it.
+10. Phone tabs: an "N open ▾" switcher.
+11. Home Projects tile vs sidebar: keep both; follow up with users.
+12. Tab close target: at least 24px hit area (Phase 2, or a small fix).
+13. "View settings" for read-only roles.
+
+**Phase 2 (Chat Environment & Left Sidebar Refinement):** pending. The owner will add Sidebar interaction, visual-quality and first-time terminology requirements before authorising planning. The full brief and wireframe are preserved verbatim in the audit ZIP (`10_Pending_Phase2_Brief/`).
 
 ## Review folder and file management (Desktop/Luxia, from 11 Dec 2026)
 - **Structure:** `00_START_HERE` (README, FILE_INDEX, MOVED_FILES), `01_Project_Requirements`, `02_UX_Expert_Audits`, `03_Design_Proposals`, `05_Implementation_Reviews`, `07_Final_Deliverables` and `08_Archive`.

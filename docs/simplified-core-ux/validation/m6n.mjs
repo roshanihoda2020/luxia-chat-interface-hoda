@@ -57,7 +57,7 @@ await b.click('[data-sidebar-section="vidgets"] button'); await sleep(1500);
 b.ok(JSON.stringify(await current()) === JSON.stringify(["Vidgets"]) && (await b.ev(`document.querySelector("[data-sidebar-more] [data-sidebar-group-toggle]").getAttribute("aria-expanded")`)) === "true", "a More page is current and More stays open", await current());
 const firstRecentProject = await b.ev(`(()=>{const r=document.querySelector('[data-guide="sidebar-chats"] [data-sidebar-row] button');return r?r.getAttribute("aria-label").split(", in ")[1]:null})()`);
 const firstOther = await b.ev(`[...document.querySelectorAll("[data-guide-project-id]")][1]?.innerText.trim()`);
-b.ok(!firstRecentProject || firstOther === firstRecentProject || firstRecentProject === "Project name 05", "the other Projects follow recent use", { firstRecentProject, firstOther });
+b.ok(Boolean(firstRecentProject) && (firstOther === firstRecentProject || firstRecentProject === "Project name 05"), "the other Projects follow recent use", { firstRecentProject, firstOther });
 await b.click("[data-sidebar-all-chats] button"); await sleep(1500);
 b.ok(JSON.stringify(await current()) === JSON.stringify(["All conversations"]), "All conversations is the current row", await current());
 

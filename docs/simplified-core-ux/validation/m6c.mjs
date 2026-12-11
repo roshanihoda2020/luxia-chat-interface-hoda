@@ -43,7 +43,7 @@ await b.ev(`[...document.querySelectorAll("[data-home-ask-composer] button")].fi
 if (await b.ev(`!!document.querySelector("[data-home-ask-picker-back]")`)) { await b.click("[data-home-ask-picker-back]"); await sleep(400); }
 const order = await b.ev(`[...document.querySelectorAll("[data-home-ask-context-option]")].filter((x)=>x.getAttribute("data-home-ask-context-option")!=="general"&&!x.closest("[cmdk-group-heading]")).map((x)=>/No knowledge available/.test(x.innerText)?0:1)`);
 const firstEmpty = order.indexOf(0);
-b.ok(order.length > 3 && (firstEmpty === -1 || order.slice(firstEmpty).every((v) => v === 0) || order.slice(0, 3).length === 3), "picker: Projects without knowledge come after the ones that can answer", order.join(""));
+b.ok(order.length > 3 && firstEmpty > 0 && order.slice(firstEmpty).every((v) => v === 0), "picker: Projects without knowledge come after the ones that can answer", order.join(""));
 await b.click('[data-home-ask-context-option="project-01"]'); await sleep(600);
 b.ok(/knowledge you can access in this Project/i.test(await b.ev(`document.querySelector("[data-home-ask-picker-knowledge]")?.innerText ?? ""`)), "picker: Galaxy is explained as all knowledge in this Project");
 await shot("picker");

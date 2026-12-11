@@ -43,7 +43,8 @@ await dismiss();
 await b.click('[data-sidebar-section="chats"] button'); await sleep(1500);
 const opened = await b.ev(`(()=>{const a=[...document.querySelectorAll("main a[href*='/chats/'], main button")].find((x)=>/Market Research|Galaxy/.test(x.innerText)&&!x.closest("[data-unified-sidebar]"));if(!a)return false;a.click();return true})()`);
 await sleep(1500);
-b.ok(!(await inChat()), "Chats page: opening the Galaxy chat does not start a conversation", { opened, path: await pathname() });
+b.ok(opened === false, "Chats page: the unstarted Galaxy chat is not listed, so there is nothing to open", { opened });
+b.ok(!(await inChat()), "Chats page: no conversation is shown", { path: await pathname() });
 await dismiss();
 
 // 3b · Home Ask Luxia composer with this Project chosen as the context
@@ -56,7 +57,9 @@ b.ok(/No knowledge available/.test(await b.ev(`document.querySelector("[data-hom
 await b.ev(`document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))`); await sleep(400);
 await b.type("[data-home-ask-composer] textarea", "What is in my documents?");
 await b.enter("[data-home-ask-composer] textarea"); await sleep(1500);
-b.ok(!(await b.ev(`[...document.querySelectorAll('[data-guide="sidebar-chats"] button[aria-label]')].some((x)=>/in Market Research/.test(x.getAttribute("aria-label")))`)), "Home: no Project conversation is created without knowledge");
+b.ok(await b.ev(`!!document.querySelector("[data-unified-sidebar]")`) && !(await b.ev(`[...document.querySelectorAll('[data-unified-sidebar] button[aria-label]')].some((x)=>/in Market Research/.test(x.getAttribute("aria-label")))`)), "Home: no Project conversation is created without knowledge");
+// A Project without knowledge is not taken as the context, so personal Ask Luxia answers instead.
+b.ok(await b.ev(`[...document.querySelectorAll("[data-home-ask-composer] button")].some((x)=>/Luxia help/.test(x.innerText))`) && (await b.ev(`document.querySelectorAll("[data-luxia-ai-message], [data-home-ai-message]").length`)) >= 2, "Home: personal Ask Luxia answers the question instead");
 await dismiss();
 
 // 4 · Overview: no ask action is offered
