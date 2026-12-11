@@ -269,7 +269,19 @@ Traceability: `REFINED_R_TRACEABILITY.md`.
   - **Ask Navigator** is not offered while the Project has no usable knowledge.
   - **`nextSetupStep`** never returns the optional tour once a required step is done (d, e).
   - **Home Ask Luxia `established`** follows readiness: the user has asked a question (d, e). V2's rule of "has a Project" was not applied.
-- **Tests:** `validation/m6n.mjs` (unified sidebar) and `validation/m6s.mjs` (honest states). `m5s.mjs` is superseded. `m4j.mjs` and `m4.mjs` are adapted.
+- **M3 · Project Overview, controlled adaptive composition (d, e)** in `ProjectOverviewTiles.tsx` (expert branch).
+  - **Two patterns, by readiness.**
+    - **Not ready:** Constellations Large | Chats Large, then "Later in this Project" Small tiles.
+    - **Ready:** Constellations, Chats and Galaxy as three Mediums. Families with content follow:
+      - 1 family → Full width;
+      - 2 families → Two-thirds + Medium;
+      - 3 families → three Mediums.
+    - Empty families and Navigator go into the "Also in this Project" Small tiles.
+  - **Row alignment.** Rows align by stretch only, with no fixed or minimum heights. The hooks are `data-overview-preset`, `-wrap`, `-section` and `-body`, with CSS in `globals.css`.
+  - **Header.** `HomeTileSectionHeader` has a new optional `fluid` prop: min-height, and wrapping titles. It is off by default, so Home is unchanged.
+  - **Galaxy and Chats copy.** Galaxy has a description and no instruction or Helios. Chats has a description that works when empty.
+  - **Role fix.** The viewer's membership role is used for the Overview's Galaxy settings (`App.tsx`).
+- **Tests:** `validation/m6n.mjs` (unified sidebar), `validation/m6s.mjs` (honest states) and `validation/m6o.mjs` (Overview composition). `m5s.mjs` is superseded. `m4j.mjs` and `m4.mjs` are adapted.
 
 ## 7. Preview-only Demo Infrastructure — preview-only, never ships
 - **Objective:** design review and A/B comparison.

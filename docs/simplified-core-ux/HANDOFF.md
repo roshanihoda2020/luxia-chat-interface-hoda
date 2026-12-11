@@ -490,7 +490,12 @@ Vision A, B and C reviewed the sidebar independently (read-only, variant c, comm
   - New: `m6n` 46/46, `m6s` 11/11.
   - Regression: `m4` 48, `m4i` e 84 · b 91 · c 91, `m1` 23, `m4j` 11, `m4b` 21, `m4c` 14, `pos` 111.
   - Typecheck and build pass.
-- **Next:** M3, controlled adaptive Project Overview on the Universal Tile Catalog.
+- **M3 (controlled adaptive Project Overview on the catalog):** done (`b3a14d4`), after the owner's visual consistency correction and a review by Visions A, B and C.
+- **Tests:**
+  - `m6o` 22/22.
+  - Regression green: `m4` 48, `m6s` 11, `m6n` 46, `m4i` b 91 · e 84 · c 91, `m1` 23, `m4j` 11, `m4b` 21, `m4c` 14, `pos` 111.
+  - Build passes.
+- **Next:** M4, the first-time Project experience in plain language.
 
 ## 10. Test results (latest checkpoint)
 
