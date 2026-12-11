@@ -160,6 +160,8 @@ export interface ConstellationsCollectionHomeTileProps {
   create?: HomeTileCreate;
   /** Optional preview capacity: at most this many list entries (the count line keeps the total). */
   maxItems?: number;
+  /** Optional content under the empty state's action, inside the tile (e.g. a guidance slot). */
+  emptyAfter?: ReactNode;
 }
 
 /**
@@ -168,7 +170,7 @@ export interface ConstellationsCollectionHomeTileProps {
  * Full width — one column per Project: its monogram, name and the Constellations that fit; in
  *   containers too narrow for four columns, the grouped list of Large.
  */
-export function ConstellationsCollectionHomeTile({ density, items, label, empty, viewAll, grouped: byProject = true, emptyArt, emptyActionData, create, maxItems }: ConstellationsCollectionHomeTileProps) {
+export function ConstellationsCollectionHomeTile({ density, items, label, empty, viewAll, grouped: byProject = true, emptyArt, emptyActionData, create, maxItems, emptyAfter }: ConstellationsCollectionHomeTileProps) {
   const wide = density === "wide";
   const grouped = groupByProject(items);
   const listEntries = density === "small" || !byProject ? items.map((item) => ({ kind: "item" as const, key: item.id, item })) : grouped;
@@ -180,7 +182,7 @@ export function ConstellationsCollectionHomeTile({ density, items, label, empty,
   const small = useFittingCapacity(density === "small" ? Math.min(items.length, CONSTELLATION_OFFER.small) : 0, 0, fitKey);
 
   if (items.length === 0) {
-    return <CollectionHomeTile density={density} label={label} icon={constellationIcon} items={[]} summary="" empty={empty} emptyArt={emptyArt} emptyActionData={emptyActionData} create={create} />;
+    return <CollectionHomeTile density={density} label={label} icon={constellationIcon} items={[]} summary="" empty={empty} emptyArt={emptyArt} emptyActionData={emptyActionData} create={create} emptyAfter={emptyAfter} />;
   }
 
   const mix = mixOf(items, (item) => item.kind);
@@ -204,7 +206,7 @@ export function ConstellationsCollectionHomeTile({ density, items, label, empty,
         <div className="mt-1.5"><TypeMixBar segments={mix} label="Constellations by type" /></div>
         {/* The list's row inset sits inside the clipping box, so row hover and focus are never cut. */}
         <div ref={small.areaRef} className="-mx-1.5 mt-1 min-h-0 flex-1 overflow-hidden px-1.5">
-          <ul className="-mx-1.5 min-w-0" aria-label={label}>
+          <ul className="-mx-1.5 min-w-0" aria-label={label} data-home-collection-count={items.length}>
             {shown.map((item) => <li key={item.id} className="min-w-0"><ConstellationRow item={item} showProject={false} dense /></li>)}
           </ul>
         </div>
@@ -221,7 +223,7 @@ export function ConstellationsCollectionHomeTile({ density, items, label, empty,
   const groupedList = (
     <>
       <div ref={areaRef} className="-mx-1.5 mt-2 min-h-0 flex-1 overflow-hidden px-1.5" data-home-constellations-layout={density}>
-        <ul ref={listRef} className={`-mx-1.5 min-w-0 ${twoColumnRows ? "grid grid-cols-1 gap-x-4 @md:grid-cols-2" : "flex flex-col"}`} aria-label={label}>
+        <ul ref={listRef} className={`-mx-1.5 min-w-0 ${twoColumnRows ? "grid grid-cols-1 gap-x-4 @md:grid-cols-2" : "flex flex-col"}`} aria-label={label} data-home-collection-count={items.length}>
           {shown.map((entry) => (entry.kind === "group" ? (
             <li key={entry.key} className={`min-w-0 px-1.5 pt-1.5 ${twoColumnRows ? "@md:col-span-2" : ""}`}>
               <GroupLabel aside={entry.count}>{entry.projectName}</GroupLabel>

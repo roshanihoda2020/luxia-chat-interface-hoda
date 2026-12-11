@@ -387,6 +387,7 @@ function EntityEmptyTile({ density, label, empty, art, create }: { density: "sma
         body={empty.body}
         action={action}
         actionData={create?.data}
+        actionEmphasis={empty.action ? undefined : create?.emphasis}
         dataAttribute="data-home-entity-empty"
       />
     </HomeTileSurface>

@@ -272,6 +272,11 @@ export interface HomeTileCreate {
   onClick: () => void;
   ariaLabel?: string;
   data?: string;
+  /**
+   * "primary": with no items, the empty state's action is the page's one primary next step (Luxia's
+   * primary button); otherwise it keeps the quiet outlined form. The compact form is unchanged.
+   */
+  emphasis?: "primary";
 }
 
 /** The compact form of a tile's creation action: the tile link style with a leading plus. */
@@ -476,8 +481,12 @@ export function HomeTileOutlineAction({ label, onClick, ariaLabel, leading, prox
  * The one empty state of collection tiles: the family's illustration, a neutral title, one sentence
  * and the existing action, if any. Stacked and centred, or `wide` with the illustration beside the text.
  */
-export function HomeTileEmptyState({ art, artClassName, wide, title, body, action, dataAttribute = "data-home-collection-empty", actionData, actionChevronStrokeWidth }: {
+export function HomeTileEmptyState({ art, artClassName, wide, title, body, action, dataAttribute = "data-home-collection-empty", actionData, actionChevronStrokeWidth, actionEmphasis, after }: {
   actionChevronStrokeWidth?: number;
+  /** "primary": the action as Luxia's primary button (the page's one next step). */
+  actionEmphasis?: "primary";
+  /** Optional content under the action, inside the empty state (e.g. a guidance slot). */
+  after?: ReactNode;
   art?: (className: string) => ReactNode;
   artClassName: string;
   wide: boolean;
@@ -487,13 +496,20 @@ export function HomeTileEmptyState({ art, artClassName, wide, title, body, actio
   dataAttribute?: string;
   actionData?: string;
 }) {
+  const onDark = useHomeTileSurface() === "featured";
   return (
     <div className={`flex min-h-0 min-w-0 flex-1 items-center justify-center ${wide ? "gap-8" : "flex-col gap-3 text-center"}`} {...{ [dataAttribute]: "" }}>
       {art ? art(artClassName) : null}
       <div className={`flex min-w-0 flex-col ${wide ? "items-start" : "items-center"} gap-1.5`}>
         <p className="luxia-type-title-card" style={{ color: HT.text }}>{title}</p>
         <p className="max-w-[22rem] luxia-type-body-dense" style={{ color: HT.secondary }}>{body}</p>
-        {action ? <HomeTileOutlineAction label={action.label} onClick={action.onClick} className="mt-1.5" data={actionData} chevronStrokeWidth={actionChevronStrokeWidth} /> : null}
+        {action && actionEmphasis === "primary" ? (
+          <Button type="button" variant="primary" size="compact" onClick={action.onClick} className={`relative z-[1] mt-1.5 gap-1.5 ${onDark ? "luxia-button--on-dark" : ""}`} {...(actionData ? { [actionData]: "" } : {})} data-home-empty-primary="">
+            <Plus size={14} strokeWidth={2.2} aria-hidden />
+            {action.label}
+          </Button>
+        ) : action ? <HomeTileOutlineAction label={action.label} onClick={action.onClick} className="mt-1.5" data={actionData} chevronStrokeWidth={actionChevronStrokeWidth} /> : null}
+        {after}
       </div>
     </div>
   );

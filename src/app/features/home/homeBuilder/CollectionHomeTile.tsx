@@ -219,6 +219,7 @@ export function CollectionHomeTile({
   emptyArt,
   emptyActionData = "data-home-collection-empty-action",
   create,
+  emptyAfter,
 }: {
   density: HomeCollectionDensity;
   /** Accessible name for the card (e.g. "Chats collection"). */
@@ -248,6 +249,8 @@ export function CollectionHomeTile({
    * items (unless `empty.action` is given), else a compact action beside "View all".
    */
   create?: HomeTileCreate;
+  /** Optional content under the empty state's action, inside the tile (e.g. a guidance slot). */
+  emptyAfter?: ReactNode;
 }) {
   const surfaceDensity: HomeTileDensity = density === "wide" ? "large" : density;
   const cardLayout = layout === "cards" && (density === "large" || density === "wide") ? CARD_LAYOUT[density] : null;
@@ -291,6 +294,8 @@ export function CollectionHomeTile({
           body={empty.body}
           action={emptyAction}
           actionData={emptyData}
+          actionEmphasis={empty.action ? undefined : create?.emphasis}
+          after={emptyAfter}
           actionChevronStrokeWidth={2}
         />
       </HomeTileSurface>
@@ -303,7 +308,7 @@ export function CollectionHomeTile({
         {summaryLine}
         {/* Rows use the full width; no row icon (the section header names the family). */}
         <div ref={areaRef} className="mt-1 min-h-0 flex-1 overflow-hidden">
-          <ul ref={listRef} className="min-w-0" aria-label={label}>
+          <ul ref={listRef} className="min-w-0" aria-label={label} data-home-collection-count={items.length}>
             {shown.map((item) => (
               <li key={item.id} className="min-w-0">
                 <ItemRow item={item} showAside={false} compact />
@@ -323,6 +328,7 @@ export function CollectionHomeTile({
       {/* The list takes the space between the count line and the footer; rows that wouldn't fit aren't shown. */}
       <div ref={areaRef} className="mt-2 min-h-0 flex-1 overflow-hidden">
       <ul
+        data-home-collection-count={items.length}
         ref={listRef}
         className={`grid min-w-0 ${columns} ${cardLayout ? "gap-3" : density === "wide" ? "gap-x-6 gap-y-0.5" : "gap-0.5"} ${compactPreviews ? "luxia-home-card-previews-compact" : ""}`}
         aria-label={label}

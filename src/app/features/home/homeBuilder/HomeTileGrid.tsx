@@ -1,4 +1,5 @@
 import { ENABLE_REFINED_HOME_PROJECT_TILES, ENABLE_SIMPLIFIED_TILE_CONTROLS, ENABLE_TILE_CONTROLS_IN_HEADER } from "../homeAskLuxiaFlags";
+import { useExpertLayout } from "@/app/features/core-ux/previewMode";
 
 /** Edit controls in the tile heading (simplified toolbar + swatches together). */
 const CONTROLS_IN_HEADER = ENABLE_SIMPLIFIED_TILE_CONTROLS && ENABLE_TILE_CONTROLS_IN_HEADER;
@@ -404,6 +405,8 @@ export function HomeTileGrid({
   onConfigureTile,
   onSetTileSurface,
 }: HomeTileGridProps) {
+  // Simplified Core UX expert layout: the collection backing only behind two or more items.
+  const countAwareLip = useExpertLayout();
   const gridRef = useRef<HTMLDivElement>(null);
   const contentRefs = useRef(new Map<string, HTMLDivElement>());
   const sessionRef = useRef<DragSession | null>(null);
@@ -1404,6 +1407,7 @@ export function HomeTileGrid({
         className="luxia-home-tile-grid relative isolate grid min-w-0"
         // Stacked (tablet / phone): tiles can adapt their inner composition to a full-width, content-height card.
         data-stacked={stacked ? "" : undefined}
+        data-home-tile-lip={countAwareLip ? "count" : undefined}
         style={{
           gridTemplateColumns: `repeat(${HOME_TILE_GRID.columns}, minmax(0, 1fr))`,
           columnGap: HOME_TILE_GRID.gapPx,

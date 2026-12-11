@@ -300,10 +300,10 @@ export interface GalaxyHomeTileProps {
   /** The Galaxy's Project Overview link; omitted where the tile already sits on that Overview. */
   openProject?: { ariaLabel: string; onClick: () => void };
   /**
-   * Medium, optional (a Project Overview): `details` (real configuration, e.g. facts and a related
-   * action) sits under the Constellations; `unavailableReason` replaces Open Galaxy while the Galaxy
-   * has nothing to answer from, saying what it needs; `settingsLabel` shows the settings button's
-   * name next to its icon. Home leaves them unset.
+   * Optional (a Project Overview): `details` (Medium; real configuration, e.g. facts and a related
+   * action) sits under the Constellations; `unavailableReason` (Small and Medium) replaces Open Galaxy
+   * while the Galaxy has nothing to answer from, saying what it needs; `settingsLabel` (Medium) shows
+   * the settings button's name next to its icon. Home leaves them unset.
    */
   details?: ReactNode;
   unavailableReason?: string;
@@ -320,6 +320,31 @@ export interface GalaxyHomeTileProps {
 export function GalaxyHomeTile({ density, galaxy, openProject, details, unavailableReason, settingsLabel = false }: GalaxyHomeTileProps) {
   const label = `Galaxy ${galaxy.title}`;
   const empty = galaxy.constellationCount === 0;
+
+  if (density === "small" && unavailableReason) {
+    // Nothing to answer from yet: the name as text, what the Galaxy needs, and its settings.
+    return (
+      <HomeTileSurface density="small" label={label} className={GALAXY_TILE_CLASS}>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col justify-between gap-2" data-home-galaxy-layout="small" data-home-galaxy-unavailable="">
+          <div className="flex min-w-0 items-start gap-2">
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <h3 className="line-clamp-1 min-w-0 font-bold" style={homeTileTitleStyle("md")}>{galaxy.projectName}</h3>
+              <p className="line-clamp-2 luxia-type-meta" style={{ color: HT.secondary }}>{unavailableReason}</p>
+            </div>
+            <GalaxyMark size={44} strong empty />
+          </div>
+          {galaxy.settings ? (
+            <OpenCue
+              label={galaxy.settings.mode === "edit" ? "Galaxy settings" : "View Galaxy settings"}
+              ariaLabel={`${galaxy.settings.mode === "edit" ? "Galaxy settings" : "View Galaxy settings (read-only)"}: ${galaxy.title}`}
+              onClick={galaxy.settings.onOpen}
+              className="self-start"
+            />
+          ) : null}
+        </div>
+      </HomeTileSurface>
+    );
+  }
 
   if (density === "small") {
     return (

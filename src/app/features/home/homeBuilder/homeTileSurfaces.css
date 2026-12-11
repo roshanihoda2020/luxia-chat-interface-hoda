@@ -1572,3 +1572,33 @@
 [data-home-tile-layered][data-home-layer-fit="content"] {
   container-type: inline-size;
 }
+
+/*
+ * Count-aware collection backing (Simplified Core UX expert layout, set by the page with
+ * data-home-tile-lip="count"): the layered "stack" reads as "several items", so it is drawn only when
+ * the collection shows two or more; an empty collection or a one-item presentation is a single card.
+ */
+[data-home-tile-lip="count"] [data-home-tile-layered]:has(:is(
+  [data-home-collection-empty],
+  [data-home-entity-empty],
+  [data-home-collection-count="0"],
+  [data-home-collection-count="1"],
+  [data-home-chat-composition="single"], [data-home-chat-composition="featured"], [data-home-chat-composition="spotlight"],
+  [data-home-galaxies-composition="single"], [data-home-galaxies-composition="featured"], [data-home-galaxies-composition="spotlight"],
+  [data-home-vidgets-composition="single"], [data-home-vidgets-composition="featured"], [data-home-vidgets-composition="spotlight"],
+  [data-home-projects-composition="single"], [data-home-projects-composition="featured"], [data-home-projects-composition="spotlight"],
+  [data-home-dashboards-composition="single"], [data-home-dashboards-composition="featured"], [data-home-dashboards-composition="spotlight"]
+))::before,
+[data-home-tile-lip="count"] [data-home-tile-layered]:has(:is(
+  [data-home-collection-empty],
+  [data-home-entity-empty],
+  [data-home-collection-count="0"],
+  [data-home-collection-count="1"],
+  [data-home-chat-composition="single"], [data-home-chat-composition="featured"], [data-home-chat-composition="spotlight"],
+  [data-home-galaxies-composition="single"], [data-home-galaxies-composition="featured"], [data-home-galaxies-composition="spotlight"],
+  [data-home-vidgets-composition="single"], [data-home-vidgets-composition="featured"], [data-home-vidgets-composition="spotlight"],
+  [data-home-projects-composition="single"], [data-home-projects-composition="featured"], [data-home-projects-composition="spotlight"],
+  [data-home-dashboards-composition="single"], [data-home-dashboards-composition="featured"], [data-home-dashboards-composition="spotlight"]
+))::after {
+  content: none;
+}

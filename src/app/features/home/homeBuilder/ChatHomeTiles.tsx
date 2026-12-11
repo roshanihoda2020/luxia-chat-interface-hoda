@@ -1134,7 +1134,7 @@ function RefinedChatsCollectionHomeTile({ density: sizeDensity, chats, label, su
   const listLabel = composition === "featured-list" ? `Earlier ${label.toLowerCase()}` : `${label}, ${count}`;
   const list = (variant: "compact" | "regular" | "narrow") => (
     <div ref={areaRef} className="min-h-0 flex-1 overflow-hidden">
-      <ul ref={listRef} className={`flex min-w-0 flex-col ${variant === "compact" ? "-mx-1.5 gap-px" : "-mx-1 gap-1"}`} aria-label={listLabel}>
+      <ul ref={listRef} className={`flex min-w-0 flex-col ${variant === "compact" ? "-mx-1.5 gap-px" : "-mx-1 gap-1"}`} aria-label={listLabel} data-home-collection-count={chats.length}>
         {listItems.slice(0, fitting).map((chat) => (
           <li key={chat.id} className="min-w-0"><ChatRow chat={chat} variant={variant} /></li>
         ))}
