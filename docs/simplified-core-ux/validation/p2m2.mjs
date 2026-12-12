@@ -23,7 +23,7 @@ await b.go("/" + E, 2500);
 const homeOrder = await projectRows();
 b.ok(homeOrder.length === 4, "Home: 4 Project rows", homeOrder);
 const findLabel = await b.ev(`document.querySelector("${S} [data-sidebar-find-project] button")?.innerText.trim()`);
-b.ok(/^Find a Project \(\d+\)$/.test(findLabel), "Home: Find a Project shows the total count", findLabel);
+b.ok(/^Find a Project\s+\d+$/.test(findLabel), "Home: Find a Project shows the total count", findLabel);
 await shot("home");
 
 // 2 · Opening a listed Project: same rows, same order; the Project opens in place on its Overview.
@@ -50,40 +50,37 @@ b.ok(inView, "1280×720: the current Project row is visible after switching");
 await shot("1280x720-current-in-view");
 await b.viewport(1440, 900); await sleep(600);
 
-// 5 · Find a Project opens over the page: nothing moves; groups and full list; count line when searching.
+// 5–8 · Find a Project is the shared finder (P3-N3): opens beside the sidebar without moving the page,
+// complete with a count, keyboard selection; a Project from outside the rows is inserted (until P3-N5).
+const PF = "[data-find-project-finder]";
+const finderOpen = async () => { await b.click(`${S} [data-sidebar-find-project] button`, { scroll: false }); await sleep(700); };
+const finderType = async (text) => { await b.ev(`(() => { const i = document.querySelector("${PF} [data-finder-input]"); i.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, ""); i.dispatchEvent(new Event("input", { bubbles: true })); })()`); await sleep(150); await b.send("Input.insertText", { text }); await sleep(450); };
+const keyPress = async (k, code, vk) => { await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: k, code, windowsVirtualKeyCode: vk }); await b.send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk }); await sleep(400); };
 const mainLeft = () => b.ev(`document.querySelector("h1")?.getBoundingClientRect().left ?? null`);
 const before = await mainLeft();
-await b.click(`${S} [data-sidebar-find-project] button`); await sleep(800);
-const after = await mainLeft();
-b.ok(before !== null && before === after, "Find a Project: the page does not move", { before, after });
-const panel = await b.ev(`(() => { const p = document.querySelector("[data-sidebar-overlay-panel]"); if (!p) return null; return { groups: [...p.querySelectorAll("[data-find-project-group]")].map((g) => g.textContent.trim()), rows: p.querySelectorAll("[data-switcher-row]").length, focusSearch: document.activeElement?.type === "search" }; })()`);
-const total = Number(/\((\d+)\)/.exec(findLabel)?.[1] ?? 0);
-b.ok(panel && panel.groups[0] === "Recently opened" && panel.groups.includes(`All Projects (${total})`), "Find: Recently opened, then All Projects (N)", panel?.groups);
+await finderOpen();
+b.ok(before !== null && before === (await mainLeft()), "Find: the page does not move");
+const panel = await b.ev(`(() => { const p = document.querySelector("${PF}"); if (!p) return null; return { groups: [...p.querySelectorAll("[cmdk-group-heading]")].map((g) => g.textContent.trim()), rows: p.querySelectorAll("[data-finder-item]").length, focusSearch: document.activeElement?.hasAttribute("data-finder-input"), role: p.getAttribute("role"), title: p.querySelector("h2")?.innerText }; })()`);
+const total = Number(/(\d+)$/.exec(findLabel)?.[1] ?? 0);
+b.ok(panel && panel.groups.includes(`All Projects (${total})`), "Find: All Projects (N)", panel?.groups);
 b.ok(panel && panel.rows >= total, "Find: every Project is listed (no silent cap)", { rows: panel?.rows, total });
 b.ok(panel?.focusSearch, "Find: focus starts in the search field");
-b.ok(await b.ev(`(() => { const p = document.querySelector("[data-sidebar-overlay-panel]"); return p.getAttribute("role") === "dialog" && p.getAttribute("aria-label") === "Find a Project"; })()`), "Find: a named dialog for assistive technology");
+b.ok(panel?.role === "dialog" && panel?.title === "Find a Project", "Find: a named dialog for assistive technology");
 await shot("find-open");
-await b.type("[data-sidebar-overlay-panel] input[type=search]", "Project"); await sleep(500);
-const search = await b.ev(`({ status: document.querySelector("[data-sidebar-overlay-panel] [data-secondary-status]")?.innerText, rows: document.querySelectorAll("[data-sidebar-overlay-panel] [data-switcher-row]").length })`);
+await finderType("Project");
+const search = await b.ev(`({ status: document.querySelector("${PF} [data-finder-status]")?.innerText, rows: document.querySelectorAll("${PF} [data-finder-item]").length })`);
 b.ok(search.rows > 12 && search.status === `${search.rows} Projects match`, "Find: all matches with a count line (no 12-result cap)", search);
-await b.type("[data-sidebar-overlay-panel] input[type=search]", "zzzz-no-match"); await sleep(400);
-b.ok(/0 Projects match/.test(await b.ev(`document.querySelector("[data-sidebar-overlay-panel] [data-secondary-status]")?.innerText`)) && /No matching Projects/.test(await b.ev(`document.querySelector("[data-sidebar-overlay-panel]").innerText`)), "Find: no match is stated");
+await finderType("zzzz-no-match");
+b.ok(/0 Projects match/.test(await b.ev(`document.querySelector("${PF} [data-finder-status]")?.innerText`)) && /No matching Projects/.test(await b.ev(`document.querySelector("${PF}").innerText`)), "Find: no match is stated");
 await shot("find-empty");
-
-// 6 · Keyboard: ↓ to the first match, Enter opens it; focus lands on the page, not <body>.
-await b.type("[data-sidebar-overlay-panel] input[type=search]", "Project name 3"); await sleep(400);
-const target = await b.ev(`document.querySelector("[data-sidebar-overlay-panel] [data-switcher-row]")?.innerText.split("\\n")[0].trim()`);
-await b.ev(`document.querySelector("[data-sidebar-overlay-panel] input[type=search]").focus()`);
-await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 }); await sleep(200);
-const onRow = await b.ev(`document.activeElement?.hasAttribute("data-switcher-row")`);
-b.ok(onRow, "Find: ↓ moves from the search field to the first result");
-await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
-await b.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }); await sleep(1500);
-b.ok((await h1()).includes(target) && !(await b.ev(`!!document.querySelector("[data-sidebar-overlay-panel]")`)), "Find: Enter opens the Project and closes the panel", { target, h1: await h1() });
+await finderType("Project name 3");
+await keyPress("ArrowDown", "ArrowDown", 40);
+const target = await b.ev(`document.querySelector("${PF} [data-finder-item][data-selected=true]")?.innerText.split("\\n")[0].trim()`);
+b.ok(Boolean(target), "Find: ↓ moves the selection through the results", target);
+await keyPress("Enter", "Enter", 13); await sleep(1100);
+b.ok((await h1()).includes(target) && !(await b.ev(`!!document.querySelector("${PF}")`)), "Find: Enter opens the Project and closes the finder", { target, h1: await h1() });
 const f = await focusInfo();
 b.ok(!f.body, "Find: focus is not left on <body> after opening", f);
-
-// 7 · A Project opened from Find (outside the visible rows) is inserted at the top; the length stays.
 order = await projectRows();
 const found = await current();
 b.ok(order.length === 4 && order[0] === found && !homeOrder.includes(found), "Find: the opened Project is inserted at the top; 4 rows remain", { order, found });
@@ -91,18 +88,15 @@ const afterInsert = order;
 await openProjectRow(afterInsert[2]);
 b.ok(JSON.stringify(await projectRows()) === JSON.stringify(afterInsert), "after inserting: moving between listed Projects keeps the order");
 await shot("find-inserted");
-
-// 8 · Find: Escape closes and returns focus to Find a Project; a press outside closes the overlay.
-await b.click(`${S} [data-sidebar-find-project] button`); await sleep(600);
-await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(500);
-b.ok(!(await b.ev(`!!document.querySelector("[data-sidebar-overlay-panel]")`)) && /Find a Project/.test((await focusInfo()).text), "Find: Escape closes and returns focus", await focusInfo());
-await b.click(`${S} [data-sidebar-find-project] button`); await sleep(600);
+await finderOpen();
+await keyPress("Escape", "Escape", 27);
+b.ok(!(await b.ev(`!!document.querySelector("${PF}")`)) && /Find a Project/.test((await focusInfo()).text), "Find: Escape closes and returns focus", await focusInfo());
+await finderOpen();
 const pathBeforeOutside = await b.ev("location.pathname");
-const underOutside = await b.ev(`document.elementFromPoint(1100, 500)?.closest("a,button,[role=button]")?.innerText?.slice(0, 30) ?? null`);
 await b.send("Input.dispatchMouseEvent", { type: "mousePressed", x: 1100, y: 500, button: "left", clickCount: 1 });
 await b.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 1100, y: 500, button: "left", clickCount: 1 }); await sleep(900);
-b.ok(!(await b.ev(`!!document.querySelector("[data-sidebar-overlay-panel]")`)), "Find: a press outside closes the overlay");
-b.ok((await b.ev("location.pathname")) === pathBeforeOutside, "Find: the outside press does not activate what is underneath", { pathBeforeOutside, after: await b.ev("location.pathname"), underOutside });
+b.ok(!(await b.ev(`!!document.querySelector("${PF}")`)), "Find: a press outside closes the finder");
+b.ok((await b.ev("location.pathname")) === pathBeforeOutside, "Find: the outside press does not activate what is underneath", { pathBeforeOutside, after: await b.ev("location.pathname") });
 
 // 9 · Expansion per Project and per user; survives a reload.
 await openProjectRow(pA);
@@ -147,9 +141,7 @@ b.ok(await b.ev(`[...document.querySelectorAll("${S} [data-sidebar-browse]")].ev
 {
   await b.go("/" + E, 2500);
   const home = await projectRows();
-  await b.click(`${S} [data-sidebar-find-project] button`); await sleep(600);
-  await b.type("[data-sidebar-overlay-panel] input[type=search]", "Project name 41"); await sleep(400);
-  await b.ev(`document.querySelector("[data-sidebar-overlay-panel] [data-switcher-row]").click()`); await sleep(1500);
+  await finderOpen(); await finderType("Project name 41"); await keyPress("Enter", "Enter", 13); await sleep(1300);
   const withFound = await projectRows();
   await b.ev("history.back()"); await sleep(1500);
   await b.ev("history.forward()"); await sleep(1500);
@@ -158,8 +150,9 @@ b.ok(await b.ev(`[...document.querySelectorAll("${S} [data-sidebar-browse]")].ev
 
 // 11 · Recently opened (Find) follows the visit order across a reload.
 await b.go("/" + E, 2500);
-await b.click(`${S} [data-sidebar-find-project] button`); await sleep(700);
-const firstRecent = await b.ev(`document.querySelector("[data-sidebar-overlay-panel] [role=group][aria-label='Recently opened Projects'] [data-switcher-row]")?.innerText.split("\\n")[0].trim()`);
+await finderOpen();
+const firstRecent = await b.ev(`(() => { const g = [...document.querySelectorAll("${PF} [cmdk-group]")].find((x) => /Recently opened/.test(x.querySelector("[cmdk-group-heading]")?.textContent || "")); return g?.querySelector("[data-finder-item]")?.innerText.split("\\n")[0].trim() ?? null; })()`);
+await keyPress("Escape", "Escape", 27);
 b.ok(/Project name 41/.test(firstRecent ?? ""), "Recently opened: the last visited Project is first (persisted)", firstRecent);
 
 // 12 · Phone drawer: Find is a full-screen sheet with the same groups.
@@ -167,8 +160,8 @@ await b.viewport(390, 844); await sleep(800);
 await b.go("/" + E, 2500);
 await b.click("[data-luxia-nav-opener]"); await sleep(700);
 await b.click(`${S} [data-sidebar-find-project] button`); await sleep(700);
-const sheet = await b.ev(`(() => { const p = document.querySelector("[id] [data-find-project-group]")?.closest("[role=navigation]"); if (!p) return null; const r = p.getBoundingClientRect(); return { w: Math.round(r.width), groups: [...p.querySelectorAll("[data-find-project-group]")].map((g) => g.textContent.trim()) }; })()`);
-b.ok(sheet && sheet.groups.length >= 1 && sheet.w >= 260, "phone: Find a Project fills the drawer with the same groups", sheet);
+const sheet = await b.ev(`(() => { const p = document.querySelector("${PF}"); if (!p) return null; const r = p.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), groups: [...p.querySelectorAll("[cmdk-group-heading]")].map((g) => g.textContent.trim()) }; })()`);
+b.ok(sheet && sheet.groups.length >= 1 && sheet.w === 390 && sheet.h === 844, "phone: Find a Project is a full-height sheet with the same groups", sheet);
 await shot("phone-find");
 
 process.exit(b.done() ? 1 : 0);

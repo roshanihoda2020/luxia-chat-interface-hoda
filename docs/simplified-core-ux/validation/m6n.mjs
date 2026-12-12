@@ -77,12 +77,13 @@ await b.click("[data-sidebar-find-project] button"); await sleep(600);
 b.ok(await has('input[placeholder="Search Projects"]'), "Find a Project opens the browse panel with search");
 b.ok((await b.ev(`document.activeElement?.getAttribute("placeholder")`)) === "Search Projects", "focus moves to the panel's search");
 b.ok((await b.ev(`document.querySelector("[data-sidebar-find-project] button").getAttribute("aria-expanded")`)) === "true", "Find a Project announces the open panel");
-await b.type('input[placeholder="Search Projects"]', "name 07"); await sleep(400);
-const results = await b.ev(`[...document.querySelectorAll('[aria-label="Find a Project"] a')].map((x)=>x.getAttribute("aria-label"))`);
+// P3-N3: Find a Project is the shared finder (the old browse panel is retired for the full sidebar).
+await b.ev(`document.querySelector("[data-find-project-finder] [data-finder-input]")?.focus()`); await b.send("Input.insertText", { text: "name 07" }); await sleep(450);
+const results = await b.ev(`[...document.querySelectorAll("[data-find-project-finder] [data-finder-item]")].map((x) => x.innerText.split("\\n")[0])`);
 b.ok(results.length >= 1 && results.every((r) => /07/.test(r)), "search filters the Projects", results);
-await b.ev(`document.querySelector('[aria-label="Find a Project"] a').click()`); await sleep(1800);
+await b.ev(`document.querySelector("[data-find-project-finder] [data-finder-item]").click()`); await sleep(1800);
 b.ok((await path()) === "/projects/project-07", "picking a result opens that Project", await path());
-b.ok(await b.ev(`!!document.querySelector('[data-sidebar-active-project]')&&document.querySelector('[data-sidebar-active-project]').innerText.includes("07")`), "the picked Project becomes the open Project in the tree");
+b.ok(await b.ev(`!!document.querySelector('[data-sidebar-active-project]')&&document.querySelector('[data-sidebar-active-project]').innerText.includes("07")`), "the picked Project becomes the open Project in the sidebar");
 
 // 6 · Chats browse panel keeps search and bulk delete
 await b.go(P("/projects/project-06"), 2500);

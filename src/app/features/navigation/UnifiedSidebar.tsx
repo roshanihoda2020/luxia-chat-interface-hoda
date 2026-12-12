@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { forwardRef, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import { Check, ChevronRight, Compass, History, MoreHorizontal, Plus, Search, SquarePen, Users, WandSparkles } from "lucide-react";
 import { LuxiaPipelineIcon, LuxiaSidebarIcons, type LuxiaIconProps } from "@/assets/icons";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/components/ui/tooltip";
+import { ResourceFinder, type FinderItem } from "./ResourceFinder";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,13 +30,18 @@ export interface SidebarWorkspace {
    * start of the session (a Project opened from outside the visible rows is inserted at the top), then
    * the most recently updated. The order does not change while the user moves between listed Projects.
    */
-  projects: { id: string; name: string }[];
+  projects: { id: string; name: string; role?: string }[];
   /** Projects this user opened, most recent first (Find a Project: Recently opened). */
   recentProjectIds?: string[];
   /** Per-user key prefix for remembered expansion state. */
   storageScope?: string;
   /** Recent conversations of every kind, most recent first. */
   recent: { key: string; id: string; title: string; kind: WorkspaceChatKind; projectId?: string; projectName?: string; pinned?: boolean }[];
+  /**
+   * Every conversation this user can open (Find a chat), most recent first: Ask Luxia, Galaxy and
+   * Constellation chats from the accessible data. `detail` names the knowledge (Constellation).
+   */
+  conversations?: { key: string; id: string; title: string; kind: WorkspaceChatKind; projectId?: string; projectName?: string; detail?: string }[];
   activeChatId: string | null;
   activeAskId: string | null;
   /** The All conversations view is open. */
@@ -144,6 +150,30 @@ const FindIcon: Icon = ({ size = 16, color }) => <Search size={size} color={colo
 const NewProjectIcon: Icon = ({ size = 16, color }) => <Plus size={size} color={color ?? "currentColor"} strokeWidth={STROKE} aria-hidden />;
 const RecentIcon: Icon = ({ size = 16, color }) => <History size={size} color={color ?? "currentColor"} strokeWidth={STROKE} aria-hidden />;
 const MoreIcon: Icon = ({ size = 16, color }) => <MoreHorizontal size={size} color={color ?? "currentColor"} strokeWidth={STROKE} aria-hidden />;
+
+/** A sidebar row that opens a finder (Find a Project, Find a chat): same geometry as a navigation row. */
+const FinderTriggerRow = forwardRef<HTMLButtonElement, { icon: Icon; label: string; meta?: string; ariaLabel?: string; touch?: boolean; open: boolean } & ButtonHTMLAttributes<HTMLButtonElement>>(
+  function FinderTriggerRow({ icon: RowIcon, label, meta, ariaLabel, touch, open, className: _ignored, ...rest }, ref) {
+    return (
+      <button
+        ref={ref}
+        type="button"
+        {...rest}
+        aria-label={ariaLabel ?? label}
+        aria-haspopup="dialog"
+        title={label}
+        className={`luxia-sidebar-row flex ${touch ? "h-[44px]" : "h-[36px]"} w-full min-w-0 items-center gap-3 rounded-[10px] px-3 text-left ${FOCUS}`}
+        style={open ? { background: "rgba(255,255,255,0.06)" } : undefined}
+      >
+        <span className="flex-shrink-0" aria-hidden><RowIcon size={16} color="rgba(255,255,255,0.6)" /></span>
+        <span className="min-w-0 flex-1 truncate luxia-type-nav-sidebar font-semibold" style={{ color: TEXT }}>{label}</span>
+        {meta ? <span aria-hidden className="flex-shrink-0 luxia-type-caption tabular-nums" style={{ color: MUTED }}>{meta}</span> : null}
+      </button>
+    );
+  },
+);
+
+const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
 
 function kindIcon(kind: WorkspaceChatKind): Icon {
   if (kind === "ask") return AskIcon;
@@ -476,6 +506,83 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
     },
   };
 
+  // Finders (one component): Find a Project and Find a chat. Light, anchored, modal while open.
+  const [finder, setFinder] = useState<null | "project" | "chat">(null);
+  const [chatScope, setChatScope] = useState<"all" | "project">("all");
+  const finderIcon = (RowIcon: Icon) => <RowIcon size={16} color="currentColor" />;
+  const projectFinder = (trigger: ReactElement) => {
+    const all = workspace.projects.slice().sort(byName);
+    const toItem = (entry: { id: string; name: string; role?: string }): FinderItem => ({
+      id: entry.id, label: entry.name, trailing: entry.role, current: project?.id === entry.id, icon: finderIcon(LuxiaProjectsIcon),
+    });
+    const byId = new Map(all.map((entry) => [entry.id, entry]));
+    const recentlyOpened = (workspace.recentProjectIds ?? []).filter((projectId) => byId.has(projectId) && projectId !== project?.id).slice(0, 5);
+    const groups = all.length > 7 && recentlyOpened.length
+      ? [{ heading: "Recently opened", items: recentlyOpened.map((projectId) => ({ ...toItem(byId.get(projectId)!), id: `recent:${projectId}` })) }, { heading: `All Projects (${all.length})`, items: all.map(toItem) }]
+      : [{ heading: `All Projects (${all.length})`, items: all.map(toItem) }];
+    return (
+      <ResourceFinder
+        open={finder === "project"}
+        onOpenChange={(open) => setFinder(open ? "project" : null)}
+        trigger={trigger}
+        title="Find a Project"
+        scopeLine={`${all.length} ${all.length === 1 ? "Project" : "Projects"} you're a member of`}
+        placeholder="Search Projects"
+        groups={groups}
+        all={all.map(toItem)}
+        noun={["Project", "Projects"]}
+        emptyText="No matching Projects."
+        onSelect={(item) => { setFinder(null); go(() => workspace.onOpenProject(item.id.replace(/^recent:/, "")))(); }}
+        footer={workspace.canCreateProject ? { label: "New Project", icon: "plus", onSelect: () => { setFinder(null); go(workspace.onNewProject)(); } } : undefined}
+        sheet={touch}
+        dataAttr="data-find-project-finder"
+      />
+    );
+  };
+  const chatFinder = (trigger: ReactElement) => {
+    const source = workspace.conversations ?? workspace.recent;
+    const inScope = chatScope === "project" && project ? source.filter((item) => item.projectId === project.id) : source;
+    const openId = (item: { kind: WorkspaceChatKind; id: string }) => (item.kind === "ask" ? item.id === workspace.activeAskId : item.id === workspace.activeChatId);
+    const toItem = (item: (typeof source)[number]): FinderItem => {
+      const detail = "detail" in item ? item.detail : undefined;
+      return {
+        id: item.key,
+        label: item.title,
+        detail: item.kind === "ask" ? "Ask Luxia" : item.kind === "galaxy" ? `${item.projectName ?? ""} · Galaxy` : [item.projectName, detail].filter(Boolean).join(" · "),
+        keywords: [item.projectName ?? "", detail ?? "", item.kind === "galaxy" ? "Galaxy" : ""],
+        current: openId(item),
+        currentLabel: "Open",
+        icon: finderIcon(kindIcon(item.kind)),
+      };
+    };
+    const byKey = new Map(source.map((item) => [item.key, item]));
+    return (
+      <ResourceFinder
+        open={finder === "chat"}
+        onOpenChange={(open) => { setFinder(open ? "chat" : null); if (open) setChatScope("all"); }}
+        trigger={trigger}
+        title="Find a chat"
+        scopeLine={chatScope === "project" && project ? `Every conversation you can open in ${project.label}` : "Every conversation you can open"}
+        scopes={project ? [{ value: "all", label: "All Projects" }, { value: "project", label: project.label }] : undefined}
+        scope={chatScope}
+        onScopeChange={(value) => setChatScope(value === "project" ? "project" : "all")}
+        placeholder="Search by chat, Project or Constellation"
+        groups={[{ heading: "Recent", items: inScope.slice(0, 8).map(toItem) }]}
+        all={inScope.map(toItem)}
+        noun={["conversation", "conversations"]}
+        emptyText="No matching conversations."
+        onSelect={(item) => {
+          const target = byKey.get(item.id);
+          setFinder(null);
+          if (target) go(() => (target.kind === "ask" ? workspace.onOpenAsk(target.id) : workspace.onOpenChat(target.id)))();
+        }}
+        footer={{ label: "Open All conversations", icon: "arrow", onSelect: () => { setFinder(null); go(workspace.onAllChats)(); } }}
+        sheet={touch}
+        dataAttr="data-find-chat-finder"
+      />
+    );
+  };
+
   // Expansion is remembered per user and per Project; the open Project's pages show until collapsed.
   const scope = workspace.storageScope ? `${workspace.storageScope}:` : "";
   const [projectOpenChoice, setProjectOpenChoice] = useScopedChoice(`${scope}project-open:${project?.id ?? "none"}`);
@@ -695,6 +802,9 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
         onNavigate={go(workspace.onNewChat)}
         dataGuide="sidebar-new-chat"
       />
+      <div data-sidebar-find-chat="">
+        {chatFinder(<FinderTriggerRow icon={FindIcon} label="Find a chat" touch={touch} open={finder === "chat"} />)}
+      </div>
       <SidebarRow icon={LuxiaHomeIcon} label="Home" touch={touch} state={homeState} onNavigate={go(props.onHome)} />
 
       <div role="group" aria-labelledby={projectsLabelId} data-guide="sidebar-projects">
@@ -729,15 +839,9 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
         ) : null}
         <div className="space-y-0.5" ref={listRef}>
           {workspace.projects.length > 1 ? (
-            <SidebarRow
-              icon={FindIcon}
-              label={`Find a Project (${workspace.projects.length})`}
-              ariaLabel={`Find a Project, all ${workspace.projects.length} Projects`}
-              touch={touch}
-              opens={panel("projects")}
-              onNavigate={(trigger) => props.onTogglePanel("projects", trigger)}
-              dataAttrs={{ "data-sidebar-find-project": "" }}
-            />
+            <div data-sidebar-find-project="">
+              {projectFinder(<FinderTriggerRow icon={FindIcon} label="Find a Project" meta={String(workspace.projects.length)} ariaLabel={`Find a Project, all ${workspace.projects.length} Projects`} touch={touch} open={finder === "project"} />)}
+            </div>
           ) : null}
           {listed.map((entry) => {
             const isActive = project?.id === entry.id;

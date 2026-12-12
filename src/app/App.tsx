@@ -7911,8 +7911,24 @@ export default function App() {
     sidebarBaseOrderRef.current = orderedProjects.map((project) => project.id);
     const currentIndex = contextProjectId ? orderedProjects.findIndex((project) => project.id === contextProjectId) : -1;
     if (currentIndex >= SIDEBAR_PROJECT_ROWS) orderedProjects.unshift(...orderedProjects.splice(currentIndex, 1));
+    // Find a chat: every conversation this user can open (not only the started ones in Recent).
+    const constellationName = new Map(allConstellations.map((entry) => [entry.id, entry.label]));
+    const recentRank = new Map(recent.map((item, index) => [item.key, index]));
+    const conversations = [
+      ...saved.filter((chat) => projectName.has(chat.projectId)).map((chat) => ({
+        key: `chat:${chat.id}`,
+        id: chat.id,
+        title: chat.label,
+        kind: (chat.chatType === "galaxy" ? "galaxy" : "constellation") as "galaxy" | "constellation",
+        projectId: chat.projectId,
+        projectName: projectName.get(chat.projectId),
+        detail: chat.chatType === "galaxy" ? undefined : (chat.constellationId ? constellationName.get(chat.constellationId) : undefined),
+      })),
+      ...asks.map(({ key, id, title, kind }) => ({ key, id, title, kind, projectId: undefined, projectName: undefined, detail: undefined })),
+    ].sort((a, b) => (recentRank.get(a.key) ?? Number.MAX_SAFE_INTEGER) - (recentRank.get(b.key) ?? Number.MAX_SAFE_INTEGER) || a.title.localeCompare(b.title, undefined, { numeric: true }));
     return {
-      projects: orderedProjects.map((project) => ({ id: project.id, name: project.name })),
+      projects: orderedProjects.map((project) => ({ id: project.id, name: project.name, role: project.viewerProjectRole ?? undefined })),
+      conversations,
       recentProjectIds: projectVisits,
       storageScope: prototypeUserId,
       recent,
