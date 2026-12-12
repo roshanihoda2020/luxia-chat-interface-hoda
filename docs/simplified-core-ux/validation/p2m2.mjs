@@ -61,6 +61,7 @@ const total = Number(/\((\d+)\)/.exec(findLabel)?.[1] ?? 0);
 b.ok(panel && panel.groups[0] === "Recently opened" && panel.groups.includes(`All Projects (${total})`), "Find: Recently opened, then All Projects (N)", panel?.groups);
 b.ok(panel && panel.rows >= total, "Find: every Project is listed (no silent cap)", { rows: panel?.rows, total });
 b.ok(panel?.focusSearch, "Find: focus starts in the search field");
+b.ok(await b.ev(`(() => { const p = document.querySelector("[data-sidebar-overlay-panel]"); return p.getAttribute("role") === "dialog" && p.getAttribute("aria-label") === "Find a Project"; })()`), "Find: a named dialog for assistive technology");
 await shot("find-open");
 await b.type("[data-sidebar-overlay-panel] input[type=search]", "Project"); await sleep(500);
 const search = await b.ev(`({ status: document.querySelector("[data-sidebar-overlay-panel] [data-secondary-status]")?.innerText, rows: document.querySelectorAll("[data-sidebar-overlay-panel] [data-switcher-row]").length })`);
@@ -124,6 +125,13 @@ const cur = await currentRows();
 b.ok(cur.length === 1, "exactly one current row in the sidebar", cur);
 b.ok(await b.ev(`/Chats, all \\d+ in Project name 01/.test(document.querySelector("${S} [data-sidebar-section=chats] button")?.getAttribute("aria-label") ?? "")`), "the Chats row is the way to all chats (with its count)");
 await shot("chat-latest-chats");
+
+// 10b · The Galaxy page marks the Project's Galaxy row (one rule for every Project page).
+await b.go("/projects/project-01/galaxy" + E, 2500);
+const gcur = await currentRows();
+b.ok(gcur.length === 1 && await b.ev(`!!document.querySelector("${S} [data-sidebar-section=galaxy] [aria-current=page]")`), "Galaxy page: the Project's Galaxy row is the one current row", gcur);
+// 10c · Section search buttons appear only on hover or focus (no clutter at rest).
+b.ok(await b.ev(`[...document.querySelectorAll("${S} [data-sidebar-browse]")].every((x) => getComputedStyle(x).opacity === "0")`), "section search buttons are hidden at rest");
 
 // 11 · Recently opened (Find) follows the visit order across a reload.
 await b.go("/" + E, 2500);

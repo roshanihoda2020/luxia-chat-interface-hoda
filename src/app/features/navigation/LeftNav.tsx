@@ -823,14 +823,16 @@ function ProjectSwitcherRow({
           {label}
         </span>
       </span>
-      <span
-        className="flex-shrink-0 luxia-type-caption truncate"
-        style={{ color: "rgba(255,255,255,0.4)", maxWidth: "42%" }}
-        title={roleLabel}
-        aria-hidden
-      >
-        {roleLabel}
-      </span>
+      {wrap && /^member$/i.test(roleLabel) ? null : (
+        <span
+          className="flex-shrink-0 luxia-type-caption truncate"
+          style={{ color: wrap ? "rgba(255,255,255,0.64)" : "rgba(255,255,255,0.4)", maxWidth: wrap ? "38%" : "42%" }}
+          title={roleLabel}
+          aria-hidden
+        >
+          {roleLabel}
+        </span>
+      )}
       {active ? (
         <Check
           size={14}
@@ -1504,7 +1506,8 @@ export function LeftNav({
         // [chats bulk delete] Escape that belongs to a dialog, menu or popover (a delete confirmation, the
         // Open tabs menu, a dropdown) only closes that layer, never the Chats panel behind it.
         const origin = event.target instanceof Element ? event.target : null;
-        if (origin?.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper]')) return;
+        const layer = origin?.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper]');
+        if (layer && !layer.hasAttribute("data-sidebar-overlay-panel")) return;
         event.preventDefault();
         // In selection mode, Escape first leaves selection (the panel stays open).
         if (chatSelecting) { exitChatSelection(); return; }
@@ -2720,7 +2723,7 @@ export function LeftNav({
       {aside}
       {workspace && desktopSecondaryRail ? (
         // Unified sidebar: browse panels open over the page, so the page never moves.
-        <div className="absolute left-full top-0 z-[30] h-full" style={{ boxShadow: "16px 0 40px rgba(8,5,18,0.28)" }} data-sidebar-overlay-panel="">
+        <div className="absolute left-full top-0 z-[30] h-full" style={{ boxShadow: "16px 0 40px rgba(8,5,18,0.28)" }} data-sidebar-overlay-panel="" role="dialog" aria-modal="false" aria-label={flyout === "projects" ? "Find a Project" : flyout ? `${flyout.charAt(0).toUpperCase()}${flyout.slice(1)}` : undefined}>
           {desktopSecondaryRail}
         </div>
       ) : desktopSecondaryRail}

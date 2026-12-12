@@ -754,8 +754,30 @@ Temporary Chrome profiles from the validation helper once reached about 95 GB (8
   - Latest 4 chats under the current Project's Chats row (D15). Known trade-off for review: the same chat can
     also appear in Recent (Recent stays a stable, cross-Project history; only one row is ever current).
   - Find a Project: overlay, no caps, counts, Recently opened, keyboard, wrapping long names.
+- **P2-M2 independent review (AI): accept with fixes.** Fixed (in the P2-M3 checkpoint):
+  - Galaxy pages mark the Project's Galaxy row as current (not the Recent row): one rule for every Project page;
+  - section search buttons in the Project's pages appear only on hover or focus, and not in the phone drawer
+    (less clutter; "Constellations" no longer truncates on phones); counts and chevrons stay;
+  - the Find panel over the page is a named, non-modal dialog ("Find a Project");
+  - Find a Project shows a role only when it adds information (not for plain Members), so names stay on one line.
+  - Rail findings (Find uses the Project icon; 18 icons; More and Organization spelled out) were already
+    addressed by P2-M3.
+  - Kept, by decision: the same chat may appear under the current Project and in Recent (Recent stays a stable
+    history; only one row is current); Projects opened from Find push the last listed Project out (4 rows).
+- **P2-M3 · sidebar visual quality & rail: done.** One icon set and line weight; idle 600 / current path 700;
+  2 px row gaps; a rail of at most 15 icons with Recent, More and Organization menus (Recent has its own history
+  icon so it is not confused with a Project's Chats); tooltips on hover and keyboard focus; the rail follows the
+  window across 1280 px until the user chooses (D21).
 
 ## 10. Test results (latest checkpoint)
+
+- **P2-M3 + P2-M2 review fixes:** tsc and build pass. Full regression **1164 checks in 27 runs, 0 failures**
+  (`p2m3` 18 new). After the M2 review fixes: `p2m2` 34, `p2m3` 18, `p2m1` 28, `m6n` 46, `m7h` 13, `m6s` 11, `pos`
+  111, `m1` 23, `m8r` 18, `m6c` 9, all passing. **Original mode:** byte comparison against the frozen reference
+  build was not stable on this machine during this run; the reference build compared with itself also differed
+  on 2 of 10 screens (1,311–1,935 pixels with any channel off by more than 16). Dev vs reference: 8 of 10 screens
+  identical and 2 within the same noise (1,490 and 1,997 pixels). Earlier runs today were 10/10 byte-identical.
+  Screenshots are taken with animations, transitions and the caret disabled.
 
 - **P2-M2 + P2-M1 review fixes:** tsc and build pass. Full regression **1146 checks in 26 runs**; after the openly
   updated assertions below, all pass: `p2m1` 28 (review fixes added), `p2m2` 31 (new); `m6n` 46 (two assertions

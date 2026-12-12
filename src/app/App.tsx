@@ -1618,9 +1618,26 @@ export default function App() {
   // Save only the user's own toggles: the first value can be the width-based default (no choice yet),
   // which must not become a stored choice.
   const leftNavPreferenceInitialRef = useRef(true);
+  const leftNavAutoChangeRef = useRef(false);
+  // Refined variants (D21): until the user chooses, the rail follows the window across 1280 px.
+  useEffect(() => {
+    if (!refinedChatUx) return;
+    let stored: string | null = null;
+    try { stored = localStorage.getItem(LEFT_NAV_COLLAPSED_STORAGE_KEY); } catch { /* prototype only */ }
+    if (stored !== null) return;
+    const wantRail = viewportWidth < 1280;
+    if (wantRail !== leftNavCollapsedPreference) {
+      leftNavAutoChangeRef.current = true;
+      setLeftNavCollapsedPreference(wantRail);
+    }
+  }, [viewportWidth]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (leftNavPreferenceInitialRef.current) {
       leftNavPreferenceInitialRef.current = false;
+      return;
+    }
+    if (leftNavAutoChangeRef.current) {
+      leftNavAutoChangeRef.current = false;
       return;
     }
     try {

@@ -1,19 +1,15 @@
 import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { ChevronRight, Compass, MoreHorizontal, Plus, Search, SquarePen, Users, WandSparkles } from "lucide-react";
+import { Check, ChevronRight, Compass, History, MoreHorizontal, Plus, Search, SquarePen, Users, WandSparkles } from "lucide-react";
+import { LuxiaPipelineIcon, LuxiaSidebarIcons, type LuxiaIconProps } from "@/assets/icons";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/components/ui/tooltip";
 import {
-  LuxiaChatIcon,
-  LuxiaConstellationIcon,
-  LuxiaDashboardIcon,
-  LuxiaDatasourceIcon,
-  LuxiaGalaxyIcon,
-  LuxiaHomeIcon,
-  LuxiaPipelineIcon,
-  LuxiaProjectsIcon,
-  LuxiaToolsGalleryIcon,
-  LuxiaUserPermissionsIcon,
-  LuxiaVirtualAssistantIcon,
-  type LuxiaIconProps,
-} from "@/assets/icons";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/app/components/ui/dropdown-menu";
 import type { ProjectNavSection } from "@/app/features/project-overview/types";
 
 /**
@@ -120,12 +116,26 @@ function useScopedChoice(key: string): [boolean | null, (next: boolean) => void]
   }];
 }
 
-const ExploreIcon: Icon = ({ size = 16, color }) => <Compass size={size} color={color ?? "currentColor"} strokeWidth={1.9} aria-hidden />;
-const OrgUsersIcon: Icon = ({ size = 16, color }) => <Users size={size} color={color ?? "currentColor"} strokeWidth={1.75} aria-hidden />;
-const NewChatIcon: Icon = ({ size = 16, color }) => <SquarePen size={size} color={color ?? "currentColor"} strokeWidth={1.9} aria-hidden />;
-const AskIcon: Icon = ({ size = 16, color }) => <WandSparkles size={size} color={color ?? "currentColor"} strokeWidth={1.8} aria-hidden />;
-const FindIcon: Icon = ({ size = 16, color }) => <Search size={size - 2} color={color ?? "currentColor"} strokeWidth={2} aria-hidden />;
-const MoreIcon: Icon = ({ size = 16, color }) => <MoreHorizontal size={size} color={color ?? "currentColor"} strokeWidth={2} aria-hidden />;
+// One icon system in the sidebar: Luxia artwork from the normalised sidebar set; lucide icons at the
+// same 16 px box and the same effective line weight (1.9 on a 24 grid ≈ 1.85 on the Luxia 25 grid).
+const STROKE = 1.9;
+const LuxiaChatIcon: Icon = LuxiaSidebarIcons.chat;
+const LuxiaConstellationIcon: Icon = LuxiaSidebarIcons.constellation;
+const LuxiaDashboardIcon: Icon = LuxiaSidebarIcons.dashboard;
+const LuxiaDatasourceIcon: Icon = LuxiaSidebarIcons.datasource;
+const LuxiaGalaxyIcon: Icon = LuxiaSidebarIcons.galaxy;
+const LuxiaHomeIcon: Icon = LuxiaSidebarIcons.home;
+const LuxiaProjectsIcon: Icon = LuxiaSidebarIcons.projects;
+const LuxiaToolsGalleryIcon: Icon = LuxiaSidebarIcons.tools;
+const LuxiaUserPermissionsIcon: Icon = LuxiaSidebarIcons.userPermission;
+const LuxiaVirtualAssistantIcon: Icon = LuxiaSidebarIcons.vidgets;
+const ExploreIcon: Icon = ({ size = 16, color }) => <Compass size={size} color={color ?? "currentColor"} strokeWidth={STROKE} aria-hidden />;
+const OrgUsersIcon: Icon = ({ size = 16, color }) => <Users size={size} color={color ?? "currentColor"} strokeWidth={STROKE} aria-hidden />;
+const NewChatIcon: Icon = ({ size = 16, color }) => <SquarePen size={size} color={color ?? "currentColor"} strokeWidth={STROKE} aria-hidden />;
+const AskIcon: Icon = ({ size = 16, color }) => <WandSparkles size={size} color={color ?? "currentColor"} strokeWidth={STROKE} aria-hidden />;
+const FindIcon: Icon = ({ size = 16, color }) => <Search size={size} color={color ?? "currentColor"} strokeWidth={STROKE} aria-hidden />;
+const RecentIcon: Icon = ({ size = 16, color }) => <History size={size} color={color ?? "currentColor"} strokeWidth={STROKE} aria-hidden />;
+const MoreIcon: Icon = ({ size = 16, color }) => <MoreHorizontal size={size} color={color ?? "currentColor"} strokeWidth={STROKE} aria-hidden />;
 
 function kindIcon(kind: WorkspaceChatKind): Icon {
   if (kind === "ask") return AskIcon;
@@ -190,25 +200,29 @@ function SidebarRow({
   const pad = depth === 2 ? "pl-[62px]" : depth === 1 ? "pl-[38px]" : "pl-3.5";
   if (rail) {
     return (
-      <button
-        type="button"
-        onClick={(event) => onNavigate(event.currentTarget)}
-        aria-label={name}
-        aria-current={selected ? "page" : undefined}
-        aria-expanded={opens?.expanded}
-        aria-controls={opens?.controls}
-        title={name}
-        data-guide={dataGuide}
-        data-sidebar-row=""
-        data-selected={selected ? "" : undefined}
-        className={`luxia-sidebar-row flex ${height} w-full items-center justify-center rounded-[10px] ${FOCUS}`}
-        {...dataAttrs}
-      >
-        <span className="relative" aria-hidden>
-          <RowIcon size={16} color={iconColor} />
-          {indicator ? <span className="absolute -right-1 -top-0.5 size-[7px] rounded-full" style={{ background: "var(--luxia-cyan-40, #96dbfb)" }} /> : null}
-        </span>
-      </button>
+      <Tooltip delayDuration={250}>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            onClick={(event) => onNavigate(event.currentTarget)}
+            aria-label={name}
+            aria-current={selected ? "page" : undefined}
+            aria-expanded={opens?.expanded}
+            aria-controls={opens?.controls}
+            data-guide={dataGuide}
+            data-sidebar-row=""
+            data-selected={selected ? "" : undefined}
+            className={`luxia-sidebar-row flex ${height} w-full items-center justify-center rounded-[10px] ${FOCUS}`}
+            {...dataAttrs}
+          >
+            <span className="relative" aria-hidden>
+              <RowIcon size={16} color={iconColor} />
+              {indicator ? <span className="absolute -right-1 -top-0.5 size-[7px] rounded-full" style={{ background: "var(--luxia-cyan-40, #96dbfb)" }} /> : null}
+            </span>
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="right" sideOffset={10} data-sidebar-tooltip="">{meta ? `${label} · ${meta}` : label}</TooltipContent>
+      </Tooltip>
     );
   }
   return (
@@ -236,11 +250,11 @@ function SidebarRow({
             <span className="absolute -right-1 -top-0.5 size-[7px] rounded-full" style={{ background: "var(--luxia-cyan-40, #96dbfb)", boxShadow: "0 0 0 2px var(--luxia-sidebar-bg, #1d1238)" }} data-nav-indicator="" />
           ) : null}
         </span>
-        <span className={`min-w-0 flex-1 truncate luxia-type-nav-sidebar ${state === "ancestor" ? "font-semibold" : ""}`} style={{ color: textColor }}>{label}</span>
+        <span className={`min-w-0 flex-1 truncate luxia-type-nav-sidebar ${state === "idle" ? "font-semibold" : ""}`} style={{ color: textColor }}>{label}</span>
         {meta ? <span aria-hidden className="max-w-[42%] flex-shrink-0 truncate luxia-type-caption" style={{ color: MUTED }}>{meta}</span> : null}
         {typeof count === "number" ? <span aria-hidden className="flex-shrink-0 luxia-type-caption tabular-nums" style={{ color: MUTED }}>{count}</span> : null}
       </button>
-      {!search && reserveAction ? <span aria-hidden className={`${touch ? "w-[44px]" : "w-[28px]"} flex-shrink-0`} /> : null}
+      {!search && reserveAction && !touch ? <span aria-hidden className={`${touch ? "w-[44px]" : "w-[28px]"} flex-shrink-0`} /> : null}
       {search ? (
         <button
           type="button"
@@ -250,7 +264,7 @@ function SidebarRow({
           aria-controls={search.controls}
           title={search.label}
           // Always visible (quietly) so the search and bulk actions behind it can be found.
-          className={`inline-flex ${slot} flex-shrink-0 items-center justify-center rounded-[10px] transition-opacity ${touch || search.open ? "opacity-100" : "opacity-60 group-hover/row:opacity-100 focus-visible:opacity-100"} ${FOCUS}`}
+          className={`inline-flex ${slot} flex-shrink-0 items-center justify-center rounded-[10px] transition-opacity ${search.open ? "opacity-100" : "opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100"} ${FOCUS}`}
           style={{ color: "rgba(255,255,255,0.8)" }}
           data-sidebar-browse=""
         >
@@ -276,6 +290,53 @@ function SidebarRow({
   );
 }
 
+type RailMenuItem = { key: string; label: string; meta?: string; icon: Icon; current?: boolean; onSelect: () => void };
+
+/** Rail: one icon that opens a short menu (Recent conversations, More pages, Organization). */
+function RailMenu({ icon: MenuIcon, label, title, items, footer, active }: { icon: Icon; label: string; title: string; items: RailMenuItem[]; footer?: RailMenuItem; active: boolean }) {
+  return (
+    <DropdownMenu>
+      <Tooltip delayDuration={250}>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label={label}
+              data-sidebar-row=""
+              data-selected={active ? "" : undefined}
+              data-sidebar-rail-menu={title}
+              className={`luxia-sidebar-row flex h-[36px] w-full items-center justify-center rounded-[10px] ${FOCUS}`}
+            >
+              <MenuIcon size={16} color={active ? "white" : "rgba(255,255,255,0.6)"} />
+            </button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent side="right" sideOffset={10}>{title}</TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent side="right" align="start" sideOffset={10} className="w-[min(320px,calc(100vw-96px))]" data-sidebar-rail-menu-content={title}>
+        <DropdownMenuLabel className="luxia-type-overline-form" style={{ color: "var(--luxia-text-secondary)" }}>{title}</DropdownMenuLabel>
+        {items.map((item) => (
+          <DropdownMenuItem key={item.key} onSelect={item.onSelect} aria-current={item.current ? "page" : undefined} data-rail-menu-item={item.key}>
+            <item.icon size={16} color="var(--luxia-brand-primary)" />
+            <span className={`min-w-0 flex-1 truncate ${item.current ? "font-bold" : ""}`}>{item.label}</span>
+            {item.meta ? <span className="max-w-[46%] flex-shrink-0 truncate luxia-type-caption" style={{ color: "var(--luxia-text-secondary)" }}>{item.meta}</span> : null}
+            {item.current ? <Check size={14} aria-hidden /> : null}
+          </DropdownMenuItem>
+        ))}
+        {footer ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={footer.onSelect} aria-current={footer.current ? "page" : undefined} data-rail-menu-item={footer.key}>
+              <footer.icon size={16} color="var(--luxia-brand-primary)" />
+              <span className="min-w-0 flex-1 truncate">{footer.label}</span>
+            </DropdownMenuItem>
+          </>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 /** A group without a page of its own (More, Organization): the whole row toggles, chevron on the right. */
 function GroupToggle({ icon: GroupIcon, label, open, controls, onToggle, depth = 0, touch, emphasis }: { icon: Icon; label: string; open: boolean; controls: string; onToggle: () => void; depth?: 0 | 1; touch: boolean; emphasis: boolean }) {
   return (
@@ -288,7 +349,7 @@ function GroupToggle({ icon: GroupIcon, label, open, controls, onToggle, depth =
       data-sidebar-group-toggle=""
     >
       <GroupIcon size={16} color={emphasis ? "rgba(255,255,255,0.88)" : "rgba(255,255,255,0.6)"} />
-      <span className={`min-w-0 flex-1 truncate luxia-type-nav-sidebar ${emphasis ? "font-semibold" : ""}`} style={{ color: emphasis ? "white" : TEXT }}>{label}</span>
+      <span className={`min-w-0 flex-1 truncate luxia-type-nav-sidebar ${emphasis ? "" : "font-semibold"}`} style={{ color: emphasis ? "white" : TEXT }}>{label}</span>
       <span className={`inline-flex ${touch ? "size-[44px]" : "h-[36px] w-[28px]"} flex-shrink-0 items-center justify-center`} style={{ color: "rgba(255,255,255,0.72)" }} aria-hidden>
         <ChevronRight size={16} strokeWidth={2} style={{ transform: open ? "rotate(90deg)" : "none", transition: "transform 160ms ease" }} />
       </span>
@@ -343,7 +404,9 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
   const recent = workspace.recent.slice(0, RECENT_LIMIT);
   const nestedSelectedKey = projectOpen && chatsOpen ? shownProjectChats.find((item) => item.id === workspace.activeChatId)?.key ?? null : null;
   const recentMatchKey = recent.find((item) => (item.kind === "ask" ? item.id === workspace.activeAskId : item.id === workspace.activeChatId))?.key ?? null;
-  const recentSelectedKey = nestedSelectedKey ? null : recentMatchKey;
+  const galaxyRowCurrent = Boolean(project && projectOpen && project.showGalaxy && workspace.activeChatId
+    && workspace.recent.some((item) => item.kind === "galaxy" && item.id === workspace.activeChatId && item.projectId === project.id));
+  const recentSelectedKey = nestedSelectedKey || galaxyRowCurrent ? null : recentMatchKey;
   const conversationSelected = Boolean(nestedSelectedKey || recentMatchKey);
   const inChat = Boolean(workspace.activeChatId);
   const sectionMatch = (target: ProjectNavSection | ProjectNavSection[]) => Boolean(section && (Array.isArray(target) ? target : [target]).includes(section));
@@ -378,48 +441,62 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
   const projectsLabelId = `${id}-projects-label`;
   const recentLabelId = `${id}-recent-label`;
   const panel = (kind: UnifiedPanelKind) => ({ expanded: props.openPanel === kind, controls: props.panelIds[kind] });
-  const searchFor = (kind: UnifiedPanelKind, label: string, count: number) => count > 0
+  const searchFor = (kind: UnifiedPanelKind, label: string, count: number) => count > 0 && !touch
     ? { label, open: props.openPanel === kind, controls: props.panelIds[kind], onOpen: (trigger: HTMLElement) => props.onTogglePanel(kind, trigger) }
     : undefined;
 
   if (rail) {
     // The same destinations as icons. Projects opens Find a Project; the open conversation's section is current.
     const railState = (target: ProjectNavSection | ProjectNavSection[]): RowState => (sectionMatch(target) ? "selected" : "idle");
+    const recentItems: RailMenuItem[] = recent.map((item) => ({
+      key: item.key,
+      label: item.title,
+      meta: item.kind === "ask" ? "Ask Luxia" : item.projectName,
+      icon: kindIcon(item.kind),
+      current: item.key === recentMatchKey,
+      onSelect: go(() => (item.kind === "ask" ? workspace.onOpenAsk(item.id) : workspace.onOpenChat(item.id))),
+    }));
+    const moreItems: RailMenuItem[] = project ? [
+      { key: "vidgets", label: "Vidgets", icon: LuxiaVirtualAssistantIcon, current: sectionMatch(["vidgets", "virtual-assistant"]), onSelect: go(() => project.onSection("vidgets")) },
+      ...(project.showPipelines ? [{ key: "pipelines", label: "Pipelines", icon: LuxiaPipelineIcon as Icon, current: sectionMatch("pipelines"), onSelect: go(() => project.onSection("pipelines")) }] : []),
+      { key: "members", label: "Members & Roles", icon: LuxiaUserPermissionsIcon, current: sectionMatch("members"), onSelect: go(() => project.onSection("members")) },
+    ] : [];
+    const orgItems: RailMenuItem[] = [
+      { key: "users", label: "Users", icon: OrgUsersIcon, current: Boolean(active.users), onSelect: go(props.onUsers) },
+      { key: "access-levels", label: "Access Levels", icon: LuxiaUserPermissionsIcon, current: Boolean(active.accessLevels), onSelect: go(props.onAccessLevels) },
+      ...(props.canAdministerPipelines ? [{ key: "pipeline-admin", label: "Pipeline Admin", icon: LuxiaPipelineIcon as Icon, current: Boolean(active.adminPipelines), onSelect: go(props.onAdminPipelines) }] : []),
+    ];
     return (
-      <nav aria-label="Global workspace" className="space-y-px px-2" data-core-ux-workspace-nav="rail" data-unified-sidebar="rail">
+      <nav aria-label="Global workspace" className="space-y-0.5 px-2" data-core-ux-workspace-nav="rail" data-unified-sidebar="rail">
         <SidebarRow rail icon={NewChatIcon} label={project ? `New chat in ${project.label}` : "New chat with Ask Luxia"} onNavigate={go(workspace.onNewChat)} dataGuide="sidebar-new-chat" />
         <SidebarRow rail icon={LuxiaHomeIcon} label="Home" state={active.home && !workspace.allChatsActive ? "selected" : "idle"} onNavigate={go(props.onHome)} />
-        <SidebarRow rail icon={LuxiaProjectsIcon} label="Find a Project" opens={panel("projects")} onNavigate={(trigger) => props.onTogglePanel("projects", trigger)} dataGuide="sidebar-projects" />
-        <SidebarRow rail icon={LuxiaChatIcon} label="All conversations" state={workspace.allChatsActive ? "selected" : "idle"} onNavigate={go(workspace.onAllChats)} dataGuide="sidebar-chats" />
+        <SidebarRow rail icon={FindIcon} label={`Find a Project (${workspace.projects.length})`} opens={panel("projects")} onNavigate={(trigger) => props.onTogglePanel("projects", trigger)} dataGuide="sidebar-projects" dataAttrs={{ "data-sidebar-find-project": "" }} />
+        <RailMenu icon={RecentIcon} label="Recent conversations" title="Recent" items={recentItems} active={workspace.allChatsActive || Boolean(recentMatchKey)}
+          footer={{ key: "all", label: "All conversations", icon: LuxiaChatIcon, current: workspace.allChatsActive, onSelect: go(workspace.onAllChats) }} />
         {project ? (
           <>
             <Divider rail label={project.label} />
-            <SidebarRow rail icon={LuxiaProjectsIcon} label={`${project.label}, Project overview`} state={projectRowState === "selected" ? "selected" : "idle"} onNavigate={go(() => project.onSection("overview"))} />
-            {project.showGalaxy ? <SidebarRow rail icon={LuxiaGalaxyIcon} label={project.galaxyReady ? "Galaxy" : "Galaxy, ready once documents or data are added"} state={railState("galaxy")} onNavigate={go(() => project.onSection("galaxy"))} /> : null}
+            <SidebarRow rail icon={LuxiaProjectsIcon} label={project.label} meta="Project overview" state={projectRowState === "selected" ? "selected" : "idle"} onNavigate={go(() => project.onSection("overview"))} />
+            {project.showGalaxy ? <SidebarRow rail icon={LuxiaGalaxyIcon} label="Galaxy" meta={project.galaxyReady ? undefined : "ready once documents or data are added"} state={railState("galaxy")} onNavigate={go(() => project.onSection("galaxy"))} /> : null}
             <SidebarRow rail icon={LuxiaConstellationIcon} label="Constellations" state={railState("constellations")} onNavigate={go(() => project.onSection("constellations"))} />
             <SidebarRow rail icon={LuxiaChatIcon} label="Chats" state={railState("chats")} onNavigate={go(() => project.onSection("chats"))} />
             <SidebarRow rail icon={LuxiaDashboardIcon} label="Dashboards" state={railState("dashboard")} onNavigate={go(() => project.onSection("dashboard"))} />
-            <SidebarRow rail icon={LuxiaVirtualAssistantIcon} label="Vidgets" state={railState(["vidgets", "virtual-assistant"])} onNavigate={go(() => project.onSection("vidgets"))} />
-            {project.showPipelines ? <SidebarRow rail icon={LuxiaPipelineIcon} label="Pipelines" state={railState("pipelines")} onNavigate={go(() => project.onSection("pipelines"))} /> : null}
-            <SidebarRow rail icon={LuxiaUserPermissionsIcon} label="Members & Roles" state={railState("members")} onNavigate={go(() => project.onSection("members"))} />
+            <RailMenu icon={MoreIcon} label={`More ${project.label} pages`} title="More" items={moreItems} active={moreItems.some((item) => item.current)} />
           </>
         ) : null}
         <Divider rail />
         <SidebarRow rail icon={LuxiaDatasourceIcon} label="Data Sources" state={active.dataSources ? "selected" : "idle"} onNavigate={go(props.onDataSources)} />
         <SidebarRow rail icon={LuxiaToolsGalleryIcon} label="Tools" state={active.tools ? "selected" : "idle"} onNavigate={go(props.onTools)} />
-        <SidebarRow rail icon={ExploreIcon} label={props.exploreUnread > 0 ? `Explore Luxia, ${props.exploreUnread} new ${props.exploreUnread === 1 ? "update" : "updates"}` : "Explore Luxia"} indicator={props.exploreUnread > 0} state={active.explore ? "selected" : "idle"} onNavigate={go(props.onExplore)} />
-        <Divider rail label="Organization" />
-        <SidebarRow rail icon={OrgUsersIcon} label="Organization: Users" state={active.users ? "selected" : "idle"} onNavigate={go(props.onUsers)} />
-        <SidebarRow rail icon={LuxiaUserPermissionsIcon} label="Organization: Access Levels" state={active.accessLevels ? "selected" : "idle"} onNavigate={go(props.onAccessLevels)} />
-        {props.canAdministerPipelines ? <SidebarRow rail icon={LuxiaPipelineIcon} label="Organization: Pipeline Admin" state={active.adminPipelines ? "selected" : "idle"} onNavigate={go(props.onAdminPipelines)} /> : null}
+        <SidebarRow rail icon={ExploreIcon} label="Explore Luxia" meta={props.exploreUnread > 0 ? `${props.exploreUnread} new ${props.exploreUnread === 1 ? "update" : "updates"}` : undefined} ariaLabel={props.exploreUnread > 0 ? `Explore Luxia, ${props.exploreUnread} new ${props.exploreUnread === 1 ? "update" : "updates"}` : "Explore Luxia"} indicator={props.exploreUnread > 0} state={active.explore ? "selected" : "idle"} onNavigate={go(props.onExplore)} />
+        <RailMenu icon={OrgUsersIcon} label="Organization" title="Organization" items={orgItems} active={orgActive} />
       </nav>
     );
   }
 
   const projectChildren = project ? (
-    <div id={childrenId} hidden={!projectOpen} className="space-y-px" role="group" aria-label={`${project.label} pages`}>
+    <div id={childrenId} hidden={!projectOpen} className="space-y-0.5" role="group" aria-label={`${project.label} pages`}>
       {project.showGalaxy ? (
-        <SidebarRow icon={LuxiaGalaxyIcon} label="Galaxy" meta={project.galaxyReady ? undefined : "Not ready"} ariaLabel={project.galaxyReady ? undefined : "Galaxy, ready once documents or data are added"} depth={1} reserveAction reserveToggle touch={touch} state={sectionState("galaxy")} onNavigate={go(() => project.onSection("galaxy"))} dataAttrs={{ "data-sidebar-section": "galaxy", ...(project.galaxyReady ? {} : { "data-sidebar-not-ready": "" }) }} />
+        <SidebarRow icon={LuxiaGalaxyIcon} label="Galaxy" meta={project.galaxyReady ? undefined : "Not ready"} ariaLabel={project.galaxyReady ? undefined : "Galaxy, ready once documents or data are added"} depth={1} reserveAction reserveToggle touch={touch} state={galaxyRowCurrent ? "selected" : sectionState("galaxy")} onNavigate={go(() => project.onSection("galaxy"))} dataAttrs={{ "data-sidebar-section": "galaxy", ...(project.galaxyReady ? {} : { "data-sidebar-not-ready": "" }) }} />
       ) : null}
       <SidebarRow icon={LuxiaConstellationIcon} label="Constellations" count={project.counts.constellations} depth={1} reserveAction reserveToggle touch={touch} state={sectionState("constellations")} onNavigate={go(() => project.onSection("constellations"))}
         search={searchFor("constellations", "Search Constellations", project.counts.constellations)} dataAttrs={{ "data-sidebar-section": "constellations" }} />
@@ -429,7 +506,7 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
         disclosure={shownProjectChats.length > 0 ? { expanded: chatsOpen, controls: projectChatsId, label: `Latest chats in ${project.label}`, onToggle: () => setChatsOpen(!chatsOpen) } : undefined}
         dataAttrs={{ "data-sidebar-section": "chats" }} />
       {shownProjectChats.length > 0 ? (
-        <div id={projectChatsId} hidden={!chatsOpen} className="space-y-px" role="group" aria-label={`Latest chats in ${project.label}`} data-sidebar-project-chats="">
+        <div id={projectChatsId} hidden={!chatsOpen} className="space-y-0.5" role="group" aria-label={`Latest chats in ${project.label}`} data-sidebar-project-chats="">
           {shownProjectChats.map((item) => (
             <SidebarRow
               key={item.key}
@@ -449,7 +526,7 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
         search={searchFor("dashboard", "Search Dashboards", project.counts.dashboards)} dataAttrs={{ "data-sidebar-section": "dashboard" }} />
       <div data-sidebar-more="">
         <GroupToggle icon={MoreIcon} label="More" depth={1} touch={touch} open={moreOpen} controls={moreId} emphasis={onMorePage} onToggle={() => setMoreOpen(!moreOpen)} />
-        <div id={moreId} hidden={!moreOpen} className="space-y-px" role="group" aria-label={`More ${project.label} pages`}>
+        <div id={moreId} hidden={!moreOpen} className="space-y-0.5" role="group" aria-label={`More ${project.label} pages`}>
           <SidebarRow icon={LuxiaVirtualAssistantIcon} label="Vidgets" count={project.counts.vidgets} depth={2} reserveAction touch={touch} state={sectionState(["vidgets", "virtual-assistant"])} onNavigate={go(() => project.onSection("vidgets"))}
             search={searchFor("vidgets", "Search Vidgets", project.counts.vidgets)} dataAttrs={{ "data-sidebar-section": "vidgets" }} />
           {project.showPipelines ? (
@@ -463,7 +540,7 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
   ) : null;
 
   return (
-    <nav aria-label="Global workspace" className="space-y-px px-3" data-core-ux-workspace-nav="" data-unified-sidebar="">
+    <nav aria-label="Global workspace" className="space-y-0.5 px-3" data-core-ux-workspace-nav="" data-unified-sidebar="">
       <SidebarRow
         icon={NewChatIcon}
         label="New chat"
@@ -505,7 +582,7 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
             ) : null}
           </div>
         ) : null}
-        <div className="space-y-px" ref={listRef}>
+        <div className="space-y-0.5" ref={listRef}>
           {listed.map((entry) => {
             const isActive = project?.id === entry.id;
             return (
@@ -543,7 +620,7 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
         {recent.length === 0 ? (
           <p className="px-3.5 pb-1.5 luxia-type-caption" style={{ color: MUTED }}>Your Ask Luxia and Project chats appear here.</p>
         ) : null}
-        <div className="space-y-px">
+        <div className="space-y-0.5">
           {recent.map((item) => (
             <SidebarRow
               key={item.key}
@@ -576,7 +653,7 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
       />
       <div data-sidebar-organization="">
         <GroupToggle icon={OrgUsersIcon} label="Organization" touch={touch} open={orgOpen} controls={orgId} emphasis={orgActive} onToggle={() => setOrgOpen(!orgOpen)} />
-        <div id={orgId} hidden={!orgOpen} className="space-y-px" role="group" aria-label="Organization">
+        <div id={orgId} hidden={!orgOpen} className="space-y-0.5" role="group" aria-label="Organization">
           <SidebarRow icon={OrgUsersIcon} label="Users" depth={1} touch={touch} state={active.users ? "selected" : "idle"} onNavigate={go(props.onUsers)} />
           <SidebarRow icon={LuxiaUserPermissionsIcon} label="Access Levels" depth={1} touch={touch} state={active.accessLevels ? "selected" : "idle"} onNavigate={go(props.onAccessLevels)} />
           {props.canAdministerPipelines ? (

@@ -384,6 +384,22 @@ Plan and design: the Phase 2 Expert Review package (owner-approved 11 Dec 2026).
     (`data-sidebar-overlay-panel`), so the page no longer shifts by 280 px; a pointer press outside closes them.
     `App.tsx` no longer adds the panel width to the layout width for the unified sidebar.
   - Test: `validation/p2m2.mjs`.
+- **P2-M3 · sidebar visual quality & rail (c, e)**
+  - **One icon set.** `src/assets/icons/sidebar/*.svg`: the Luxia navigation artwork on a square 25-unit box
+    (non-square artwork centred with a `0 -2.5 25 25` viewBox) with one stroke (1.85; Galaxy and Constellation
+    1.7 for their finer detail), exported as `LuxiaSidebarIcons` (`assets/icons/index.tsx`). The original icons are
+    unchanged and still used everywhere else. Lucide icons in the sidebar use stroke 1.9 at 16 px (≈ the same
+    line weight); chevron controls keep 2.
+  - **Weights.** Idle labels 600; the current row and its parents 700 (was the reverse: idle 700, parent 600).
+  - **Spacing.** 2 px between rows (`space-y-0.5`).
+  - **Rail.** At most 15 icons inside a Project (was 18): New chat, Home, Find a Project (search icon, distinct
+    from the Project overview icon), Recent ▸ (menu with the recent conversations and All conversations), the
+    Project's Overview, Galaxy, Constellations, Chats, Dashboards and More ▸ (Vidgets, Pipelines, Members & Roles),
+    Data Sources, Tools, Explore Luxia and Organization ▸ (Users, Access Levels, Pipeline Admin). Menus are Radix
+    `DropdownMenu`s; every rail icon has the design-system tooltip on hover and keyboard focus (no native title).
+  - **Rail follows the window (D21).** `App.tsx`: until the user toggles the sidebar (no stored choice), crossing
+    1280 px switches between rail and full sidebar; the automatic change is never stored. A manual choice wins.
+  - Test: `validation/p2m3.mjs`.
 
 ## 7. Preview-only Demo Infrastructure — preview-only, never ships
 - **Objective:** design review and A/B comparison.
