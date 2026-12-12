@@ -5,7 +5,9 @@ import { coreUxVariant, setCoreUxPreview, setCoreUxVariant, useCoreUxPreview, ty
  * Slim tab on the top edge, shown only while the Simplified Core UX preview is on.
  * "Show original" switches this tab back to the unchanged Luxia experience.
  */
-export function CoreUxPreviewBanner({ demo }: {
+export function CoreUxPreviewBanner({ demo, contentLeft = 0 }: {
+  /** Where the page content starts (after the sidebar and an open panel), so the tab never covers them. */
+  contentLeft?: number;
   /**
    * Design review: Restart First-Time Demo (a fresh, isolated first-time demo user) and, while one is
    * signed in, a way back to the user from before.
@@ -18,7 +20,8 @@ export function CoreUxPreviewBanner({ demo }: {
     <div
       data-core-ux-banner
       role="status"
-      className="pointer-events-none fixed inset-x-0 top-0 z-[60] flex justify-center"
+      className="pointer-events-none fixed right-0 top-0 z-[60] flex justify-center"
+      style={{ left: contentLeft }}
     >
       <div className="pointer-events-auto flex max-w-[calc(100vw-72px)] items-center gap-1 whitespace-nowrap rounded-b-xl sm:max-w-none sm:gap-3 bg-[var(--luxia-brand-primary,#2B1A4E)] px-1.5 py-1 text-[11px] text-white shadow-md sm:px-3.5 sm:text-[12px]">
         <span className="flex items-center gap-1.5 font-medium">

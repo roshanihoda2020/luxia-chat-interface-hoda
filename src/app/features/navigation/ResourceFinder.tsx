@@ -1,4 +1,5 @@
 import { useId, useMemo, useState, type ReactElement, type ReactNode } from "react";
+import { LX } from "@/app/features/active-data-tables/luxiaTokens";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Command as CommandPrimitive } from "cmdk";
@@ -61,23 +62,61 @@ export interface ResourceFinderProps {
   emptyAllText?: string;
   onSelect: (item: FinderItem) => void;
   footer?: { label: string; icon?: "plus" | "arrow"; onSelect: () => void };
+  /** Several footer actions; computed from the current query and its match count. */
+  footers?: (query: string, total: number) => FinderFooter[];
+  /** Show at most this many matches; the rest is reached through a footer (e.g. "See all N matches"). */
+  resultLimit?: number;
+  /** Match the whole query as typed (the Projects panel's rule), so "See all N matches" agrees with the panel. */
+  matchPhrase?: boolean;
+  /** "dark": the original Secondary Sidebar's dark language (quick Project switch). Default light. */
+  tone?: "light" | "dark";
+  /** No visible title block (the search field leads); the title stays as the accessible name. */
+  compactHeader?: boolean;
+  /** Popover width in px (default 380). */
+  width?: number;
   /** Phone: full-height sheet instead of an anchored popover. */
   sheet?: boolean;
   side?: "right" | "bottom";
   dataAttr: string;
 }
 
-const INK = "var(--luxia-purple-70)";
-const MUTED = "var(--luxia-text-muted)";
-const ITEM = "flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-[10px] px-2 py-1.5 outline-none data-[selected=true]:bg-[var(--luxia-opacity-brand-secondary-08)]";
+export interface FinderFooter {
+  key: string;
+  label: string;
+  meta?: string;
+  icon?: "plus" | "arrow";
+  onSelect: () => void;
+}
 
-function matches(item: FinderItem, q: string) {
+const LIGHT = {
+  ink: "var(--luxia-purple-70)",
+  muted: "var(--luxia-text-muted)",
+  item: "flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-[10px] px-2 py-1.5 outline-none data-[selected=true]:bg-[var(--luxia-opacity-brand-secondary-08)]",
+  accent: "var(--luxia-purple-60)",
+  ring: "focus-visible:ring-[var(--luxia-purple-60)]",
+};
+// The original Secondary Sidebar's language: dark surface, white text, quiet highlight, cyan check.
+const DARK = {
+  ink: "rgba(255,255,255,0.92)",
+  muted: "rgba(255,255,255,0.56)",
+  item: "flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-[8px] px-2 py-1 outline-none data-[selected=true]:bg-[rgba(255,255,255,0.08)]",
+  accent: "#96DBFB",
+  ring: "focus-visible:ring-[#96dbfb]",
+};
+
+function matches(item: FinderItem, q: string, phrase?: boolean) {
   const text = [item.label, item.detail ?? "", ...(item.keywords ?? [])].join(" ").toLowerCase();
+  if (phrase) return text.includes(q);
   return q.split(/\s+/).filter(Boolean).every((part) => text.includes(part));
 }
 
 function FinderBody({ props, titleId, onClose }: { props: ResourceFinderProps; titleId: string; onClose: () => void }) {
-  const { title, scopeLine, scopes, scope, onScopeChange, placeholder, groups, all, noun, emptyText, emptyAllText, onSelect, footer, sheet } = props;
+  const { title, scopeLine, scopes, scope, onScopeChange, placeholder, groups, all, noun, emptyText, emptyAllText, onSelect, footer, sheet, resultLimit, footers, compactHeader } = props;
+  const dark = props.tone === "dark";
+  const T = dark ? DARK : LIGHT;
+  const INK = T.ink;
+  const MUTED = T.muted;
+  const ITEM = T.item;
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   // Every match is listed; names that equal, start with or contain the whole query come first.
@@ -90,10 +129,12 @@ function FinderBody({ props, titleId, onClose }: { props: ResourceFinderProps; t
       if (label.includes(q)) return 2;
       return 3;
     };
-    return all.filter((item) => matches(item, q)).map((item, index) => ({ item, index, r: rank(item) }))
+    return all.filter((item) => matches(item, q, props.matchPhrase)).map((item, index) => ({ item, index, r: rank(item) }))
       .sort((a, b) => a.r - b.r || a.index - b.index).map(({ item }) => item);
   }, [all, q]);
-  const shownGroups = q ? [{ heading: "", items: results }] : groups;
+  const shownResults = resultLimit ? results.slice(0, resultLimit) : results;
+  const shownGroups = q ? [{ heading: resultLimit && results.length > resultLimit ? `Top matches · ${results.length}` : "", items: shownResults }] : groups;
+  const footerItems: FinderFooter[] = footers ? footers(query.trim(), results.length) : footer ? [{ key: "__footer", ...footer }] : [];
   const row = (item: FinderItem) => (
     <CommandPrimitive.Item
       key={item.id}
@@ -103,23 +144,25 @@ function FinderBody({ props, titleId, onClose }: { props: ResourceFinderProps; t
       data-finder-item={item.id}
       aria-current={item.current ? "true" : undefined}
     >
-      {item.icon ? <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-[9px]" style={{ background: "var(--luxia-opacity-brand-secondary-08)", color: "var(--luxia-purple-60)" }}>{item.icon}</span> : null}
+      {item.icon ? (dark
+        ? <span aria-hidden className="flex size-5 shrink-0 items-center justify-center" style={{ color: item.current ? "white" : "rgba(255,255,255,0.6)" }}>{item.icon}</span>
+        : <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-[9px]" style={{ background: "var(--luxia-opacity-brand-secondary-08)", color: "var(--luxia-purple-60)" }}>{item.icon}</span>) : null}
       <span className="min-w-0 flex-1">
-        <span className="block truncate luxia-type-body-dense-strong" style={{ color: INK }}>{item.label}</span>
+        <span className={`block ${dark ? "line-clamp-3 break-words luxia-type-nav-item" : "truncate luxia-type-body-dense-strong"} ${dark && item.current ? "font-semibold" : ""}`} style={{ color: dark && item.current ? "white" : INK }}>{item.label}</span>
         {item.detail ? <span className="block truncate luxia-type-caption" style={{ color: MUTED }}>{item.detail}</span> : null}
       </span>
       {item.current ? (
-        <span className="flex shrink-0 items-center gap-1 luxia-type-caption" style={{ color: "var(--luxia-purple-60)" }}>
-          {item.currentLabel ?? "Current"}<Check size={16} aria-hidden />
+        <span className="flex shrink-0 items-center gap-1 luxia-type-caption" style={{ color: T.accent }}>
+          {item.currentLabel === "" ? <span className="sr-only">Current</span> : item.currentLabel ?? "Current"}<Check size={16} aria-hidden />
         </span>
       ) : item.trailing ? <span className="shrink-0 luxia-type-caption" style={{ color: MUTED }}>{item.trailing}</span> : null}
     </CommandPrimitive.Item>
   );
   return (
     <CommandPrimitive shouldFilter={false} loop label={title} className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-start gap-2 px-3 pb-1 pt-3">
+      <div className={compactHeader && !sheet ? "sr-only" : "flex items-start gap-2 px-3 pb-1 pt-3"}>
         {sheet ? (
-          <button type="button" onClick={onClose} aria-label="Back" className="-ml-1 flex size-11 shrink-0 items-center justify-center rounded-[8px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-purple-60)]" style={{ color: INK }}>
+          <button type="button" onClick={onClose} aria-label="Back" className={`-ml-1 flex size-11 shrink-0 items-center justify-center rounded-[8px] focus-visible:outline-none focus-visible:ring-2 ${T.ring}`} style={{ color: INK }}>
             <ChevronLeft size={20} aria-hidden />
           </button>
         ) : null}
@@ -128,7 +171,7 @@ function FinderBody({ props, titleId, onClose }: { props: ResourceFinderProps; t
           <p id={`${titleId}-scope`} className="luxia-type-caption" style={{ color: MUTED }} data-finder-scope-line="">{scopeLine}</p>
         </div>
         {!sheet ? (
-          <button type="button" onClick={onClose} aria-label={`Close ${title}`} className="flex size-8 shrink-0 items-center justify-center rounded-[8px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-purple-60)]" style={{ color: MUTED }}>
+          <button type="button" onClick={onClose} aria-label={`Close ${title}`} className={`flex size-8 shrink-0 items-center justify-center rounded-[8px] focus-visible:outline-none focus-visible:ring-2 ${T.ring}`} style={{ color: MUTED }}>
             <X size={18} aria-hidden />
           </button>
         ) : null}
@@ -144,7 +187,8 @@ function FinderBody({ props, titleId, onClose }: { props: ResourceFinderProps; t
             const step = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1;
             const next = scopes[(index + step + scopes.length) % scopes.length];
             onScopeChange?.(next.value);
-            window.requestAnimationFrame(() => (event.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>(`[data-finder-scope="${CSS.escape(next.value)}"]`)?.focus());
+            const group = event.currentTarget as HTMLElement;
+            window.requestAnimationFrame(() => group.querySelector<HTMLElement>(`[data-finder-scope="${CSS.escape(next.value)}"]`)?.focus());
           }}
           className="mx-3 mt-2 flex rounded-[10px] p-[3px]" style={{ background: "var(--luxia-opacity-brand-secondary-08)" }} data-finder-scopes="">
           {scopes.map((option) => {
@@ -167,14 +211,17 @@ function FinderBody({ props, titleId, onClose }: { props: ResourceFinderProps; t
           })}
         </div>
       ) : null}
-      <div className="mx-3 mb-1 mt-2.5 flex h-10 items-center gap-2 rounded-[10px] border px-2.5 focus-within:border-[var(--luxia-purple-60)] focus-within:ring-2 focus-within:ring-[var(--luxia-opacity-brand-secondary-16,rgba(91,63,184,0.16))]" style={{ borderColor: "var(--luxia-border-default, #d9d4e6)" }}>
+      <div className={dark
+        ? `${compactHeader && !sheet ? "mx-2 mt-2" : "mx-3 mt-2.5"} mb-1 flex h-9 items-center gap-2 rounded-[8px] border px-2.5 focus-within:border-[rgba(150,219,251,0.55)]`
+        : "mx-3 mb-1 mt-2.5 flex h-10 items-center gap-2 rounded-[10px] border px-2.5 focus-within:border-[var(--luxia-purple-60)] focus-within:ring-2 focus-within:ring-[var(--luxia-opacity-brand-secondary-16,rgba(91,63,184,0.16))]"}
+        style={dark ? { borderColor: "rgba(255,255,255,0.14)", background: "rgba(255,255,255,0.08)" } : { borderColor: "var(--luxia-border-default, #d9d4e6)" }}>
         <Search size={16} aria-hidden style={{ color: MUTED }} />
         <CommandPrimitive.Input
           value={query}
           onValueChange={setQuery}
           placeholder={placeholder}
           aria-label={placeholder}
-          className="h-full min-w-0 flex-1 bg-transparent luxia-type-body-dense outline-none placeholder:text-[var(--luxia-text-muted)]"
+          className={`h-full min-w-0 flex-1 bg-transparent outline-none ${dark ? "luxia-type-caption placeholder:text-[rgba(255,255,255,0.45)]" : "luxia-type-body-dense placeholder:text-[var(--luxia-text-muted)]"}`}
           style={{ color: INK }}
           data-finder-input=""
         />
@@ -194,19 +241,24 @@ function FinderBody({ props, titleId, onClose }: { props: ResourceFinderProps; t
           <CommandPrimitive.Group
             key={group.heading || "results"}
             heading={group.heading || undefined}
-            className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2.5 [&_[cmdk-group-heading]]:text-[12px] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.06em] [&_[cmdk-group-heading]]:text-[var(--luxia-text-muted)]"
+            className={dark
+              ? "[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.08em] [&_[cmdk-group-heading]]:text-[rgba(255,255,255,0.5)]"
+              : "[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2.5 [&_[cmdk-group-heading]]:text-[12px] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.06em] [&_[cmdk-group-heading]]:text-[var(--luxia-text-muted)]"}
           >
             {group.items.map(row)}
           </CommandPrimitive.Group>
         ) : null))}
       </CommandPrimitive.List>
-      {footer ? (
-        <div className="border-t px-1.5 py-1.5" style={{ borderColor: "var(--luxia-border-subtle, #ece8f3)" }}>
-          <CommandPrimitive.Item value="__footer" onSelect={footer.onSelect} className={`${ITEM} luxia-type-body-dense-strong`} style={{ color: "var(--luxia-purple-60)" }} data-finder-footer="">
-            {footer.icon === "plus" ? <Plus size={16} aria-hidden /> : null}
-            <span className="flex-1">{footer.label}</span>
-            {footer.icon === "arrow" ? <ChevronRight size={16} aria-hidden /> : null}
-          </CommandPrimitive.Item>
+      {footerItems.length ? (
+        <div className="border-t px-1.5 py-1.5" style={{ borderColor: dark ? "rgba(255,255,255,0.08)" : "var(--luxia-border-subtle, #ece8f3)" }}>
+          {footerItems.map((item) => (
+            <CommandPrimitive.Item key={item.key} value={`__footer:${item.key}`} onSelect={item.onSelect} className={`${ITEM} ${dark ? "!min-h-[36px] luxia-type-nav-item" : "luxia-type-body-dense-strong"}`} style={{ color: dark ? "rgba(255,255,255,0.86)" : "var(--luxia-purple-60)" }} data-finder-footer={item.key}>
+              {item.icon === "plus" ? <Plus size={16} aria-hidden /> : null}
+              <span className="min-w-0 flex-1 truncate">{item.label}</span>
+              {item.meta ? <span className="shrink-0 luxia-type-caption" style={{ color: MUTED }}>{item.meta}</span> : null}
+              {item.icon === "arrow" ? <ChevronRight size={16} aria-hidden /> : null}
+            </CommandPrimitive.Item>
+          ))}
         </div>
       ) : null}
     </CommandPrimitive>
@@ -215,6 +267,8 @@ function FinderBody({ props, titleId, onClose }: { props: ResourceFinderProps; t
 
 export function ResourceFinder(props: ResourceFinderProps) {
   const { open, onOpenChange, trigger, sheet, side = "right", dataAttr, title } = props;
+  const dark = props.tone === "dark";
+  const width = props.width ?? 380;
   const titleId = useId();
   const close = () => onOpenChange(false);
   const surface = { [dataAttr]: "" } as Record<string, string>;
@@ -233,7 +287,8 @@ export function ResourceFinder(props: ResourceFinderProps) {
             aria-labelledby={titleId}
             aria-describedby={`${titleId}-scope`}
             onOpenAutoFocus={focusSearch}
-            className="fixed inset-0 z-[80] flex flex-col bg-white focus:outline-none"
+            className={`fixed inset-0 z-[80] flex flex-col focus:outline-none ${dark ? "" : "bg-white"}`}
+            style={dark ? { background: LX.gradient.nav } : undefined}
             data-resource-finder=""
             {...surface}
           >
@@ -251,13 +306,15 @@ export function ResourceFinder(props: ResourceFinderProps) {
         <PopoverPrimitive.Content
           side={side}
           align="start"
-          sideOffset={side === "right" ? 16 : 6}
+          sideOffset={side === "right" ? (dark ? 12 : 16) : 4}
           onOpenAutoFocus={focusSearch}
           collisionPadding={12}
           aria-labelledby={titleId}
           aria-describedby={`${titleId}-scope`}
-          className="z-[70] flex w-[min(380px,calc(100vw-24px))] flex-col overflow-hidden rounded-[16px] border bg-white focus:outline-none"
-          style={{ borderColor: "var(--luxia-border-default, #e2ddec)", boxShadow: "0 10px 28px rgba(19,13,39,0.18)", maxHeight: "min(640px, var(--radix-popover-content-available-height))" }}
+          className={`z-[70] flex flex-col overflow-hidden border focus:outline-none ${dark ? "rounded-[10px]" : "rounded-[16px] bg-white"}`}
+          style={dark
+            ? { width: `min(${width}px, calc(100vw - 24px))`, borderColor: "rgba(255,255,255,0.10)", background: `linear-gradient(0deg, rgba(255,255,255,0.05), rgba(255,255,255,0.05)), ${LX.gradient.nav}`, boxShadow: "0 14px 36px rgba(0,0,0,0.5)", maxHeight: "min(560px, var(--radix-popover-content-available-height))" }
+            : { width: `min(${width}px, calc(100vw - 24px))`, borderColor: "var(--luxia-border-default, #e2ddec)", boxShadow: "0 10px 28px rgba(19,13,39,0.18)", maxHeight: "min(640px, var(--radix-popover-content-available-height))" }}
           data-resource-finder=""
           {...surface}
         >

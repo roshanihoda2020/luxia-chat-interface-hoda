@@ -1519,9 +1519,9 @@ export default function App() {
   const [workspaceChatsToken, setWorkspaceChatsToken] = useState(0);
   const wasInChatWorkspaceRef = useRef(false);
   useLayoutEffect(() => {
-    // The workspace sidebar (preview variants c and e) already lists the conversations: the Chat view
-    // keeps the navigation as the user left it instead of collapsing it and opening the Chats panel.
-    if (!ENABLE_WORKSPACE_DEFAULT_LAYOUT || isWorkspaceSidebar()) return;
+    // v3.1 (preview e) keeps the original behaviour: entering the Chat workspace collapses the navigation
+    // to the rail and opens the original Chats panel (the user can close it; their choice holds this visit).
+    if (!ENABLE_WORKSPACE_DEFAULT_LAYOUT) return;
     if (inChatWorkspace && !wasInChatWorkspaceRef.current) {
       setWorkspaceNavCollapsed(true);
       if (window.innerWidth >= WORKSPACE_CHATS_PANEL_MIN_VIEWPORT) setWorkspaceChatsToken((token) => token + 1);
@@ -1541,7 +1541,8 @@ export default function App() {
   const leftNavWidth = isMobileNav
     ? 0
     : (leftNavCollapsed ? SIDEBAR_WIDTH_COLLAPSED : SIDEBAR_WIDTH_EXPANDED)
-      + (leftNavSecondaryOpen && !isWorkspaceSidebar() ? SIDEBAR_SECONDARY_WIDTH : 0);
+      // v3.1 preview: below 1200 px a panel opens over the page (no width taken).
+      + (leftNavSecondaryOpen && (!isWorkspaceSidebar() || viewportWidth >= 1200) ? SIDEBAR_SECONDARY_WIDTH : 0);
   const clampedInspectorWidth = clampInspectorWidth(sidebarWidth, viewportWidth, leftNavWidth);
   const clampedGalaxyWidth = clampGalaxyWidth(galaxyPanelWidth, viewportWidth, leftNavWidth);
   const isGalaxyNarrow = viewportWidth <= GALAXY_NARROW_BREAKPOINT;
@@ -1648,17 +1649,27 @@ export default function App() {
   const leftNavPreferenceInitialRef = useRef(true);
   const leftNavAutoChangeRef = useRef(false);
   // Refined variants (D21): until the user chooses, the rail follows the window across 1280 px.
+  // v3.1: a first-time user with no Project keeps the expanded sidebar (its labels teach the places).
+  // Decided once per user (session): creating the first Project must not collapse the sidebar mid-session.
+  const sidebarFirstTimeRef = useRef<{ user: string; value: boolean } | null>(null);
+  if (sidebarFirstTimeRef.current?.user !== prototypeUserId) {
+    sidebarFirstTimeRef.current = {
+      user: prototypeUserId,
+      value: isWorkspaceSidebar() && !homeProjects.some((project) => project.status !== "archived" && canAccessProject(project.id, projectMembershipsState, prototypeUserId)),
+    };
+  }
+  const sidebarFirstTime = sidebarFirstTimeRef.current.value;
   useEffect(() => {
     if (!refinedChatUx) return;
     let stored: string | null = null;
     try { stored = localStorage.getItem(LEFT_NAV_COLLAPSED_STORAGE_KEY); } catch { /* prototype only */ }
     if (stored !== null) return;
-    const wantRail = viewportWidth < 1280;
+    const wantRail = viewportWidth < 1280 && !sidebarFirstTime;
     if (wantRail !== leftNavCollapsedPreference) {
       leftNavAutoChangeRef.current = true;
       setLeftNavCollapsedPreference(wantRail);
     }
-  }, [viewportWidth]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [viewportWidth, sidebarFirstTime]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (leftNavPreferenceInitialRef.current) {
       leftNavPreferenceInitialRef.current = false;
@@ -1763,6 +1774,18 @@ export default function App() {
     }
 
     function applyPath(pathname: string, search = typeof window !== "undefined" ? window.location.search : "") {
+      // v3.1 (preview only): /projects and /conversations open the existing Projects page and All
+      // conversations view. Original mode routing is unchanged.
+      const previewBrowse = isWorkspaceSidebar() ? (/^\/projects\/?$/.test(pathname) ? "projects" : /^\/conversations\/?$/.test(pathname) ? "your-work" : null) : null;
+      if (previewBrowse) {
+        setSharedReviewShareId(null);
+        setAppView("home");
+        setHomeBrowseMode(previewBrowse);
+        setActiveProjectId(null);
+        setProjectBrowseMode("overview");
+        clearSettingsRouteState();
+        return;
+      }
       const resolved = resolveLuxiaPathname(pathname);
 
       // Any Project-scoped route the user cannot access (or that does not exist) never renders:
@@ -2990,6 +3013,13 @@ export default function App() {
    * Opens Home in one of its views. Each view is its own history entry at "/" (push), so Back
    * returns to the view the user actually came from; nothing is written when already there.
    */
+  /** v3.1 (preview): the Projects page and All conversations have their own URLs (the existing pages). */
+  function homeBrowseUrl(browse: HomeBrowseMode) {
+    if (!isWorkspaceSidebar()) return "/";
+    if (browse === "projects") return "/projects";
+    if (browse === "your-work") return "/conversations";
+    return "/";
+  }
   function navigateHomeView(browse: HomeBrowseMode) {
     setAppView("home");
     setHomeBrowseMode(browse);
@@ -3005,12 +3035,13 @@ export default function App() {
     setShowNewProjectModal(false);
     setHomeScrollRequest((value) => value + 1);
     if (typeof window !== "undefined") {
+      const url = homeBrowseUrl(browse);
       if (window.location.pathname === "/home" || window.location.pathname === "/home/") {
-        luxiaHistory.replace(homeHistoryState(browse), "", "/");
-      } else if (!isHomePath(window.location.pathname)) {
-        luxiaHistory.push(homeHistoryState(browse), "", "/");
+        luxiaHistory.replace(homeHistoryState(browse), "", url);
+      } else if (url !== "/" ? window.location.pathname !== url : !isHomePath(window.location.pathname)) {
+        luxiaHistory.push(homeHistoryState(browse), "", url);
       } else if (readHomeBrowseFromState(window.history.state) !== browse) {
-        luxiaHistory.push(homeHistoryState(browse), "", "/");
+        luxiaHistory.push(homeHistoryState(browse), "", url);
       }
     }
   }
@@ -7474,8 +7505,10 @@ export default function App() {
         constellationId: chat.constellationId,
         lastOpenedTimestamp: chat.lastOpenedTimestamp,
         pinned: chats.find((item) => item.id === chat.id)?.pinned,
+        draft: Boolean((draftsByChatId[chat.id] ?? "").trim()),
       }));
   }, [
+    draftsByChatId,
     contextProjectId,
     contextProjectMembership,
     overviewChats,
@@ -7907,6 +7940,7 @@ export default function App() {
     try { window.localStorage.setItem(projectPlacesKey, JSON.stringify(projectPlacesRef.current)); } catch { /* prototype only */ }
   }, [workspaceSidebarOn, contextProjectId, appView, activeChat, activeProjectSection, chats, projectPlacesKey]);
   const RESTORABLE_SECTIONS: ProjectNavSection[] = ["overview", "galaxy", "constellations", "chats", "dashboard", "vidgets", "virtual-assistant", "members"];
+  const SECTION_PLACE_LABEL: Partial<Record<ProjectNavSection, string>> = { galaxy: "Galaxy", constellations: "Constellations", chats: "Chats", dashboard: "Dashboards", vidgets: "Vidgets", "virtual-assistant": "Vidgets", members: "Members & Roles" };
   function openProjectWhereLeft(projectId: string) {
     const place = projectPlacesRef.current[projectId];
     const member = canAccessProject(projectId, projectMembershipsState, prototypeUserId);
@@ -7979,7 +8013,9 @@ export default function App() {
     // Activity with a real time first (newest first), then seeded demo Chats in their existing order.
     const recent = [...projectChats, ...asks]
       .sort((a, b) => (b.at - a.at) || (a.order - b.order))
-      .map(({ key, id, title, kind, projectId, projectName: name, pinned }) => ({ key, id, title, kind, projectId, projectName: name, pinned }));
+      .map(({ key, id, title, kind, projectId, projectName: name, pinned }) => ({ key, id, title, kind, projectId, projectName: name, pinned, draft: kind !== "ask" && Boolean((draftsByChatId[id] ?? "").trim()) }));
+    const activityAt = new Map([...projectChats, ...asks].map((item) => [item.key, item.at]));
+    const lastOpenedAt = new Map(overviewChats.map((chat) => [chat.id, chat.lastOpenedTimestamp]));
     // Model C: no Project list in the sidebar; Find a Project lists them A–Z (and Recently opened).
     const orderedProjects = projects.slice().sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
     // Find a chat: every conversation this user can open (not only the started ones in Recent).
@@ -7994,18 +8030,32 @@ export default function App() {
         projectId: chat.projectId,
         projectName: projectName.get(chat.projectId),
         detail: chat.chatType === "galaxy" ? undefined : (chat.constellationId ? constellationName.get(chat.constellationId) : undefined),
+        at: activityAt.get(`chat:${chat.id}`) || lastOpenedAt.get(chat.id) || undefined,
       })),
-      ...asks.map(({ key, id, title, kind }) => ({ key, id, title, kind, projectId: undefined, projectName: undefined, detail: undefined })),
+      ...asks.map(({ key, id, title, kind, at }) => ({ key, id, title, kind, projectId: undefined, projectName: undefined, detail: undefined, at: at || undefined })),
     ].sort((a, b) => (recentRank.get(a.key) ?? Number.MAX_SAFE_INTEGER) - (recentRank.get(b.key) ?? Number.MAX_SAFE_INTEGER) || a.title.localeCompare(b.title, undefined, { numeric: true }));
     return {
       projects: orderedProjects.map((project) => ({ id: project.id, name: project.name, role: project.viewerProjectRole ?? undefined })),
       conversations,
       recentProjectIds: projectVisits,
+      pinnedProjectIds,
+      projectPlace: (projectId) => {
+        const place = projectPlacesRef.current[projectId];
+        if (!place) return undefined;
+        if (place.kind === "chat") {
+          const chat = workingAccessibleChats.find((entry) => entry.id === place.chatId && entry.projectId === projectId && !entry.draft && !deletedChatIds.has(entry.id));
+          return chat ? (chat.chatType === "galaxy" ? "Galaxy" : chat.label) : undefined;
+        }
+        if (place.section === "overview" || !RESTORABLE_SECTIONS.includes(place.section)) return undefined;
+        return SECTION_PLACE_LABEL[place.section];
+      },
       storageScope: prototypeUserId,
       recent,
       activeChatId: appView === "chat" ? activeChat : null,
       activeAskId: appView === "home" || appView === "luxia-ai" ? sidebarAskLuxia.homeConversationId : null,
       allChatsActive: appView === "home" && homeBrowseMode === "your-work",
+      projectsPageActive: appView === "home" && (homeBrowseMode === "projects" || homeBrowseMode === "pinned-projects"),
+      onAllProjects: () => whenUnsavedNavigationAllows(() => navigateHomeView("projects")),
       canCreateProject: canCreateProject(prototypeUserId),
       onOpenProject: (projectId) => whenUnsavedNavigationAllows(() => openProjectWhereLeft(projectId)),
       onOpenChat: (chatId) => whenUnsavedNavigationAllows(() => handleSelectChat(chatId)),
@@ -10841,6 +10891,7 @@ export default function App() {
       />
       <Toaster richColors closeButton position="top-right" />
       <CoreUxPreviewBanner
+        contentLeft={isWorkspaceSidebar() ? leftNavWidth : 0}
         demo={{
           onRestart: restartFirstTimeDemo,
           returnName: demoReturnUserId ? organizationUsersState.find((user) => user.id === demoReturnUserId)?.name ?? "original user" : null,
