@@ -188,6 +188,7 @@ export function HomePage({
   homeLayoutUserId,
   projects,
   recentWork,
+  allConversationWork,
   pinnedProjectIds,
   pinnedEntityOrder,
   primaryPreference,
@@ -289,6 +290,14 @@ export function HomePage({
       isPinned: pinnedEntityOrder.includes(workItemEntityKey(item)) || Boolean(item.isPinned),
     })),
     [pinnedEntityOrder, recentWork],
+  );
+
+  const browseWorkWithPin = useMemo(
+    () => (allConversationWork ?? recentWork).map((item) => ({
+      ...item,
+      isPinned: pinnedEntityOrder.includes(workItemEntityKey(item)) || Boolean(item.isPinned),
+    })),
+    [allConversationWork, pinnedEntityOrder, recentWork],
   );
 
   const pinnedWorkIds = useMemo(
@@ -473,7 +482,7 @@ export function HomePage({
         onOpenLuxiaConversation={onOpenLuxiaAi ? (conversationId) => onOpenLuxiaAi(conversationId) : undefined}
         // The standalone Ask Luxia page is inactive: no "workspace" button here (conversations still open, on Home).
         onOpenLuxiaWorkspace={LUXIA_AI_WORKSPACE_AVAILABLE && onOpenLuxiaAi ? () => onOpenLuxiaAi(null) : undefined}
-        items={workWithPin}
+        items={browseWorkWithPin}
         dismissedKeys={dismissedContinueKeys}
         heroEntityKey={heroResolution.heroEntityKey}
         projects={projectsWithPin}

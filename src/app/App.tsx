@@ -5321,7 +5321,7 @@ export default function App() {
   }, [dismissedContinueKeys, primaryPreference, prototypeUserId, recentWork]);
 
   function handleToggleWorkPin(itemId: string) {
-    const item = recentWork.find((entry) => entry.id === itemId);
+    const item = (allConversationWork ?? recentWork).find((entry) => entry.id === itemId);
     if (!item) return;
     const key = workItemEntityKey(item);
     const nextOrder = togglePinnedEntityKey(pinnedEntityOrder, key);
@@ -7597,6 +7597,33 @@ export default function App() {
       constellationSettingsById,
     ],
   );
+  // Simplified Core UX (unified sidebar, variants c and e): All conversations lists every conversation this
+  // user can open — the recent work first, then every other saved, accessible Chat or Galaxy conversation.
+  // The Home "Continue where you left off" tile keeps the recent subset. Original mode keeps recentWork.
+  const allConversationWork = useMemo<HomeRecentWorkItem[] | undefined>(() => {
+    if (!isWorkspaceSidebar() || !isCoreUxPreview()) return undefined;
+    const listed = new Set(recentWork.map((item) => item.chatId));
+    const extra = workingAccessibleChats
+      .filter((chat) => !chat.draft && !listed.has(chat.id) && !deletedChatIds.has(chat.id))
+      .filter((chat) => Boolean(getActiveProjectMembership(chat.projectId, projectMembershipsState, prototypeUserId)))
+      .map((chat): HomeRecentWorkItem => {
+        const constellation = chat.constellationId ? allConstellations.find((entry) => entry.id === chat.constellationId) : undefined;
+        return {
+          id: `work-all-${chat.id}`,
+          title: chat.label,
+          kind: chat.chatType === "galaxy" ? "galaxySession" : "chat",
+          projectId: chat.projectId,
+          chatId: chat.id,
+          conversationId: chat.id,
+          constellationId: chat.chatType === "galaxy" ? undefined : chat.constellationId,
+          constellationName: chat.chatType === "galaxy" ? undefined : constellation?.label,
+          constellationSource: chat.chatType === "galaxy" ? undefined : constellation?.type,
+          updatedAt: "",
+          isPinned: Boolean(chat.pinned),
+        };
+      });
+    return [...recentWork, ...extra];
+  }, [recentWork, workingAccessibleChats, deletedChatIds, projectMembershipsState, prototypeUserId, allConstellations]);
 
   /**
    * Leaving a draft without sending: its unsent text goes back to the Chat it came from (where it
@@ -8670,6 +8697,7 @@ export default function App() {
               canRunVerifaiReview={homeCanRunVerifaiReview}
               projects={accessibleHomeProjects}
               recentWork={recentWork}
+              allConversationWork={allConversationWork}
               pinnedProjectIds={pinnedProjectIds}
               pinnedEntityOrder={pinnedEntityOrder}
               primaryPreference={primaryPreference}

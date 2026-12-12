@@ -82,6 +82,8 @@ export interface HomePageProps {
   homeLayoutUserId: string;
   projects: HomeProjectCard[];
   recentWork: HomeRecentWorkItem[];
+  /** All conversations page: every conversation this user can open (unified sidebar variants). */
+  allConversationWork?: HomeRecentWorkItem[];
   pinnedProjectIds: string[];
   pinnedEntityOrder: HomeEntityKey[];
   primaryPreference: HomePrimaryPreference;
