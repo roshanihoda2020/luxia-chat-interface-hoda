@@ -126,6 +126,12 @@ const cur = await currentRows();
 b.ok(cur.length === 1, "exactly one current row in the sidebar", cur);
 b.ok(await b.ev(`/Chats, all \\d+ in Project name 01/.test(document.querySelector("${S} [data-sidebar-section=chats] button")?.getAttribute("aria-label") ?? "")`), "the Chats row is the way to all chats (with its count)");
 await shot("chat-latest-chats");
+// 10a · Clicking a latest chat does not move the rows under the pointer (order applied after leaving the sidebar).
+const nestedOrder = () => b.ev(`[...document.querySelectorAll("${S} [data-sidebar-project-chat]")].map((r) => r.getAttribute("data-sidebar-project-chat"))`);
+const beforeClick = await nestedOrder();
+await b.click(`${S} [data-sidebar-project-chat="${beforeClick[beforeClick.length - 1]}"] button`); await sleep(1300);
+b.ok(JSON.stringify(await nestedOrder()) === JSON.stringify(beforeClick), "latest chats: clicking a row does not reorder the list under the pointer", { beforeClick, after: await nestedOrder() });
+b.ok(await b.ev(`(() => { const f = document.querySelector("${S} [data-sidebar-find-project]"); const p = document.querySelector("${S} [data-guide-project-id]"); return !!f && !!p && (f.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING) > 0; })()`), "Find a Project comes first in the Projects group (always in view)");
 
 // 10b · The Galaxy page marks the Project's Galaxy row (one rule for every Project page).
 await b.go("/projects/project-01/galaxy" + E, 2500);
@@ -134,11 +140,24 @@ b.ok(gcur.length === 1 && await b.ev(`!!document.querySelector("${S} [data-sideb
 // 10c · Section search buttons appear only on hover or focus (no clutter at rest).
 b.ok(await b.ev(`[...document.querySelectorAll("${S} [data-sidebar-browse]")].every((x) => getComputedStyle(x).opacity === "0")`), "section search buttons are hidden at rest");
 
+// 10d · Back/Forward never inserts a Project into the 4 rows.
+{
+  await b.go("/" + E, 2500);
+  const home = await projectRows();
+  await b.click(`${S} [data-sidebar-find-project] button`); await sleep(600);
+  await b.type("[data-sidebar-overlay-panel] input[type=search]", "Project name 41"); await sleep(400);
+  await b.ev(`document.querySelector("[data-sidebar-overlay-panel] [data-switcher-row]").click()`); await sleep(1500);
+  const withFound = await projectRows();
+  await b.ev("history.back()"); await sleep(1500);
+  await b.ev("history.forward()"); await sleep(1500);
+  b.ok(JSON.stringify(await projectRows()) === JSON.stringify(withFound) && withFound[0] !== home[0], "Back/Forward does not change the Project rows", { home, withFound, after: await projectRows() });
+}
+
 // 11 · Recently opened (Find) follows the visit order across a reload.
 await b.go("/" + E, 2500);
 await b.click(`${S} [data-sidebar-find-project] button`); await sleep(700);
 const firstRecent = await b.ev(`document.querySelector("[data-sidebar-overlay-panel] [role=group][aria-label='Recently opened Projects'] [data-switcher-row]")?.innerText.split("\\n")[0].trim()`);
-b.ok(/Project name 01/.test(firstRecent ?? ""), "Recently opened: the last visited Project is first (persisted)", firstRecent);
+b.ok(/Project name 41/.test(firstRecent ?? ""), "Recently opened: the last visited Project is first (persisted)", firstRecent);
 
 // 12 · Phone drawer: Find is a full-screen sheet with the same groups.
 await b.viewport(390, 844); await sleep(800);

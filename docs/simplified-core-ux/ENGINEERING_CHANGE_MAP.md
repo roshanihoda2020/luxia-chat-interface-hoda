@@ -465,6 +465,18 @@ Plan and design: the Phase 2 Expert Review package (owner-approved 11 Dec 2026).
   - Overview empty-state definition kept as the one definition before creating.
   - Files: `onboarding/journey.ts`, `onboarding/createFlowGuide.ts`, `ChatContentSection.tsx` (`EmptyState`), `App.tsx`.
   - Tests: Phase 2 checks added to `validation/m9k.mjs` (the keyboard-completed first-time journey).
+- **P2-M8 · final review fixes**
+  - `UnifiedSidebar`: conversation order is held while the pointer or focus is inside the sidebar (`navHold`,
+    `heldOrder`); Find a Project is the first row of the Projects group; Recent filters the Project's listed chats
+    before its limit; a row-menu action that opens a dialog does not return focus to the menu trigger
+    (`opensDialog`, `onCloseAutoFocus`).
+  - `App.tsx`: `historyNavigationRef` (Back/Forward does not change the session Project order); `document.title`
+    per page in refined variants; programmatic heading focus is marked `data-focus-landing` (no ring, `globals.css`).
+  - `ChatContentSection.tsx`: tab rename returns focus to the tab. `globals.css`: current row inset accent.
+  - Production notes (from the final review): pin is stored on the chat record (shared, not per user); chats have
+    no creator, so Delete/Rename need an ownership rule before production; Find renders all Projects (fine at 48,
+    virtualise for hundreds); the sidebar-order logic lives in `App.tsx` and `UnifiedSidebar` and should move to one
+    module when integrated.
 
 ## 7. Preview-only Demo Infrastructure — preview-only, never ships
 - **Objective:** design review and A/B comparison.

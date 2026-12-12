@@ -821,12 +821,40 @@ Temporary Chrome profiles from the validation helper once reached about 95 GB (8
   definition of Constellation in the form, "Your first Constellation is ready" (no duplicate toast), first chat
   names its Constellation, Capsule tip names the Capsule. No new step, paragraph or interaction.
 
+- **P2-M8 · final regression, independent review, package: done.** Three blind AI reviews of the finished
+  Phase 2 (Vision A accessibility/first-time, B simplicity/graphics, C IA/permissions/feasibility): all **accept
+  with fixes**, no P0. Fixed before delivery:
+  - **P1 (B, C):** the latest chats under the Project (and Recent) no longer reorder under the pointer: while the
+    pointer or keyboard focus is in the sidebar, conversation rows keep their order; recency applies afterwards.
+  - **P1 (B):** Find a Project is the first row of the Projects group (always in view at 1280 × 720; same order as
+    the rail).
+  - **P1 (A):** Delete chat… moves focus into its confirmation (the menu no longer pulls focus back).
+  - **P2:** tab rename returns focus to the tab; a page title per page ("<heading> · Luxia"); Back/Forward never
+    inserts a Project into the 4 rows (only an explicit open does); the current row has a clear accent (inset bar,
+    stronger fill) distinct from hover; a programmatically focused page heading shows no ring.
+  - **P3:** Recent removes the chats listed under the open Project before its 6-row limit.
+  - The Galaxy tab seen in a fresh chat of Project 02 is a seeded *pinned* Galaxy (`galaxy-02`, pinned), so it keeps
+    its tab by design (D19 holds).
+  - **Open for the owner** (not changed): Galaxy header rename allowed for every member while Galaxy Settings is
+    Owner/Manager-only (all three reviewers suggest gating it with the existing `canEditGalaxySettings`); chat
+    Delete/Rename have no creator rule (pre-existing; needed before production); the rail choice is stored per
+    device, not per user; Galaxy title vs "Galaxy" tab (reviewers: keep, but give the tab an accessible name with the
+    Galaxy's name).
+
 ## 10. Test results (latest checkpoint)
+
+- **P2-M8 (final, Phase 2 complete):** tsc and build pass. Final full regression **1230 checks in 30 runs, 0
+  failures** (`p2m1` 28, `p2m2` 38, `p2m3` 21, `p2m4` 19, `p2m5` 9, `p2m6` 13, `m9k` 39/39/38, `m4i` e 109/104/103/99,
+  b 91, c 91, `m4` 48, `m6n` 46, `pos` 111, and all others unchanged). Original mode: two runs, 9/10 and 7/10 screens
+  byte-identical; the differing screens changed between runs and each stayed within the measured render-noise
+  band (≤ 3961 pixels with any channel off by more than 16, the reference build alone showing up to 1935 in the same
+  session). The only shared style touched in M8 (`.luxia-sidebar-row`) is used by the unified sidebar alone, which
+  Original does not render.
 
 - **P2-M6 + P2-M7 + P2-M5 review fixes:** tsc and build pass. Clean full regression **1226 checks in 30 runs, 1
   failure**: `m4i` PDF 390 × 844 "form Previous step: guide follows, name kept" (intermittent timing; the same run
   passed 99/99 twice on rerun; the step does not touch Phase 2 code). New: `p2m6` 13; Phase 2 terminology checks in
-  `m9k` (34/35/34 at 1440/1024/390) and an updated `m4i` success-card assertion (expert layout: "Your first
+  `m9k` (39/39/38 at 1440/1024/390) and an updated `m4i` success-card assertion (expert layout: "Your first
   Constellation is ready"). A provisional run during M7 had 6 expected copy failures, all resolved by these updates.
   Original mode: 10 of 10 screens byte-identical.
 

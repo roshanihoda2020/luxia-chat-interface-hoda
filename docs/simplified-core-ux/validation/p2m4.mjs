@@ -64,6 +64,7 @@ await openMenu("chat:chat-02");
 await b.ev(`document.querySelector('[data-sidebar-row-menu] [data-sidebar-row-action=delete]').click()`); await sleep(600);
 const dlg = await b.ev(`document.querySelector("[role=alertdialog]")?.innerText ?? ""`);
 b.ok(/Delete chat\?/.test(dlg) && /Supplier renewals/.test(dlg), "Delete: the existing confirmation names the chat", dlg);
+b.ok(await b.ev(`!!document.activeElement?.closest("[role=alertdialog]")`), "Delete: focus moves into the confirmation (not left behind it)");
 await shot("delete-confirm");
 await b.ev(`document.querySelector("[data-luxia-delete-confirm]").click()`); await sleep(900);
 const gone = await b.ev(`({ recent: !!document.querySelector('[aria-label^="Supplier renewals, "]'), tab: [...document.querySelectorAll("[data-chat-tab-name]")].some((t) => t.dataset.chatTabName === "Supplier renewals") })`);

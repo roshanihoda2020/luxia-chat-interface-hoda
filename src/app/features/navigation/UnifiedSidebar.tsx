@@ -199,13 +199,14 @@ function SidebarRow({
   /** Keeps counts aligned with sibling rows that have an expand chevron. */
   reserveToggle?: boolean;
   /** Secondary actions behind a ⋯ button that appears on hover and focus (always on touch). */
-  actions?: { label: string; items: { key: string; label: string; icon: ReactNode; onSelect: () => void; destructive?: boolean; separatorBefore?: boolean }[] };
+  actions?: { label: string; items: { key: string; label: string; icon: ReactNode; onSelect: () => void; destructive?: boolean; separatorBefore?: boolean; opensDialog?: boolean }[] };
   /** Inline rename: the label becomes a text field. */
   rename?: { value: string; error: string | null; onChange: (value: string) => void; onCommit: () => void; onCancel: () => void; onBlur?: () => void };
   dataGuide?: string;
   dataAttrs?: Record<string, string>;
 }) {
   const selected = state === "selected";
+  const menuOpensDialog = useRef(false);
   const height = touch ? "h-[44px]" : "h-[36px]";
   const slot = touch ? "size-[44px]" : "h-[36px] w-[28px]";
   const iconColor = selected ? "white" : state === "ancestor" ? "rgba(255,255,255,0.88)" : "rgba(255,255,255,0.6)";
@@ -338,11 +339,13 @@ function SidebarRow({
               <MoreHorizontal size={16} strokeWidth={STROKE} aria-hidden />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent side={touch ? "bottom" : "right"} align={touch ? "end" : "start"} sideOffset={touch ? 4 : 8} className="min-w-[188px]" data-sidebar-row-menu="">
+          <DropdownMenuContent side={touch ? "bottom" : "right"} align={touch ? "end" : "start"} sideOffset={touch ? 4 : 8} className="min-w-[188px]" data-sidebar-row-menu=""
+            // An action that opens a dialog keeps focus for the dialog (the menu does not pull it back).
+            onCloseAutoFocus={(event) => { if (menuOpensDialog.current) { event.preventDefault(); menuOpensDialog.current = false; } }}>
             {actions.items.map((item) => (
               <div key={item.key}>
                 {item.separatorBefore ? <DropdownMenuSeparator /> : null}
-                <DropdownMenuItem variant={item.destructive ? "destructive" : undefined} className="gap-2" onSelect={item.onSelect} data-sidebar-row-action={item.key}>
+                <DropdownMenuItem variant={item.destructive ? "destructive" : undefined} className="gap-2" onSelect={() => { menuOpensDialog.current = Boolean(item.opensDialog); item.onSelect(); }} data-sidebar-row-action={item.key}>
                   {item.icon}{item.label}
                 </DropdownMenuItem>
               </div>
@@ -446,6 +449,33 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
   const touch = mode === "drawer";
   const go = (run: () => void) => () => { run(); props.onNavigated(); };
 
+  // Rows never move while the user is in the sidebar (pointer or keyboard focus): the recency order of
+  // conversations is applied when the user leaves it, so a clicked row does not jump under the pointer.
+  const [pointerInside, setPointerInside] = useState(false);
+  const [focusInside, setFocusInside] = useState(false);
+  const holdOrder = pointerInside || focusInside;
+  const heldOrder = useRef<string[] | null>(null);
+  const conversations = (() => {
+    const items = workspace.recent;
+    const prev = heldOrder.current;
+    if (holdOrder && prev) {
+      const rank = new Map(prev.map((key, index) => [key, index]));
+      const fresh = items.filter((item) => !rank.has(item.key));
+      const known = items.filter((item) => rank.has(item.key)).sort((a, b) => rank.get(a.key)! - rank.get(b.key)!);
+      return [...fresh, ...known];
+    }
+    heldOrder.current = items.map((item) => item.key);
+    return items;
+  })();
+  const navHold = {
+    onPointerEnter: () => setPointerInside(true),
+    onPointerLeave: () => setPointerInside(false),
+    onFocus: () => setFocusInside(true),
+    onBlur: (event: React.FocusEvent<HTMLElement>) => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusInside(false);
+    },
+  };
+
   // Expansion is remembered per user and per Project; the open Project's pages show until collapsed.
   const scope = workspace.storageScope ? `${workspace.storageScope}:` : "";
   const [projectOpenChoice, setProjectOpenChoice] = useScopedChoice(`${scope}project-open:${project?.id ?? "none"}`);
@@ -460,17 +490,18 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
 
   // The current Project's latest chats sit under its Chats row (open by default while one of them is shown).
   const projectChats = project
-    ? workspace.recent.filter((item) => item.kind === "constellation" && item.projectId === project.id)
+    ? conversations.filter((item) => item.kind === "constellation" && item.projectId === project.id)
     : [];
   const shownProjectChats = projectChats.slice(0, PROJECT_CHAT_LIMIT);
   const activeChatInProject = Boolean(project && workspace.activeChatId && projectChats.some((item) => item.id === workspace.activeChatId));
   const [chatsChoice, setChatsOpen] = useScopedChoice(`${scope}project-chats-open:${project?.id ?? "none"}`);
   const chatsOpen = shownProjectChats.length > 0 && (chatsChoice ?? activeChatInProject);
   const nestedVisible = Boolean(project) && projectOpenChoice !== false && chatsOpen;
+  const shownUnderProjectKeys = new Set<string>(!rail && nestedVisible ? shownProjectChats.map((item) => item.key) : []);
 
   // One current row: the open conversation (under its Project's Chats, else in Recent) wins; its section and Project are parents.
-  const recent = workspace.recent.slice(0, RECENT_LIMIT);
-  const shownUnderProject = new Set<string>(!rail && nestedVisible ? shownProjectChats.map((item) => item.key) : []);
+  const recent = conversations.filter((item) => !shownUnderProjectKeys.has(item.key)).slice(0, RECENT_LIMIT);
+  const shownUnderProject = shownUnderProjectKeys;
   const nestedSelectedKey = projectOpen && chatsOpen ? shownProjectChats.find((item) => item.id === workspace.activeChatId)?.key ?? null : null;
   const recentMatchKey = recent.find((item) => (item.kind === "ask" ? item.id === workspace.activeAskId : item.id === workspace.activeChatId))?.key ?? null;
   const galaxyRowCurrent = Boolean(project && projectOpen && project.showGalaxy && workspace.activeChatId
@@ -540,7 +571,7 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
       { key: "rename", label: "Rename", icon: <Pencil size={14} aria-hidden />, onSelect: () => window.setTimeout(() => setRenaming({ key: item.key, value: item.title, error: null }), 0) },
     ];
     if (workspace.onDeleteConversation && (workspace.canDeleteConversation?.(target) ?? false)) {
-      items.push({ key: "delete", label: item.kind === "ask" ? "Delete conversation…" : "Delete chat…", icon: <Trash2 size={14} aria-hidden />, onSelect: () => workspace.onDeleteConversation!(target), destructive: true, separatorBefore: true });
+      items.push({ key: "delete", label: item.kind === "ask" ? "Delete conversation…" : "Delete chat…", icon: <Trash2 size={14} aria-hidden />, onSelect: () => window.setTimeout(() => workspace.onDeleteConversation!(target), 0), destructive: true, separatorBefore: true, opensDialog: true });
     }
     return { label: `Actions for ${item.title}`, items };
   };
@@ -575,7 +606,7 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
       ...(props.canAdministerPipelines ? [{ key: "pipeline-admin", label: "Pipeline Admin", icon: LuxiaPipelineIcon as Icon, current: Boolean(active.adminPipelines), onSelect: go(props.onAdminPipelines) }] : []),
     ];
     return (
-      <nav aria-label="Global workspace" className="space-y-0.5 px-2" data-core-ux-workspace-nav="rail" data-unified-sidebar="rail">
+      <nav aria-label="Global workspace" className="space-y-0.5 px-2" data-core-ux-workspace-nav="rail" data-unified-sidebar="rail" {...navHold}>
         <SidebarRow rail icon={NewChatIcon} label={project ? `New chat in ${project.label}` : "New chat with Ask Luxia"} onNavigate={go(workspace.onNewChat)} dataGuide="sidebar-new-chat" />
         <SidebarRow rail icon={LuxiaHomeIcon} label="Home" state={active.home && !workspace.allChatsActive ? "selected" : "idle"} onNavigate={go(props.onHome)} />
         {workspace.projects.length > 1 ? (
@@ -654,7 +685,7 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
   ) : null;
 
   return (
-    <nav aria-label="Global workspace" className="space-y-0.5 px-3" data-core-ux-workspace-nav="" data-unified-sidebar="">
+    <nav aria-label="Global workspace" className="space-y-0.5 px-3" data-core-ux-workspace-nav="" data-unified-sidebar="" {...navHold}>
       <SidebarRow
         icon={NewChatIcon}
         label="New chat"
@@ -697,6 +728,17 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
           </div>
         ) : null}
         <div className="space-y-0.5" ref={listRef}>
+          {workspace.projects.length > 1 ? (
+            <SidebarRow
+              icon={FindIcon}
+              label={`Find a Project (${workspace.projects.length})`}
+              ariaLabel={`Find a Project, all ${workspace.projects.length} Projects`}
+              touch={touch}
+              opens={panel("projects")}
+              onNavigate={(trigger) => props.onTogglePanel("projects", trigger)}
+              dataAttrs={{ "data-sidebar-find-project": "" }}
+            />
+          ) : null}
           {listed.map((entry) => {
             const isActive = project?.id === entry.id;
             return (
@@ -715,17 +757,7 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
               </div>
             );
           })}
-          {workspace.projects.length > 1 ? (
-            <SidebarRow
-              icon={FindIcon}
-              label={`Find a Project (${workspace.projects.length})`}
-              ariaLabel={`Find a Project, all ${workspace.projects.length} Projects`}
-              touch={touch}
-              opens={panel("projects")}
-              onNavigate={(trigger) => props.onTogglePanel("projects", trigger)}
-              dataAttrs={{ "data-sidebar-find-project": "" }}
-            />
-          ) : null}
+
         </div>
       </div>
 

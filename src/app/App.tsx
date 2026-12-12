@@ -1456,6 +1456,8 @@ export default function App() {
   /** Unsaved-change guard in progress: the next popstate restores ("restore") or leaves ("leave"). */
   const guardHistoryModeRef = useRef<"restore" | "leave" | null>(null);
   const capabilityManageGuardRef = useRef<UnsavedNavigationGuard | null>(null);
+  /** Set by Back/Forward: the sidebar's Project order is not changed by history navigation. */
+  const historyNavigationRef = useRef(false);
   /** Chat Capsule with unsaved Constellation edits (refined chat variants). */
   const capsuleGuardRef = useRef<UnsavedNavigationGuard | null>(null);
   const chatPageUrlRef = useRef<string | null>(null);
@@ -1464,6 +1466,14 @@ export default function App() {
    * focused element disappears, focus moves to the active chat tab (chat pages) or the page heading.
    */
   const focusRecoveryKey = `${appView}|${activeProjectId ?? ""}|${activeChat}|${closedChatIds.size}|${projectBrowseMode}`;
+  useEffect(() => {
+    if (!refinedChatUx || typeof document === "undefined") return;
+    const timer = window.setTimeout(() => {
+      const heading = document.querySelector("h1")?.textContent?.trim();
+      document.title = heading ? `${heading} · Luxia` : "Luxia";
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [focusRecoveryKey, refinedChatUx]);
   const focusRecoveryKeyRef = useRef(focusRecoveryKey);
   useEffect(() => {
     if (!refinedChatUx || typeof document === "undefined") return;
@@ -1476,7 +1486,10 @@ export default function App() {
       const target = (appView === "chat" ? document.querySelector<HTMLElement>("[data-chat-tab][data-active] button") : null)
         ?? document.querySelector<HTMLElement>("main h1, [data-luxia-page-root] h1, h1");
       if (!target) return;
-      if (target.tagName === "H1" && !target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+      if (target.tagName === "H1") {
+        if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+        target.setAttribute("data-focus-landing", "");
+      }
       target.focus({ preventScroll: true });
     }, 80);
     return () => window.clearTimeout(timer);
@@ -2349,6 +2362,8 @@ export default function App() {
     }
 
     function onPopState() {
+      historyNavigationRef.current = true;
+      window.setTimeout(() => { historyNavigationRef.current = false; }, 400);
       const pathname = window.location.pathname;
       const search = window.location.search;
       const resolved = resolveLuxiaPathname(pathname);
@@ -6369,7 +6384,10 @@ export default function App() {
           ?? document.querySelector<HTMLElement>("[data-sidebar-all-chats] button")
           ?? document.querySelector<HTMLElement>("h1");
         if (!target) return;
-        if (target.tagName === "H1" && !target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+        if (target.tagName === "H1") {
+          if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+          target.setAttribute("data-focus-landing", "");
+        }
         target.focus({ preventScroll: true });
       }, delay);
     }
@@ -7843,7 +7861,9 @@ export default function App() {
   const sidebarAskLuxia = useLuxiaAiConversations(prototypeUserId);
   const sidebarBaseOrderRef = useRef<string[]>([]);
   useEffect(() => {
-    if (!workspaceSidebarOn || !contextProjectId) return;
+    const fromHistory = historyNavigationRef.current;
+    historyNavigationRef.current = false;
+    if (!workspaceSidebarOn || !contextProjectId || fromHistory) return;
     const base = sidebarBaseOrderRef.current;
     if (base.slice(0, SIDEBAR_PROJECT_ROWS).includes(contextProjectId)) return;
     setSidebarProjectOrder([contextProjectId, ...base.filter((projectId) => projectId !== contextProjectId)]);

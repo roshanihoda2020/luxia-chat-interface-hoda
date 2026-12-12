@@ -96,6 +96,7 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
     }
     setRenameError(null);
     setRenaming(null);
+    if (refined) window.requestAnimationFrame(() => barRef.current?.querySelector<HTMLElement>(`[data-chat-tab="${CSS.escape(id)}"] button`)?.focus());
   };
   const renameRef = useRef<HTMLInputElement>(null);
   const renamingRef = useRef<string | null>(null);
