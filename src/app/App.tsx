@@ -7882,6 +7882,47 @@ export default function App() {
     });
   }, [contextProjectId, workspaceSidebarOn, projectVisitsKey]);
   const sidebarAskLuxia = useLuxiaAiConversations(prototypeUserId);
+  // Return to the last place (Model C): per user and per Project, the last page or conversation used there.
+  // Switching to a Project restores it only while it is still valid and accessible; otherwise the Overview.
+  type ProjectPlace = { kind: "chat"; chatId: string } | { kind: "section"; section: ProjectNavSection };
+  const projectPlacesKey = `luxia-sidebar-unified:v1:${prototypeUserId}:project-places`;
+  const projectPlacesRef = useRef<Record<string, ProjectPlace>>({});
+  const projectPlacesLoadedKey = useRef<string | null>(null);
+  if (projectPlacesLoadedKey.current !== projectPlacesKey) {
+    projectPlacesLoadedKey.current = projectPlacesKey;
+    try { projectPlacesRef.current = JSON.parse(window.localStorage.getItem(projectPlacesKey) ?? "{}") ?? {}; } catch { projectPlacesRef.current = {}; }
+  }
+  useEffect(() => {
+    if (!workspaceSidebarOn || !contextProjectId) return;
+    let place: ProjectPlace | null = null;
+    if (appView === "chat" && activeChat) {
+      const chat = chats.find((entry) => entry.id === activeChat);
+      if (chat && !chat.draft && chat.projectId === contextProjectId) place = { kind: "chat", chatId: activeChat };
+    } else if (activeProjectSection) {
+      place = { kind: "section", section: activeProjectSection };
+    }
+    if (!place) return;
+    projectPlacesRef.current = { ...projectPlacesRef.current, [contextProjectId]: place };
+    try { window.localStorage.setItem(projectPlacesKey, JSON.stringify(projectPlacesRef.current)); } catch { /* prototype only */ }
+  }, [workspaceSidebarOn, contextProjectId, appView, activeChat, activeProjectSection, chats, projectPlacesKey]);
+  const RESTORABLE_SECTIONS: ProjectNavSection[] = ["overview", "galaxy", "constellations", "chats", "dashboard", "vidgets", "virtual-assistant", "members"];
+  function openProjectWhereLeft(projectId: string) {
+    const place = projectPlacesRef.current[projectId];
+    const member = canAccessProject(projectId, projectMembershipsState, prototypeUserId);
+    if (member && place?.kind === "chat") {
+      const chat = workingAccessibleChats.find((entry) => entry.id === place.chatId);
+      if (chat && !chat.draft && chat.projectId === projectId && !deletedChatIds.has(chat.id)) {
+        handleSelectChat(chat.id);
+        return;
+      }
+    }
+    if (member && place?.kind === "section" && place.section !== "overview" && RESTORABLE_SECTIONS.includes(place.section)) {
+      handleProjectNavSection(place.section, projectId);
+      return;
+    }
+    handleOpenProjectOverview(projectId, "overview");
+  }
+
   // The last Project this user worked in (shown in the switcher while no Project is current).
   const sidebarLastProject = (() => {
     if (!workspaceSidebarOn) return null;
@@ -7965,7 +8006,7 @@ export default function App() {
       activeAskId: appView === "home" || appView === "luxia-ai" ? sidebarAskLuxia.homeConversationId : null,
       allChatsActive: appView === "home" && homeBrowseMode === "your-work",
       canCreateProject: canCreateProject(prototypeUserId),
-      onOpenProject: (projectId) => whenUnsavedNavigationAllows(() => handleOpenProjectOverview(projectId, "overview")),
+      onOpenProject: (projectId) => whenUnsavedNavigationAllows(() => openProjectWhereLeft(projectId)),
       onOpenChat: (chatId) => whenUnsavedNavigationAllows(() => handleSelectChat(chatId)),
       onOpenAsk: (conversationId) => whenUnsavedNavigationAllows(() => handleOpenLuxiaAi(conversationId)),
       onNewProject: () => setShowNewProjectModal(true),
