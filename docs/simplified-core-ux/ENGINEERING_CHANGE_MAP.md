@@ -493,6 +493,7 @@ Plan and design: the Phase 2 Expert Review package (owner-approved 11 Dec 2026).
 - **N6 `93926cb`:** `App.tsx` `projectPlaces`, `openProjectWhereLeft`; `onOpenProject` uses it.
 - **N7 `bb872d4`:** `UnifiedSidebar.tsx` `RailFinderTrigger` and the Model C rail; More is remembered per user; dead list code removed. `ResourceFinder.tsx`: sheet targets, scope arrow keys, empty state. `App.tsx`: All conversations excludes archived Projects.
 - **N8:** `UnifiedContextControl.tsx` (knowledge-only label and copy), `ComposerContextRow.tsx` (in-place copy, Galaxy caption in the compact list), `ChatContentSection.tsx` (active-tab ⋯, tab-menu Rename → heading editor, Galaxy tab name), `LuxiaPageHeader.tsx` (`data-page-header-rename`).
+- **Final fixes `afd61be`:** `ComposerContextRow.tsx` (Original wording gated with `isCoreUxPreview()`), `ProjectLibraries.tsx` (visible-only selection), `UnifiedSidebar.tsx` (first-Project row; Recently opened fallback), `App.tsx` (Create Chat Galaxy text in the preview), `ResourceFinder.tsx` (`aria-describedby`).
 - **Production notes:**
   - Find a chat and All conversations rely on the prototype's client-side accessible data; production needs a permission-filtered conversation search API (backend dependency; not simulated beyond the existing data).
   - The place memory and Recently opened live in localStorage per user; production needs per-user persistence.

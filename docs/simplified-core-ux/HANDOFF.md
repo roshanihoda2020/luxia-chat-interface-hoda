@@ -931,8 +931,26 @@ accessible knowledge only.
 - **Corrected own diagnosis:** a page "lock" after "Close other tabs" turned out to be the tab menu staying open, because the item was disabled (all other tabs were pinned). That is intended Phase 2 behaviour, so it was not changed. The tab-menu change I had tried was reverted.
 - **Open (owner):** Galaxy rename authorization and chat ownership rules stay deferred, as decided. Organization pages remain visible to Org Members (pre-existing). At 1280×720, All conversations sits below the fold (Recent is visible, and the column scrolls without moving rows).
 
+- **Final reviews (three blind AI reviews; no human or real-user validation):** Vision A, B and C all gave "accept with fixes". No P0.
+  - **Vision C P1:** N8 had changed the Original knowledge-menu wording without a gate. Fixed and covered by `p3n8`, which now opens the Original menu and checks its text.
+  - **P2s fixed:**
+    - bulk delete now counts and deletes only the visible selection;
+    - "Create your first Project" is a full row (44 px on touch);
+    - the Create Chat Galaxy text names accessible knowledge;
+    - Recently opened falls back to the Projects of recent conversations;
+    - the finder's scope line is announced.
+  - **Fix commit:** `afd61be`.
+  - **Not changed, and why:**
+    - **Vision B, "Recent doesn't show opened chats":** not reproduced. Recent updates once the pointer and focus leave the sidebar, which is the owner's "nothing moves under the pointer" rule. Chats opened by typing a URL have no session activity in the prototype.
+    - **Fold at 1280×720:** All conversations and the global pages sit below the fold. The column scrolls, but no row moves. Left for the owner.
+    - **Tab-menu Rename:** clicks the heading's editor after the tab switch. It works but is fragile; production should call the editor directly.
+    - **Recorded for real-user validation:** whether Home reads as filtered when the last Project is shown, and the cost of the extra switching action.
+- **Final checkpoint:** `afd61be`. Full regression 1318 checks in 37 runs, 0 failures. Original mode 10/10 screens byte-identical, plus the Original knowledge menu checked in `p3n8`. Type check and build pass.
+
 
 ## 10. Test results (latest checkpoint)
+
+- **P3 final (`afd61be`):** type check and build pass. Full regression **1318 checks in 37 runs, 0 failures**: the 30 Phase 2 runs, revised openly for Model C, plus `p3n1`, `p3n3`–`p3n8`. Original mode 10/10 byte-identical.
 
 - **P3-N1 + N2:** tsc passes. Full regression **1244 checks in 31 runs, 0 failures**; Original mode 9/10 byte-identical, 1 within noise (3 px).
 
