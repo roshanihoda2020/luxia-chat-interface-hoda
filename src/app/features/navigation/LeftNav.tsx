@@ -74,6 +74,7 @@ import {
 } from "@/assets/icons";
 import { canAccessProjectSettingsForUser } from "@/app/features/permissions/accessGuards";
 import type { ProjectRole } from "@/app/features/permissions/types";
+import { consumeOutsidePress } from "./consumeOutsidePress";
 
 export const SIDEBAR_WIDTH_EXPANDED = 280;
 export const SIDEBAR_WIDTH_COLLAPSED = 76;
@@ -1486,6 +1487,7 @@ export function LeftNav({
       const target = event.target instanceof Element ? event.target : null;
       if (!target || shellRef.current?.contains(target)) return;
       if (target.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [data-radix-popper-content-wrapper], [data-sonner-toaster]')) return;
+      consumeOutsidePress(event);
       closeFlyout();
     };
     document.addEventListener("pointerdown", onDown, true);

@@ -40,7 +40,8 @@ export async function openBrowser({ port, outDir, user = "user-05", width = 1440
   const ev = async (expression) => { const r = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }); if (r.result?.exceptionDetails) console.log("EVAL ERR", r.result.exceptionDetails.exception?.description?.split("\n")[0]); return r.result?.result?.value; };
   await send("Page.enable"); await send("Runtime.enable");
   await send("Page.addScriptToEvaluateOnNewDocument", { source: `try{localStorage.setItem("luxia.prototype-signed-in.v1","1");localStorage.setItem("luxia.prototype-demo-identity.v1",${JSON.stringify(user)});localStorage.setItem("luxia-home-visited:v1:user:"+${JSON.stringify(user)},"true");${process.env.UX ? `if(!new URLSearchParams(location.search).get("ux"))sessionStorage.setItem("luxia-core-ux-variant",${JSON.stringify(process.env.UX)});` : ""}}catch(e){}` });
-  const viewport = async (w, h = height) => send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
+  let innerHeightCache = height;
+  const viewport = async (w, h = height) => { innerHeightCache = h; return send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 }); };
   await viewport(width);
   const go = async (route, wait = 2500) => {
     await send("Page.navigate", { url: BASE + route });
@@ -48,10 +49,14 @@ export async function openBrowser({ port, outDir, user = "user-05", width = 1440
     await sleep(wait);
   };
   const shot = async (name, full = false) => { const s = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: full }); writeFileSync(path.join(outDir, name + ".png"), Buffer.from(s.result.data, "base64")); };
-  const click = async (selector) => {
-    const c = await ev(`(()=>{const e=document.querySelector(${JSON.stringify(selector)}); if(!e) return null; e.scrollIntoView({block:"center"}); const r=e.getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2}})()`);
-    if (!c) return false;
-    for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: c.x, y: c.y, button: "left", clickCount: 1 });
+  // { scroll: false } clicks where the element is, like a person: no scrollIntoView first, so the
+  // sidebar's own scroll position is real evidence. Returns false when the target is not on screen.
+  const click = async (selector, { scroll = true } = {}) => {
+    const c = await ev(`(()=>{const e=document.querySelector(${JSON.stringify(selector)}); if(!e) return null; ${scroll ? `e.scrollIntoView({block:"center"});` : ""} const r=e.getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2,h:r.height}})()`);
+    if (!c || (!scroll && (c.h === 0 || c.y < 0 || c.y > innerHeightCache))) return false;
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: c.x, y: c.y }); await sleep(scroll ? 0 : 120);
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", x: c.x, y: c.y, button: "left", clickCount: 1 }); await sleep(scroll ? 0 : 60);
+    await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: c.x, y: c.y, button: "left", clickCount: 1 });
     await sleep(450); return true;
   };
   const clickText = async (selector, text) => {

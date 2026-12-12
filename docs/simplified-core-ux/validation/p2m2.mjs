@@ -97,9 +97,12 @@ await b.click(`${S} [data-sidebar-find-project] button`); await sleep(600);
 await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(500);
 b.ok(!(await b.ev(`!!document.querySelector("[data-sidebar-overlay-panel]")`)) && /Find a Project/.test((await focusInfo()).text), "Find: Escape closes and returns focus", await focusInfo());
 await b.click(`${S} [data-sidebar-find-project] button`); await sleep(600);
+const pathBeforeOutside = await b.ev("location.pathname");
+const underOutside = await b.ev(`document.elementFromPoint(1100, 500)?.closest("a,button,[role=button]")?.innerText?.slice(0, 30) ?? null`);
 await b.send("Input.dispatchMouseEvent", { type: "mousePressed", x: 1100, y: 500, button: "left", clickCount: 1 });
-await b.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 1100, y: 500, button: "left", clickCount: 1 }); await sleep(500);
+await b.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 1100, y: 500, button: "left", clickCount: 1 }); await sleep(900);
 b.ok(!(await b.ev(`!!document.querySelector("[data-sidebar-overlay-panel]")`)), "Find: a press outside closes the overlay");
+b.ok((await b.ev("location.pathname")) === pathBeforeOutside, "Find: the outside press does not activate what is underneath", { pathBeforeOutside, after: await b.ev("location.pathname"), underOutside });
 
 // 9 · Expansion per Project and per user; survives a reload.
 await openProjectRow(pA);
