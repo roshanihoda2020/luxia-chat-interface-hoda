@@ -34,7 +34,10 @@ export function PageHeader({
   tabs,
   leadingAction,
   leadingMenuItems = [],
+  deleteLabel = "Delete Chat",
 }: {
+  /** Label of the delete action in the header menu. */
+  deleteLabel?: string;
   chatLabel: string;
   chat: Chat;
   projectName: string;
@@ -103,7 +106,7 @@ export function PageHeader({
     },
     {
       id: "delete",
-      label: "Delete Chat",
+      label: deleteLabel,
       icon: <Trash2 size={15} strokeWidth={1.8} aria-hidden />,
       onSelect: () => setDialog("delete"),
       destructive: true,

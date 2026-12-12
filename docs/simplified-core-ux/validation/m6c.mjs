@@ -33,7 +33,7 @@ await shot("opened-tabs");
 await b.ev(`[...document.querySelectorAll("[data-chat-tab]")].find((x)=>/Chat name 02/.test(x.querySelector("[data-chat-tab-name]")?.getAttribute("data-chat-tab-name")||""))?.querySelector('[aria-label^="Close"]')?.click()`); await sleep(1200);
 t = await tabs();
 b.ok(!t.some((x) => /Chat name 02/.test(x)) && kept(t).length === base, "e: closing a tab removes only that tab", t);
-await b.ev(`[...document.querySelectorAll('[data-guide="sidebar-chats"] button[aria-label], [data-unified-sidebar] button[aria-label]')].find((x)=>/^Chat name 02, in Project name 01/.test(x.getAttribute("aria-label")))?.click()`); await sleep(1500);
+await b.ev(`[...document.querySelectorAll('[data-guide="sidebar-chats"] button[aria-label], [data-unified-sidebar] button[aria-label]')].find((x)=>/^Chat name 02, /.test(x.getAttribute("aria-label")))?.click()`); await sleep(1500);
 t = await tabs();
 b.ok(t.some((x) => /Chat name 02/.test(x)), "e: reopening a closed chat brings its tab back", t);
 

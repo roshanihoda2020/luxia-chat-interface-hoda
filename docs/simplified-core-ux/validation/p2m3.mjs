@@ -50,6 +50,8 @@ const railRows = await b.ev(`document.querySelectorAll("[data-unified-sidebar=ra
 b.ok(railRows <= 15, "the rail has at most 15 icons inside a Project (was 18)", railRows);
 b.ok(rail && ["Recent", "More", "Organization"].every((m) => rail.menus.includes(m)), "Recent, More and Organization are rail menus", rail?.menus);
 await shot("rail-1100");
+b.ok((await b.ev(`document.querySelectorAll("[data-unified-sidebar=rail] [data-selected]").length`)) === 1, "rail: exactly one highlighted icon (Recent is not highlighted on a chat page)");
+b.ok((await b.ev(`document.querySelectorAll("[data-unified-sidebar=rail] [data-rail-menu-caret]").length`)) >= 3, "rail: menu icons carry a caret");
 
 // 5 · Tooltips on keyboard focus (design-system tooltip, not a native title).
 await b.ev(`document.querySelector("[data-unified-sidebar=rail] button[aria-label='Home']").focus()`);
@@ -87,5 +89,14 @@ const afterManual = await b.ev(`!!document.querySelector("[data-unified-sidebar=
 await b.viewport(1500, 900); await sleep(700);
 const stillRail = await b.ev(`!!document.querySelector("[data-unified-sidebar=rail]")`);
 b.ok(afterManual && stillRail, "after the user collapses it, resizing keeps the user's choice", { afterManual, stillRail });
+
+// 10 · First-time user in the rail: the same model as the expanded sidebar (no empty Find, no empty Recent).
+const f = await openBrowser({ port: 9819, outDir: out, user: "user-06", width: 1100, height: 800 });
+await f.go("/" + E, 3000);
+await f.ev(`[...document.querySelectorAll("button")].find((x)=>/Explore on my own/.test(x.innerText))?.click()`); await sleep(600);
+const ft = await f.ev(`(() => { const r = document.querySelector("[data-unified-sidebar=rail]"); return r ? { find: !!r.querySelector("[data-sidebar-find-project]"), create: !!r.querySelector("[data-sidebar-create-first-project]"), recent: !!r.querySelector("[data-sidebar-rail-menu=Recent]") } : null; })()`);
+b.ok(ft && !ft.find && ft.create && !ft.recent, "first-time rail: Create your first Project; no empty Find or Recent", ft);
+await f.shot("p2m3-first-time-rail");
+f.done();
 
 process.exit(b.done() ? 1 : 0);

@@ -769,7 +769,30 @@ Temporary Chrome profiles from the validation helper once reached about 95 GB (8
   icon so it is not confused with a Project's Chats); tooltips on hover and keyboard focus; the rail follows the
   window across 1280 px until the user chooses (D21).
 
+- **P2-M3 independent review (AI): accept with fixes.** Fixed (in the P2-M4 checkpoint):
+  - rail: exactly one current icon (Recent is highlighted only on All conversations); the current Project's icon
+    gets the parent tint; menu icons (Recent, More, Organization) carry a small caret;
+  - rail follows the expanded model for first-time users: Find a Project only with more than one Project, a
+    "Create your first Project" icon when there are none, Recent only when there are conversations; Find's empty
+    text no longer uses template copy;
+  - chats listed under the open Project are not repeated in Recent (one place per conversation on screen; also
+    keeps Find a Project and the global sections higher at 1280 × 720);
+  - Recent truncates the Project label before the conversation name; 2 px between the Project row and its pages.
+  - Not changed: 1–2 px optical nudge of glyphs (preference); two-line wrapping of long names in Find (approved E3
+    design: the distinguishing end of a name stays visible).
+- **P2-M4 · conversation management: done.** One ⋯ menu per conversation row (hidden at rest): Rename (inline),
+  Pin/Unpin, Delete chat… under the existing rule (D14, no new permissions); Close all tabs in the Open tabs menu
+  (D22); 24 px tab close target; tabs keep a readable title (min 96 px). **Simpler alternative applied:** instead of
+  a second "+N ▾" overflow menu, the existing Open tabs menu shows the open-tab count when tabs are out of view.
+
 ## 10. Test results (latest checkpoint)
+
+- **P2-M4 + P2-M3 review fixes:** tsc and build pass. Full regression on P2-M4 **1186 checks in 28 runs, 1 failure**
+  (`m8r`: the new ⋯ buttons were 36 px in the phone drawer; fixed to 44 px). After the fix and the M3 review fixes:
+  `p2m1` 28, `p2m2` 35, `p2m3` 21, `p2m4` 19 (new), `m6c` 9, `m7h` 13, `m6n` 46, `m8r` 18, `pos` 111, `m1` 23, `m9g` 13,
+  `m4j` 13, all passing. Test selectors for conversation rows now match a row wherever it is listed (under the open
+  Project or in Recent), since a chat is no longer repeated in both. Original mode: 10 of 10 screens
+  byte-identical to the frozen reference build.
 
 - **P2-M3 + P2-M2 review fixes:** tsc and build pass. Full regression **1164 checks in 27 runs, 0 failures**
   (`p2m3` 18 new). After the M2 review fixes: `p2m2` 34, `p2m3` 18, `p2m1` 28, `m6n` 46, `m7h` 13, `m6s` 11, `pos`

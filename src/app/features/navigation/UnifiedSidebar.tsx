@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { Pencil, Pin, PinOff, Trash2 } from "lucide-react";
 import { Check, ChevronRight, Compass, History, MoreHorizontal, Plus, Search, SquarePen, Users, WandSparkles } from "lucide-react";
 import { LuxiaPipelineIcon, LuxiaSidebarIcons, type LuxiaIconProps } from "@/assets/icons";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/components/ui/tooltip";
@@ -34,7 +35,7 @@ export interface SidebarWorkspace {
   /** Per-user key prefix for remembered expansion state. */
   storageScope?: string;
   /** Recent conversations of every kind, most recent first. */
-  recent: { key: string; id: string; title: string; kind: WorkspaceChatKind; projectId?: string; projectName?: string }[];
+  recent: { key: string; id: string; title: string; kind: WorkspaceChatKind; projectId?: string; projectName?: string; pinned?: boolean }[];
   activeChatId: string | null;
   activeAskId: string | null;
   /** The All conversations view is open. */
@@ -46,6 +47,12 @@ export interface SidebarWorkspace {
   onNewProject: () => void;
   onNewChat: () => void;
   onAllChats: () => void;
+  /** Conversation actions (one ⋯ menu per conversation row). Rename returns an error message or null. */
+  onRenameConversation?: (item: { id: string; kind: WorkspaceChatKind }, title: string) => string | null;
+  onTogglePinConversation?: (item: { id: string; kind: WorkspaceChatKind }) => void;
+  /** Opens the existing delete confirmation. Only offered where the existing rule allows deleting. */
+  onDeleteConversation?: (item: { id: string; kind: WorkspaceChatKind }) => void;
+  canDeleteConversation?: (item: { id: string; kind: WorkspaceChatKind }) => boolean;
 }
 
 type Icon = (props: LuxiaIconProps) => ReactElement;
@@ -134,6 +141,7 @@ const OrgUsersIcon: Icon = ({ size = 16, color }) => <Users size={size} color={c
 const NewChatIcon: Icon = ({ size = 16, color }) => <SquarePen size={size} color={color ?? "currentColor"} strokeWidth={STROKE} aria-hidden />;
 const AskIcon: Icon = ({ size = 16, color }) => <WandSparkles size={size} color={color ?? "currentColor"} strokeWidth={STROKE} aria-hidden />;
 const FindIcon: Icon = ({ size = 16, color }) => <Search size={size} color={color ?? "currentColor"} strokeWidth={STROKE} aria-hidden />;
+const NewProjectIcon: Icon = ({ size = 16, color }) => <Plus size={size} color={color ?? "currentColor"} strokeWidth={STROKE} aria-hidden />;
 const RecentIcon: Icon = ({ size = 16, color }) => <History size={size} color={color ?? "currentColor"} strokeWidth={STROKE} aria-hidden />;
 const MoreIcon: Icon = ({ size = 16, color }) => <MoreHorizontal size={size} color={color ?? "currentColor"} strokeWidth={STROKE} aria-hidden />;
 
@@ -166,6 +174,8 @@ function SidebarRow({
   search,
   reserveAction = false,
   reserveToggle = false,
+  actions,
+  rename,
   dataGuide,
   dataAttrs,
 }: {
@@ -188,6 +198,10 @@ function SidebarRow({
   reserveAction?: boolean;
   /** Keeps counts aligned with sibling rows that have an expand chevron. */
   reserveToggle?: boolean;
+  /** Secondary actions behind a ⋯ button that appears on hover and focus (always on touch). */
+  actions?: { label: string; items: { key: string; label: string; icon: ReactNode; onSelect: () => void; destructive?: boolean; separatorBefore?: boolean }[] };
+  /** Inline rename: the label becomes a text field. */
+  rename?: { value: string; error: string | null; onChange: (value: string) => void; onCommit: () => void; onCancel: () => void };
   dataGuide?: string;
   dataAttrs?: Record<string, string>;
 }) {
@@ -225,9 +239,34 @@ function SidebarRow({
       </Tooltip>
     );
   }
+  if (rename) {
+    return (
+      <div className={`luxia-sidebar-row relative flex ${height} min-w-0 items-center gap-3 rounded-[10px] ${pad} pr-2`} data-sidebar-row="" data-depth={depth} data-sidebar-renaming="" {...dataAttrs}>
+        <span className="relative flex-shrink-0" aria-hidden><RowIcon size={16} color="white" /></span>
+        <input
+          autoFocus
+          value={rename.value}
+          maxLength={80}
+          aria-label={`Rename ${label}`}
+          aria-invalid={rename.error ? true : undefined}
+          onChange={(event) => rename.onChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") { event.preventDefault(); rename.onCommit(); }
+            if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); rename.onCancel(); }
+          }}
+          onBlur={rename.onCancel}
+          className="h-[28px] min-w-0 flex-1 rounded-[6px] border bg-transparent px-2 luxia-type-nav-sidebar outline-none focus-visible:ring-2 focus-visible:ring-[#96dbfb]"
+          style={{ color: "white", borderColor: rename.error ? "var(--luxia-error, #f87171)" : "rgba(255,255,255,0.28)" }}
+        />
+        {rename.error ? (
+          <span role="alert" className="absolute left-3 top-full z-10 mt-0.5 rounded-[6px] px-2 py-1 luxia-type-caption shadow-md" style={{ background: "white", color: "var(--luxia-error, #b42318)" }}>{rename.error}</span>
+        ) : null}
+      </div>
+    );
+  }
   return (
     <div
-      className={`luxia-sidebar-row group/row flex ${height} min-w-0 items-center rounded-[10px]`}
+      className={`luxia-sidebar-row group/row relative flex ${height} min-w-0 items-center rounded-[10px]`}
       data-selected={selected ? "" : undefined}
       data-sidebar-row=""
       data-depth={depth}
@@ -250,8 +289,8 @@ function SidebarRow({
             <span className="absolute -right-1 -top-0.5 size-[7px] rounded-full" style={{ background: "var(--luxia-cyan-40, #96dbfb)", boxShadow: "0 0 0 2px var(--luxia-sidebar-bg, #1d1238)" }} data-nav-indicator="" />
           ) : null}
         </span>
-        <span className={`min-w-0 flex-1 truncate luxia-type-nav-sidebar ${state === "idle" ? "font-semibold" : ""}`} style={{ color: textColor }}>{label}</span>
-        {meta ? <span aria-hidden className="max-w-[42%] flex-shrink-0 truncate luxia-type-caption" style={{ color: MUTED }}>{meta}</span> : null}
+        <span className={`${meta ? "max-w-[64%] flex-none" : "min-w-0 flex-1"} truncate luxia-type-nav-sidebar ${state === "idle" ? "font-semibold" : ""}`} style={{ color: textColor }}>{label}</span>
+        {meta ? <span aria-hidden className="ml-auto min-w-0 flex-1 truncate text-right luxia-type-caption" style={{ color: MUTED }}>{meta}</span> : null}
         {typeof count === "number" ? <span aria-hidden className="flex-shrink-0 luxia-type-caption tabular-nums" style={{ color: MUTED }}>{count}</span> : null}
       </button>
       {!search && reserveAction && !touch ? <span aria-hidden className={`${touch ? "w-[44px]" : "w-[28px]"} flex-shrink-0`} /> : null}
@@ -286,6 +325,31 @@ function SidebarRow({
           <ChevronRight size={16} strokeWidth={2} aria-hidden style={{ transform: disclosure.expanded ? "rotate(90deg)" : "none", transition: "transform 160ms ease" }} />
         </button>
       ) : reserveToggle ? <span aria-hidden className={`${touch ? "w-[44px]" : "w-[28px]"} flex-shrink-0`} /> : null}
+      {actions ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label={actions.label}
+              className={`absolute right-0 top-1/2 flex ${touch ? "h-11 w-11" : "h-7 w-7"} -translate-y-1/2 items-center justify-center rounded-[8px] opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 data-[state=open]:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 ${FOCUS}`}
+              style={{ color: "rgba(255,255,255,0.85)", background: "rgba(24,16,46,0.92)" }}
+              data-sidebar-row-actions=""
+            >
+              <MoreHorizontal size={16} strokeWidth={STROKE} aria-hidden />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="right" align="start" sideOffset={8} className="min-w-[188px]" data-sidebar-row-menu="">
+            {actions.items.map((item) => (
+              <div key={item.key}>
+                {item.separatorBefore ? <DropdownMenuSeparator /> : null}
+                <DropdownMenuItem variant={item.destructive ? "destructive" : undefined} className="gap-2" onSelect={item.onSelect} data-sidebar-row-action={item.key}>
+                  {item.icon}{item.label}
+                </DropdownMenuItem>
+              </div>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
     </div>
   );
 }
@@ -307,7 +371,10 @@ function RailMenu({ icon: MenuIcon, label, title, items, footer, active }: { ico
               data-sidebar-rail-menu={title}
               className={`luxia-sidebar-row flex h-[36px] w-full items-center justify-center rounded-[10px] ${FOCUS}`}
             >
-              <MenuIcon size={16} color={active ? "white" : "rgba(255,255,255,0.6)"} />
+              <span className="relative" aria-hidden>
+                <MenuIcon size={16} color={active ? "white" : "rgba(255,255,255,0.6)"} />
+                <ChevronRight size={9} strokeWidth={2.5} className="absolute -right-2.5 top-1/2 -translate-y-1/2" style={{ color: "rgba(255,255,255,0.5)" }} data-rail-menu-caret="" />
+              </span>
             </button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
@@ -399,14 +466,16 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
   const activeChatInProject = Boolean(project && workspace.activeChatId && projectChats.some((item) => item.id === workspace.activeChatId));
   const [chatsChoice, setChatsOpen] = useScopedChoice(`${scope}project-chats-open:${project?.id ?? "none"}`);
   const chatsOpen = shownProjectChats.length > 0 && (chatsChoice ?? activeChatInProject);
+  const nestedVisible = Boolean(project) && projectOpenChoice !== false && chatsOpen;
 
   // One current row: the open conversation (under its Project's Chats, else in Recent) wins; its section and Project are parents.
   const recent = workspace.recent.slice(0, RECENT_LIMIT);
+  const shownUnderProject = new Set<string>(!rail && nestedVisible ? shownProjectChats.map((item) => item.key) : []);
   const nestedSelectedKey = projectOpen && chatsOpen ? shownProjectChats.find((item) => item.id === workspace.activeChatId)?.key ?? null : null;
   const recentMatchKey = recent.find((item) => (item.kind === "ask" ? item.id === workspace.activeAskId : item.id === workspace.activeChatId))?.key ?? null;
   const galaxyRowCurrent = Boolean(project && projectOpen && project.showGalaxy && workspace.activeChatId
     && workspace.recent.some((item) => item.kind === "galaxy" && item.id === workspace.activeChatId && item.projectId === project.id));
-  const recentSelectedKey = nestedSelectedKey || galaxyRowCurrent ? null : recentMatchKey;
+  const recentSelectedKey = nestedSelectedKey || galaxyRowCurrent || (recentMatchKey && shownUnderProject.has(recentMatchKey)) ? null : recentMatchKey;
   const conversationSelected = Boolean(nestedSelectedKey || recentMatchKey);
   const inChat = Boolean(workspace.activeChatId);
   const sectionMatch = (target: ProjectNavSection | ProjectNavSection[]) => Boolean(section && (Array.isArray(target) ? target : [target]).includes(section));
@@ -436,6 +505,40 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
   }, [project?.id]);
   const childrenId = `${id}-project-pages`;
   const projectChatsId = `${id}-project-chats`;
+
+  // Conversation management (progressive disclosure: one ⋯ menu per conversation row).
+  const [renaming, setRenaming] = useState<{ key: string; value: string; error: string | null } | null>(null);
+  type RecentItem = SidebarWorkspace["recent"][number];
+  const focusRow = (key: string) => window.requestAnimationFrame(() => {
+    document.querySelector<HTMLElement>(`[data-sidebar-conversation="${CSS.escape(key)}"] > button`)?.focus();
+  });
+  const renameFor = (item: RecentItem) => (renaming?.key === item.key && workspace.onRenameConversation ? {
+    value: renaming.value,
+    error: renaming.error,
+    onChange: (value: string) => setRenaming({ key: item.key, value, error: null }),
+    onCommit: () => {
+      const title = renaming.value.trim();
+      const error = title ? workspace.onRenameConversation!({ id: item.id, kind: item.kind }, title) : "Enter a name.";
+      if (error) { setRenaming({ ...renaming, error }); return; }
+      setRenaming(null);
+      focusRow(item.key);
+    },
+    onCancel: () => { setRenaming(null); focusRow(item.key); },
+  } : undefined);
+  const actionsFor = (item: RecentItem) => {
+    if (!workspace.onRenameConversation) return undefined;
+    const target = { id: item.id, kind: item.kind };
+    const items: NonNullable<Parameters<typeof SidebarRow>[0]["actions"]>["items"] = [
+      { key: "rename", label: "Rename", icon: <Pencil size={14} aria-hidden />, onSelect: () => window.setTimeout(() => setRenaming({ key: item.key, value: item.title, error: null }), 0) },
+    ];
+    if (item.kind !== "ask" && workspace.onTogglePinConversation) {
+      items.push({ key: "pin", label: item.pinned ? "Unpin" : "Pin", icon: item.pinned ? <PinOff size={14} aria-hidden /> : <Pin size={14} aria-hidden />, onSelect: () => workspace.onTogglePinConversation!(target) });
+    }
+    if (workspace.onDeleteConversation && (workspace.canDeleteConversation?.(target) ?? false)) {
+      items.push({ key: "delete", label: item.kind === "ask" ? "Delete conversation…" : "Delete chat…", icon: <Trash2 size={14} aria-hidden />, onSelect: () => workspace.onDeleteConversation!(target), destructive: true, separatorBefore: true });
+    }
+    return { label: `Actions for ${item.title}`, items };
+  };
   const moreId = `${id}-project-more`;
   const orgId = `${id}-organization`;
   const projectsLabelId = `${id}-projects-label`;
@@ -470,13 +573,17 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
       <nav aria-label="Global workspace" className="space-y-0.5 px-2" data-core-ux-workspace-nav="rail" data-unified-sidebar="rail">
         <SidebarRow rail icon={NewChatIcon} label={project ? `New chat in ${project.label}` : "New chat with Ask Luxia"} onNavigate={go(workspace.onNewChat)} dataGuide="sidebar-new-chat" />
         <SidebarRow rail icon={LuxiaHomeIcon} label="Home" state={active.home && !workspace.allChatsActive ? "selected" : "idle"} onNavigate={go(props.onHome)} />
-        <SidebarRow rail icon={FindIcon} label={`Find a Project (${workspace.projects.length})`} opens={panel("projects")} onNavigate={(trigger) => props.onTogglePanel("projects", trigger)} dataGuide="sidebar-projects" dataAttrs={{ "data-sidebar-find-project": "" }} />
-        <RailMenu icon={RecentIcon} label="Recent conversations" title="Recent" items={recentItems} active={workspace.allChatsActive || Boolean(recentMatchKey)}
-          footer={{ key: "all", label: "All conversations", icon: LuxiaChatIcon, current: workspace.allChatsActive, onSelect: go(workspace.onAllChats) }} />
+        {workspace.projects.length > 1 ? (
+          <SidebarRow rail icon={FindIcon} label={`Find a Project (${workspace.projects.length})`} opens={panel("projects")} onNavigate={(trigger) => props.onTogglePanel("projects", trigger)} dataGuide="sidebar-projects" dataAttrs={{ "data-sidebar-find-project": "" }} />
+        ) : workspace.projects.length === 0 && workspace.canCreateProject ? (
+          <SidebarRow rail icon={NewProjectIcon} label="Create your first Project" onNavigate={go(workspace.onNewProject)} dataGuide="sidebar-projects" dataAttrs={{ "data-sidebar-create-first-project": "" }} />
+        ) : null}
+        {recentItems.length > 0 ? <RailMenu icon={RecentIcon} label="Recent conversations" title="Recent" items={recentItems} active={workspace.allChatsActive}
+          footer={{ key: "all", label: "All conversations", icon: LuxiaChatIcon, current: workspace.allChatsActive, onSelect: go(workspace.onAllChats) }} /> : null}
         {project ? (
           <>
             <Divider rail label={project.label} />
-            <SidebarRow rail icon={LuxiaProjectsIcon} label={project.label} meta="Project overview" state={projectRowState === "selected" ? "selected" : "idle"} onNavigate={go(() => project.onSection("overview"))} />
+            <SidebarRow rail icon={LuxiaProjectsIcon} label={project.label} meta="Project overview" state={projectRowState} onNavigate={go(() => project.onSection("overview"))} />
             {project.showGalaxy ? <SidebarRow rail icon={LuxiaGalaxyIcon} label="Galaxy" meta={project.galaxyReady ? undefined : "ready once documents or data are added"} state={railState("galaxy")} onNavigate={go(() => project.onSection("galaxy"))} /> : null}
             <SidebarRow rail icon={LuxiaConstellationIcon} label="Constellations" state={railState("constellations")} onNavigate={go(() => project.onSection("constellations"))} />
             <SidebarRow rail icon={LuxiaChatIcon} label="Chats" state={railState("chats")} onNavigate={go(() => project.onSection("chats"))} />
@@ -494,7 +601,7 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
   }
 
   const projectChildren = project ? (
-    <div id={childrenId} hidden={!projectOpen} className="space-y-0.5" role="group" aria-label={`${project.label} pages`}>
+    <div id={childrenId} hidden={!projectOpen} className="mt-0.5 space-y-0.5" role="group" aria-label={`${project.label} pages`}>
       {project.showGalaxy ? (
         <SidebarRow icon={LuxiaGalaxyIcon} label="Galaxy" meta={project.galaxyReady ? undefined : "Not ready"} ariaLabel={project.galaxyReady ? undefined : "Galaxy, ready once documents or data are added"} depth={1} reserveAction reserveToggle touch={touch} state={galaxyRowCurrent ? "selected" : sectionState("galaxy")} onNavigate={go(() => project.onSection("galaxy"))} dataAttrs={{ "data-sidebar-section": "galaxy", ...(project.galaxyReady ? {} : { "data-sidebar-not-ready": "" }) }} />
       ) : null}
@@ -517,7 +624,9 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
               ariaLabel={`${item.title}, latest chat in ${project.label}`}
               state={item.key === nestedSelectedKey ? "selected" : "idle"}
               onNavigate={go(() => workspace.onOpenChat(item.id))}
-              dataAttrs={{ "data-sidebar-project-chat": item.id }}
+              actions={actionsFor({ ...item, key: `nested:${item.key}` })}
+              rename={renameFor({ ...item, key: `nested:${item.key}` })}
+              dataAttrs={{ "data-sidebar-project-chat": item.id, "data-sidebar-conversation": `nested:${item.key}` }}
             />
           ))}
         </div>
@@ -621,7 +730,7 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
           <p className="px-3.5 pb-1.5 luxia-type-caption" style={{ color: MUTED }}>Your Ask Luxia and Project chats appear here.</p>
         ) : null}
         <div className="space-y-0.5">
-          {recent.map((item) => (
+          {recent.filter((item) => !shownUnderProject.has(item.key)).map((item) => (
             <SidebarRow
               key={item.key}
               icon={kindIcon(item.kind)}
@@ -631,6 +740,9 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
               touch={touch}
               state={item.key === recentSelectedKey ? "selected" : "idle"}
               onNavigate={go(() => (item.kind === "ask" ? workspace.onOpenAsk(item.id) : workspace.onOpenChat(item.id)))}
+              actions={actionsFor(item)}
+              rename={renameFor(item)}
+              dataAttrs={{ "data-sidebar-conversation": item.key }}
             />
           ))}
           {workspace.recent.length > 0 ? (

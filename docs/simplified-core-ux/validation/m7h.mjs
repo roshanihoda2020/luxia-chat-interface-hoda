@@ -37,7 +37,7 @@ await b.go("/?core-ux=preview&ux=e", 3000);
 w = await widths();
 b.ok(Object.keys(w).join() === "tools-collection", "saved layout: only the user's own tile is shown", w);
 // New work: open a chat the sidebar lists, then come back Home (no reload).
-await b.ev(`[...document.querySelectorAll('[data-unified-sidebar] button[aria-label]')].find((x)=>/^Chat name 04, in Project name 01/.test(x.getAttribute("aria-label")))?.click()`); await sleep(1500);
+await b.ev(`[...document.querySelectorAll('[data-unified-sidebar] button[aria-label]')].find((x)=>/^Chat name 04, /.test(x.getAttribute("aria-label")))?.click()`); await sleep(1500);
 await b.click('[data-unified-sidebar] button[aria-label="Home"]'); await sleep(1500);
 const recent = await b.ev(`[...document.querySelectorAll('[data-unified-sidebar] button[aria-label*=", in Project"]')].map((x)=>x.getAttribute("aria-label"))`);
 b.ok(/^Chat name 04/.test(recent[0] ?? ""), "saved layout: the chat just used is first in the sidebar Recent", recent.slice(0, 3));

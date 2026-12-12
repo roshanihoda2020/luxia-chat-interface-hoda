@@ -117,10 +117,11 @@ b.ok(/Project name/.test(await h1()) && (await current()) === pA, "expanding doe
 
 // 10 · Latest chats under the current Project's Chats row; exactly one current row.
 await b.go("/" + E, 2500);
-await b.click('[aria-label="Chat name 01, in Project name 01"]'); await sleep(1400);
+await b.click('[aria-label^="Chat name 01, "]'); await sleep(1400);
 const nested = await b.ev(`(() => { const g = document.querySelector("${S} [data-sidebar-project-chats]"); return g ? { hidden: g.hidden, rows: g.querySelectorAll("[data-sidebar-project-chat]").length, current: g.querySelector("[aria-current=page]")?.getAttribute("aria-label") } : null; })()`);
 b.ok(nested && !nested.hidden && nested.rows >= 1 && nested.rows <= 4, "chat: up to 4 latest chats show under the Project's Chats row", nested);
 b.ok(/Chat name 01, latest chat in Project name 01/.test(nested?.current ?? ""), "chat: the open chat is the current row under Chats", nested);
+b.ok(!(await b.ev(`!!document.querySelector('${S} [aria-label="Chat name 01, in Project name 01"]')`)), "chat: a chat listed under the open Project is not repeated in Recent");
 const cur = await currentRows();
 b.ok(cur.length === 1, "exactly one current row in the sidebar", cur);
 b.ok(await b.ev(`/Chats, all \\d+ in Project name 01/.test(document.querySelector("${S} [data-sidebar-section=chats] button")?.getAttribute("aria-label") ?? "")`), "the Chats row is the way to all chats (with its count)");

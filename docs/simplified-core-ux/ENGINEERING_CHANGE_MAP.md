@@ -400,6 +400,24 @@ Plan and design: the Phase 2 Expert Review package (owner-approved 11 Dec 2026).
   - **Rail follows the window (D21).** `App.tsx`: until the user toggles the sidebar (no stored choice), crossing
     1280 px switches between rail and full sidebar; the automatic change is never stored. A manual choice wins.
   - Test: `validation/p2m3.mjs`.
+- **P2-M4 · conversation management**
+  - **One ⋯ menu per conversation row** (`UnifiedSidebar` `SidebarRow` `actions`; Recent and the current Project's
+    latest chats): hidden at rest, shown on hover and keyboard focus, always on touch. Chats: Rename · Pin/Unpin ·
+    Delete chat…; Ask Luxia conversations: Rename · Delete conversation…; the Galaxy has no Delete. The rail's
+    Recent menu stays navigation-only.
+  - **Inline rename** in the row (Enter saves, Escape cancels, an error such as a duplicate name stays next to the
+    field); focus returns to the row. Uses the existing `renameChat` and `renameLuxiaAiConversation`, so the
+    tab, header, Recent, the latest-chats list and All conversations stay in sync.
+  - **Delete with the existing rule (D14):** `canDeleteChat` (the same rule as the chat header) and the existing
+    `DeleteChatDialog`; Ask Luxia uses `deleteLuxiaAiConversation`. No new permission or ownership rule. Focus is
+    restored after a delete (`restoreFocusAfterRemoval`).
+  - **Close all tabs (D22)** at the end of the Open tabs menu ("Chats are kept"); pinned tabs stay; Undo.
+  - **Tabs:** a 24 × 24 px close target (glyph unchanged); tabs no longer shrink to icon-only (minimum 96 px) and the
+    Open tabs button shows the number of open tabs when some are out of view. This replaces the planned "+N ▾"
+    menu, which would have duplicated the existing Open tabs menu (simplicity criterion).
+  - **Wording (close ≠ delete):** "Tab closed. The chat is kept.", "N tabs closed. The chats are kept.", "Delete chat…"
+    in the header and the Chats panel.
+  - Test: `validation/p2m4.mjs`.
 
 ## 7. Preview-only Demo Infrastructure — preview-only, never ships
 - **Objective:** design review and A/B comparison.

@@ -343,7 +343,7 @@ import { ToolsPage } from "@/app/features/tools";
 import { connectedTabsClass, ENABLE_CONNECTED_WORKSPACE_TABS } from "@/app/features/chat/connectedWorkspaceTabs"; // [connected-tabs experiment]
 import { ConnectedWorkspaceColumn } from "@/app/features/chat/ConnectedWorkspaceColumn"; // [connected-tabs experiment]
 import { ENABLE_WORKSPACE_DEFAULT_LAYOUT, SHOW_FIND_CHATS_HEADER_ACTION, WORKSPACE_CHATS_PANEL_MIN_VIEWPORT } from "@/app/features/chat/workspaceLayoutDefaults"; // [workspace default layout]
-import { getLuxiaAiConversation, LUXIA_AI_WORKSPACE_AVAILABLE, LuxiaAiWorkspacePage, setHomeLuxiaAiConversation, useLuxiaAiConversations } from "@/app/features/luxia-ai";
+import { deleteLuxiaAiConversation, getLuxiaAiConversation, LUXIA_AI_WORKSPACE_AVAILABLE, LuxiaAiWorkspacePage, renameLuxiaAiConversation, setHomeLuxiaAiConversation, useLuxiaAiConversations } from "@/app/features/luxia-ai";
 import { ExplorePage } from "@/app/features/explore/ExplorePage";
 import { useExploreFeed } from "@/app/features/explore/useExploreFeed";
 import type { ExploreAction, ExploreContentSectionId, ExploreReturnTo, ExploreSectionId } from "@/app/features/explore/types";
@@ -6345,6 +6345,48 @@ export default function App() {
     });
   }
 
+  /** After deleting from a menu or dialog: keep focus on the page (active tab, else the page heading). */
+  function restoreFocusAfterRemoval() {
+    for (const delay of [80, 250, 500]) {
+      window.setTimeout(() => {
+        if (document.activeElement && document.activeElement !== document.body && document.contains(document.activeElement)) return;
+        const target = document.querySelector<HTMLElement>("[data-chat-tab][data-active] button")
+          ?? document.querySelector<HTMLElement>("[data-sidebar-all-chats] button")
+          ?? document.querySelector<HTMLElement>("h1");
+        if (!target) return;
+        if (target.tagName === "H1" && !target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+        target.focus({ preventScroll: true });
+      }, delay);
+    }
+  }
+
+  /** Close all tabs (refined chat variants): hides this Project's unpinned tabs; pinned tabs stay; nothing is deleted. */
+  function handleCloseAllTabs() {
+    const projectId = activeData?.projectId ?? activeProjectId;
+    if (!projectId) return;
+    const open = openAccessibleChats.filter((c) => c.projectId === projectId && keepsTab(c));
+    const closing = open.filter((c) => !c.pinned).map((c) => c.id);
+    if (closing.length === 0) return;
+    const remaining = open.filter((c) => c.pinned);
+    if (closing.includes(activeChat)) {
+      if (remaining[0]) focusChat(remaining[0]);
+      else handleOpenChatsList(projectId);
+    }
+    setClosedChatIds((prev) => new Set([...prev, ...closing]));
+    toast(`${closing.length} ${closing.length === 1 ? "tab" : "tabs"} closed. The chats are kept.`, {
+      id: "luxia-chat-closed",
+      duration: 5000,
+      action: {
+        label: "Undo",
+        onClick: () => setClosedChatIds((prev) => {
+          const next = new Set(prev);
+          for (const chatId of closing) next.delete(chatId);
+          return next;
+        }),
+      },
+    });
+  }
+
   /** Close other tabs (refined chat variants): hides this Project's other unpinned tabs; nothing is deleted. */
   function handleCloseOtherTabs(id: string) {
     const keep = chats.find((c) => c.id === id);
@@ -7759,6 +7801,7 @@ export default function App() {
   // its conversations, and one recent list across Ask Luxia, Galaxy and Constellation chats. Built
   // from the existing stores; opening uses the existing handlers, so Chat Tabs stay in sync.
   const workspaceSidebarOn = useWorkspaceSidebar();
+  const [pendingAskDeleteId, setPendingAskDeleteId] = useState<string | null>(null);
   // Project visit order, remembered per user (sidebar order and Find a Project: Recently opened).
   const projectVisitsKey = `luxia-sidebar-unified:v1:${prototypeUserId}:project-visits`;
   const [projectVisits, setProjectVisits] = useState<string[]>(() => readStoredIdList(projectVisitsKey));
@@ -7806,6 +7849,7 @@ export default function App() {
         kind: (chat.chatType === "galaxy" ? "galaxy" : "constellation") as "galaxy" | "constellation",
         projectId: chat.projectId,
         projectName: projectName.get(chat.projectId),
+        pinned: Boolean(chat.pinned),
         at: chatActivityAt[chat.id] ?? 0,
         order: seededOrder.get(chat.id) ?? Number.MAX_SAFE_INTEGER,
       }));
@@ -7818,11 +7862,12 @@ export default function App() {
       projectName: undefined,
       at: conversation.updatedAt,
       order: Number.MAX_SAFE_INTEGER,
+      pinned: false,
     }));
     // Activity with a real time first (newest first), then seeded demo Chats in their existing order.
     const recent = [...projectChats, ...asks]
       .sort((a, b) => (b.at - a.at) || (a.order - b.order))
-      .map(({ key, id, title, kind, projectId, projectName: name }) => ({ key, id, title, kind, projectId, projectName: name }));
+      .map(({ key, id, title, kind, projectId, projectName: name, pinned }) => ({ key, id, title, kind, projectId, projectName: name, pinned }));
     const orderRank = new Map(sidebarProjectOrder.map((projectId, index) => [projectId, index]));
     const orderedProjects = projects
       .slice()
@@ -7855,6 +7900,16 @@ export default function App() {
         window.setTimeout(() => document.querySelector<HTMLTextAreaElement>("[data-home-ask-composer] textarea")?.focus(), 120);
       })),
       onAllChats: () => whenUnsavedNavigationAllows(() => navigateHomeView("your-work")),
+      onRenameConversation: (item, title) => {
+        if (item.kind === "ask") { renameLuxiaAiConversation(prototypeUserId, item.id, title); return null; }
+        return renameChat(item.id, title);
+      },
+      onTogglePinConversation: (item) => { if (item.kind !== "ask") handleChatPin(item.id); },
+      canDeleteConversation: (item) => (item.kind === "ask" ? true : canDeleteChat(item.id)),
+      onDeleteConversation: (item) => {
+        if (item.kind === "ask") setPendingAskDeleteId(item.id);
+        else setPendingDeleteChatId(item.id);
+      },
     };
   })();
   /** Simplified Core UX picker: member Projects with their usable knowledge count. */
@@ -8395,6 +8450,7 @@ export default function App() {
       constellations={allConstellations}
       refined={refinedChatUx}
       onCloseOthers={refinedChatUx ? (id) => whenUnsavedNavigationAllows(() => handleCloseOtherTabs(id)) : undefined}
+      onCloseAll={refinedChatUx ? () => whenUnsavedNavigationAllows(handleCloseAllTabs) : undefined}
     />
   );
 
@@ -10027,6 +10083,7 @@ export default function App() {
               whenUnsavedNavigationAllows(() => handleOpenConstellationFromProject(...args))}
             onRenameChat={(name) => renameChat(activeChat, name)}
             onDeleteChat={() => handleDeleteChat(activeChat)}
+            deleteLabel={refinedChatUx ? "Delete chat…" : undefined}
             leadingAction={
               !SHOW_FIND_CHATS_HEADER_ACTION || (chatHeaderCompact && activeData?.chatType !== "galaxy") ? undefined : (
                 <Button
@@ -10396,7 +10453,26 @@ export default function App() {
             open
             entityName={name}
             onClose={() => setPendingDeleteChatId(null)}
-            onDelete={() => handleDeleteChat(pendingDeleteChatId)}
+            onDelete={() => {
+              handleDeleteChat(pendingDeleteChatId);
+              if (refinedChatUx) restoreFocusAfterRemoval();
+            }}
+          />
+        );
+      })() : null}
+      {pendingAskDeleteId ? (() => {
+        const target = sidebarAskLuxia.conversations.find((conversation) => conversation.id === pendingAskDeleteId);
+        return (
+          <DeleteChatDialog
+            open
+            entityName={target?.title ?? "this conversation"}
+            entityType="conversation"
+            onClose={() => setPendingAskDeleteId(null)}
+            onDelete={() => {
+              deleteLuxiaAiConversation(prototypeUserId, pendingAskDeleteId);
+              toast("Conversation deleted", { id: "luxia-ask-deleted" });
+              restoreFocusAfterRemoval();
+            }}
           />
         );
       })() : null}

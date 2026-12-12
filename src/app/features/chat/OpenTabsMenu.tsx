@@ -9,7 +9,7 @@
  * focus return to the trigger come from them.
  */
 import { useRef, useState } from "react";
-import { Check, ChevronDown, MessageSquare, Pin } from "lucide-react";
+import { Check, ChevronDown, MessageSquare, Pin, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/app/components/ui/popover";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/app/components/ui/command";
 import { LuxiaGalaxyIcon } from "@/assets/icons";
@@ -26,10 +26,14 @@ export type OpenTabEntry = {
   active: boolean;
 };
 
-export function OpenTabsMenu({ tabs, onActivate, className = "" }: {
+export function OpenTabsMenu({ tabs, onActivate, className = "", count, onCloseAll }: {
   tabs: readonly OpenTabEntry[];
   onActivate: (id: string) => void;
   className?: string;
+  /** Shown on the button when some tabs are out of view. */
+  count?: number;
+  /** "Close all tabs" at the end of the menu (closing never deletes a chat). */
+  onCloseAll?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -39,11 +43,13 @@ export function OpenTabsMenu({ tabs, onActivate, className = "" }: {
         <button
           ref={triggerRef}
           type="button"
-          aria-label="Search open tabs"
+          aria-label={count ? `Open tabs, ${count} open` : "Search open tabs"}
           title="Search open tabs"
           data-chat-tabs-menu=""
-          className={`flex size-9 shrink-0 items-center justify-center rounded-[8px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)] ${className}`}
+          data-open-count={count ?? undefined}
+          className={`flex h-9 ${count ? "min-w-9 gap-0.5 px-1.5" : "size-9"} shrink-0 items-center justify-center rounded-[8px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)] ${className}`}
         >
+          {count ? <span className="luxia-type-body-dense-strong tabular-nums" style={{ color: "var(--luxia-text-primary)" }}>{count}</span> : null}
           <ChevronDown size={16} aria-hidden style={{ color: "var(--luxia-text-secondary)" }} />
         </button>
       </PopoverTrigger>
@@ -92,6 +98,21 @@ export function OpenTabsMenu({ tabs, onActivate, className = "" }: {
               </CommandItem>
             ))}
           </CommandList>
+          {onCloseAll && tabs.some((tab) => !tab.pinned) ? (
+            <div className="border-t p-1.5" style={{ borderColor: "var(--luxia-border-default)" }}>
+              <button
+                type="button"
+                onClick={() => { setOpen(false); onCloseAll(); }}
+                className="flex w-full items-center gap-2 rounded-[8px] px-2.5 py-2 text-left luxia-type-body-dense outline-none transition-colors hover:bg-[var(--luxia-opacity-brand-secondary-08)] focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]"
+                style={{ color: "var(--luxia-text-primary)" }}
+                data-chat-tabs-close-all=""
+              >
+                <X size={14} aria-hidden style={{ color: "var(--luxia-text-muted)" }} />
+                <span className="min-w-0 flex-1">Close all tabs</span>
+                <span className="luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>Chats are kept</span>
+              </button>
+            </div>
+          ) : null}
         </Command>
       </PopoverContent>
     </Popover>

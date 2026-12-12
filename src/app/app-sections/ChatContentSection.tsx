@@ -39,6 +39,8 @@ const TAB_GAP = CHROME_TAB_STATES_ACTIVE ? 3 : ENABLE_CONNECTED_WORKSPACE_TABS ?
 /** [connected-tabs experiment · Chrome states] tab widths: max, icon-only minimum, active minimum. */
 const CHROME_TAB_MAX = 220;
 const CHROME_TAB_MIN = 44;
+/** Refined chat variants: tabs keep a readable title; tabs that do not fit scroll and the Open tabs menu counts them. */
+const REFINED_TAB_MIN = 96;
 const CHROME_ACTIVE_MIN = 160;
 /** Equal widths (no movement on selection) while every tab gets at least this much. */
 const CHROME_COMFORTABLE = 140;
@@ -57,13 +59,15 @@ const EMPTY_PROMPTS = [
   "Walk me through the structure",
 ];
 
-export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, onRename, projects, constellations, galaxyTabLabel = "project", refined = false, onCloseOthers }: {
+export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, onRename, projects, constellations, galaxyTabLabel = "project", refined = false, onCloseOthers, onCloseAll }: {
   chats: Chat[]; activeId: string;
   onSelect: (id: string) => void; onNew: () => void;
   onClose: (id: string) => void; onPin: (id: string) => void;
   /** Refined chat variants: the tab menu is a keyboard-accessible menu with real actions only. */
   refined?: boolean;
   onCloseOthers?: (id: string) => void;
+  /** Closes every unpinned tab of this Project (never deletes). */
+  onCloseAll?: () => void;
   /** Shared rename handler: returns an error message (shown inline) or null. */
   onRename: (id: string, v: string) => string | null | void;
   projects: readonly HomeProjectCard[];
@@ -148,6 +152,7 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
   let chromeActiveW = 0;
   let chromeInactiveW = 0;
   let density: "comfortable" | "compact" | "tight" | "icon" = "comfortable";
+  let stripOverflows = false;
   if (CHROME_TAB_STATES_ACTIVE && barWidth > 0) {
     const n = Math.max(1, chats.length);
     const room = barWidth - NEW_TAB_WIDTH - TAB_GAP - CHROME_ADD_CLEARANCE - (OPEN_TABS_MENU_SPACE ? OPEN_TABS_MENU_SPACE + TAB_GAP : 0) - (n - 1) * TAB_GAP;
@@ -156,9 +161,10 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
       chromeActiveW = chromeInactiveW = share;
     } else {
       chromeActiveW = Math.max(share, Math.min(CHROME_ACTIVE_MIN, room));
-      chromeInactiveW = Math.max(CHROME_TAB_MIN, (room - chromeActiveW) / (n - 1));
+      chromeInactiveW = Math.max(refined ? REFINED_TAB_MIN : CHROME_TAB_MIN, (room - chromeActiveW) / (n - 1));
     }
     density = n === 1 || chromeInactiveW >= CHROME_COMFORTABLE ? "comfortable" : chromeInactiveW >= 100 ? "compact" : chromeInactiveW >= 56 ? "tight" : "icon";
+    stripOverflows = refined && n > 1 && chromeActiveW + (n - 1) * chromeInactiveW > room + 1;
   }
   /*
    * [connected-tabs experiment · Chrome states] Chrome-like close: after a pointer click on a tab's X the
@@ -301,6 +307,8 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
             // Reveal it (also when it was already active but scrolled out of view).
             window.requestAnimationFrame(() => window.requestAnimationFrame(revealActiveTab));
           }}
+          count={refined && stripOverflows ? chats.length : undefined}
+          onCloseAll={refined ? onCloseAll : undefined}
         />
       ) : null}
       {visibleChats.map((chat) => {
@@ -409,7 +417,8 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
               aria-label={`Close tab ${tabLabel}`}
               title="Close tab (the chat is kept)"
               data-chat-tab-close=""
-              className="mr-1.5 flex size-5 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-black/10 outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)] [@media(pointer:coarse)]:mr-0.5 [@media(pointer:coarse)]:size-8">
+              className={`${refined ? "mr-1 size-6" : "mr-1.5 size-5"} flex shrink-0 items-center justify-center rounded-full transition-colors hover:bg-black/10 outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)] [@media(pointer:coarse)]:mr-0.5 [@media(pointer:coarse)]:size-8`}
+              data-close-target={refined ? "24" : undefined}>
               <X size={12} strokeWidth={2.25} aria-hidden style={{ color: LX.muted }} />
             </button>
           </div>

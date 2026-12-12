@@ -905,7 +905,10 @@ function SidebarSecondaryRail({
   toolbar,
   status,
   listKeyboard = false,
+  emptyLabel,
 }: {
+  /** Shown when there is nothing to list (instead of the generic text). */
+  emptyLabel?: string;
   id: string;
   title: string;
   mode: "desktop" | "mobile";
@@ -1024,7 +1027,7 @@ function SidebarSecondaryRail({
       <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2 luxia-scrollbar luxia-scrollbar-dark luxia-scrollbar-vertical">
         {isEmptyList ? (
           <p className="px-3.5 py-2 luxia-type-caption" style={{ color: "rgba(255,255,255,0.4)" }}>
-            {searching ? noMatchLabel : `No available ${title}`}
+            {searching ? noMatchLabel : emptyLabel ?? `No available ${title}`}
           </p>
         ) : (
           <div className="space-y-px">{rows}</div>
@@ -1618,7 +1621,7 @@ export function LeftNav({
               data-luxia-chat-row-delete=""
             >
               <Trash2 aria-hidden />
-              Delete chat
+              {workspace ? "Delete chat…" : "Delete chat"}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -1924,6 +1927,7 @@ export function LeftNav({
         closeLabel="Close Projects navigation"
         status={projectStatus}
         listKeyboard={Boolean(workspace)}
+        emptyLabel={workspace ? "No Projects yet. Projects you create or are invited to appear here." : undefined}
       />
     ) : !isMobileDrawer && flyout === "constellations" ? (
       <SidebarSecondaryRail
@@ -2051,6 +2055,7 @@ export function LeftNav({
                 closeLabel="Close Projects navigation"
                 status={projectStatus}
                 listKeyboard={Boolean(workspace)}
+                emptyLabel={workspace ? "No Projects yet. Projects you create or are invited to appear here." : undefined}
               />
             </div>
           ) : null}

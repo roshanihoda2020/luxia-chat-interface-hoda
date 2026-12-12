@@ -18,7 +18,7 @@ const clickButton = (text) => b.ev(`(() => { const x = [...document.querySelecto
 
 async function openChatWithEdit(chatLabel = "Chat name 01") {
   await b.go("/" + E, 2500);
-  await b.click('[aria-label="Chat name 02, in Project name 01"]'); await sleep(1300);
+  await b.click('[aria-label^="Chat name 02, "]'); await sleep(1300);
   await b.click(`[aria-label="${chatLabel}, in Project name 01"]`); await sleep(1300);
   await b.click('[aria-label="Expand instruction"]'); await sleep(600);
   await b.type("[data-luxia-inspector] textarea", "Unsaved instruction edit"); await sleep(600);
@@ -26,10 +26,10 @@ async function openChatWithEdit(chatLabel = "Chat name 01") {
 
 // 1 · Clean Capsule: switching tabs asks nothing (negative case).
 await b.go("/" + E, 2500);
-await b.click('[aria-label="Chat name 01, in Project name 01"]'); await sleep(1300);
+await b.click('[aria-label^="Chat name 01, "]'); await sleep(1300);
 const firstTabs = await tabs();
 b.ok(firstTabs.length >= 1 && !firstTabs.includes("Galaxy"), "Galaxy tab: not shown before the Galaxy is opened", firstTabs);
-await b.click('[aria-label="Chat name 02, in Project name 01"]'); await sleep(1300);
+await b.click('[aria-label^="Chat name 02, "]'); await sleep(1300);
 b.ok(!(await dialogText()), "clean Capsule: no leave dialog when switching chats");
 const pathClean = await b.ev("location.pathname");
 b.ok(/chat-02/.test(pathClean), "clean Capsule: the chat switch happened", pathClean);
@@ -51,7 +51,7 @@ b.ok(/chat-02/.test(await b.ev("location.pathname")), "Discard and leave: the ta
 // 4 · Sidebar Home, Recent chat and header Settings are guarded.
 for (const [label, act] of [
   ["sidebar Home", () => b.click('[data-unified-sidebar] button[aria-label="Home"]')],
-  ["sidebar Recent chat", () => b.click('[aria-label="Chat name 02, in Project name 01"]')],
+  ["sidebar Recent chat", () => b.click('[aria-label^="Chat name 02, "]')],
   ["header Settings", () => b.ev(`(() => { const x = [...document.querySelectorAll("button")].find((e) => /Constellation Settings|^Settings$/.test(e.innerText.trim()) && e.offsetParent); x?.click(); return !!x; })()`)],
 ]) {
   await openChatWithEdit();
@@ -74,8 +74,8 @@ b.ok((await b.ev("location.pathname")) === chatPath && (await instruction()) ===
 // 5b · Review fixes: focus returns after Keep editing; the composer knowledge picker is guarded;
 // "+" opens the Create Chat form without asking (the guard asks only when a chat is created).
 await openChatWithEdit();
-await b.ev(`document.querySelector('[aria-label="Chat name 02, in Project name 01"]').focus()`);
-await b.ev(`document.querySelector('[aria-label="Chat name 02, in Project name 01"]').click()`); await sleep(800);
+await b.ev(`document.querySelector('[aria-label^="Chat name 02, "]').focus()`);
+await b.ev(`document.querySelector('[aria-label^="Chat name 02, "]').click()`); await sleep(800);
 await clickButton("Keep editing"); await sleep(500);
 const fKeep = await focusInfo();
 b.ok(!fKeep.body && /Chat name 02/.test(fKeep.text), "Keep editing: focus returns to the control the user activated", fKeep);
@@ -106,9 +106,9 @@ await b.viewport(1440, 900); await sleep(600);
 
 // 6 · Tab menu: Shift+F10 opens a real menu, real actions only, Escape returns focus to the tab.
 await b.go("/" + E, 2500);
-await b.click('[aria-label="Chat name 01, in Project name 01"]'); await sleep(1200);
-await b.click('[aria-label="Chat name 02, in Project name 01"]'); await sleep(1200);
-await b.click('[aria-label="Chat name 04, in Project name 01"]'); await sleep(1200);
+await b.click('[aria-label^="Chat name 01, "]'); await sleep(1200);
+await b.click('[aria-label^="Chat name 02, "]'); await sleep(1200);
+await b.click('[aria-label^="Chat name 04, "]'); await sleep(1200);
 await b.ev(`document.querySelector("[data-chat-tab][data-active] button").focus()`);
 await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "F10", code: "F10", windowsVirtualKeyCode: 121, modifiers: 8 });
 await b.send("Input.dispatchKeyEvent", { type: "keyUp", key: "F10", code: "F10", windowsVirtualKeyCode: 121, modifiers: 8 });
@@ -141,7 +141,7 @@ await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "F10", code: "F10
 await b.ev(`document.querySelector('[data-chat-tab-menu-item="close-others"]')?.click()`); await sleep(900);
 const left = await b.ev(`[...document.querySelectorAll("[data-chat-tab]")].map((t) => ({ name: t.querySelector("[data-chat-tab-name]")?.dataset.chatTabName, pinned: !!t.querySelector("svg.lucide-pin") }))`);
 b.ok(left.some((t) => t.name === afterClose) && left.every((t) => t.name === afterClose || t.pinned), "Close other tabs: only the chosen tab and pinned tabs remain", left);
-b.ok(await b.ev(`!!document.querySelector('[aria-label="Chat name 04, in Project name 01"]')`), "Close other tabs: closed chats still exist (Recent)");
+b.ok(await b.ev(`!!document.querySelector('[aria-label^="Chat name 04, "]')`), "Close other tabs: closed chats still exist (Recent)");
 
 // 9 · Opening the Galaxy adds its tab.
 await b.ev(`(() => { const x = [...document.querySelectorAll("[data-unified-sidebar] button, [data-unified-sidebar] a")].find((e) => /^Galaxy/.test(e.innerText.trim())); x?.click(); return !!x; })()`); await sleep(1500);
