@@ -486,6 +486,17 @@ Plan and design: the Phase 2 Expert Review package (owner-approved 11 Dec 2026).
   inset bar (used only by the unified sidebar). `LeftNav.tsx` `UNIFIED_SIDEBAR_SURFACE` (`#110B24`) for the unified
   sidebar; `SidebarStarDecoration` only outside it. Original mode unchanged.
 
+- **Review fixes `83ac6a6`:** `consumeOutsidePress.ts` (block until the click arrives or the next press), `.luxia-sidebar-row` 0.16, focus restore.
+- **N3 `565d005`:** `ResourceFinder.tsx` (new; Radix Popover modal + cmdk; Dialog sheet on phones). `UnifiedSidebar.tsx` `FinderTriggerRow`, `projectFinder`, `chatFinder`. `App.tsx` `SidebarWorkspace.conversations` (all saved, accessible chats plus Ask Luxia) and `projects[].role`.
+- **N4 `ba4a856`:** `App.tsx` `allConversationWork`; `HomePage.tsx` `browseWorkWithPin`; `types.ts` `allConversationWork`.
+- **N5 `113eea6`:** `UnifiedSidebar.tsx` `ProjectSwitcher`, the Model C render and `lastProject`; `LeftNav.tsx` `workspaceLastProject` and `onProjectSectionClick(section, projectId)`; `App.tsx` `sidebarLastProject`, A–Z projects (session order and insertion removed); `ProjectLibraries.tsx` `ChatsLibrary` bulk selection (`canDeleteChat`, `onDeleteChats` → existing `pendingBulkChatDelete`).
+- **N6 `93926cb`:** `App.tsx` `projectPlaces`, `openProjectWhereLeft`; `onOpenProject` uses it.
+- **N7 `bb872d4`:** `UnifiedSidebar.tsx` `RailFinderTrigger` and the Model C rail; More is remembered per user; dead list code removed. `ResourceFinder.tsx`: sheet targets, scope arrow keys, empty state. `App.tsx`: All conversations excludes archived Projects.
+- **N8:** `UnifiedContextControl.tsx` (knowledge-only label and copy), `ComposerContextRow.tsx` (in-place copy, Galaxy caption in the compact list), `ChatContentSection.tsx` (active-tab ⋯, tab-menu Rename → heading editor, Galaxy tab name), `LuxiaPageHeader.tsx` (`data-page-header-rename`).
+- **Production notes:**
+  - Find a chat and All conversations rely on the prototype's client-side accessible data; production needs a permission-filtered conversation search API (backend dependency; not simulated beyond the existing data).
+  - The place memory and Recently opened live in localStorage per user; production needs per-user persistence.
+
 ## 7. Preview-only Demo Infrastructure — preview-only, never ships
 - **Objective:** design review and A/B comparison.
 - **UX:** preview banner (Show original; Variant b/c/d/e; Restart First-Time Demo; Return to original user); one

@@ -891,6 +891,46 @@ accessible knowledge only.
   Tests: full regression on the Phase 2 matrix plus `p3n1`: **1244 checks in 31 runs, 0 failures**. `m4i` e ran as
   PDF at 1280 and 1024 in this run. Original mode 9/10 screens byte-identical; one differs by 3 pixels (render
   noise). `m5s` is retired (superseded before Phase 2) and not part of the suite.
+- **N1/N2 review fixes (`83ac6a6`, Vision B: accept with fixes):**
+  - The outside press is now blocked until its click arrives or the next press begins, which covers touch taps and long presses.
+  - The selected tone is 0.16, focus returns to the trigger, and the update dot's halo matches the surface.
+- **N3 · shared finders (`565d005`):** `navigation/ResourceFinder.tsx`.
+  - One light, anchored finder. It is modal (an outside press only closes it), starts in its search field, lists every match with a count line and closes with Esc or ×. On phones it is a full-height sheet.
+  - Find a Project lists Recently opened, then All Projects A–Z with each role. Find a chat covers every accessible conversation; its scope is All Projects or the current Project, with a footer link to All conversations. Names matching the whole query rank first.
+  - Tests: `p3n3`.
+- **N4 · complete All conversations (`ba4a856`):**
+  - In the unified variants, `App.tsx` `allConversationWork` lists the recent work, then every other saved, accessible chat or Galaxy conversation, within membership and access rules and excluding archived Projects.
+  - The Home Continue tile and Original mode keep the recent list.
+  - Tests: `p3n4`. Example: "Chat name 11" (Project 04, never opened) is found and continued at its own Project route.
+- **N5 · Model C sidebar (`113eea6`):**
+  - The Project list, its session order and insertion, the chevrons, the nested chats, the row counts and the hover section searches are removed.
+  - New: the switcher (name, role, "Switch"), which opens Find a Project, plus the fixed Project pages, Recent chats (4), All conversations and the global pages.
+  - Home keeps the last Project ("Last opened", via `sidebarLastProject`) with no page selected. Its page rows open that Project (`handleProjectNavSection(section, projectId)`).
+  - Bulk chat delete moved to the Project's Chats page ("Select" in `ProjectLibraries.tsx`), using the existing rule and its single confirmation.
+  - Tests: `p3n5`. Updated openly for the retired list: `p2m2` (list, insertion and expansion sections removed), `m6n`, `m6s`, `m6g`, `m6c`, `m7h`, `p2m1`, `p3n1`, `p3n3`.
+- **N6 · return to the last place (`93926cb`):**
+  - Per user and per Project, the app remembers the last page or chat (`luxia-sidebar-unified:v1:<user>:project-places`) and restores it only while valid; otherwise it opens the Overview.
+  - The guard runs first. No routine toast.
+  - Tests: `p3n6`.
+- **N7 · rail and phone parity, plus N3–N5 review fixes (`bb872d4`, Vision C: accept with fixes, no P0):**
+  - **Rail:** same order as the full sidebar. The Project tile names the Project in its tooltip and accessible name, and Recent chats is a menu that is hidden while empty.
+  - **Fixes:**
+    - More's open state is one choice per user, so nothing reflows on a switch.
+    - The switcher's accessible name is shortened.
+    - On the phone sheet, the Back and scope targets are 44 px; arrow keys move between scope options.
+    - An empty Find a chat says so.
+    - Archived Projects stay out of All conversations.
+    - Dead code is removed.
+  - Tests: `p3n7`; `p3n5` (switching with More open); `p2m3` (rail names).
+- **N8 · chat environment:**
+  - The composer's knowledge control names only the knowledge.
+  - The picker gives one exact sentence: "Switching starts a new chat…" when the chat has messages, or "…no messages yet, so its knowledge changes in place" when it has none. The second explanatory paragraph is gone, and the Galaxy option reads "All knowledge you can access in this Project".
+  - The active tab has a visible ⋯ (Tab options). Rename in the tab menu opens the heading's editor: one Rename editor, one rule (`renameChat`).
+  - Galaxy tabs carry "Galaxy: <name>, <Project>".
+  - Tests: `p3n8`.
+- **Corrected own diagnosis:** a page "lock" after "Close other tabs" turned out to be the tab menu staying open, because the item was disabled (all other tabs were pinned). That is intended Phase 2 behaviour, so it was not changed. The tab-menu change I had tried was reverted.
+- **Open (owner):** Galaxy rename authorization and chat ownership rules stay deferred, as decided. Organization pages remain visible to Org Members (pre-existing). At 1280×720, All conversations sits below the fold (Recent is visible, and the column scrolls without moving rows).
+
 
 ## 10. Test results (latest checkpoint)
 
