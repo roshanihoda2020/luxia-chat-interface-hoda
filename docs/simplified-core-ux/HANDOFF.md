@@ -948,7 +948,129 @@ accessible knowledge only.
 - **Final checkpoint:** `afd61be`. Full regression 1318 checks in 37 runs, 0 failures. Original mode 10/10 screens byte-identical, plus the Original knowledge menu checked in `p3n8`. Type check and build pass.
 
 
+## Phase 4 · v3.1 Left Sidebar (owner-approved, 12 Dec 2026)
+
+Owner approval of the S0–S6 plan for the v3.1 Left Sidebar (`03_Design_Proposals/2026-12-12_Luxia_ClaudeInspiredSidebar_FinalRecommendation_V2`:
+model `04_…v3.1`, matrix and roadmap `07_…v3.1`, frames F01–F19). Implementation approval for the Left Sidebar only; not final
+product approval and not authorization to merge. Branch `feature/simplified-core-ux`; preview variant e (and c, which shares
+the unified sidebar). No new branch, `main` change, merge, deployment, variant promotion, backend, permission or Tools &
+Agents change, and no release cleanup.
+
+**Owner conditions (binding):** preserve the original Secondary Sidebar and its identity; keep Project selection,
+switching, browsing and conversation search simple; the quick switch must not make the Projects panel harder to reach;
+Chat Tabs, Chat interface, Typing Bar, Knowledge Selector, Capsule, Home and Project pages unchanged; shared extraction
+verified visually and behaviourally in Original mode; auto-opened Chats panel must not needlessly cost conversation space
+and stays closable; new routes serve existing pages only; rewritten tests keep their guarantees; reviews, visual,
+accessibility and regression gates; commit and push each verified milestone.
+
+**Owner decisions taken as approved (v3.1 open items 7–10c):** the PROJECT header opens the quick switch; the Your Projects
+shortlist replaces "Last opened"; the Secondary Sidebar usability changes; compact 32 px rows below 800 px height; the rail
+shows the Projects icon with a tooltip; the "Your Projects" overline.
+
+### What was built (preview only; Original mode unchanged)
+- **Three zones** (`UnifiedSidebar.tsx`): top fixed (New chat with its target caption, Find a chat ⌘K, Home); middle
+  scrolling (YOUR PROJECTS shortlist of up to 5 plus All Projects with its count, or the PROJECT header with all eight pages
+  and › panel toggles; then RECENT CHATS with only the rows that fit, max 5, else one "Recent chats" row, and View all);
+  bottom fixed (Data Sources, Tools, Explore Luxia, Organization). Scroll cue (fade and hairline) only on overflow.
+- **Visual system:** 36 px rows (header 44 px), 32 px below 800 px height (header 40 px), 44 px on touch; one filled row at 0.12 across
+  sidebar and panel; parents brighter, unfilled; overlines cyan 0.65; `luxia-type-nav-item` 14/20 (weight 500 requested,
+  Nunito 500 not loaded because 71 existing usages would change Original; renders 400), selected 600.
+- **Quick switch** (dark `ResourceFinder` on the nav gradient with a 5 % lift, 264 px, rail 300 px, phone sheet): Recently opened and Pinned, ✓ on the current
+  Project, searches every Project (top 8, "See all N matches" hands the query to the Projects panel), Browse all Projects ·
+  N, New Project. Modal: an outside press is consumed; Esc returns focus to the header.
+- **Original Secondary Sidebar in the preview** (`LeftNav.tsx`): Projects, Constellations, Chats, Dashboards, Vidgets,
+  Pipelines panels, one at a time, open after a pick, × / Esc / the › close them. From 1200 px they sit beside the
+  sidebar (content pushed, never covered); at 1024–1199 px they open over the page (v3.1 §7) and an outside press closes
+  them without activating the page. They keep the original surface (nav gradient + lift) and add a count and a scope line. Projects panel: Pinned / Recently opened / All A–Z,
+  names wrap, "role · resumes in ‹place›", ✓ current, New Project; a pick resumes the last place (v3.1 change from the
+  original Overview path). Chats panel: Galaxy first, Pinned, Today / Previous 7 days / Older, "Constellation · time",
+  Draft, Select (existing bulk delete).
+- **Chats auto-open restored** (`App.tsx` `ENABLE_WORKSPACE_DEFAULT_LAYOUT`): in a chat at ≥1200 px the rail and the Chats
+  panel with the current chat (the original layout); it never takes focus; closable; the close holds for the session.
+- **Find a chat** (new panel kind `findchat`, original panel language): top row or ⌘K/Ctrl+K; focus in search; newest first
+  grouped by time, time-first captions; count; ↑↓/Enter; scope radiogroup All Projects / current Project; "See all in All
+  conversations"; Esc restores the previous panel and focus; an outside press is consumed (temporary search).
+- **Routes (preview only):** `/projects` (existing Projects page) and `/conversations` (existing All conversations);
+  Back/Forward work; Original routing unchanged.
+- **First-time users** keep the expanded sidebar at 1024–1279 px; returning users get the rail.
+- **Rail:** New chat · Find a chat · Home · Project tile (tooltip "name · role — Switch Project", opens the quick switch) ·
+  eight page icons (collections open panels; an open panel makes its icon the unfilled parent) · Data Sources · Tools ·
+  Explore · Organization menu (with caret).
+- **Keyboard:** skip link first; ↑/↓ between rows (sidebar and rail), → opens a row's panel, Shift+F10 opens a row's ⋯
+  menu; panels keep ↑↓ between search and rows.
+
+### Real defects found and fixed during verification
+- 1280×720: Members & Roles was half-clipped (header 44 → 40 px compact, compact overline spacing).
+- Rail: the current chat's page row lost its selection when that chat was in the Recent data (the rail shows no Recent).
+- Find a chat had lost the consumed outside press when the panels became inline.
+- Drawer: View all was below 44 px.
+- Rail: the Organization menu caret was dropped in the rewrite.
+- View all had no accessible name beyond "View all" (now "View all conversations").
+
+### Independent milestone code review (fresh read-only agent; AI review, not human)
+No leak into Original mode found; routes preview-only; lists use already-filtered data. Findings and disposition:
+- P1 Find a chat close restored the auto-opened Chats panel as a manual one and moved focus into it → fixed: the restored panel keeps its origin and focus returns to the Find a chat trigger (p4s4).
+- P1 two filled rows while Find a chat is open → fixed: Find a chat carries the selection; Recent / page / Home rows become the unfilled parent (p4s4).
+- P1 panel surface changed to flat #110B24 → fixed: panels and the quick switch keep the original nav gradient with the lift (v3.1 §5; condition 1) (p4s3).
+- P1 panels inline at every width → fixed: overlay at 1024–1199 px (v3.1 §7), page width kept, an outside press closes it without activating the page (p4s3).
+- P2 fixed: Draft badge memo dependency; "See all N matches" with the Projects panel already open; rail quick-switch hand-off focus (header ref on the rail tile); Find a chat row aria-expanded/aria-controls; ⌘K ignored inside dialogs and when already handled; first-time decided once per user (creating the first Project no longer collapses the sidebar); opening the quick switch closes the Projects panel first (v3.1 §3); modifier-click on panel links opens a new tab.
+- P2 not changed: skip link heading lookup (the app has no <main>; the first h1 is the page heading — verified).
+
+### Rewritten tests (condition 8: guarantees kept, each change listed)
+- p2m1: Find a chat helper now drives the Find a chat panel (was the popover finder); Galaxy row clicked by data-sidebar-section (in a chat at 1440 the sidebar is the rail, no visible text). Assertions unchanged.
+- p2m4: after entering a chat the test expands the sidebar (the original default layout collapses to the rail with the Chats panel); one new check that this is possible. Assertions unchanged.
+- m6s, m6g: create the first Project with "Create your first Project" (the + beside PROJECT is retired; New Project lives in the quick switch and Projects panel). Assertions unchanged.
+- p2m2: rewritten onto the Projects panel (complete list, count, keyboard, Esc→trigger) and the quick switch (no page movement, outside press consumed, Esc→header, Recently opened persisted, phone sheet). "Page does not move" now applies to the quick switch; the Projects panel pushes content by design (original Secondary Sidebar, owner condition). Added: Browse all Projects one step away; shortlist includes the last Project.
+- p2m3: weights now v3.1 (idle 500, current + PROJECT header 600; was 600/700), icon box 18 px (was 16), gaps measured on the Project pages, rail menus = Organization only (Recent and More menus retired by v3.1; the rail's conversation list is Find a chat, checked end to end), Project tile opens the quick switch, D21 checked on a Project page (a chat keeps the rail at ≥1200 by the original default layout), first-time user at 1100 = expanded sidebar (v3.1 rule). Every former guarantee (one weight rule, one icon system, 2 px, one highlighted rail icon, tooltips on focus, no native titles, Organization menu, D21, first-time no empty sections) is kept.
+- m6n: "no flyout triggers" → one Project selector plus labelled › panel toggles that report state (v3.1 restores the original panels); More group checks → all eight pages visible (More retired by v3.1); keyboard check now on a › (opens a panel without navigating); recent use via the quick switch; All conversations via View all (now named "View all conversations"; route /conversations); 1280×720 → header and eight pages fit, Recent reachable with a scroll cue (v3.1 approved: Recent one scroll away at 720); Find a Project → quick switch (aria-expanded, focus, filter, pick resumes); rail in a chat → one current row across rail and Chats panel; touch → panel toggles visible and 44 px.
+- m6c: Find a chat helper → panel; reopen a closed chat from the Chats panel (beside the rail in a chat) or Recent; one added check that the chat is still listed.
+- m7h: Find a chat helper → panel; Projects reachable on Home → shortlist + Projects panel (was the switcher finder); New Project from the Projects panel (the + beside PROJECT is retired).
+- m1: the other Project's chat is opened from the Find a chat panel (in a chat at 1440 the sidebar is the rail); the switcher's Project name is read from its accessible name on the rail. Assertions unchanged.
+- m8r: no test change; real defect fixed (drawer View all is now 44 px).
+- p3n1: surfaces → quick switch (PROJECT header) and Find a chat panel; real defect fixed: Find a chat now consumes an outside press (v3.1 §4c) — it had lost that when the panels became inline. Assertions unchanged.
+- p3n3: rewritten onto the v3.1 surfaces (Projects panel; quick switch; Find a chat panel). Same guarantees: labelled entries, titled surface with scope, complete results with count, keyboard, Esc→trigger, outside press consumed, never-opened chats found, scope, no-match, All conversations link, phone full height. 'Light surface' replaced by v3.1's dark Secondary Sidebar language (owner decision). (An added Ask Luxia check was dropped: user-05 has no Ask Luxia conversation in the prototype data.)
+- p3n4: selectors only (View all is now the button itself; Find a chat panel rows; user-04's member Projects read from the Projects panel). Assertions unchanged.
+- p3n5: structure → all eight pages, Recent 2–5 rows that fit or one Recent row (v3.1); switch via the quick switch; 2b More → a panel open (More retired); one current row across sidebar and panel (in a chat at 1440 the chat in the Chats panel; selected tone 0.12 per v3.1); Recent click checked with the sidebar expanded by the user in a chat; Home → no header/pages, shortlist includes the last Project, top and bottom zones keep positions, a shortlist row opens the Project ('Last opened' retired by owner decision 8); 1280×720 → header and all eight pages in view, Recent reachable with cue; touch → every button in the drawer ≥ 44 px (stricter).
+- p3n6: switch helper uses the quick switch inside a Project and the Projects panel on Home (no header on global pages in v3.1). Assertions unchanged; the panel pick now resumes (v3.1 change from the original Overview path, covered here).
+- p3n7: order now covers every place (the eight pages and the bottom zone, was the first ten); a row's › counts as the same place; the tile opens the quick switch; the rail Recent menu (retired) → Find a chat panel from the rail ending in All conversations. Stricter: full order compared, not a prefix. Real defect fixed: on the rail the current chat's page row lost its selection when the chat was in Recent data.
+- Second pass (after reg2): Enter now sends text "\r" in the rewritten/new tests' key helper (Chrome only activates a focused button with it; links did not need it). No `<main>` element in the app: page checks use the h1. p3n7/p3n5/p2m3: one current row counted across rail and its open panel; rail panel icons are named "Show X panel". m6g/p3n8/m6c/p2m1: rail-aware selectors (row button on the rail), Find a chat queries name the Project.
+- Real defects found in the second pass and fixed: Find a chat lost the approved ranking (whole-name matches first); after ⌘K, Esc returned focus to a non-focusable wrapper; the Galaxy page had two current rows (rail Galaxy icon and the Galaxy in the Chats panel); Recent chats collapsed at 1440×900 inside a Project (fit formula ignored the 2 px gap; overline margin 16→12); the preview Dashboards panel's close label said "Dashboard".
+- Third pass: Find a chat helpers clear the field first (the panel keeps its query); p4s5 Tab sequence starts from a sentinel at the top of <body>; phone panel coverage measured against the drawer navigation (account footer stays, original). Real defects fixed: the quick switch counted word-by-word matches (14) while the Projects panel showed the phrase matches (10) → the quick switch now matches the phrase; Recent chats fit measured with the overline's collapsed margin → 2 rows at 1440×900 (header 44, overline 8 + 20 px).
+- Fourth pass real defects fixed: two filled rows on Home with an open Ask Luxia conversation (Home is now the unfilled parent); the preview banner covered the panels' × (it now starts after the sidebar and open panel; preview-only infrastructure); scope arrow keys moved the selection but not the focus (Find a chat and ResourceFinder). Test-side: m6g opens the Project from the shortlist (Home has no Project pages in v3.1); m6c opens the Chats panel and searches it (quick subset by default); p4s6 Home region check (user-05's layout shows Ask Luxia history in the Continue slot).
+- m6n (final pass): Galaxy page current row counted across sidebar and Chats panel.
+
+### Deviations from v3.1 (explicit)
+- Phone panels close with the original × (back to the drawer), not a ‹ back glyph: the original panel component is kept.
+- The original resource panels do not close on an outside press (original behaviour); only Find a chat and the quick switch
+  consume it.
+- Nunito 500 is not loaded (Original preservation); idle rows render at 400.
+- The Projects panel and the original panels keep their original surface; only the primary sidebar is flat (Phase 3 N2).
+- `SecondaryPanel.tsx` / `QuickProjectSwitch.tsx` / `sidebarData.ts` from the plan were not created as separate files: the
+  original panel stays in `LeftNav.tsx` (`SidebarSecondaryRail`, extended with optional props) and the quick switch is the
+  existing `ResourceFinder` in its dark tone. This kept Original rendering untouched (verified by `p4o0` and `p4o1`).
+- The Projects panel is not virtualised (48 Projects in the prototype; production at scale needs it with server search).
+
+### Verification (milestone checkpoint)
+- Full regression: **1489 checks in 47 runs, 0 failures** (the 37-run Phase 3 matrix rewritten openly as listed above,
+  plus new `p4o0`, `p4o1`, `p4s1`–`p4s6`).
+- Original mode: `p4o0` 10/10 screens within the pixel-noise band of the frozen pre-change build; `p4o1` 26/26 behaviour
+  checks (panels from chevrons, search, open after a pick, Esc → trigger, Projects pick → Overview, chat at 1440 → rail +
+  Chats panel, closable, Select).
+- `tsc` passes; production build and preview build pass; the production build with the preview flags off shows no
+  preview UI and has no `/projects` or `/conversations` route (5/5).
+- New tests: `p4s1` zones/heights/states, `p4s2` Project selection, `p4s3` panels/selection/auto-open/overlay, `p4s4` Find a
+  chat/⌘K/routes, `p4s5` keyboard/rail/phone, `p4s6` preservation of tabs, drafts, guard, New chat, Home.
+- Not yet done in this milestone: visual comparison board against frames F01–F19, accessibility contrast audit, and the
+  final PM / Vision A / B / C reviews (next milestone).
+
+### Release blockers (unchanged, separate, unresolved)
+- **N-10:** a private Data Source can be named in simulated chat answers.
+- **N-34:** the Capsule guard can fire without edits at 1280×720.
+
+
 ## 10. Test results (latest checkpoint)
+
+- **P4 v3.1 Left Sidebar, milestone 1:** tsc and both builds pass. Full regression **1489 checks in 47 runs, 0 failures**. Original mode: `p4o0` 10/10 screens within noise, `p4o1` 26/26 behaviour checks. Production build with flags off: no preview UI (5/5).
 
 - **P3 final (`afd61be`):** type check and build pass. Full regression **1318 checks in 37 runs, 0 failures**: the 30 Phase 2 runs, revised openly for Model C, plus `p3n1`, `p3n3`–`p3n8`. Original mode 10/10 byte-identical.
 

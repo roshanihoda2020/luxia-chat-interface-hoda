@@ -498,6 +498,35 @@ Plan and design: the Phase 2 Expert Review package (owner-approved 11 Dec 2026).
   - Find a chat and All conversations rely on the prototype's client-side accessible data; production needs a permission-filtered conversation search API (backend dependency; not simulated beyond the existing data).
   - The place memory and Recently opened live in localStorage per user; production needs per-user persistence.
 
+## 4g. Phase 4 · v3.1 Left Sidebar — production-intended (preview variants c, e)
+- **`UnifiedSidebar.tsx` (rewritten render):** three zones; `Overline`; `ProjectHeader` (quick switch trigger, ⇕);
+  `RailProjectTile`; `SidebarRow` `panel` (› toggle), `meta`/`metaStrong` (Draft), `expanded`/`controls`;
+  `useCompactHeight` (32 px below 800 px); `distinguishNames`; `relativeTime`; Recent chats fit (ResizeObserver,
+  2–5 rows or one "Recent chats" row) with the scroll cue; `pageState` one-filled-row rule (panel or Find a chat carries
+  the selection); quick switch = `ResourceFinder tone="dark" matchPhrase` with footers; keyboard model on the nav
+  (↑/↓, →, Shift+F10). Props: `openPanel`, `openPanelShowsCurrent`, `panelIds`, `onTogglePanel(kind, trigger, query)`.
+  `SidebarWorkspace` adds `pinnedProjectIds`, `projectPlace`, `recent[].draft`, `conversations[].at`, `projectsPageActive`,
+  `onAllProjects`. `lastProject` removed.
+- **`LeftNav.tsx` (all new paths gated on `workspace`):** `PanelRow`, `PanelGroup`; `SidebarSecondaryRail` optional
+  `count`, `subtitle`, `listFooter`, `surface` (unused by default); flyout kind `findchat` (Find a chat panel, scope
+  radiogroup, ranking, "See all in All conversations"); ⌘K/Ctrl+K; Find a chat restores the panel it replaced
+  (`prevFlyoutRef`, `prevAutoOpenedRef`, `restoringPanelRef`); Projects panel rows (Pinned / Recently opened / All A–Z,
+  resume via `onOpenProject`); Chats panel groups (Galaxy, Pinned, Today / Previous 7 days / Older); inline panels from
+  1200 px, overlay below (`panelOverlay`), outside press consumed for Find a chat and overlays; skip link first in
+  `<aside>`; `previewPanelProps`.
+- **`ResourceFinder.tsx`:** `tone` (light/dark), `compactHeader`, `width`, `resultLimit` ("Top matches · N"), `footers`
+  (`FinderFooter`), `matchPhrase`; scope focus fix. Light behaviour unchanged.
+- **`App.tsx`:** workspace default layout (Chats auto-open) enabled for the preview; `leftNavWidth` adds the panel from
+  1200 px; first-time users keep the expanded sidebar at 1024–1279 (decided once per user); preview routes `/projects` and
+  `/conversations` in `applyPath` and `navigateHomeView` (`homeBrowseUrl`); sidebar data (`draft`, `at`,
+  `pinnedProjectIds`, `projectPlace` via `SECTION_PLACE_LABEL`, `projectsPageActive`, `onAllProjects`).
+- **Styles:** `globals.css` `.luxia-sidebar-row[data-selected]` 0.12 (preview-only class); `theme.css`
+  `.luxia-type-nav-item` (14/20/500; Nunito 500 not loaded, so Original is unchanged).
+- **Preview-only infrastructure:** `CoreUxPreviewBanner.tsx` `contentLeft` (the tab starts after the sidebar and an open panel).
+- **Production notes:** Find a chat and the Projects panel use client-side accessible data (production: permission-filtered
+  search APIs, server paging at scale, a virtualised Projects list); place memory, Recently opened and pins live in
+  localStorage per user (production: per-user persistence).
+
 ## 7. Preview-only Demo Infrastructure — preview-only, never ships
 - **Objective:** design review and A/B comparison.
 - **UX:** preview banner (Show original; Variant b/c/d/e; Restart First-Time Demo; Return to original user); one
