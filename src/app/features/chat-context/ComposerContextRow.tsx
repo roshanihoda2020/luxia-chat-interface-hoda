@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight, Search } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/app/components/ui/popover";
 import { LuxiaConstellationIcon, LuxiaGalaxyIcon, LuxiaProjectsIcon } from "@/assets/icons";
-import { useCoreUxPreview } from "@/app/features/core-ux/previewMode";
+import { isCoreUxPreview, useCoreUxPreview } from "@/app/features/core-ux/previewMode";
 import "./composerContext.css";
 
 /** A Project the user can switch to (already filtered by membership by the caller). */
@@ -153,8 +153,8 @@ export function KnowledgeOptionsMenu({ options, value, onSelect, hasMessages, ch
     <>
       <p className="px-2.5 pb-1.5 luxia-type-caption" style={{ color: hasMessages ? "var(--luxia-purple-70)" : "var(--luxia-text-muted)" }}>
         {hasMessages
-          ? `Switching starts a new chat. "${chatLabel}" keeps its knowledge and messages.`
-          : "This chat has no messages yet, so its knowledge changes in place."}
+          ? (isCoreUxPreview() ? `Switching starts a new chat. "${chatLabel}" keeps its knowledge and messages.` : `Choosing other knowledge starts a new chat. "${chatLabel}" keeps its knowledge and messages.`)
+          : (isCoreUxPreview() ? "This chat has no messages yet, so its knowledge changes in place." : "This chat answers from:")}
       </p>
       <div role="listbox" aria-label="Knowledge in this Project">
         {options.map(row)}

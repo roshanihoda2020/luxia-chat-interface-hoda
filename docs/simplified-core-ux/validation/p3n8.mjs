@@ -65,4 +65,17 @@ b.ok(gtab && /^Galaxy: Galaxy name \d+, Project name 01$/.test(gtab.label) && /^
 await b.go("/projects/project-01/constellations/con1/chats/chat-01" + E, 2800);
 const close = await b.ev(`document.querySelector("[data-chat-tab][data-active] [data-chat-tab-close]")?.getAttribute("title")`);
 b.ok(close === "Close tab (the chat is kept)", "the tab's × says it only closes the tab", close);
+
+// 8 · Original mode keeps its own knowledge-menu wording (the preview copy is gated).
+await b.go("/projects/project-01/constellations/con1/chats/chat-01?core-ux=original", 3000);
+await b.ev(`(() => { const x = [...document.querySelectorAll("[data-luxia-ctx-group] button")].find((e) => /Constellation name 01/.test(e.innerText)); x?.click(); return !!x; })()`); await sleep(900);
+const orig = await b.ev(`document.body.innerText`);
+b.ok(/Choosing other knowledge starts a new chat\. "Chat name 01" keeps its knowledge and messages\./.test(orig) && !/Switching starts a new chat|changes in place/.test(orig), "Original mode: the knowledge menu keeps its original wording", (orig.match(/(Choosing other knowledge[^\n]*|Switching starts[^\n]*|This chat answers from:)/) || [null])[0]);
+await shot("original-knowledge-menu");
+
+// 9 · Create Chat (preview): Galaxy refers to the knowledge this user can access.
+await b.go("/projects/project-01/constellations/con1/chats/chat-01" + E, 2800);
+await b.ev(`document.querySelector("[data-chat-tab-bar] button[aria-label^='New'], button[title='New chat']")?.click()`); await sleep(900);
+const create = await b.ev(`document.body.innerText`);
+b.ok(!/Whole project knowledge/.test(create), "Create Chat (preview): no 'Whole project knowledge'", /All knowledge you can access in this Project/.test(create));
 process.exit(b.done() ? 1 : 0);

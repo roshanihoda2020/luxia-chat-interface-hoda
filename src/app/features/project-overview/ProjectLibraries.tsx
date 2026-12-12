@@ -308,6 +308,9 @@ export function ChatsLibrary({
     return next;
   }, [chats, query, sourceFilter, sort]);
 
+  // The selection never includes Chats the current search or filter hides.
+  const visibleSelected = filtered.filter((chat) => selected.has(chat.id)).map((chat) => chat.id);
+
   return (
     <LibraryShell
       title="Chats"
@@ -361,19 +364,19 @@ export function ChatsLibrary({
     >
       {selecting ? (
         <div role="toolbar" aria-label="Selected Chats" className="mb-3 flex flex-wrap items-center gap-3 rounded-[12px] border bg-white px-3 py-2" style={{ borderColor: "var(--luxia-border-default)" }} data-chats-selection-toolbar="">
-          <span role="status" className="luxia-type-body-dense" style={{ color: "var(--luxia-text-muted)" }}>{selected.size} selected</span>
+          <span role="status" className="luxia-type-body-dense" style={{ color: "var(--luxia-text-muted)" }}>{visibleSelected.length} selected</span>
           <span className="flex-1" />
           <Button
             type="button"
             {...LUXIA_PAGE_HEADER_ACTION.secondary}
-            disabled={selected.size === 0}
-            onClick={() => onDeleteChats?.([...selected], (failedIds) => {
+            disabled={visibleSelected.length === 0}
+            onClick={() => onDeleteChats?.(visibleSelected, (failedIds) => {
               setSelected(new Set(failedIds));
               if (failedIds.length === 0) setSelecting(false);
             })}
             data-chats-delete-selected=""
           >
-            {selected.size > 1 ? `Delete ${selected.size} Chats…` : "Delete Chat…"}
+            {visibleSelected.length > 1 ? `Delete ${visibleSelected.length} Chats…` : "Delete Chat…"}
           </Button>
           <Button type="button" {...LUXIA_PAGE_HEADER_ACTION.tertiary} onClick={endSelection}>Cancel</Button>
         </div>

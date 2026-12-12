@@ -574,7 +574,9 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
       id: entry.id, label: entry.name, trailing: entry.role, current: project?.id === entry.id, icon: finderIcon(LuxiaProjectsIcon),
     });
     const byId = new Map(all.map((entry) => [entry.id, entry]));
-    const recentlyOpened = (workspace.recentProjectIds ?? []).filter((projectId) => byId.has(projectId) && projectId !== project?.id).slice(0, 5);
+    const visited = workspace.recentProjectIds ?? [];
+    const fromConversations = workspace.recent.map((item) => item.projectId).filter((projectId): projectId is string => Boolean(projectId));
+    const recentlyOpened = [...new Set([...visited, ...fromConversations])].filter((projectId) => byId.has(projectId) && projectId !== project?.id).slice(0, 5);
     const groups = all.length > 7 && recentlyOpened.length
       ? [{ heading: "Recently opened", items: recentlyOpened.map((projectId) => ({ ...toItem(byId.get(projectId)!), id: `recent:${projectId}` })) }, { heading: `All Projects (${all.length})`, items: all.map(toItem) }]
       : [{ heading: `All Projects (${all.length})`, items: all.map(toItem) }];
@@ -827,13 +829,12 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
             <p className="luxia-type-caption" style={{ color: MUTED }}>
               {workspace.canCreateProject ? "No Projects yet. A Project keeps your knowledge and the chats about it together." : "No Projects yet. They appear here once you are invited."}
             </p>
-            {workspace.canCreateProject ? (
-              <button type="button" onClick={go(workspace.onNewProject)} className={`mt-1 rounded-[6px] luxia-type-caption font-semibold underline-offset-2 hover:underline ${FOCUS}`} style={{ color: "#96dbfb" }} data-sidebar-create-first-project="">
-                Create your first Project
-              </button>
-            ) : null}
           </div>
-        ) : (
+        ) : null}
+        {workspace.projects.length === 0 && !project && workspace.canCreateProject ? (
+          <SidebarRow icon={NewProjectIcon} label="Create your first Project" touch={touch} onNavigate={go(workspace.onNewProject)} dataAttrs={{ "data-sidebar-create-first-project": "" }} />
+        ) : null}
+        {workspace.projects.length > 0 || project ? (
           <div className="pb-1.5" data-sidebar-find-project="">
             {projectFinder(
               <ProjectSwitcher
@@ -847,7 +848,7 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
               />,
             )}
           </div>
-        )}
+        ) : null}
         {navProject ? (
           <div className="space-y-0.5" role="group" aria-label={`${navProject.label} pages`} data-sidebar-project-pages={navProject.id}>
             <SidebarRow icon={OverviewIcon} label="Overview" touch={touch} state={pageState(overviewSelected)} onNavigate={go(() => navProject.onSection("overview"))} ariaLabel={`Overview of ${navProject.label}`} dataAttrs={{ "data-sidebar-section": "overview" }} />

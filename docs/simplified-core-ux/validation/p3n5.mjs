@@ -108,4 +108,23 @@ await sleep(900);
 const small = await b.ev(`[...document.querySelectorAll("${S} [data-sidebar-row] > button, ${S} [data-sidebar-switcher], ${S} [data-sidebar-find-chat] button")].filter((e) => e.offsetParent !== null && e.getBoundingClientRect().height < 44).map((e) => e.getAttribute("aria-label") || e.innerText)`);
 b.ok(small.length === 0, "phone drawer: every row is at least 44 px tall", small);
 await shot("phone-drawer");
+
+// 9 · Chats page bulk delete acts only on the visible selection (search hides a selected Chat).
+await b.viewport(1440, 900); await b.go("/projects/project-01/chats" + E, 2600);
+await b.click("[data-chats-select-mode]", { scroll: false }); await sleep(400);
+await b.ev(`[...document.querySelectorAll("[data-chats-select-row] input:not([disabled])")].slice(0, 2).forEach((i) => i.click())`); await sleep(300);
+const twoSelected = await b.ev(`document.querySelector("[data-chats-selection-toolbar] [role=status]")?.innerText`);
+await b.type('input[aria-label="Search Chats"], input[placeholder="Search Chats"]', "Chat name 01"); await sleep(500);
+const afterSearch = await b.ev(`({ status: document.querySelector("[data-chats-selection-toolbar] [role=status]")?.innerText, button: document.querySelector("[data-chats-delete-selected]")?.innerText })`);
+b.ok(twoSelected === "2 selected" && afterSearch.status === "1 selected" && afterSearch.button === "Delete Chat…", "bulk delete: only the visible selected Chats are counted and deleted", { twoSelected, afterSearch });
+
+// 10 · First-time (no Projects): "Create your first Project" is a full row (44 px on touch).
+const f = await openBrowser({ port: 9834, outDir: out, user: "user-06", width: 390, height: 844 });
+await f.go("/" + E, 3000);
+await f.ev(`[...document.querySelectorAll("button")].find((x) => /Explore on my own/.test(x.innerText))?.click()`); await sleep(500);
+for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await f.send("Input.dispatchMouseEvent", { type, x: 34, y: 38, button: "left", clickCount: 1 });
+await sleep(900);
+const create = await f.ev(`(() => { const e = document.querySelector("[data-unified-sidebar] [data-sidebar-create-first-project] button, [data-unified-sidebar] [data-sidebar-create-first-project]"); return e ? Math.round(e.getBoundingClientRect().height) : null; })()`);
+b.ok(create !== null && create >= 44, "first-time phone drawer: Create your first Project is at least 44 px tall", create);
+f.done();
 process.exit(b.done() ? 1 : 0);

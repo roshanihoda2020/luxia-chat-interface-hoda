@@ -985,7 +985,7 @@ function NewChatModal({
                 id="chat-type-galaxy"
                 value="galaxy"
                 title="Galaxy"
-                description="Whole project knowledge"
+                description={isCoreUxPreview() ? "All knowledge you can access in this Project" : "Whole project knowledge"}
                 selected={chatType === "galaxy"}
               />
               <ChatTypeOption

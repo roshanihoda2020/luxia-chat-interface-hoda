@@ -125,7 +125,7 @@ function FinderBody({ props, titleId, onClose }: { props: ResourceFinderProps; t
         ) : null}
         <div className="min-w-0 flex-1">
           <h2 id={titleId} className="luxia-type-title-panel" style={{ color: INK }}>{title}</h2>
-          <p className="luxia-type-caption" style={{ color: MUTED }} data-finder-scope-line="">{scopeLine}</p>
+          <p id={`${titleId}-scope`} className="luxia-type-caption" style={{ color: MUTED }} data-finder-scope-line="">{scopeLine}</p>
         </div>
         {!sheet ? (
           <button type="button" onClick={onClose} aria-label={`Close ${title}`} className="flex size-8 shrink-0 items-center justify-center rounded-[8px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-purple-60)]" style={{ color: MUTED }}>
@@ -231,7 +231,7 @@ export function ResourceFinder(props: ResourceFinderProps) {
         <DialogPrimitive.Portal>
           <DialogPrimitive.Content
             aria-labelledby={titleId}
-            aria-describedby={undefined}
+            aria-describedby={`${titleId}-scope`}
             onOpenAutoFocus={focusSearch}
             className="fixed inset-0 z-[80] flex flex-col bg-white focus:outline-none"
             data-resource-finder=""
@@ -255,6 +255,7 @@ export function ResourceFinder(props: ResourceFinderProps) {
           onOpenAutoFocus={focusSearch}
           collisionPadding={12}
           aria-labelledby={titleId}
+          aria-describedby={`${titleId}-scope`}
           className="z-[70] flex w-[min(380px,calc(100vw-24px))] flex-col overflow-hidden rounded-[16px] border bg-white focus:outline-none"
           style={{ borderColor: "var(--luxia-border-default, #e2ddec)", boxShadow: "0 10px 28px rgba(19,13,39,0.18)", maxHeight: "min(640px, var(--radix-popover-content-available-height))" }}
           data-resource-finder=""
