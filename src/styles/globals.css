@@ -1,8 +1,8 @@
 
 /* Simplified Core UX · unified sidebar rows: one hover and one selected treatment for every row. */
 .luxia-sidebar-row { transition: background-color 120ms ease; }
-.luxia-sidebar-row[data-selected] { background: rgba(255, 255, 255, 0.16); box-shadow: inset 3px 0 0 #96dbfb; }
-.luxia-sidebar-row:not([data-selected]):hover { background: rgba(255, 255, 255, 0.05); }
+.luxia-sidebar-row[data-selected] { background: rgba(255, 255, 255, 0.12); }
+.luxia-sidebar-row:not([data-selected]):hover { background: rgba(255, 255, 255, 0.06); }
 /* A page heading that receives focus programmatically (after navigation) is not a control: no ring. */
 h1[data-focus-landing]:focus { outline: none; }
 @media (prefers-reduced-motion: reduce) { .luxia-sidebar-row { transition: none; } }

@@ -514,6 +514,9 @@ function CollapsedStarLogo() {
   );
 }
 
+/** Unified sidebar surface: the darkest stop of the navigation gradient, flat. */
+const UNIFIED_SIDEBAR_SURFACE = "#110B24";
+
 function SidebarStarDecoration() {
   const left = -(SIDEBAR_STAR_INTERSECTION_X - SIDEBAR_BRAND_LEFT);
   return (
@@ -2033,9 +2036,10 @@ export function LeftNav({
       ) : null}
       <div
         className="relative flex h-full min-h-0 flex-col overflow-hidden"
-        style={{ background: LX.gradient.nav, width: "100%" }}
+        style={{ background: workspace ? UNIFIED_SIDEBAR_SURFACE : LX.gradient.nav, width: "100%" }}
       >
-        {!railCollapsed ? <SidebarStarDecoration /> : null}
+        {/* The unified (preview) sidebar is a plain surface: no gradient, no decorative star. */}
+        {!railCollapsed && !workspace ? <SidebarStarDecoration /> : null}
 
         <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
           {isMobileDrawer && mobileFlyoutActive && flyout === "projects" ? (
