@@ -35,7 +35,13 @@ export function PageHeader({
   leadingAction,
   leadingMenuItems = [],
   deleteLabel = "Delete Chat",
+  settingsLabel,
+  hideDelete = false,
 }: {
+  /** Hide Delete when the existing delete rule does not allow it. */
+  hideDelete?: boolean;
+  /** Overrides the Settings button text (e.g. "View settings" for read-only roles). */
+  settingsLabel?: string;
   /** Label of the delete action in the header menu. */
   deleteLabel?: string;
   chatLabel: string;
@@ -104,14 +110,15 @@ export function PageHeader({
       icon: <FileBarChart2 size={15} strokeWidth={1.8} aria-hidden />,
       onSelect: () => setDialog("report"),
     },
-    {
+    ...(hideDelete ? [] : [{
       id: "delete",
       label: deleteLabel,
       icon: <Trash2 size={15} strokeWidth={1.8} aria-hidden />,
       onSelect: () => setDialog("delete"),
       destructive: true,
       separatorBefore: true,
-    },
+    }]),
+
   ];
 
   return (
@@ -148,20 +155,20 @@ export function PageHeader({
               type="button"
               {...LUXIA_PAGE_HEADER_ACTION.settings}
               onClick={onOpenGalaxySettings}
-              aria-label="Galaxy Settings"
+              aria-label={settingsLabel ? `${settingsLabel}: Galaxy` : "Galaxy Settings"}
             >
               <LuxiaSettingsIcon size={16} aria-hidden color="currentColor" />
-              Galaxy Settings
+              {settingsLabel ?? "Galaxy Settings"}
             </Button>
           ) : isConstellation && onOpenConstellationSettings ? (
             <Button
               type="button"
               {...LUXIA_PAGE_HEADER_ACTION.settings}
               onClick={onOpenConstellationSettings}
-              aria-label="Constellation Settings"
+              aria-label={settingsLabel ? `${settingsLabel}: Constellation` : "Constellation Settings"}
             >
               <LuxiaSettingsIcon size={16} aria-hidden color="currentColor" />
-              Constellation Settings
+              {settingsLabel ?? "Constellation Settings"}
             </Button>
           ) : null
         }

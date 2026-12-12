@@ -692,7 +692,8 @@ export function ConstellationSelector({
  */
 const OVERLINE_STYLE = { color: IC.textMuted, fontSize: 10.5, lineHeight: "14px", letterSpacing: "0.1em" } as const;
 
-function AnswersFromHeading({ projectName, constellation, options, onSelect, disabled, hasMessages, chatLabel }: {
+function AnswersFromHeading({ projectName, constellation, options, onSelect, disabled, hasMessages, chatLabel, plainIdentity = false }: {
+  plainIdentity?: boolean;
   /** The active Chat's own Project (informational; never a second Project selector). */
   projectName?: string;
   constellation: Constellation;
@@ -742,8 +743,8 @@ function AnswersFromHeading({ projectName, constellation, options, onSelect, dis
         // Simplified Core UX (C3): the Capsule names the active Constellation; switching happens in
         // the one context control under the message box.
         <div
-          className="mt-1.5 flex h-[38px] w-full min-w-0 items-center gap-1.5 rounded-[10px] border pl-2.5 pr-2"
-          style={{ borderColor: IC.border, background: IC.controlBg, color: IC.textPrimary }}
+          className={plainIdentity ? "mt-1 flex min-w-0 items-center gap-1.5" : "mt-1.5 flex h-[38px] w-full min-w-0 items-center gap-1.5 rounded-[10px] border pl-2.5 pr-2"}
+          style={plainIdentity ? { color: IC.textPrimary } : { borderColor: IC.border, background: IC.controlBg, color: IC.textPrimary }}
           aria-labelledby="luxia-inspector-constellation-label"
           title={`${constellation.label} · change knowledge under the message box`}
           data-luxia-inspector-knowledge=""
@@ -848,7 +849,10 @@ export function ConstellationSidebar({
   knowledgeChatLabel,
   knowledgeProjectName,
   navigationGuardRef,
+  refinedCapsule = false,
 }: {
+  /** Refined chat variants: identity as plain text; settings only from the header. */
+  refinedCapsule?: boolean;
   width: number;
   onResizeStart: (e: React.MouseEvent) => void;
   collapsed: boolean;
@@ -1243,6 +1247,7 @@ export function ConstellationSidebar({
                 disabled={!allowConstellationChange}
                 hasMessages={knowledgeHasMessages}
                 chatLabel={knowledgeChatLabel ?? ""}
+                plainIdentity={refinedCapsule}
               />
             ) : (
               <ConstellationSelector
@@ -1333,7 +1338,7 @@ export function ConstellationSidebar({
             >
               {descExpanded ? "Read less" : "Read more"}
             </button>
-            {!isGalaxyChat ? (
+            {!isGalaxyChat && !refinedCapsule ? (
               <>
                 <span className="luxia-type-caption select-none" style={{ color: IC.textMuted }} aria-hidden>
                   ·

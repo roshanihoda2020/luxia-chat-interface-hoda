@@ -26,12 +26,13 @@ export type OpenTabEntry = {
   active: boolean;
 };
 
-export function OpenTabsMenu({ tabs, onActivate, className = "", count, onCloseAll }: {
+export function OpenTabsMenu({ tabs, onActivate, className = "", count, total, onCloseAll }: {
   tabs: readonly OpenTabEntry[];
   onActivate: (id: string) => void;
   className?: string;
-  /** Shown on the button when some tabs are out of view. */
+  /** Number of open tabs not shown in the strip ("+2" on the button). */
   count?: number;
+  total?: number;
   /** "Close all tabs" at the end of the menu (closing never deletes a chat). */
   onCloseAll?: () => void;
 }) {
@@ -43,13 +44,13 @@ export function OpenTabsMenu({ tabs, onActivate, className = "", count, onCloseA
         <button
           ref={triggerRef}
           type="button"
-          aria-label={count ? `Open tabs, ${count} open` : "Search open tabs"}
+          aria-label={count ? `Open tabs: ${total ?? tabs.length} open, ${count} not shown` : "Search open tabs"}
           title="Search open tabs"
           data-chat-tabs-menu=""
           data-open-count={count ?? undefined}
           className={`flex h-9 ${count ? "min-w-9 gap-0.5 px-1.5" : "size-9"} shrink-0 items-center justify-center rounded-[8px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)] ${className}`}
         >
-          {count ? <span className="luxia-type-body-dense-strong tabular-nums" style={{ color: "var(--luxia-text-primary)" }}>{count}</span> : null}
+          {count ? <span className="luxia-type-body-dense-strong tabular-nums" style={{ color: "var(--luxia-text-primary)" }}>+{count}</span> : null}
           <ChevronDown size={16} aria-hidden style={{ color: "var(--luxia-text-secondary)" }} />
         </button>
       </PopoverTrigger>
@@ -109,7 +110,7 @@ export function OpenTabsMenu({ tabs, onActivate, className = "", count, onCloseA
               >
                 <X size={14} aria-hidden style={{ color: "var(--luxia-text-muted)" }} />
                 <span className="min-w-0 flex-1">Close all tabs</span>
-                <span className="luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>Chats are kept</span>
+                <span className="luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{tabs.some((tab) => tab.pinned) ? "Pinned stay · chats kept" : "Chats are kept"}</span>
               </button>
             </div>
           ) : null}

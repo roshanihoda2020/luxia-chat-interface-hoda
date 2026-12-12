@@ -417,7 +417,27 @@ Plan and design: the Phase 2 Expert Review package (owner-approved 11 Dec 2026).
     menu, which would have duplicated the existing Open tabs menu (simplicity criterion).
   - **Wording (close ≠ delete):** "Tab closed. The chat is kept.", "N tabs closed. The chats are kept.", "Delete chat…"
     in the header and the Chats panel.
+  - **Review fixes.** Row menu reduced to Rename · Delete (no sidebar Pin; Galaxy rows without a menu); menu below
+    the row on touch; rename saves on blur; `OpenTabsMenu` `count` is the number of hidden tabs ("+N") with `total`
+    in the accessible name; `PageHeader` `hideDelete`; `canDeleteConversation` also excludes the last usable chat.
   - Test: `validation/p2m4.mjs`.
+- **P2-M5 · chat environment**
+  - **Knowledge-only picker in chats (D16).** `HomeAskContextPicker` gets `knowledgeOnly` (title "Knowledge in
+    <Project>" instead of "Change Project" and "Step 2 of 2"); `UnifiedContextControl` passes it in refined chat
+    variants and names the trigger "Change knowledge". Home's picker keeps its Project step (no prop there). The
+    search field stays for short lists too, because it carries the arrow-key navigation.
+  - **Capsule (I6).** The Constellation is named as plain text (no box that looks like a menu); the Capsule's
+    "Open Constellation" link is removed (`refinedCapsule`), so the header Settings is the one entry. "Read more" stays.
+  - **Header (I6, I8).** `PageHeader` `settingsLabel`: "View settings" when the user can neither configure the Project
+    nor edit Constellation knowledge (existing checks `canAdministerProjectConfiguration`,
+    `canEditConstellationKnowledge`; no permission change). The desktop header already had the compact B layout
+    (Settings and ⋯ on the title line, breadcrumbs under the title); no further change.
+  - **Galaxy (I7, D17).** `GalaxyActivityPanel` `constellationCount`: the panel is titled "Galaxy" (not "Galaxy
+    Intelligence") with the real number of Constellations the user can use (was a fixed 1000). A Galaxy's own
+    name and its rename capability are unchanged.
+  - **Create Chat (I9).** A fixed Project is shown as text (no disabled field); the description no longer asks to
+    choose a Project. The dialog is already skipped when there is only one knowledge choice (`resolveNewChatKnowledge`).
+  - Test: `validation/p2m5.mjs`.
 
 ## 7. Preview-only Demo Infrastructure — preview-only, never ships
 - **Objective:** design review and A/B comparison.

@@ -44,8 +44,11 @@ export function HomeAskContextPicker({
   general,
   side = "bottom",
   anchorSelector,
+  knowledgeOnly = false,
   children,
 }: {
+  /** Inside a chat: only the knowledge of this Project (no "Change Project" step). */
+  knowledgeOnly?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Where the picker opens: the Project list, or the active Project's knowledge. */
@@ -184,6 +187,11 @@ export function HomeAskContextPicker({
           </Command>
         ) : (
           <div data-home-ask-picker-knowledge="">
+            {knowledgeOnly ? (
+              <p className="truncate px-2.5 pb-1 pt-1.5 luxia-type-overline-form" style={{ color: "var(--luxia-text-secondary)" }} data-home-ask-picker-title="">
+                Knowledge in {chosen.name}
+              </p>
+            ) : (
             <div className="flex min-w-0 items-center gap-1 px-1 pb-1 pt-0.5">
               <button
                 type="button"
@@ -200,6 +208,7 @@ export function HomeAskContextPicker({
                 Step 2 of 2 · {chosen.name}
               </span>
             </div>
+            )}
             {!chat ? (
               <p role="status" className="flex items-start gap-1.5 px-2.5 py-3 luxia-type-body-dense" style={{ color: "var(--luxia-text-secondary)" }} data-home-ask-picker-empty="unavailable" data-home-ask-picker-focus="" tabIndex={-1}>
                 <CircleAlert size={15} aria-hidden className="mt-0.5 shrink-0" style={{ color: "var(--luxia-warning-70)" }} />

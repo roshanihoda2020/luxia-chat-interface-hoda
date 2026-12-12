@@ -1,5 +1,5 @@
 // P2-M4 · Conversation management (preview variant e): one ⋯ menu on sidebar conversation rows (hidden
-// at rest), inline rename synchronised everywhere, Pin/Unpin, "Delete chat…" with the existing rule and
+// at rest), inline rename synchronised everywhere, "Delete chat…" with the existing rule and
 // confirmation (never on the Galaxy), Close all tabs in the Open tabs menu (never deletes), a 24 px close
 // target, tabs that keep a readable title, and close-versus-delete wording.
 // Usage: node p2m4.mjs <outDir>
@@ -29,10 +29,10 @@ b.ok(rest === "0", "⋯ is hidden at rest (no clutter)", rest);
 await b.ev(`document.querySelector('${row("chat:chat-02", " [data-sidebar-row-actions]")}').focus()`); await sleep(300);
 b.ok((await b.ev(`getComputedStyle(document.activeElement).opacity`)) === "1", "⋯ appears on keyboard focus");
 
-// 2 · The menu: Rename, Pin/Unpin, Delete chat… (keyboard-opened).
+// 2 · The menu: Rename, Delete chat… (keyboard-opened).
 await openMenu("chat:chat-02");
 const items = await menuItems();
-b.ok(/^Rename,(Pin|Unpin),Delete chat…$/.test(items.join(",")), "chat menu: Rename · Pin/Unpin · Delete chat…", items);
+b.ok(items.join(",") === "Rename,Delete chat…", "chat menu: Rename · Delete chat… (pinning is a tab action, in the tab menu)", items);
 await shot("row-menu");
 
 // 3 · Inline rename: synchronised with the tab, the header (when open) and the Chats lists.
@@ -56,22 +56,8 @@ b.ok(err && err.length > 0, "Rename: a duplicate name is refused with a message"
 await key("Escape", "Escape", 27); await sleep(500);
 b.ok(!(await b.ev(`!!document.querySelector("[data-sidebar-renaming]")`)) && /Supplier renewals/.test((await focusInfo()).text), "Rename: Escape cancels and returns focus");
 
-// 5 · Pin from the menu is reflected in the tab.
-await openMenu("chat:chat-02");
-const pinLabel = (await menuItems())[1];
-await b.ev(`document.querySelector('[data-sidebar-row-menu] [data-sidebar-row-action=pin]').click()`); await sleep(600);
-await openMenu("chat:chat-02");
-const pinLabel2 = (await menuItems())[1];
-b.ok(pinLabel !== pinLabel2 && /^(Pin|Unpin)$/.test(pinLabel2), "Pin/Unpin toggles", { pinLabel, pinLabel2 });
-await key("Escape", "Escape", 27); await sleep(300);
-
-// 6 · Galaxy rows offer no Delete.
-const galaxyKey = await b.ev(`[...document.querySelectorAll("${S} [data-sidebar-conversation^='chat:galaxy']")][0]?.getAttribute("data-sidebar-conversation") ?? null`);
-if (galaxyKey) {
-  await openMenu(galaxyKey);
-  b.ok(!(await menuItems()).some((i) => /Delete/.test(i)), "Galaxy row: no Delete", await menuItems());
-  await key("Escape", "Escape", 27); await sleep(300);
-}
+// 6 · Galaxy rows have no management menu (the Galaxy keeps one name; it is renamed in Galaxy Settings).
+b.ok(await b.ev(`[...document.querySelectorAll("${S} [data-sidebar-conversation*='galaxy']")].every((r) => !r.querySelector("[data-sidebar-row-actions]"))`), "Galaxy rows: no ⋯ menu");
 
 // 7 · Delete chat…: the existing confirmation; the chat leaves Recent and the tabs; focus is kept.
 await openMenu("chat:chat-02");
@@ -99,7 +85,7 @@ await b.click('[aria-label^="Chat name 06, "]'); await sleep(300);
 await b.go("/chats/chat-03" + E, 2500);
 await b.click('[aria-label^="Chat name 01, "]'); await sleep(1000);
 await b.click("[data-chat-tabs-menu]"); await sleep(600);
-b.ok(await b.ev(`!!document.querySelector("[data-chat-tabs-close-all]") && /Chats are kept/.test(document.querySelector("[data-chat-tabs-close-all]").innerText)`), "Open tabs menu: Close all tabs, saying the chats are kept");
+b.ok(await b.ev(`!!document.querySelector("[data-chat-tabs-close-all]") && /chats (are )?kept/i.test(document.querySelector("[data-chat-tabs-close-all]").innerText)`), "Open tabs menu: Close all tabs, saying the chats are kept");
 await shot("close-all");
 await b.ev(`document.querySelector("[data-chat-tabs-close-all]").click()`); await sleep(1000);
 const afterAll = await b.ev(`({ tabs: [...document.querySelectorAll("[data-chat-tab]")].map((t) => ({ name: t.querySelector("[data-chat-tab-name]")?.dataset.chatTabName, pinned: !!t.querySelector("svg.lucide-pin") })), path: location.pathname })`);

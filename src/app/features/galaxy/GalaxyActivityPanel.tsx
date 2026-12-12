@@ -348,6 +348,7 @@ const InsightsGroup = forwardRef<
 });
 
 export function GalaxyActivityPanel({
+  constellationCount,
   session,
   width,
   routeOptions,
@@ -364,6 +365,8 @@ export function GalaxyActivityPanel({
   onCollapse,
   contentOpacity = 1,
 }: {
+  /** Refined chat variants: the real number of Constellations this user can use in the Project. */
+  constellationCount?: number;
   session: GalaxySessionState;
   width: number;
   routeOptions: GalaxyControlRouteOption[];
@@ -675,7 +678,7 @@ export function GalaxyActivityPanel({
           border: `1px solid ${GC.shellBorder}`,
           boxShadow: GC.shellShadow,
         }}
-        aria-label="Galaxy Intelligence"
+        aria-label={constellationCount === undefined ? "Galaxy Intelligence" : "Galaxy"}
         data-galaxy-panel="intelligence"
       >
         <div
@@ -712,16 +715,18 @@ export function GalaxyActivityPanel({
               }}
             >
               <span style={{ display: "block" }}>Galaxy</span>
-              <span style={{ display: "block" }}>Intelligence</span>
+              {constellationCount === undefined ? <span style={{ display: "block" }}>Intelligence</span> : null}
             </h2>
             <p
               className="mt-1 truncate luxia-type-caption"
               data-galaxy-subtitle="true"
               style={{ color: GC.textSubtitle, fontWeight: 400 }}
             >
-              {session.projectName} · {GALAXY_OVERVIEW_SCOPE.constellations === 1
-                ? "1 constellation"
-                : `${GALAXY_OVERVIEW_SCOPE.constellations} constellations`}
+              {session.projectName} · {constellationCount !== undefined
+                ? `${constellationCount} ${constellationCount === 1 ? "Constellation" : "Constellations"}`
+                : GALAXY_OVERVIEW_SCOPE.constellations === 1
+                  ? "1 constellation"
+                  : `${GALAXY_OVERVIEW_SCOPE.constellations} constellations`}
             </p>
           </div>
           {onCollapse ? (

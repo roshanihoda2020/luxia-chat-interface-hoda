@@ -32,7 +32,10 @@ export function UnifiedContextControl({
   canAddKnowledge,
   onAddKnowledge,
   onCommit,
+  knowledgeOnly = false,
 }: {
+  /** Refined chat variants: the picker changes knowledge only; the sidebar changes the Project. */
+  knowledgeOnly?: boolean;
   projects: HomeProjectCard[];
   projectId: string;
   projectName: string;
@@ -53,6 +56,7 @@ export function UnifiedContextControl({
         open={open}
         onOpenChange={setOpen}
         initialStep="knowledge"
+        knowledgeOnly={knowledgeOnly}
         anchorSelector="[data-core-ux-context-trigger]"
         projects={projects}
         activeProjectId={projectId}
@@ -88,7 +92,7 @@ export function UnifiedContextControl({
           aria-haspopup="dialog"
           aria-expanded={open}
           data-state={open ? "open" : "closed"}
-          aria-label={`Context: ${projectName}, ${kindLabel}${knowledge && !galaxy ? ` ${knowledge.label}` : ""}. Change Project, Constellation or Galaxy`}
+          aria-label={`Context: ${projectName}, ${kindLabel}${knowledge && !galaxy ? ` ${knowledge.label}` : ""}. ${knowledgeOnly ? "Change knowledge: Galaxy or a Constellation" : "Change Project, Constellation or Galaxy"}`}
           title={`${projectName} / ${knowledge?.label ?? "Choose knowledge"}`}
           data-core-ux-context-trigger=""
         >

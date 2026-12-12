@@ -25,6 +25,19 @@ const after = await trig(); console.log("after same-project change:", after);
 b.ok(after !== before, "knowledge changed", after);
 b.ok((await draft()) === "draft A", "draft moved with knowledge change (same Project)", await draft());
 // another Project
+const refinedPicker = (process.env.UX || "e") !== "b";
+if (refinedPicker) {
+  // Phase 2 (D16): in a chat the picker changes knowledge only; another Project is opened from the sidebar,
+  // and an unsent draft stays with its own chat.
+  await b.type(TA, "draft B");
+  await b.click("[data-core-ux-context-trigger]"); await sleep(500);
+  b.ok(!(await b.ev(`!!document.querySelector("[data-home-ask-picker-back]")`)), "in-chat picker: no Change Project step (D16)");
+  await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(400);
+  await b.click('[data-unified-sidebar] [aria-label^="Chat name 01, "]'); await sleep(1500);
+  b.ok(/Project name 01/.test((await trig()) || "") && (await draft()) !== "draft B", "switched to Project 01 from the sidebar; the draft is not carried", { ctx: await trig(), draft: await draft() });
+  await b.ev("history.back()"); await sleep(1500);
+  b.ok((await draft()) === "draft B", "draft B still in its original Project chat", await draft());
+} else {
 await b.type(TA, "draft B");
 await b.click("[data-core-ux-context-trigger]"); await sleep(500);
 await b.click("[data-home-ask-picker-back]"); await sleep(400);
@@ -42,6 +55,7 @@ const label = after.split("/")[1].trim().replace(/ (PDF|CSV|DB)$/, "");
 await b.clickText("[data-luxia-ctx-knowledge-option]", label); await sleep(1500);
 console.log("returned:", await trig(), "draft:", await draft());
 b.ok((await draft()) === "draft B", "draft B still in its original Project chat", await draft());
+}
 // original mode
 await b.go("/projects/project-05/chats?core-ux=original");
 await b.clickText("button:not([data-core-ux-workspace-nav] button)", "Chat name 13"); await sleep(1500);

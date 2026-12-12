@@ -153,6 +153,7 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
   let chromeInactiveW = 0;
   let density: "comfortable" | "compact" | "tight" | "icon" = "comfortable";
   let stripOverflows = false;
+  let hiddenTabCount = 0;
   if (CHROME_TAB_STATES_ACTIVE && barWidth > 0) {
     const n = Math.max(1, chats.length);
     const room = barWidth - NEW_TAB_WIDTH - TAB_GAP - CHROME_ADD_CLEARANCE - (OPEN_TABS_MENU_SPACE ? OPEN_TABS_MENU_SPACE + TAB_GAP : 0) - (n - 1) * TAB_GAP;
@@ -165,6 +166,7 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
     }
     density = n === 1 || chromeInactiveW >= CHROME_COMFORTABLE ? "comfortable" : chromeInactiveW >= 100 ? "compact" : chromeInactiveW >= 56 ? "tight" : "icon";
     stripOverflows = refined && n > 1 && chromeActiveW + (n - 1) * chromeInactiveW > room + 1;
+    if (stripOverflows) hiddenTabCount = Math.max(1, n - 1 - Math.floor(Math.max(0, room - chromeActiveW) / (chromeInactiveW + TAB_GAP)));
   }
   /*
    * [connected-tabs experiment · Chrome states] Chrome-like close: after a pointer click on a tab's X the
@@ -307,7 +309,8 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
             // Reveal it (also when it was already active but scrolled out of view).
             window.requestAnimationFrame(() => window.requestAnimationFrame(revealActiveTab));
           }}
-          count={refined && stripOverflows ? chats.length : undefined}
+          count={refined && stripOverflows ? hiddenTabCount : undefined}
+          total={chats.length}
           onCloseAll={refined ? onCloseAll : undefined}
         />
       ) : null}

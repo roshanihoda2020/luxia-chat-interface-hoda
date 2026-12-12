@@ -936,7 +936,9 @@ function NewChatModal({
               Create Chat
             </h2>
             <p className="luxia-type-body-dense text-[var(--luxia-purple-10)]">
-              Choose a chat type and project to start a new conversation.
+              {lockedProjectId && isCoreUxPreview() && (isWorkspaceSidebar() || isExpertLayout())
+                ? "Choose a chat type to start a new conversation."
+                : "Choose a chat type and project to start a new conversation."}
             </p>
           </div>
           <button
@@ -999,6 +1001,11 @@ function NewChatModal({
             <Label htmlFor="create-chat-project" className="mb-2 block luxia-type-label-form" style={{ color: LX.primary }}>
               Project
             </Label>
+              {lockedProjectId && isCoreUxPreview() && (isWorkspaceSidebar() || isExpertLayout()) ? (
+                <p id="create-chat-project" className="luxia-type-body-dense-strong" style={{ color: LX.primary }} data-create-chat-project-fixed="">
+                  {projectOptions.find((option) => option.value === projectId)?.label ?? ""}
+                </p>
+              ) : (
               <SearchableSelect
                 id="create-chat-project"
                 value={projectId}
@@ -1009,6 +1016,7 @@ function NewChatModal({
                 noResultsText="No projects found"
                 disabled={Boolean(lockedProjectId)}
               />
+              )}
               {lockedProjectId ? (
                 <p className="mt-2 luxia-type-metadata" style={{ color: LX.textMuted }}>
                   This Chat is scoped to the current Project.
@@ -7905,7 +7913,9 @@ export default function App() {
         return renameChat(item.id, title);
       },
       onTogglePinConversation: (item) => { if (item.kind !== "ask") handleChatPin(item.id); },
-      canDeleteConversation: (item) => (item.kind === "ask" ? true : canDeleteChat(item.id)),
+      canDeleteConversation: (item) => (item.kind === "ask"
+        ? true
+        : canDeleteChat(item.id) && workingAccessibleChats.some((chat) => chat.id !== item.id)),
       onDeleteConversation: (item) => {
         if (item.kind === "ask") setPendingAskDeleteId(item.id);
         else setPendingDeleteChatId(item.id);
@@ -10084,6 +10094,11 @@ export default function App() {
             onRenameChat={(name) => renameChat(activeChat, name)}
             onDeleteChat={() => handleDeleteChat(activeChat)}
             deleteLabel={refinedChatUx ? "Delete chat…" : undefined}
+            hideDelete={refinedChatUx && !(canDeleteChat(activeChat) && workingAccessibleChats.some((chat) => chat.id !== activeChat))}
+            settingsLabel={refinedChatUx
+              && !canAdministerProjectConfiguration(prototypeUserId, prototypeProjectRole)
+              && !canEditConstellationKnowledge(prototypeProjectRole)
+              ? "View settings" : undefined}
             leadingAction={
               !SHOW_FIND_CHATS_HEADER_ACTION || (chatHeaderCompact && activeData?.chatType !== "galaxy") ? undefined : (
                 <Button
@@ -10189,6 +10204,7 @@ export default function App() {
                   chatLabel={activeData.chatType === "galaxy" ? "Galaxy" : activeData.label}
                   canAddKnowledge={(projectId) => canCreateConstellation(composerPickerProjects.find((p) => p.id === projectId)?.viewerProjectRole)}
                   onAddKnowledge={(projectId) => whenUnsavedNavigationAllows(() => handleOpenConstellationsList(projectId))}
+                  knowledgeOnly={refinedChatUx}
                   onCommit={(projectId, option) => (projectId === activeData.projectId && !refinedChatUx
                     ? handleComposerSelectContext(projectId, option)
                     : whenUnsavedNavigationAllows(() => handleComposerSelectContext(projectId, option)))}
@@ -10286,6 +10302,9 @@ export default function App() {
               ) : (
                 <GalaxyActivityPanel
                   key={activeData.id}
+                  constellationCount={refinedChatUx
+                    ? workingAccessibleOverviewConstellations.filter((item) => item.projectId === activeData.projectId).length
+                    : undefined}
                   session={activeGalaxySession}
                   width={phoneInspector ? Math.max(0, viewportWidth - GALAXY_OUTER_CHROME) : clampedGalaxyWidth}
                   routeOptions={galaxyRouteOptions}
@@ -10369,6 +10388,7 @@ export default function App() {
                 ? (option) => whenUnsavedNavigationAllows(() => handleComposerSelectKnowledge(option))
                 : handleComposerSelectKnowledge}
               navigationGuardRef={refinedChatUx ? capsuleGuardRef : undefined}
+              refinedCapsule={refinedChatUx}
               knowledgeHasMessages={messages.length > 0}
               knowledgeChatLabel={activeData?.label}
               knowledgeProjectName={getProjectNameById(activeData?.projectId, homeProjects) || undefined}

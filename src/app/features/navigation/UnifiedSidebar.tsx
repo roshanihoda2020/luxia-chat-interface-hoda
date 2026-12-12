@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { Pencil, Pin, PinOff, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { Check, ChevronRight, Compass, History, MoreHorizontal, Plus, Search, SquarePen, Users, WandSparkles } from "lucide-react";
 import { LuxiaPipelineIcon, LuxiaSidebarIcons, type LuxiaIconProps } from "@/assets/icons";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/components/ui/tooltip";
@@ -201,7 +202,7 @@ function SidebarRow({
   /** Secondary actions behind a ⋯ button that appears on hover and focus (always on touch). */
   actions?: { label: string; items: { key: string; label: string; icon: ReactNode; onSelect: () => void; destructive?: boolean; separatorBefore?: boolean }[] };
   /** Inline rename: the label becomes a text field. */
-  rename?: { value: string; error: string | null; onChange: (value: string) => void; onCommit: () => void; onCancel: () => void };
+  rename?: { value: string; error: string | null; onChange: (value: string) => void; onCommit: () => void; onCancel: () => void; onBlur?: () => void };
   dataGuide?: string;
   dataAttrs?: Record<string, string>;
 }) {
@@ -254,7 +255,7 @@ function SidebarRow({
             if (event.key === "Enter") { event.preventDefault(); rename.onCommit(); }
             if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); rename.onCancel(); }
           }}
-          onBlur={rename.onCancel}
+          onBlur={rename.onBlur ?? rename.onCancel}
           className="h-[28px] min-w-0 flex-1 rounded-[6px] border bg-transparent px-2 luxia-type-nav-sidebar outline-none focus-visible:ring-2 focus-visible:ring-[#96dbfb]"
           style={{ color: "white", borderColor: rename.error ? "var(--luxia-error, #f87171)" : "rgba(255,255,255,0.28)" }}
         />
@@ -338,7 +339,7 @@ function SidebarRow({
               <MoreHorizontal size={16} strokeWidth={STROKE} aria-hidden />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent side="right" align="start" sideOffset={8} className="min-w-[188px]" data-sidebar-row-menu="">
+          <DropdownMenuContent side={touch ? "bottom" : "right"} align={touch ? "end" : "start"} sideOffset={touch ? 4 : 8} className="min-w-[188px]" data-sidebar-row-menu="">
             {actions.items.map((item) => (
               <div key={item.key}>
                 {item.separatorBefore ? <DropdownMenuSeparator /> : null}
@@ -524,16 +525,21 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
       focusRow(item.key);
     },
     onCancel: () => { setRenaming(null); focusRow(item.key); },
+    onBlur: () => {
+      const title = renaming.value.trim();
+      if (title && title !== item.title) {
+        const error = workspace.onRenameConversation!({ id: item.id, kind: item.kind }, title);
+        if (error) toast.error(error);
+      }
+      setRenaming(null);
+    },
   } : undefined);
   const actionsFor = (item: RecentItem) => {
-    if (!workspace.onRenameConversation) return undefined;
+    if (!workspace.onRenameConversation || item.kind === "galaxy") return undefined;
     const target = { id: item.id, kind: item.kind };
     const items: NonNullable<Parameters<typeof SidebarRow>[0]["actions"]>["items"] = [
       { key: "rename", label: "Rename", icon: <Pencil size={14} aria-hidden />, onSelect: () => window.setTimeout(() => setRenaming({ key: item.key, value: item.title, error: null }), 0) },
     ];
-    if (item.kind !== "ask" && workspace.onTogglePinConversation) {
-      items.push({ key: "pin", label: item.pinned ? "Unpin" : "Pin", icon: item.pinned ? <PinOff size={14} aria-hidden /> : <Pin size={14} aria-hidden />, onSelect: () => workspace.onTogglePinConversation!(target) });
-    }
     if (workspace.onDeleteConversation && (workspace.canDeleteConversation?.(target) ?? false)) {
       items.push({ key: "delete", label: item.kind === "ask" ? "Delete conversation…" : "Delete chat…", icon: <Trash2 size={14} aria-hidden />, onSelect: () => workspace.onDeleteConversation!(target), destructive: true, separatorBefore: true });
     }

@@ -785,7 +785,29 @@ Temporary Chrome profiles from the validation helper once reached about 95 GB (8
   (D22); 24 px tab close target; tabs keep a readable title (min 96 px). **Simpler alternative applied:** instead of
   a second "+N ▾" overflow menu, the existing Open tabs menu shows the open-tab count when tabs are out of view.
 
+- **P2-M4 independent review (AI): accept with fixes (no P0/P1).** Fixed (in the P2-M5 checkpoint):
+  - **Simpler alternative applied:** the sidebar row menu is Rename · Delete chat… only. "Pin" pinned a *tab*
+    and was invisible in the sidebar (ambiguous, sometimes no visible effect); pinning stays in the tab menu
+    ("Pin tab"). Galaxy rows have no menu (one Galaxy name; renaming stays in Galaxy Settings).
+  - phones: the row menu opens below the row instead of covering it;
+  - leaving the rename field saves a valid name (was silently dropped);
+  - the Open tabs button shows how many tabs are not shown ("+2"), not the total; Close all tabs says when pinned
+    tabs stay;
+  - Delete is offered only where it can succeed: the existing rule and not the user's last usable chat; the header
+    hides Delete in the same cases (one presentation everywhere; no permission change).
+- **P2-M5 · chat environment: done.** Knowledge-only picker in chats (D16; Home unchanged); Capsule names the
+  Constellation as plain text and has no second settings link; "View settings" for fully read-only roles; Galaxy
+  panel titled "Galaxy" with the real count (D17: names and renaming kept); Create Chat shows a fixed Project as
+  text. Header layout B was already in place.
+
 ## 10. Test results (latest checkpoint)
+
+- **P2-M5 + P2-M4 review fixes:** tsc and build pass. Full regression on P2-M5 **1198 checks in 29 runs**: 4 failures,
+  all expected changes, now updated openly: `m1` (2: switching Project from inside the chat picker was removed by
+  D16; in variants c–e the test now checks that the picker has no Project step and that another Project opened
+  from the sidebar does not carry the draft, which stays in its chat; variant b keeps the old flow) and `p2m4` (2:
+  updated for the review fixes). After the fixes: `m1` 23, `p2m1` 28, `p2m2` 35, `p2m4` 18, `p2m5` 9 (new), `m8r` 18,
+  `m6c` 9, `m7h` 13, all passing. Original mode: 10 of 10 screens byte-identical.
 
 - **P2-M4 + P2-M3 review fixes:** tsc and build pass. Full regression on P2-M4 **1186 checks in 28 runs, 1 failure**
   (`m8r`: the new ⋯ buttons were 36 px in the phone drawer; fixed to 44 px). After the fix and the M3 review fixes:
