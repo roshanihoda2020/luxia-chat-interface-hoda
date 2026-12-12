@@ -478,6 +478,14 @@ Plan and design: the Phase 2 Expert Review package (owner-approved 11 Dec 2026).
     virtualise for hundreds); the sidebar-order logic lives in `App.tsx` and `UnifiedSidebar` and should move to one
     module when integrated.
 
+## 4f. Phase 3 · Navigation redesign (Model C) — production-intended (preview variants c, e)
+- **N1 `4100712` fix(interactions):** `navigation/consumeOutsidePress.ts` (new) consumes the outside press and its
+  click; `LeftNav.tsx` calls it before closing a browse panel. Validation: `p3n1.mjs` (new), `p2m2.mjs` (assertion),
+  `lib.mjs` (`click(sel, { scroll: false })`).
+- **N2 `56864b5` feat(interactions):** `globals.css` `.luxia-sidebar-row` selected = flat `.12` tone, hover `.06`, no
+  inset bar (used only by the unified sidebar). `LeftNav.tsx` `UNIFIED_SIDEBAR_SURFACE` (`#110B24`) for the unified
+  sidebar; `SidebarStarDecoration` only outside it. Original mode unchanged.
+
 ## 7. Preview-only Demo Infrastructure — preview-only, never ships
 - **Objective:** design review and A/B comparison.
 - **UX:** preview banner (Show original; Variant b/c/d/e; Restart First-Time Demo; Return to original user); one

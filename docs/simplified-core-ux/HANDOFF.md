@@ -841,7 +841,60 @@ Temporary Chrome profiles from the validation helper once reached about 95 GB (8
     device, not per user; Galaxy title vs "Galaxy" tab (reviewers: keep, but give the tab an accessible name with the
     Galaxy's name).
 
+## Phase 3 · Navigation redesign, Model C "One Project workspace, two finders" (owner-approved, 12 Dec 2026)
+
+Owner approval of the Navigation UX Review (`03_Design_Proposals/2026-12-12_Luxia_Phase2_NavigationUXReview_V1_Review`).
+Branch `feature/simplified-core-ux`, from checkpoint `8b7386a` (kept in history). Preview variants c and e (the unified
+sidebar). No new branch, merge, deployment, variant promotion, backend, permission or Tools & Agents change; no
+final release cleanup. Stop after the final implementation review.
+
+**Owner decisions (approved):**
+- Model C replaces the persistent Project list. Switching a Project takes two actions (open the switcher, choose).
+- The switcher keeps the last Project on Home, while Home must stay clearly global and unfiltered.
+- Returning to a Project restores the last valid, accessible page or conversation; otherwise the Overview.
+- Four recent conversations and complete access to All conversations.
+- The dark search panels are retired in favour of one shared finder.
+- Find a chat and All conversations are complete within the existing accessible conversation data.
+- No sidebar gradient, decorative background or left-edge inset selection.
+- Galaxy name in tab tooltips; a discoverable active-tab menu; one Rename mechanism.
+- Permissions are preserved. Galaxy rename authorization and chat ownership rules are deferred.
+
+**Design rules:** the existing Luxia design system; stable positions; restrained type; simple selected states; no new
+ornaments; accessible focus rings; the switcher reads as a control; Find a chat is a labelled primary action;
+an outside press never activates the page; no needless confirmations, paragraphs or routine toasts. The knowledge
+selector must describe the real effect of switching (an empty chat changes knowledge in place). Galaxy text refers to
+accessible knowledge only.
+
+**Milestones (doc 08 of the review):**
+- N1 outside-press fix and evidence fixes;
+- N2 visual state reset;
+- N3 shared finders;
+- N4 complete conversation discovery;
+- N5 stable sidebar architecture;
+- N6 return to the last place;
+- N7 rail and phone parity;
+- N8 chat environment refinements.
+
+### Phase 3 progress
+- **N1 · outside press (done, `4100712`):** a press outside the Find a Project overlay or a section search panel
+  only closes it. The press and its click are consumed (`navigation/consumeOutsidePress.ts`, used in `LeftNav.tsx`).
+  Tests: new `p3n1.mjs` (presses on a real Chat link; Escape; non-scrolling click), plus a `p2m2` assertion.
+  `lib.mjs` `click(sel, { scroll: false })` clicks without `scrollIntoView`.
+  **Evidence correction (Phase 2 package):** `AFTER-04`/`AFTER-05` show no Project switch. The script clicked a
+  Project 02 row that the 4-row list no longer had. This was a capture and documentation defect, not a product
+  defect; the review recaptured A → B → A with verified identities. Sidebar scroll offsets recorded with the old
+  scrolling click are capture artefacts.
+- **N2 · visual reset (done, `56864b5`):** the selected row is a flat `rgba(255,255,255,.12)` tone (hover `.06`),
+  with no inset bar. The unified sidebar uses the solid `#110B24` surface, with no gradient and no star decoration.
+  Original mode keeps its own surface. Weights stay on the design-system steps (idle 600, current 700): the Luxia
+  type scale has no 500 ("medium" maps to 600).
+  Tests: full regression on the Phase 2 matrix plus `p3n1`: **1244 checks in 31 runs, 0 failures**. `m4i` e ran as
+  PDF at 1280 and 1024 in this run. Original mode 9/10 screens byte-identical; one differs by 3 pixels (render
+  noise). `m5s` is retired (superseded before Phase 2) and not part of the suite.
+
 ## 10. Test results (latest checkpoint)
+
+- **P3-N1 + N2:** tsc passes. Full regression **1244 checks in 31 runs, 0 failures**; Original mode 9/10 byte-identical, 1 within noise (3 px).
 
 - **P2-M8 (final, Phase 2 complete):** tsc and build pass. Final full regression **1230 checks in 30 runs, 0
   failures** (`p2m1` 28, `p2m2` 38, `p2m3` 21, `p2m4` 19, `p2m5` 9, `p2m6` 13, `m9k` 39/39/38, `m4i` e 109/104/103/99,
