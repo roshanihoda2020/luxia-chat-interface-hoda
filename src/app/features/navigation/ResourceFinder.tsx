@@ -57,6 +57,8 @@ export interface ResourceFinderProps {
   all: FinderItem[];
   noun: [singular: string, plural: string];
   emptyText: string;
+  /** Shown when there is nothing at all to search (no query). */
+  emptyAllText?: string;
   onSelect: (item: FinderItem) => void;
   footer?: { label: string; icon?: "plus" | "arrow"; onSelect: () => void };
   /** Phone: full-height sheet instead of an anchored popover. */
@@ -75,7 +77,7 @@ function matches(item: FinderItem, q: string) {
 }
 
 function FinderBody({ props, titleId, onClose }: { props: ResourceFinderProps; titleId: string; onClose: () => void }) {
-  const { title, scopeLine, scopes, scope, onScopeChange, placeholder, groups, all, noun, emptyText, onSelect, footer, sheet } = props;
+  const { title, scopeLine, scopes, scope, onScopeChange, placeholder, groups, all, noun, emptyText, emptyAllText, onSelect, footer, sheet } = props;
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   // Every match is listed; names that equal, start with or contain the whole query come first.
@@ -117,7 +119,7 @@ function FinderBody({ props, titleId, onClose }: { props: ResourceFinderProps; t
     <CommandPrimitive shouldFilter={false} loop label={title} className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-start gap-2 px-3 pb-1 pt-3">
         {sheet ? (
-          <button type="button" onClick={onClose} aria-label="Back" className="-ml-1 flex size-9 shrink-0 items-center justify-center rounded-[8px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-purple-60)]" style={{ color: INK }}>
+          <button type="button" onClick={onClose} aria-label="Back" className="-ml-1 flex size-11 shrink-0 items-center justify-center rounded-[8px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-purple-60)]" style={{ color: INK }}>
             <ChevronLeft size={20} aria-hidden />
           </button>
         ) : null}
@@ -132,7 +134,19 @@ function FinderBody({ props, titleId, onClose }: { props: ResourceFinderProps; t
         ) : null}
       </div>
       {scopes && scopes.length > 1 ? (
-        <div role="radiogroup" aria-label="Search in" className="mx-3 mt-2 flex rounded-[10px] p-[3px]" style={{ background: "var(--luxia-opacity-brand-secondary-08)" }} data-finder-scopes="">
+        <div
+          role="radiogroup"
+          aria-label="Search in"
+          onKeyDown={(event) => {
+            if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+            event.preventDefault();
+            const index = scopes.findIndex((option) => option.value === scope);
+            const step = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1;
+            const next = scopes[(index + step + scopes.length) % scopes.length];
+            onScopeChange?.(next.value);
+            window.requestAnimationFrame(() => (event.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>(`[data-finder-scope="${CSS.escape(next.value)}"]`)?.focus());
+          }}
+          className="mx-3 mt-2 flex rounded-[10px] p-[3px]" style={{ background: "var(--luxia-opacity-brand-secondary-08)" }} data-finder-scopes="">
           {scopes.map((option) => {
             const on = option.value === scope;
             return (
@@ -141,8 +155,9 @@ function FinderBody({ props, titleId, onClose }: { props: ResourceFinderProps; t
                 type="button"
                 role="radio"
                 aria-checked={on}
+                tabIndex={on ? 0 : -1}
                 onClick={() => onScopeChange?.(option.value)}
-                className={`min-w-0 flex-1 truncate rounded-[8px] px-2 py-1.5 luxia-type-caption focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-purple-60)] ${on ? "font-bold" : ""}`}
+                className={`min-w-0 flex-1 truncate rounded-[8px] px-2 ${sheet ? "min-h-[44px]" : "py-1.5"} luxia-type-caption focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-purple-60)] ${on ? "font-bold" : ""}`}
                 style={on ? { background: "white", color: INK, boxShadow: "0 1px 2px rgba(19,13,39,0.12)" } : { color: MUTED }}
                 data-finder-scope={option.value}
               >
@@ -174,6 +189,7 @@ function FinderBody({ props, titleId, onClose }: { props: ResourceFinderProps; t
         data-finder-list=""
       >
         {q && results.length === 0 ? <p className="px-2.5 py-3 luxia-type-body-dense" style={{ color: MUTED }}>{emptyText}</p> : null}
+        {!q && all.length === 0 ? <p className="px-2.5 py-3 luxia-type-body-dense" style={{ color: MUTED }} data-finder-empty="">{emptyAllText ?? emptyText}</p> : null}
         {shownGroups.map((group) => (group.items.length ? (
           <CommandPrimitive.Group
             key={group.heading || "results"}

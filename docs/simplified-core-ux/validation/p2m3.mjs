@@ -48,7 +48,7 @@ const rail = await b.ev(`(() => { const r = document.querySelector("[data-unifie
 b.ok(rail !== null, "below 1280 with no stored choice: the rail is shown", rail);
 const railRows = await b.ev(`document.querySelectorAll("[data-unified-sidebar=rail] [data-sidebar-row]").length`);
 b.ok(railRows <= 15, "the rail has at most 15 icons inside a Project (was 18)", railRows);
-b.ok(rail && ["Recent", "More", "Organization"].every((m) => rail.menus.includes(m)), "Recent, More and Organization are rail menus", rail?.menus);
+b.ok(rail && ["Recent chats", "More", "Organization"].every((m) => rail.menus.includes(m)), "Recent chats, More and Organization are rail menus", rail?.menus);
 await shot("rail-1100");
 b.ok((await b.ev(`document.querySelectorAll("[data-unified-sidebar=rail] [data-selected]").length`)) === 1, "rail: exactly one highlighted icon (Recent is not highlighted on a chat page)");
 b.ok((await b.ev(`document.querySelectorAll("[data-unified-sidebar=rail] [data-rail-menu-caret]").length`)) >= 3, "rail: menu icons carry a caret");
@@ -57,16 +57,16 @@ b.ok((await b.ev(`document.querySelectorAll("[data-unified-sidebar=rail] [data-r
 await b.ev(`document.querySelector("[data-unified-sidebar=rail] button[aria-label='Home']").focus()`);
 await key("Tab", "Tab", 9); await sleep(700);
 const tip = await b.ev(`[...document.querySelectorAll("[data-slot=tooltip-content]")].map((t) => t.innerText.trim())`);
-b.ok(tip.some((t) => /^Find a Project/.test(t)), "rail: keyboard focus on an icon shows its tooltip", tip);
+b.ok(tip.some((t) => /Switch Project$/.test(t)), "rail: keyboard focus on the Project tile shows its tooltip (the Project name)", tip); // P3-N7: Home, then the Project tile
 b.ok(!(await b.ev(`!!document.querySelector("[data-unified-sidebar=rail] button[title]")`)), "rail: no native title tooltips");
 await shot("rail-tooltip");
 
 // 6 · Recent menu: lists conversations and All conversations; choosing one opens it.
-await b.click("[data-unified-sidebar=rail] [data-sidebar-rail-menu=Recent]"); await sleep(700);
-const recent = await b.ev(`[...document.querySelectorAll("[data-sidebar-rail-menu-content=Recent] [role=menuitem]")].map((i) => i.innerText.trim().split("\\n")[0])`);
+await b.click("[data-unified-sidebar=rail] [data-sidebar-rail-menu='Recent chats']"); await sleep(700);
+const recent = await b.ev(`[...document.querySelectorAll("[data-sidebar-rail-menu-content='Recent chats'] [role=menuitem]")].map((i) => i.innerText.trim().split("\\n")[0])`);
 b.ok(recent.length >= 2 && recent[recent.length - 1] === "All conversations", "Recent menu: recent conversations, then All conversations", recent);
 await shot("rail-recent-menu");
-await b.ev(`[...document.querySelectorAll("[data-sidebar-rail-menu-content=Recent] [role=menuitem]")].find((i) => /Chat name 02/.test(i.innerText))?.click()`); await sleep(1400);
+await b.ev(`[...document.querySelectorAll("[data-sidebar-rail-menu-content='Recent chats'] [role=menuitem]")].find((i) => /Chat name 02/.test(i.innerText))?.click()`); await sleep(1400);
 b.ok(/chat-02/.test(await b.ev("location.pathname")), "Recent menu: choosing a chat opens it", await b.ev("location.pathname"));
 
 // 7 · Organization menu.
@@ -75,9 +75,9 @@ const org = await b.ev(`[...document.querySelectorAll("[data-sidebar-rail-menu-c
 b.ok(org.includes("Users") && org.includes("Access Levels"), "Organization menu: Users and Access Levels", org);
 await key("Escape", "Escape", 27); await sleep(400);
 
-// 8 · Find a Project from the rail opens the same overlay.
-await b.click("[data-unified-sidebar=rail] [data-sidebar-find-project]"); await sleep(700);
-b.ok(await b.ev(`!!document.querySelector("[data-sidebar-overlay-panel] [data-find-project-group]")`), "rail: Find a Project opens the overlay");
+// 8 · P3-N7: the rail's Project tile opens the same Find a Project finder.
+await b.click("[data-unified-sidebar=rail] [data-sidebar-find-project] button"); await sleep(700);
+b.ok(await b.ev(`!!document.querySelector("[data-find-project-finder] [data-finder-item]")`), "rail: the Project tile opens Find a Project");
 await key("Escape", "Escape", 27); await sleep(400);
 
 // 9 · D21: back above 1280 the full sidebar returns (no choice stored); after a manual choice the window no longer decides.
@@ -94,7 +94,7 @@ b.ok(afterManual && stillRail, "after the user collapses it, resizing keeps the 
 const f = await openBrowser({ port: 9819, outDir: out, user: "user-06", width: 1100, height: 800 });
 await f.go("/" + E, 3000);
 await f.ev(`[...document.querySelectorAll("button")].find((x)=>/Explore on my own/.test(x.innerText))?.click()`); await sleep(600);
-const ft = await f.ev(`(() => { const r = document.querySelector("[data-unified-sidebar=rail]"); return r ? { find: !!r.querySelector("[data-sidebar-find-project]"), create: !!r.querySelector("[data-sidebar-create-first-project]"), recent: !!r.querySelector("[data-sidebar-rail-menu=Recent]") } : null; })()`);
+const ft = await f.ev(`(() => { const r = document.querySelector("[data-unified-sidebar=rail]"); return r ? { find: !!r.querySelector("[data-sidebar-find-project]"), create: !!r.querySelector("[data-sidebar-create-first-project]"), recent: !!r.querySelector("[data-sidebar-rail-menu='Recent chats']") } : null; })()`);
 b.ok(ft && !ft.find && ft.create && !ft.recent, "first-time rail: Create your first Project; no empty Find or Recent", ft);
 await f.shot("p2m3-first-time-rail");
 f.done();

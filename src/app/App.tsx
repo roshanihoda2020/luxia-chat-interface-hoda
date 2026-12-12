@@ -7606,6 +7606,7 @@ export default function App() {
     const extra = workingAccessibleChats
       .filter((chat) => !chat.draft && !listed.has(chat.id) && !deletedChatIds.has(chat.id))
       .filter((chat) => Boolean(getActiveProjectMembership(chat.projectId, projectMembershipsState, prototypeUserId)))
+      .filter((chat) => homeProjects.some((project) => project.id === chat.projectId && project.status !== "archived"))
       .map((chat): HomeRecentWorkItem => {
         const constellation = chat.constellationId ? allConstellations.find((entry) => entry.id === chat.constellationId) : undefined;
         return {
@@ -7623,7 +7624,7 @@ export default function App() {
         };
       });
     return [...recentWork, ...extra];
-  }, [recentWork, workingAccessibleChats, deletedChatIds, projectMembershipsState, prototypeUserId, allConstellations]);
+  }, [recentWork, workingAccessibleChats, deletedChatIds, projectMembershipsState, prototypeUserId, allConstellations, homeProjects]);
 
   /**
    * Leaving a draft without sending: its unsent text goes back to the Chat it came from (where it

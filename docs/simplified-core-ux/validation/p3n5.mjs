@@ -49,6 +49,15 @@ await switchTo("Project name 31");
 b.ok(same(g1, await geometry()), "a Project never opened before: still no row moves, nothing inserted", (await geometry()).rows.slice(0, 12));
 await switchTo("Project name 01");
 
+// 2b · With More open, switching Projects still moves nothing (More is one choice per user).
+await b.click(`${S} [data-sidebar-more] [data-sidebar-group-toggle]`, { scroll: false }); await sleep(400);
+const gm1 = await geometry();
+await switchTo("Project name 04");
+const gm2 = await geometry();
+b.ok(sameShape(gm1, gm2), "More open: switching Projects keeps every row in place", { gm1: gm1.rows.slice(-8), gm2: gm2.rows.slice(-8) });
+await switchTo("Project name 01");
+await b.click(`${S} [data-sidebar-more] [data-sidebar-group-toggle]`, { scroll: false }); await sleep(400);
+
 // 3 · Reload: the sidebar is identical.
 const g3 = await geometry();
 await b.go("/projects/project-01" + E, 2600);
