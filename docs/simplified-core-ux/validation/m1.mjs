@@ -34,7 +34,9 @@ if (refinedPicker) {
   b.ok(!(await b.ev(`!!document.querySelector("[data-home-ask-picker-back]")`)), "in-chat picker: no Change Project step (D16)");
   await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(400);
   await b.click('[data-unified-sidebar] [aria-label^="Chat name 01, "]'); await sleep(1500);
-  b.ok(/Project name 01/.test((await trig()) || "") && (await draft()) !== "draft B", "switched to Project 01 from the sidebar; the draft is not carried", { ctx: await trig(), draft: await draft() });
+  // P3-N8: the composer names only the knowledge; the Project is named by the switcher.
+  const sw = await b.ev(`document.querySelector("[data-unified-sidebar] [data-sidebar-switcher]")?.innerText ?? ""`);
+  b.ok(/Project name 01/.test(sw) && (await draft()) !== "draft B", "switched to Project 01 from the sidebar; the draft is not carried", { switcher: sw, ctx: await trig(), draft: await draft() });
   await b.ev("history.back()"); await sleep(1500);
   b.ok((await draft()) === "draft B", "draft B still in its original Project chat", await draft());
 } else {

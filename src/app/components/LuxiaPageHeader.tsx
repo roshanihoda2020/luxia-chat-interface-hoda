@@ -700,6 +700,7 @@ export function LuxiaPageHeader({
           type="button"
           aria-label={resolvedRenameLabel}
           title="Rename"
+          data-page-header-rename=""
           className={TITLE_HIT}
           style={{
             color: "var(--luxia-text-secondary)",

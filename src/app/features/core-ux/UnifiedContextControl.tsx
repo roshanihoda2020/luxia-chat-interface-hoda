@@ -78,10 +78,12 @@ export function UnifiedContextControl({
               {id !== projectId
                 ? `Opens a chat in this Project. Your unsent text stays in ${projectName}.`
                 : withMessages
-                  ? `Choosing other knowledge starts a new chat. "${chatLabel}" keeps its messages; your unsent text moves to the new chat.`
-                  : "Choose what this chat answers from."}
+                  ? `Switching starts a new chat. "${chatLabel}" keeps its messages; your unsent text goes with you.`
+                  : knowledgeOnly
+                    ? "This chat has no messages yet, so its knowledge changes in place."
+                    : "Choose what this chat answers from."}
             </p>
-            <p className="mt-0.5 luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{knowledgeExplanation()}</p>
+            {knowledgeOnly ? null : <p className="mt-0.5 luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{knowledgeExplanation()}</p>}
           </div>
         )}
       >
@@ -92,12 +94,14 @@ export function UnifiedContextControl({
           aria-haspopup="dialog"
           aria-expanded={open}
           data-state={open ? "open" : "closed"}
-          aria-label={`Context: ${projectName}, ${kindLabel}${knowledge && !galaxy ? ` ${knowledge.label}` : ""}. ${knowledgeOnly ? "Change knowledge: Galaxy or a Constellation" : "Change Project, Constellation or Galaxy"}`}
-          title={`${projectName} / ${knowledge?.label ?? "Choose knowledge"}`}
+          aria-label={knowledgeOnly
+            ? `Knowledge: ${galaxy ? "Galaxy" : knowledge?.label ?? "none chosen"}. Change knowledge: Galaxy or a Constellation`
+            : `Context: ${projectName}, ${kindLabel}${knowledge && !galaxy ? ` ${knowledge.label}` : ""}. Change Project, Constellation or Galaxy`}
+          title={knowledgeOnly ? `Knowledge: ${knowledge?.label ?? "Choose knowledge"}` : `${projectName} / ${knowledge?.label ?? "Choose knowledge"}`}
           data-core-ux-context-trigger=""
         >
-          <span className="luxia-ctx-name">{projectName}</span>
-          <span aria-hidden style={{ color: "var(--luxia-text-muted)" }}>/</span>
+          {knowledgeOnly ? null : <span className="luxia-ctx-name">{projectName}</span>}
+          {knowledgeOnly ? null : <span aria-hidden style={{ color: "var(--luxia-text-muted)" }}>/</span>}
           {galaxy ? <LuxiaGalaxyIcon size={13} color="currentColor" /> : knowledge ? <LuxiaConstellationIcon size={13} color="currentColor" /> : null}
           <span className="luxia-ctx-name">{knowledge?.label ?? "Choose knowledge"}</span>
           {knowledge?.source ? <span className="luxia-ctx-tag">{knowledge.source}</span> : null}

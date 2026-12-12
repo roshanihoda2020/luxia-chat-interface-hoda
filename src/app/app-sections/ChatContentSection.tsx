@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type MouseEvent as ReactMouseEvent } from "react";
 import { toast } from "sonner";
 import {
-  Plus, X, Pin, PinOff, Copy, Edit3, ChevronDown, MessageSquare, XSquare,
+  Plus, X, Pin, PinOff, Copy, Edit3, ChevronDown, MessageSquare, XSquare, MoreHorizontal,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -367,7 +367,8 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
               <ChatTabPreview details={previewDetails(chat, con)} suppressed={stripScrolling || renaming === chat.id}>{node}</ChatTabPreview>
             ) : (node: ReactElement) => node)(<button onClick={() => onSelect(chat.id)}
               aria-current={isActive ? "page" : undefined}
-              title={TAB_POLISH_ACTIVE ? undefined : tabLabel /* [final polish] the preview replaces the native tooltip */}
+              aria-label={refined && isGalaxyTab ? `Galaxy: ${chat.label}, ${getProjectNameById(chat.projectId, projects) ?? ""}` : undefined}
+              title={refined && isGalaxyTab ? `Galaxy · ${chat.label} · ${getProjectNameById(chat.projectId, projects) ?? ""}` : TAB_POLISH_ACTIVE ? undefined : tabLabel /* [final polish] the preview replaces the native tooltip */}
               data-chat-tab-name={tabLabel}
               // [final polish] preview opens on focus of the tab button itself, never of the rename input inside it
               // (that input unmounts without a blur, which would leave the preview stuck open)
@@ -422,6 +423,19 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
                 </span>
               )}
             </button>)}
+            {refined && isActive && renaming !== chat.id ? (
+              <button
+                type="button"
+                aria-label={`Tab options for ${tabLabel}`}
+                aria-haspopup="menu"
+                title="Tab options"
+                onClick={(e) => { const box = e.currentTarget.getBoundingClientRect(); menuReturnRef.current = chat.id; setMenu({ id: chat.id, x: box.left, y: box.bottom + 4 }); }}
+                className="flex size-6 shrink-0 items-center justify-center rounded-full outline-none transition-colors hover:bg-black/10 focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)] [@media(pointer:coarse)]:size-8"
+                data-chat-tab-more=""
+              >
+                <MoreHorizontal size={14} strokeWidth={2.25} aria-hidden style={{ color: LX.muted }} />
+              </button>
+            ) : null}
             {/* Always visible. Closing only hides the tab: the Chat is kept (with Undo). */}
             <button type="button" onClick={(e) => { holdOnClose(e); onClose(chat.id); }}
               aria-label={`Close tab ${tabLabel}`}
@@ -500,7 +514,13 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
               }}>
               {target ? (
                 <>
-                  <DropdownMenuItem data-chat-tab-menu-item="rename" onSelect={() => { menuReturnRef.current = null; setRenaming(target.id); setRenameVal(target.label); setMenu(null); }}>
+                  <DropdownMenuItem data-chat-tab-menu-item="rename" onSelect={() => {
+                    menuReturnRef.current = null; setMenu(null);
+                    // One Rename editor: the chat's heading (same rules and keys everywhere).
+                    const needsSwitch = target.id !== activeId;
+                    if (needsSwitch) onSelect(target.id);
+                    window.setTimeout(() => document.querySelector<HTMLButtonElement>("[data-page-header-rename]")?.click(), needsSwitch ? 400 : 0);
+                  }}>
                     <Edit3 size={14} aria-hidden />Rename
                   </DropdownMenuItem>
                   <DropdownMenuItem data-chat-tab-menu-item="pin" onSelect={() => { menuReturnRef.current = target.id; onPin(target.id); setMenu(null); }}>
