@@ -9,12 +9,20 @@ const b = await openBrowser({ port: 9828, outDir: out, user: "user-05", width: 1
 const shot = (name) => b.shot(`p3n6-${String(++n).padStart(2, "0")}-${name}`);
 const E = "?core-ux=preview&ux=e";
 const S = "[data-unified-sidebar]";
-const PF = "[data-find-project-finder]";
+const PF = "[data-quick-project-switch]";
 const path = () => b.ev("location.pathname");
-const key = async (k, code, vk) => { await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: k, code, windowsVirtualKeyCode: vk }); await b.send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk }); await sleep(400); };
+const key = async (k, code, vk) => { await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: k, code, windowsVirtualKeyCode: vk, ...(k === "Enter" ? { text: "\r" } : {}) }); await b.send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk }); await sleep(400); };
+// v3.1: inside a Project the PROJECT header opens the quick switch; on global pages (Home) the Projects panel
+// (All Projects ›) is the way to another Project. Both resume where the user left off.
 const switchTo = async (name) => {
-  await b.click(`${S} [data-sidebar-switcher]`, { scroll: false }); await sleep(600);
-  await b.ev(`document.querySelector("${PF} [data-finder-input]")?.focus()`); await b.send("Input.insertText", { text: name }); await sleep(400);
+  if (await b.ev(`!!document.querySelector("${S} [data-sidebar-switcher]")`)) {
+    await b.click(`${S} [data-sidebar-switcher]`, { scroll: false }); await sleep(600);
+    await b.ev(`document.querySelector("${PF} [data-finder-input]")?.focus()`); await b.send("Input.insertText", { text: name }); await sleep(400);
+  } else {
+    await b.click(`${S} [data-sidebar-all-projects] [data-sidebar-panel-toggle]`, { scroll: false }); await sleep(600);
+    await b.ev(`document.querySelector("[role=navigation][aria-label='Projects'] input[type=search]")?.focus()`); await b.send("Input.insertText", { text: name }); await sleep(400);
+    await key("ArrowDown", "ArrowDown", 40);
+  }
   await key("Enter", "Enter", 13); await sleep(1500);
 };
 const tabs = () => b.ev(`[...document.querySelectorAll("[data-chat-tab]")].map((t) => t.querySelector("[data-chat-tab-name]")?.dataset.chatTabName)`);

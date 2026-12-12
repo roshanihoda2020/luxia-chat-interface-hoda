@@ -24,8 +24,10 @@ const base = kept(t).length;
 await b.ev(`[...document.querySelectorAll("[data-chat-tab]")].find((x)=>/Chat name 01/.test(x.querySelector("[data-chat-tab-name]")?.getAttribute("data-chat-tab-name")||""))?.click()`); await sleep(1200);
 t = await tabs();
 b.ok(t.some((x) => /Chat name 02/.test(x)), "e: the chat opened from the link keeps its tab after switching", t);
-const openViaFindChat = async (name) => { await b.click('[data-unified-sidebar] [data-sidebar-find-chat] button'); await sleep(600); await b.ev(`document.querySelector("[data-find-chat-finder] [data-finder-input]")?.focus()`); await b.send("Input.insertText", { text: name }); await sleep(450); await b.ev(`document.querySelector("[data-find-chat-finder] [data-finder-item]")?.click()`); await sleep(1400); };
-await openViaFindChat("Chat name 03"); // P3-N3: Find a chat replaces the Chats search panel
+// v3.1: Find a chat is a Secondary Sidebar panel (was a popover finder); same job.
+const FIND = '[role=navigation][aria-label="Find a chat"]';
+const openViaFindChat = async (name) => { await b.click('[data-unified-sidebar] [data-sidebar-find-chat]'); await sleep(600); await b.ev(`(() => { const i = document.querySelector('${FIND} input[type=search]'); if (!i) return; i.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, ""); i.dispatchEvent(new Event("input", { bubbles: true })); })()`); await b.send("Input.insertText", { text: name }); await sleep(450); await b.ev(`document.querySelector('${FIND} [data-find-chat-row]')?.click()`); await sleep(1400); };
+await openViaFindChat("Chat name 03 Project name 01"); // P3-N3: Find a chat replaces the Chats search panel
 t = await tabs();
 const opened3 = t.some((x) => /Chat name 03/.test(x));
 b.ok(opened3, "e: opening another chat adds its tab", t);
@@ -33,7 +35,12 @@ await shot("opened-tabs");
 await b.ev(`[...document.querySelectorAll("[data-chat-tab]")].find((x)=>/Chat name 02/.test(x.querySelector("[data-chat-tab-name]")?.getAttribute("data-chat-tab-name")||""))?.querySelector('[aria-label^="Close"]')?.click()`); await sleep(1200);
 t = await tabs();
 b.ok(!t.some((x) => /Chat name 02/.test(x)) && kept(t).length === base, "e: closing a tab removes only that tab", t);
-await b.ev(`[...document.querySelectorAll('[data-guide="sidebar-chats"] button[aria-label], [data-unified-sidebar] button[aria-label]')].find((x)=>/^Chat name 02, /.test(x.getAttribute("aria-label")))?.click()`); await sleep(1500);
+// Reopen from the sidebar: the Chats panel (open beside the rail in a chat), else Recent chats.
+// Open the Chats panel if a Find a chat pick replaced it; it lists its quick subset until searched (original).
+if (!(await b.ev(`!!document.querySelector('[role=navigation][aria-label="Chats"]')`))) { await b.click('[data-unified-sidebar] [data-sidebar-section="chats"] [data-sidebar-panel-toggle], [data-unified-sidebar] button[data-sidebar-section="chats"]'); await sleep(700); }
+await b.ev(`(() => { const i = document.querySelector('[role=navigation][aria-label="Chats"] input[type=search]'); if (!i) return; i.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, ""); i.dispatchEvent(new Event("input", { bubbles: true })); })()`); await b.send("Input.insertText", { text: "Chat name 02" }); await sleep(500);
+const reopened = await b.ev(`(() => { const x = [...document.querySelectorAll('[role=navigation][aria-label="Chats"] [data-luxia-chat-row]')].find((r) => /^Chat name 02(\\n|$)/.test(r.innerText)) ?? [...document.querySelectorAll('[data-unified-sidebar] button[aria-label]')].find((r) => /^Chat name 02, /.test(r.getAttribute("aria-label"))); x?.click(); return !!x; })()`); await sleep(1500);
+b.ok(reopened, "e: the closed chat is still listed in the sidebar (Chats panel or Recent)");
 t = await tabs();
 b.ok(t.some((x) => /Chat name 02/.test(x)), "e: reopening a closed chat brings its tab back", t);
 

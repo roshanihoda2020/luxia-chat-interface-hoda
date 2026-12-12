@@ -52,7 +52,7 @@ const editor = await b.ev(`(() => { const a = document.activeElement; return a &
 b.ok(editor && editor.inHeader && editor.value === "Chat name 01", "tab menu Rename opens the heading's editor (not a separate tab field)", editor);
 await b.ev(`(() => { const a = document.activeElement; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(a, "Supplier risk review"); a.dispatchEvent(new Event("input", { bubbles: true })); })()`); await sleep(200);
 await key("Enter", "Enter", 13); await sleep(800);
-const named = await b.ev(`({ h1: document.querySelector("h1")?.innerText, tab: document.querySelector("[data-chat-tab][data-active] [data-chat-tab-name]")?.dataset.chatTabName, sidebar: !!document.querySelector('[data-unified-sidebar] [aria-label^="Supplier risk review, "]') })`);
+const named = await b.ev(`({ h1: document.querySelector("h1")?.innerText, tab: document.querySelector("[data-chat-tab][data-active] [data-chat-tab-name]")?.dataset.chatTabName, sidebar: !!document.querySelector('[data-unified-sidebar] [aria-label^="Supplier risk review, "], [role=navigation][aria-label=Chats] [aria-label^="Supplier risk review"]') })`); // v3.1: in a chat at 1440 the Chats panel beside the rail lists it
 b.ok(/Supplier risk review/.test(named.h1) && named.tab === "Supplier risk review" && named.sidebar, "the new name shows in the heading, the tab and the sidebar", named);
 await shot("renamed");
 

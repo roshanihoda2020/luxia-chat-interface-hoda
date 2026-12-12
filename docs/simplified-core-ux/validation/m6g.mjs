@@ -19,7 +19,7 @@ const file = (name) => path.resolve(path.dirname(new URL(import.meta.url).pathna
 await b.go("/?core-ux=preview&ux=e", 2500);
 await b.click("[data-core-ux-restart-demo]"); await sleep(2200);
 await b.click("[data-core-ux-explore-alone]"); await sleep(800); await dismiss();
-await b.click("[data-sidebar-new-project]"); await sleep(800);
+await b.click("[data-sidebar-create-first-project]"); await sleep(800); // v3.1: the first-time row (the + beside PROJECT is retired)
 await b.type("[role=dialog] input", "Market Research"); await sleep(200);
 await b.clickText("[role=dialog] button", "Create Project"); await sleep(2200); await dismiss();
 const projectPath = await pathname();
@@ -28,7 +28,7 @@ b.ok(await has('[data-sidebar-section="galaxy"][data-sidebar-not-ready]'), "side
 await shot("new-project");
 
 // 1 · Sidebar Galaxy row
-await b.click('[data-sidebar-section="galaxy"] button'); await sleep(1500);
+await b.click('[data-sidebar-section="galaxy"] > button, button[data-sidebar-section="galaxy"]'); await sleep(1500);
 b.ok(!(await inChat()) && (await pathname()) === projectPath, "sidebar Galaxy: no conversation; stays on the Overview", await pathname());
 b.ok(/documents or data/.test(await toastText()), "sidebar Galaxy: says what is needed", await toastText());
 await dismiss();
@@ -63,7 +63,10 @@ b.ok(await b.ev(`[...document.querySelectorAll("[data-home-ask-composer] button"
 await dismiss();
 
 // 4 · Overview: no ask action is offered
-await b.click(`[data-unified-sidebar] [data-sidebar-project-pages="${projectId}"] [data-sidebar-section=overview] button`); await sleep(1500); // P3-N5: the switcher's pages
+// v3.1: Home shows the Your Projects shortlist (no Project pages); open the Project, then its Overview row
+// (expanded sidebar: > button; rail: the row is the button).
+if (await has(`[data-sidebar-shortlist-project="${projectId}"]`)) { await b.click(`[data-sidebar-shortlist-project="${projectId}"] > button`); await sleep(1500); }
+await b.click(`[data-unified-sidebar] [data-sidebar-project-pages="${projectId}"] [data-sidebar-section=overview] > button, [data-unified-sidebar] [data-sidebar-project-pages="${projectId}"] button[data-sidebar-section=overview]`); await sleep(1500); // P3-N5: the switcher's pages
 b.ok(!(await has("[data-core-ux-start-chat]")) && !(await has('[aria-label="Ask Navigator"]')) && !(await b.ev(`[...document.querySelectorAll("[data-project-overview-tiles] button")].some((x)=>/^(Open Galaxy|New Chat)$/i.test(x.innerText.trim()))`)), "Overview: no Galaxy, Navigator or New Chat action before knowledge");
 b.ok(await has("[data-home-empty-primary][data-core-ux-add-constellation]"), "Overview: the one next step is adding documents or data");
 await shot("overview-not-ready");
@@ -80,7 +83,7 @@ await b.send("DOM.setFileInputFiles", { nodeId: q.result.nodeId, files: [file("s
 await b.ev(`document.querySelector('[data-guide-create-target="primary"]').click()`); await sleep(900);
 await b.ev(`document.querySelector('[data-guide-create-target="primary"]').click()`); await sleep(2400); await dismiss();
 b.ok(!(await has('[data-sidebar-section="galaxy"][data-sidebar-not-ready]')), "after knowledge: Galaxy is no longer marked Not ready");
-await b.click('[data-sidebar-section="galaxy"] button'); await sleep(1800);
+await b.click('[data-sidebar-section="galaxy"] > button, button[data-sidebar-section="galaxy"]'); await sleep(1800);
 b.ok(await inChat(), "after knowledge: the Galaxy conversation opens", await pathname());
 await shot("galaxy-ready");
 

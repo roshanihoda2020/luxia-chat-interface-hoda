@@ -21,6 +21,10 @@ const toastText = () => b.ev(`[...document.querySelectorAll("[data-sonner-toast]
 await b.go("/" + E, 2500);
 await b.click('[aria-label^="Chat name 02, "]'); await sleep(1200);
 await b.click('[aria-label^="Chat name 01, "]'); await sleep(1200);
+// v3.1: entering a chat at ≥1200 px collapses to the rail and opens the Chats panel (the original default
+// layout). The rail has no Recent rows, so the user expands the sidebar to manage a Recent conversation.
+await b.ev(`document.querySelector('[aria-label="Expand sidebar"]')?.click()`); await sleep(700);
+b.ok(await b.ev(`!!document.querySelector('${S} [data-sidebar-recent]')`), "in a chat the user can expand the sidebar to its Recent chats");
 
 // 1 · The ⋯ button is hidden at rest and appears on focus.
 await b.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 900, y: 450 }); await b.ev(`document.activeElement?.blur()`); await sleep(800);

@@ -16,7 +16,10 @@ const activeTab = () => b.ev(`document.querySelector("[data-chat-tab][data-activ
 const focusInfo = () => b.ev(`(() => { const a = document.activeElement; return { body: !a || a === document.body, tag: a?.tagName, text: (a?.innerText || a?.getAttribute("aria-label") || "").slice(0, 40) }; })()`);
 const clickButton = (text) => b.ev(`(() => { const x = [...document.querySelectorAll("[role=alertdialog] button")].find((e) => e.innerText.trim() === ${JSON.stringify(text)}); x?.click(); return !!x; })()`);
 
-const openViaFindChat = async (name) => { await b.click('[data-unified-sidebar] [data-sidebar-find-chat] button'); await sleep(600); await b.ev(`document.querySelector("[data-find-chat-finder] [data-finder-input]")?.focus()`); await b.send("Input.insertText", { text: name }); await sleep(450); await b.ev(`document.querySelector("[data-find-chat-finder] [data-finder-item]")?.click()`); await sleep(1400); };
+// v3.1: Find a chat is a Secondary Sidebar panel (was a popover finder); same job, same guarantee.
+const FIND = '[role=navigation][aria-label="Find a chat"]';
+const openFindChat = async () => { if (!(await b.ev(`!!document.querySelector('${FIND}')`))) { await b.click('[data-unified-sidebar] [data-sidebar-find-chat]'); await sleep(600); } };
+const openViaFindChat = async (name) => { await openFindChat(); await b.ev(`(() => { const i = document.querySelector('${FIND} input[type=search]'); if (!i) return; i.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, ""); i.dispatchEvent(new Event("input", { bubbles: true })); })()`); await b.send("Input.insertText", { text: name }); await sleep(450); await b.ev(`document.querySelector('${FIND} [data-find-chat-row]')?.click()`); await sleep(1400); };
 async function openChatWithEdit(chatLabel = "Chat name 01") {
   await b.go("/" + E, 2500);
   await b.click('[aria-label^="Chat name 02, "]'); await sleep(1300);
@@ -109,7 +112,7 @@ await b.viewport(1440, 900); await sleep(600);
 await b.go("/" + E, 2500);
 await b.click('[aria-label^="Chat name 01, "]'); await sleep(1200);
 await b.click('[aria-label^="Chat name 02, "]'); await sleep(1200);
-await openViaFindChat("Chat name 04"); // P3-N5: Recent shows 4; Find a chat reaches every chat
+await openViaFindChat("Chat name 04 Project name 01"); // P3-N5: Recent shows 4; Find a chat reaches every chat
 await b.ev(`document.querySelector("[data-chat-tab][data-active] button").focus()`);
 await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "F10", code: "F10", windowsVirtualKeyCode: 121, modifiers: 8 });
 await b.send("Input.dispatchKeyEvent", { type: "keyUp", key: "F10", code: "F10", windowsVirtualKeyCode: 121, modifiers: 8 });
@@ -144,13 +147,14 @@ const left = await b.ev(`[...document.querySelectorAll("[data-chat-tab]")].map((
 b.ok(left.some((t) => t.name === afterClose) && left.every((t) => t.name === afterClose || t.pinned), "Close other tabs: only the chosen tab and pinned tabs remain", left);
 // The tab menu stays open when "Close other tabs" had nothing to close (all others pinned): close it first.
 if (await b.ev(`!!document.querySelector("[data-chat-tab-menu]")`)) { await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(400); }
-await b.click('[data-unified-sidebar] [data-sidebar-find-chat] button'); await sleep(600);
-await b.ev(`document.querySelector("[data-find-chat-finder] [data-finder-input]")?.focus()`); await b.send("Input.insertText", { text: "Chat name 04" }); await sleep(450);
-b.ok(await b.ev(`document.querySelectorAll("[data-find-chat-finder] [data-finder-item]").length >= 1`), "Close other tabs: closed chats still exist (Find a chat)");
+await openFindChat();
+await b.ev(`(() => { const i = document.querySelector('${FIND} input[type=search]'); if (!i) return; i.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, ""); i.dispatchEvent(new Event("input", { bubbles: true })); })()`); await b.send("Input.insertText", { text: "Chat name 04" }); await sleep(450);
+b.ok(await b.ev(`[...document.querySelectorAll('${FIND} [data-find-chat-row]')].some((r) => /^Chat name 04\\n/.test(r.innerText))`), "Close other tabs: closed chats still exist (Find a chat)", await b.ev(`({ open: !!document.querySelector('${FIND}'), q: document.querySelector('${FIND} input')?.value, rows: [...document.querySelectorAll('${FIND} [data-find-chat-row]')].slice(0, 3).map((r) => r.innerText) })`));
 await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(400);
 
 // 9 · Opening the Galaxy adds its tab.
-await b.ev(`(() => { const x = [...document.querySelectorAll("[data-unified-sidebar] button, [data-unified-sidebar] a")].find((e) => /^Galaxy/.test(e.innerText.trim())); x?.click(); return !!x; })()`); await sleep(1500);
+// The sidebar's Galaxy row (by its accessible name: in a chat at 1440 the sidebar is the rail).
+await b.ev(`(() => { const x = document.querySelector('[data-unified-sidebar] [data-sidebar-section="galaxy"]'); (x?.matches("button") ? x : x?.querySelector("button"))?.click(); return !!x; })()`); await sleep(1500);
 b.ok((await tabs()).includes("Galaxy"), "Galaxy tab: appears once the Galaxy is opened", await tabs());
 await shot("galaxy-opened");
 

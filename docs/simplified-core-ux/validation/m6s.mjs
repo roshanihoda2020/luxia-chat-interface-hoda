@@ -21,7 +21,7 @@ await b.click("[data-core-ux-restart-demo]"); await sleep(2200);
 b.ok(await has("[data-home-hero-description]"), "first-time: Ask Luxia introduction shown");
 await b.click("[data-core-ux-explore-alone]"); await sleep(900); await dismiss();
 b.ok(await has("[data-home-hero-description]") && (await b.ev(`document.querySelectorAll("[data-home-ai-starter]").length`)) > 0, "after Explore on my own: introduction and starters stay");
-await b.click("[data-sidebar-new-project]"); await sleep(800);
+await b.click("[data-sidebar-create-first-project]"); await sleep(800); // v3.1: the first-time row (the + beside PROJECT is retired)
 await b.type('[role=dialog] input', "Market Research"); await sleep(200);
 await b.clickText("[role=dialog] button", "Create Project"); await sleep(2200); await dismiss();
 b.ok(/^\/projects\//.test(await b.ev("location.pathname")), "the new Project opens");

@@ -1,5 +1,5 @@
 // P3-N1 · Dismissing a temporary surface never activates what is underneath (preview variant e).
-// Since P3-N5 the temporary surfaces are the two finders (the sidebar browse panels are retired).
+// v3.1: the temporary surfaces are the quick switch and the Find a chat panel (the resource panels stay open, as in the original).
 // The outside press lands on a real link (a Chat card on the Project Overview); the page must not move.
 // Also checks the non-scrolling click helper: a sidebar click leaves the sidebar scroll untouched.
 // Usage: node p3n1.mjs <outDir>
@@ -16,10 +16,11 @@ const press = async (p) => {
   await b.send("Input.dispatchMouseEvent", { type: "mousePressed", x: p.x, y: p.y, button: "left", clickCount: 1 }); await sleep(60);
   await b.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: p.x, y: p.y, button: "left", clickCount: 1 }); await sleep(1200);
 };
-const panelOpen = () => b.ev(`!!document.querySelector("[data-sidebar-overlay-panel], [data-resource-finder]")`);
+// v3.1: the temporary surfaces are the quick switch (Find a Project) and the Find a chat panel.
+const panelOpen = () => b.ev(`!!document.querySelector("[data-resource-finder], [role=navigation][aria-label='Find a chat']")`);
 
 for (const [label, open] of [
-  ["Find a Project", async () => b.click(`${S} [data-sidebar-find-project] button`)],
+  ["Find a Project", async () => b.click(`${S} [data-sidebar-switcher]`, { scroll: false })],
   ["Find a chat", async () => b.click(`${S} [data-sidebar-find-chat] button`, { scroll: false })],
 ]) {
   await b.go("/projects/project-01" + E, 2500);
@@ -53,7 +54,7 @@ for (const [label, run] of [
 
 // Escape closes without navigating.
 await b.go("/projects/project-01" + E, 2500);
-await b.click(`${S} [data-sidebar-find-project] button`); await sleep(700);
+await b.click(`${S} [data-sidebar-switcher]`, { scroll: false }); await sleep(700);
 await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(500);
 b.ok(!(await panelOpen()) && (await b.ev("location.pathname")) === "/projects/project-01", "Escape closes Find a Project without navigating");
 

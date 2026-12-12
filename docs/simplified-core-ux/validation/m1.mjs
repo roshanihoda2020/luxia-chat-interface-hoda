@@ -33,9 +33,13 @@ if (refinedPicker) {
   await b.click("[data-core-ux-context-trigger]"); await sleep(500);
   b.ok(!(await b.ev(`!!document.querySelector("[data-home-ask-picker-back]")`)), "in-chat picker: no Change Project step (D16)");
   await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(400);
-  await b.click('[data-unified-sidebar] [aria-label^="Chat name 01, "]'); await sleep(1500);
-  // P3-N8: the composer names only the knowledge; the Project is named by the switcher.
-  const sw = await b.ev(`document.querySelector("[data-unified-sidebar] [data-sidebar-switcher]")?.innerText ?? ""`);
+  // v3.1: in a chat at 1440 the sidebar is the rail with the Chats panel (original default layout), so the
+  // other Project's chat is opened from the sidebar's Find a chat panel (Recent rows are in the expanded sidebar).
+  await b.click('[data-unified-sidebar] [data-sidebar-find-chat]'); await sleep(600);
+  await b.ev(`(() => { const i = document.querySelector('[role=navigation][aria-label="Find a chat"] input[type=search]'); if (!i) return; i.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, ""); i.dispatchEvent(new Event("input", { bubbles: true })); })()`); await b.send("Input.insertText", { text: "Chat name 01 Project name 01" }); await sleep(450);
+  await b.ev(`document.querySelector('[role=navigation][aria-label="Find a chat"] [data-find-chat-row]')?.click()`); await sleep(1500);
+  // P3-N8: the composer names only the knowledge; the Project is named by the switcher (its accessible name on the rail).
+  const sw = await b.ev(`(() => { const e = document.querySelector("[data-unified-sidebar] [data-sidebar-switcher]"); return e ? (e.innerText.trim() || e.getAttribute("aria-label") || "") : ""; })()`);
   b.ok(/Project name 01/.test(sw) && (await draft()) !== "draft B", "switched to Project 01 from the sidebar; the draft is not carried", { switcher: sw, ctx: await trig(), draft: await draft() });
   await b.ev("history.back()"); await sleep(1500);
   b.ok((await draft()) === "draft B", "draft B still in its original Project chat", await draft());

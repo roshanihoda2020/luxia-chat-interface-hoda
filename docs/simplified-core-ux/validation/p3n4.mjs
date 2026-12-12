@@ -17,7 +17,7 @@ const search = async (text) => { await b.type('input[placeholder="Search convers
 
 await b.go("/" + E, 2600);
 const continueTitles = await b.ev(`document.querySelectorAll("[data-home-continue] [data-continue-item], [data-home-continue-item]").length`);
-await b.click(`${S} [data-sidebar-all-chats] button`, { scroll: false }); await sleep(1500);
+await b.click(`${S} [data-sidebar-all-chats]`, { scroll: false }); await sleep(1500);
 const all = await count();
 b.ok(/All conversations/.test(await b.ev(`document.querySelector("h1")?.innerText`)) && all > 9, "All conversations lists more than the recent work (complete)", all);
 await shot("all-conversations");
@@ -32,10 +32,12 @@ b.ok(/^\/projects\/project-04\/.*chat/.test(await b.ev("location.pathname")), "C
 // Find a chat and All conversations agree on Project chats.
 await b.go("/" + E, 2600);
 await b.click(`${S} [data-sidebar-find-chat] button`, { scroll: false }); await sleep(600);
-await b.ev(`document.querySelector("[data-find-chat-finder] [data-finder-input]")?.focus()`); await b.send("Input.insertText", { text: "Chat name" }); await sleep(500);
-const finderChats = await b.ev(`document.querySelectorAll("[data-find-chat-finder] [data-finder-item]").length`);
+// v3.1: Find a chat is a Secondary Sidebar panel.
+const CF = "[role=navigation][aria-label='Find a chat']";
+await b.ev(`document.querySelector("${CF} input[type=search]")?.focus()`); await b.send("Input.insertText", { text: "Chat name" }); await sleep(500);
+const finderChats = await b.ev(`document.querySelectorAll("${CF} [data-find-chat-row]").length`);
 await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(400);
-await b.click(`${S} [data-sidebar-all-chats] button`, { scroll: false }); await sleep(1500);
+await b.click(`${S} [data-sidebar-all-chats]`, { scroll: false }); await sleep(1500);
 await search("Chat name");
 const pageChats = await count();
 b.ok(finderChats > 9 && finderChats === pageChats, "Find a chat and All conversations list the same Project chats", { finderChats, pageChats });
@@ -44,14 +46,14 @@ b.ok(finderChats > 9 && finderChats === pageChats, "Find a chat and All conversa
 const b4 = await openBrowser({ port: 9826, outDir: out, user: "user-04", width: 1440, height: 900 });
 await b4.go("/" + E, 2600);
 const projects4 = true;
-await b4.click(`${S} [data-sidebar-all-chats] button`, { scroll: false }); await sleep(1500);
+await b4.click(`${S} [data-sidebar-all-chats]`, { scroll: false }); await sleep(1500);
 const names4 = await b4.ev(`[...new Set((${PAGE}?.innerText.match(/Project name \\d+/g) || []))]`);
 await b4.click(`${S} [data-sidebar-find-chat] button`, { scroll: false }); await sleep(600);
-const finderProjects4 = await b4.ev(`[...new Set([...document.querySelectorAll("[data-find-chat-finder] [data-finder-item]")].map((e) => (e.innerText.split("\\n")[1] || "").split(" · ")[0]).filter((t) => /^Project/.test(t)))]`);
+const finderProjects4 = await b4.ev(`[...new Set([...document.querySelectorAll("${CF} [data-find-chat-row]")].flatMap((e) => (e.innerText.split("\\n")[1] || "").split(" · ")).filter((t) => /^Project name/.test(t)))]`);
 await b4.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(300);
-await b4.click(`${S} [data-sidebar-switcher], ${S} [data-sidebar-find-project] button`, { scroll: false }); await sleep(600);
-const member4 = await b4.ev(`[...document.querySelectorAll("[data-find-project-finder] [data-finder-item]")].map((e) => e.innerText.split("\\n")[0])`);
-b.ok(projects4 && names4.length > 0 && names4.every((p) => member4.includes(p)) && finderProjects4.every((p) => member4.includes(p)), "user-04: every listed conversation belongs to a Project they are a member of", { names4, finderProjects4, member4 });
+await b4.click(`${S} [data-sidebar-all-projects] [data-sidebar-panel-toggle]`, { scroll: false }); await sleep(600);
+const member4 = await b4.ev(`[...document.querySelectorAll("[role=navigation][aria-label='Projects'] [data-switcher-row]")].map((e) => e.innerText.split("\\n")[0])`);
+b.ok(projects4 && names4.length > 0 && names4.every((p) => member4.includes(p)) && finderProjects4.length > 0 && finderProjects4.every((p) => member4.includes(p)), "user-04: every listed conversation belongs to a Project they are a member of", { names4, finderProjects4, member4 });
 b4.done();
 
 // Home Continue tile unchanged (recent subset).
