@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import {
   LoginPage,
   MfaInAppNudge,
@@ -1540,26 +1541,32 @@ export default function App() {
    * and the panel's own collapse control (or Escape) closes it.
    */
   const phoneInspector = isMobileNav && isCoreUxPreview() && (isWorkspaceSidebar() || isExpertLayout());
+  const [phoneActionsSlot, setPhoneActionsSlot] = useState<HTMLElement | null>(null);
   function phoneInspectorSheet(panel: ReactNode, galaxy: boolean): ReactNode {
     if (!phoneInspector) return panel;
     const collapsed = galaxy ? renderedGalaxyCollapsed : sidebarCollapsed;
     const opener = collapsed ? (
         <button
           type="button"
-          className="fixed right-3 top-3 z-[45] flex h-11 w-11 items-center justify-center rounded-[12px] text-white outline-none focus-visible:ring-2 focus-visible:ring-[rgba(150,219,251,0.7)] focus-visible:ring-offset-2"
-          style={{ background: LX.gradient.nav, border: "1px solid rgba(255, 255, 255, 0.10)", boxShadow: "0 4px 14px rgba(8, 5, 18, 0.22)" }}
+          className={phoneActionsSlot
+            ? "inline-flex h-11 items-center justify-center gap-1.5 rounded-[10px] border px-3 outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]"
+            : "fixed right-3 top-3 z-[45] flex h-11 items-center justify-center gap-1.5 rounded-[12px] px-3 text-white outline-none focus-visible:ring-2 focus-visible:ring-[rgba(150,219,251,0.7)] focus-visible:ring-offset-2"}
+          style={phoneActionsSlot
+            ? { background: "var(--luxia-surface, #fff)", borderColor: "var(--luxia-border-default)", color: "var(--luxia-brand-primary)" }
+            : { background: LX.gradient.nav, border: "1px solid rgba(255, 255, 255, 0.10)", boxShadow: "0 4px 14px rgba(8, 5, 18, 0.22)" }}
           aria-label={galaxy ? "Show Galaxy details" : "Show knowledge"}
           title={galaxy ? "Show Galaxy details" : "Show knowledge"}
           data-phone-inspector-opener=""
           onClick={() => (galaxy ? expandGalaxyIntelligencePanel({ force: true }) : handleInspectorCollapseToggle())}
         >
           <PanelRightOpen size={18} strokeWidth={1.9} aria-hidden />
+          <span className="luxia-type-body-dense-strong">{galaxy ? "Galaxy" : "Knowledge"}</span>
         </button>
     ) : null;
     // The same element tree open or closed, so closing the sheet never discards an unsaved Capsule edit.
     return (
       <>
-      {opener}
+      {opener && phoneActionsSlot ? createPortal(opener, phoneActionsSlot) : opener}
       <div
         className="fixed inset-0 z-[46] flex"
         hidden={collapsed}
@@ -5994,8 +6001,8 @@ export default function App() {
       constellations: nextAll,
     });
     if (isCoreUxPreview() && isExpertLayout() && setupGuideActiveRef.current) {
-      // Expert layout: while guided setup is open its card already offers Start a chat (one action).
-      toast.success("Constellation created.");
+      // Expert layout: while guided setup is open its card announces the first Constellation and offers
+      // Start a chat (one message, one action), so no toast.
     } else if (isCoreUxPreview()) {
       // Simplified Core UX: a clear next step. The handler is read at click time, after the new
       // Constellation is in state.
@@ -8461,6 +8468,7 @@ export default function App() {
       refined={refinedChatUx}
       onCloseOthers={refinedChatUx ? (id) => whenUnsavedNavigationAllows(() => handleCloseOtherTabs(id)) : undefined}
       onCloseAll={refinedChatUx ? () => whenUnsavedNavigationAllows(handleCloseAllTabs) : undefined}
+      compact={phoneInspector}
     />
   );
 
@@ -8468,6 +8476,7 @@ export default function App() {
     <div
       className="flex h-dvh max-h-dvh overflow-hidden"
       style={{ background: activeData?.chatType === "galaxy" ? "#FAFAFC" : "#FAFDFF" }}
+      data-refined-phone={phoneInspector ? "" : undefined}
     >
       <MfaInAppNudge
         open={mfaNudgeOpen && Boolean(mfaNudgeEmail)}
@@ -8501,6 +8510,7 @@ export default function App() {
           <PanelLeftOpen size={18} strokeWidth={1.9} aria-hidden />
         </button>
       ) : null}
+
       <LeftNav
         workspace={sidebarWorkspace}
         collapsed={leftNavCollapsed}
@@ -10094,12 +10104,16 @@ export default function App() {
             onRenameChat={(name) => renameChat(activeChat, name)}
             onDeleteChat={() => handleDeleteChat(activeChat)}
             deleteLabel={refinedChatUx ? "Delete chat…" : undefined}
+            settingsInMenu={phoneInspector}
             hideDelete={refinedChatUx && !(canDeleteChat(activeChat) && workingAccessibleChats.some((chat) => chat.id !== activeChat))}
             settingsLabel={refinedChatUx
               && !canAdministerProjectConfiguration(prototypeUserId, prototypeProjectRole)
-              && !canEditConstellationKnowledge(prototypeProjectRole)
+              && (activeData?.chatType === "galaxy" || !canEditConstellationKnowledge(prototypeProjectRole))
               ? "View settings" : undefined}
-            leadingAction={
+            leadingAction={phoneInspector ? (
+              // Phone: the Knowledge (or Galaxy) button sits in the header's action row, early in the focus order.
+              <span ref={setPhoneActionsSlot} className="inline-flex" data-phone-actions-slot="" />
+            ) :
               !SHOW_FIND_CHATS_HEADER_ACTION || (chatHeaderCompact && activeData?.chatType !== "galaxy") ? undefined : (
                 <Button
                   type="button"
@@ -10159,7 +10173,7 @@ export default function App() {
                       onPrompt={handleSend}
                     />
                   )
-                  : <EmptyState onPrompt={handleSend} />)
+                  : <EmptyState onPrompt={handleSend} knowledgeName={refinedChatUx && activeData?.chatType === "constellation" ? activeConstellation?.label : undefined} />)
                 : <VerifaiChatActionsContext.Provider value={verifaiChatActions}>
                   <DateSeparator label="Today" />
                   {messages.map(msg =>
@@ -10193,6 +10207,7 @@ export default function App() {
               placeholder={activeVerifaiFollowUp ? "Ask a follow-up question…" : "Ask something"}
               tools={activeData?.projectId ? composerTools : undefined}
               onSelectTool={(id) => { if (id === VERIFAI_COMMAND.id) openVerifai(activeChat); }}
+              inlineContext={phoneInspector && viewportWidth < 600 && activeData?.chatType !== "galaxy"}
               contextControls={activeData?.projectId ? (coreUxPreview ? (
                 <UnifiedContextControl
                   projects={composerPickerProjects}

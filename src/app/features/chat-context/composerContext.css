@@ -255,3 +255,16 @@
 }
 .lx-composer-tools__name { display: block; font-size: 13px; line-height: 18px; font-weight: 700; color: var(--luxia-purple-70); }
 .lx-composer-tools__desc { display: block; font-size: 12px; line-height: 17px; color: var(--luxia-text-muted); }
+/* Simplified Core UX · Phase 2 phones (refined variants): breadcrumbs stay in place on one line (earlier
+   items truncate first); the knowledge chip shares the controls row with language, voice and send. */
+[data-refined-phone] nav[aria-label="Breadcrumb"] > ol { flex-wrap: nowrap; overflow: hidden; }
+[data-refined-phone] nav[aria-label="Breadcrumb"] > ol > li { flex: 0 1 auto; min-width: 1.5em; }
+[data-refined-phone] nav[aria-label="Breadcrumb"] > ol > li:last-child { flex: 0 0 auto; max-width: 55%; }
+[data-refined-phone] nav[aria-label="Breadcrumb"] > ol > li > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.luxia-composer-context--inline { flex: 1 1 0; min-width: 0; padding-left: 0; row-gap: 2px; column-gap: 6px; flex-wrap: wrap; }
+.luxia-composer-context--inline .luxia-ctx-group { flex: 0 1 auto; min-width: 0; }
+.luxia-composer-context--inline .luxia-ctx-group--assistant { margin-left: 0; }
+.luxia-composer-context--inline .luxia-ctx-value { min-height: 32px; }
+.luxia-composer-context--inline .luxia-ctx-name { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-refined-phone] .luxia-composer-context--inline [data-core-ux-context-trigger] > .luxia-ctx-name:first-of-type,
+[data-refined-phone] .luxia-composer-context--inline [data-core-ux-context-trigger] > .luxia-ctx-name:first-of-type + span { display: none; }

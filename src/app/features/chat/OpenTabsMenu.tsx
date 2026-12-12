@@ -48,10 +48,11 @@ export function OpenTabsMenu({ tabs, onActivate, className = "", count, total, o
           title="Search open tabs"
           data-chat-tabs-menu=""
           data-open-count={count ?? undefined}
-          className={`flex h-9 ${count ? "min-w-9 gap-0.5 px-1.5" : "size-9"} shrink-0 items-center justify-center rounded-[8px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)] ${className}`}
+          className={`flex size-9 shrink-0 items-center justify-center rounded-[8px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)] ${className}`}
         >
-          {count ? <span className="luxia-type-body-dense-strong tabular-nums" style={{ color: "var(--luxia-text-primary)" }}>+{count}</span> : null}
-          <ChevronDown size={16} aria-hidden style={{ color: "var(--luxia-text-secondary)" }} />
+          {count
+            ? <span className="luxia-type-body-dense-strong tabular-nums" style={{ color: "var(--luxia-text-primary)" }}>+{count}</span>
+            : <ChevronDown size={16} aria-hidden style={{ color: "var(--luxia-text-secondary)" }} />}
         </button>
       </PopoverTrigger>
       <PopoverContent

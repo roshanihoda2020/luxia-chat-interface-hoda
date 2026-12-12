@@ -800,7 +800,35 @@ Temporary Chrome profiles from the validation helper once reached about 95 GB (8
   panel titled "Galaxy" with the real count (D17: names and renaming kept); Create Chat shows a fixed Project as
   text. Header layout B was already in place.
 
+- **P2-M5 independent review (AI): accept with fixes (no P0/P1).** Fixed (in the P2-M6/M7 checkpoint):
+  - the Galaxy header says "View settings" unless the user can configure the Project (Constellation knowledge rights
+    no longer decide the Galaxy label; labels only, no permission change);
+  - leaving a sidebar rename with an invalid name keeps the field open with its message;
+  - the phone "+N" open-tabs button fits its reserved space (no overlap with the tab).
+  - **Open for the owner (not changed, permissions/naming):**
+    - any Project member can rename a Galaxy from its header while Galaxy Settings is read-only for them
+      (existing behaviour, also in Original mode; D14 forbids permission changes in Phase 2);
+    - the Galaxy page title shows the Galaxy's own name ("Galaxy name 01") while the tab and panel say "Galaxy"
+      (D17 keeps the naming capability); decide whether the tab should show the name.
+  - Not changed (preference): three Rename entry points (header pencil, sidebar ⋯, tab menu); the in-chat picker's
+    three-sentence helper text; the chat trigger still shows "Project / Constellation" (its accessible name says
+    "Change knowledge").
+- **P2-M6 · phone, zoom & responsive: done.** Labelled Knowledge button in the header row (early in the focus
+  order); Constellation Settings in ⋯ on phones; breadcrumbs in place on one line; active tab plus "+N"; knowledge
+  chip in the composer's controls row. 390 × 844: ≥ 330 px for messages; 320 × 640: ≥ 150 px; 640 × 450: the
+  conversation area is visible (was none).
+- **P2-M7 · first-time terminology: done.** Copy only (approved table): "Add your documents or data", one
+  definition of Constellation in the form, "Your first Constellation is ready" (no duplicate toast), first chat
+  names its Constellation, Capsule tip names the Capsule. No new step, paragraph or interaction.
+
 ## 10. Test results (latest checkpoint)
+
+- **P2-M6 + P2-M7 + P2-M5 review fixes:** tsc and build pass. Clean full regression **1226 checks in 30 runs, 1
+  failure**: `m4i` PDF 390 × 844 "form Previous step: guide follows, name kept" (intermittent timing; the same run
+  passed 99/99 twice on rerun; the step does not touch Phase 2 code). New: `p2m6` 13; Phase 2 terminology checks in
+  `m9k` (34/35/34 at 1440/1024/390) and an updated `m4i` success-card assertion (expert layout: "Your first
+  Constellation is ready"). A provisional run during M7 had 6 expected copy failures, all resolved by these updates.
+  Original mode: 10 of 10 screens byte-identical.
 
 - **P2-M5 + P2-M4 review fixes:** tsc and build pass. Full regression on P2-M5 **1198 checks in 29 runs**: 4 failures,
   all expected changes, now updated openly: `m1` (2: switching Project from inside the chat picker was removed by

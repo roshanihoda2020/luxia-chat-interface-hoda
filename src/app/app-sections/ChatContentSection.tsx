@@ -59,7 +59,7 @@ const EMPTY_PROMPTS = [
   "Walk me through the structure",
 ];
 
-export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, onRename, projects, constellations, galaxyTabLabel = "project", refined = false, onCloseOthers, onCloseAll }: {
+export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, onRename, projects, constellations, galaxyTabLabel = "project", refined = false, onCloseOthers, onCloseAll, compact = false }: {
   chats: Chat[]; activeId: string;
   onSelect: (id: string) => void; onNew: () => void;
   onClose: (id: string) => void; onPin: (id: string) => void;
@@ -68,6 +68,8 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
   onCloseOthers?: (id: string) => void;
   /** Closes every unpinned tab of this Project (never deletes). */
   onCloseAll?: () => void;
+  /** Phones: only the active tab is shown; the Open tabs menu lists and counts all of them. */
+  compact?: boolean;
   /** Shared rename handler: returns an error message (shown inline) or null. */
   onRename: (id: string, v: string) => string | null | void;
   projects: readonly HomeProjectCard[];
@@ -142,6 +144,10 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
     visibleChats = chats.filter((chat) => shownIds.has(chat.id));
     hiddenChats = chats.filter((chat) => !shownIds.has(chat.id));
   }
+  if (compact) {
+    visibleChats = chats.filter((chat) => chat.id === activeId);
+    hiddenChats = [];
+  }
   /*
    * [connected-tabs experiment · Chrome states] adaptive compression from the strip's measured width:
    * while every tab fits at ≥ 140px they all share one width (max 220px), so selecting a tab moves
@@ -155,7 +161,7 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
   let stripOverflows = false;
   let hiddenTabCount = 0;
   if (CHROME_TAB_STATES_ACTIVE && barWidth > 0) {
-    const n = Math.max(1, chats.length);
+    const n = compact ? 1 : Math.max(1, chats.length);
     const room = barWidth - NEW_TAB_WIDTH - TAB_GAP - CHROME_ADD_CLEARANCE - (OPEN_TABS_MENU_SPACE ? OPEN_TABS_MENU_SPACE + TAB_GAP : 0) - (n - 1) * TAB_GAP;
     const share = Math.min(CHROME_TAB_MAX, room / n);
     if (n === 1 || share >= CHROME_COMFORTABLE) {
@@ -309,7 +315,7 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
             // Reveal it (also when it was already active but scrolled out of view).
             window.requestAnimationFrame(() => window.requestAnimationFrame(revealActiveTab));
           }}
-          count={refined && stripOverflows ? hiddenTabCount : undefined}
+          count={refined ? (compact && chats.length > 1 ? chats.length - 1 : stripOverflows ? hiddenTabCount : undefined) : undefined}
           total={chats.length}
           onCloseAll={refined ? onCloseAll : undefined}
         />
@@ -637,7 +643,7 @@ export function UserBubble({ message }: { message: Message }) {
   );
 }
 
-export function EmptyState({ onPrompt }: { onPrompt: (p: string) => void }) {
+export function EmptyState({ onPrompt, knowledgeName }: { onPrompt: (p: string) => void; knowledgeName?: string }) {
   return (
     <div className="flex flex-col items-center justify-center h-full px-8 pb-8">
       <div className="w-16 h-16 rounded-[20px] flex items-center justify-center mb-5 overflow-hidden"
@@ -648,7 +654,7 @@ export function EmptyState({ onPrompt }: { onPrompt: (p: string) => void }) {
         Start the conversation
       </h2>
       <p className="luxia-type-body-small text-center mb-8 max-w-[380px]" style={{ color: LX.muted }}>
-        Ask anything. Luxia will search across your connected constellation.
+        {knowledgeName ? <>Ask anything. Luxia answers from <span className="font-semibold" style={{ color: LX.primary }}>{knowledgeName}</span>.</> : "Ask anything. Luxia will search across your connected constellation."}
       </p>
       <div className="grid grid-cols-2 gap-2.5 w-full max-w-[480px]">
         {EMPTY_PROMPTS.map((p) => (

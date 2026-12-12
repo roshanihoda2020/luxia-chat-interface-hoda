@@ -214,7 +214,8 @@ await b.click('[data-guide-create-target="primary"]'); await sleep(2200);
 
 // 5 · First question
 await at("question:start", "knowledge ready");
-b.ok(/knowledge is ready/.test((await card()) || "") && (await primary()) === "Start a chat", "ready card with Start a chat", await card());
+// Phase 2 terminology (expert layout): "Your first Constellation is ready"; other variants keep "Your knowledge is ready".
+b.ok((EXPERT ? /Your first Constellation is ready/ : /knowledge is ready/).test((await card()) || "") && (await primary()) === "Start a chat", "ready card with Start a chat", await card());
 b.ok(/Step 4 of 4/.test((await card()) || ""), "Step 4 of 4", await card());
 await shot("ready");
 await clickPrimary(); await sleep(1000);

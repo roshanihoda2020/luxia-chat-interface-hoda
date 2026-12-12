@@ -37,7 +37,10 @@ export function PageHeader({
   deleteLabel = "Delete Chat",
   settingsLabel,
   hideDelete = false,
+  settingsInMenu = false,
 }: {
+  /** Phones: the Constellation Settings action lives in the ⋯ menu instead of its own row. */
+  settingsInMenu?: boolean;
   /** Hide Delete when the existing delete rule does not allow it. */
   hideDelete?: boolean;
   /** Overrides the Settings button text (e.g. "View settings" for read-only roles). */
@@ -90,6 +93,12 @@ export function PageHeader({
   const [dialog, setDialog] = useState<"share" | "shareList" | "report" | "delete" | null>(null);
 
   const chatOptionsItems = [
+    ...(settingsInMenu && isConstellation && onOpenConstellationSettings ? [{
+      id: "settings",
+      label: settingsLabel ?? "Constellation Settings",
+      icon: <LuxiaSettingsIcon size={15} aria-hidden color="currentColor" />,
+      onSelect: () => window.setTimeout(onOpenConstellationSettings, 0),
+    }] : []),
     ...leadingMenuItems,
     {
       id: "share",
@@ -160,7 +169,7 @@ export function PageHeader({
               <LuxiaSettingsIcon size={16} aria-hidden color="currentColor" />
               {settingsLabel ?? "Galaxy Settings"}
             </Button>
-          ) : isConstellation && onOpenConstellationSettings ? (
+          ) : isConstellation && onOpenConstellationSettings && !settingsInMenu ? (
             <Button
               type="button"
               {...LUXIA_PAGE_HEADER_ACTION.settings}

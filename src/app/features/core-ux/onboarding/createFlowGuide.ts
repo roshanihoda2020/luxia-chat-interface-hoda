@@ -75,7 +75,9 @@ export function createStageGuide(stage: CreateFlowState["step"], flow: CreateFlo
       : "Select Continue to add your data.";
     return {
       title: "Basics: what kind of knowledge?",
-      body: "A Constellation is a set of knowledge in your Project that Luxia answers from. Choose PDF for documents, CSV for a table or Database for live data, and give it a name your team will recognise. The description is optional.",
+      body: concise
+        ? "Each set of documents or data you add is a Constellation. Choose its type and a name your team will recognise."
+        : "A Constellation is a set of knowledge in your Project that Luxia answers from. Choose PDF for documents, CSV for a table or Database for live data, and give it a name your team will recognise. The description is optional.",
       hint,
     };
   }

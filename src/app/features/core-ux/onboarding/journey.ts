@@ -261,9 +261,9 @@ export function substepsFor(stage: SetupStepId, ctx: JourneyContext): Substep[] 
         {
           id: "knowledge:find",
           kind: "action",
-          title: "How to add knowledge",
+          title: isExpertLayout() ? "Add your documents or data" : "How to add knowledge",
           body: isExpertLayout()
-            ? "Luxia answers from the documents and data you add. Each set you add becomes a Constellation."
+            ? "Luxia answers your questions from what you add."
             : "In Luxia, knowledge lives in Constellations. Each one is connected to a Data Source, which stores your files or database connection.",
           hint: isExpertLayout() ? "Select Add documents or data {where}." : "Select Add Constellation {where}.",
           // The whole Constellations tile: its empty state explains, its action is the way forward.
@@ -293,8 +293,10 @@ export function substepsFor(stage: SetupStepId, ctx: JourneyContext): Substep[] 
       const asked = facts.askedQuestion;
       const away = view === "constellation-settings"
         ? {
-          title: "Your knowledge is ready",
-          body: "Everything on this page is optional and can be changed later. Next, ask your first question about it.",
+          title: isExpertLayout() ? "Your first Constellation is ready" : "Your knowledge is ready",
+          body: isExpertLayout()
+            ? "Luxia can now answer from it. Settings here are optional."
+            : "Everything on this page is optional and can be changed later. Next, ask your first question about it.",
           go: { label: "Start a chat", run: actions.askFirstQuestion },
           // Refined R (R-O): below the settings tabs at the far end, so the title, breadcrumbs and tabs
           // all stay visible and usable.
@@ -308,7 +310,7 @@ export function substepsFor(stage: SetupStepId, ctx: JourneyContext): Substep[] 
           id: "question:start",
           kind: "action",
           title: "Start your first chat",
-          body: "Your knowledge is ready. Conversations about this Project start here.",
+          body: isExpertLayout() ? "Your Constellation is ready. Conversations about this Project start here." : "Your knowledge is ready. Conversations about this Project start here.",
           hint: isExpertLayout() ? "Select New chat {where}." : "Select New Chat {where}.",
           target: newChatInProject,
           side: "top",
@@ -336,7 +338,7 @@ export function substepsFor(stage: SetupStepId, ctx: JourneyContext): Substep[] 
         {
           id: "question:capsule",
           kind: "info",
-          title: "The knowledge in this chat",
+          title: isExpertLayout() ? "The Capsule: what this chat answers from" : "The knowledge in this chat",
           body: "The Capsule shows the Constellation this chat answers from: its documents or data, and its instructions.",
           target: () => visible(document.querySelector("[data-luxia-inspector-heading]")?.closest("aside")),
           side: "left",
@@ -350,7 +352,9 @@ export function substepsFor(stage: SetupStepId, ctx: JourneyContext): Substep[] 
           id: "question:ask",
           kind: "action",
           title: "Ask your first question",
-          body: "The chip under the box shows the Project and Constellation this chat uses. For example: “What are the main points in this knowledge?”",
+          body: isExpertLayout()
+            ? "The label under the message box shows the Project and Constellation this chat uses. For example: “What are the main points in this knowledge?”"
+            : "The chip under the box shows the Project and Constellation this chat uses. For example: “What are the main points in this knowledge?”",
           hint: "Type a question, then press Send.",
           target: chatComposer,
           side: "top",

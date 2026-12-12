@@ -409,6 +409,7 @@ export function PromptComposer({
   chatType,
   galaxyRoute,
   contextControls,
+  inlineContext = false,
   tools,
   onSelectTool,
   fieldContext,
@@ -434,6 +435,8 @@ export function PromptComposer({
    * response-mode control takes the assistant's place inside the typing field (both controls
    * keep their own state and handlers). When omitted, the composer renders exactly as before.
    */
+  /** Phones (refined variants): the context controls share the row with language, voice and send. */
+  inlineContext?: boolean;
   contextControls?: React.ReactNode;
   /** Tools offered when the user types "@" (e.g. VerifAI). Omitted: no menu. */
   tools?: ComposerTool[];
@@ -481,6 +484,14 @@ export function PromptComposer({
     >
       <div className="luxia-composer__main flex items-center gap-5 min-w-0 max-w-full">
         <LanguageSelector lang={language} onChange={onLanguageChange} />
+        {inlineContext && contextControls ? (
+          <div className="luxia-composer-context luxia-composer-context--inline" data-luxia-composer-context="inline">
+            {contextControls}
+            <span className="luxia-ctx-group luxia-ctx-group--assistant" data-luxia-ctx-group="assistant">
+              <AssistantModeDropdown mode={assistantMode} onChange={onModeChange} variant="context" />
+            </span>
+          </div>
+        ) : null}
 
         <div
           className="luxia-chat-composer"
@@ -532,7 +543,7 @@ export function PromptComposer({
         />
       </div>
 
-      {contextControls ? (
+      {contextControls && !inlineContext ? (
         <div className="luxia-composer-context" data-luxia-composer-context="">
           {contextControls}
           {isGalaxyChat && galaxyRoute ? (
@@ -555,7 +566,7 @@ export function PromptComposer({
             <AssistantModeDropdown mode={assistantMode} onChange={onModeChange} variant="context" />
           </span>
         </div>
-      ) : isConstellationChat ? (
+      ) : isConstellationChat && !inlineContext ? (
         <div className="mt-2 min-w-0 max-w-full" style={{ paddingLeft: "calc(2.25rem + 20px + 28px)" }}>
           <ResponseTypeDropdown constellationType={constellationType} />
         </div>

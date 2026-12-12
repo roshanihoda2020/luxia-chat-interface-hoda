@@ -438,6 +438,33 @@ Plan and design: the Phase 2 Expert Review package (owner-approved 11 Dec 2026).
   - **Create Chat (I9).** A fixed Project is shown as text (no disabled field); the description no longer asks to
     choose a Project. The dialog is already skipped when there is only one knowledge choice (`resolveNewChatKnowledge`).
   - Test: `validation/p2m5.mjs`.
+- **P2-M6 · phone, zoom & responsive (refined variants on phones: `phoneInspector`)**
+  - **Knowledge button.** The phone knowledge opener is labelled ("Knowledge", or "Galaxy" in a Galaxy chat) and is
+    rendered through a portal into the header's action row (`data-phone-actions-slot`), so it comes right after the
+    title and breadcrumbs in the focus order and no longer floats in the corner. The Phase 1 sheet is unchanged.
+  - **Settings in ⋯.** `PageHeader` `settingsInMenu`: Constellation Settings (or View settings) is the first item of
+    the chat's ⋯ menu instead of its own row; the Galaxy keeps its button.
+  - **Breadcrumbs on one line.** CSS under `[data-refined-phone]` (root marker): the breadcrumb list does not wrap;
+    earlier items truncate first; the current item keeps up to 55 %. Position and hierarchy unchanged (owner rule).
+  - **Tabs.** `ChatTabBar` `compact`: only the active tab is shown; the Open tabs button shows "+N" for the others.
+  - **Composer.** `ChatComposer` `inlineContext` (phones below 600 px, not Galaxy chats): the knowledge chip (without
+    the Project prefix, which the breadcrumbs show) and the Assistant choice share the row with language, voice and
+    send. Result at 390 × 844: three short rows instead of four.
+  - Measured (LIVE, `p2m6.mjs`): 390 × 844 ≥ 330 px between tabs and composer; 320 × 640 ≥ 150 px; 640 × 450 the
+    conversation area is visible (was none). Desktop unchanged.
+  - Known limits: at 320 px the knowledge chip truncates strongly; real-device keyboards are not tested (NEEDS-DEVICE).
+  - Test: `validation/p2m6.mjs`.
+- **P2-M7 · first-time terminology (expert layout d, e; copy only, no new step or interaction)**
+  - Guide, knowledge step: "Add your documents or data" · "Luxia answers your questions from what you add."
+  - Form, Basics: "Each set of documents or data you add is a Constellation. Choose its type and a name your team
+    will recognise." (one definition instead of four sentences).
+  - Success: "Your first Constellation is ready" · "Luxia can now answer from it. Settings here are optional." The
+    "Constellation created." toast is not shown while the guide announces it. Next step: "Your Constellation is ready."
+  - First chat empty state: "Ask anything. Luxia answers from <Constellation name>."
+  - Capsule tip: "The Capsule: what this chat answers from"; composer tip: "The label under the message box shows…".
+  - Overview empty-state definition kept as the one definition before creating.
+  - Files: `onboarding/journey.ts`, `onboarding/createFlowGuide.ts`, `ChatContentSection.tsx` (`EmptyState`), `App.tsx`.
+  - Tests: Phase 2 checks added to `validation/m9k.mjs` (the keyboard-completed first-time journey).
 
 ## 7. Preview-only Demo Infrastructure — preview-only, never ships
 - **Objective:** design review and A/B comparison.

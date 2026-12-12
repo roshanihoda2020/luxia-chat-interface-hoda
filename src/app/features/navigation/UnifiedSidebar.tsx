@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { Pencil, Trash2 } from "lucide-react";
-import { toast } from "sonner";
 import { Check, ChevronRight, Compass, History, MoreHorizontal, Plus, Search, SquarePen, Users, WandSparkles } from "lucide-react";
 import { LuxiaPipelineIcon, LuxiaSidebarIcons, type LuxiaIconProps } from "@/assets/icons";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/components/ui/tooltip";
@@ -529,7 +528,7 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
       const title = renaming.value.trim();
       if (title && title !== item.title) {
         const error = workspace.onRenameConversation!({ id: item.id, kind: item.kind }, title);
-        if (error) toast.error(error);
+        if (error) { setRenaming({ ...renaming, error }); return; }
       }
       setRenaming(null);
     },

@@ -32,6 +32,7 @@ const reach = async (js, max = 40, shift = false) => ((await is(js)) ? 0 : tabTo
 const substep = () => b.ev(`document.querySelector("[data-core-ux-guide-substep]")?.getAttribute("data-core-ux-guide-substep")??null`);
 const waitStep = async (id, ms = 4000) => { for (let t = 0; t < ms; t += 250) { if ((await substep()) === id) return true; await sleep(250); } return false; };
 const inCard = `(a)=>!!a.closest("[data-core-ux-guide-card]")`;
+const cardText = () => b.ev(`document.querySelector("[data-core-ux-guide-card]")?.innerText ?? ""`);
 /** Waits (under load too) until the guide has taken focus for the current step. */
 const settle = async (ms = 2500) => { for (let t = 0; t < ms; t += 100) { if (await is(inCard)) return true; await sleep(100); } return false; };
 const primaryInCard = `(a)=>a.hasAttribute("data-core-ux-guide-primary")`;
@@ -105,6 +106,7 @@ k = await tabTo(`(a)=>/^Create Project$/.test((a.innerText||"").trim())`, 10);
 b.ok(k > 0, "Create Project is reachable by Tab", { presses: k });
 await press("Enter"); await sleep(1500);
 b.ok(await waitStep("knowledge:find"), "the Project is created and the guide moves to knowledge", await substep());
+b.ok(/Add your documents or data/.test(await cardText()), "Phase 2 terminology: the knowledge step says Add your documents or data", await cardText());
 
 // 6 · Knowledge: from the card to "Add documents or data", then the whole form by keyboard.
 await settle();
@@ -115,6 +117,7 @@ b.ok(k > 0, "Tab moves from the card to the highlighted Add documents or data", 
 await shot("knowledge-step-focus");
 await press("Enter"); await sleep(1200);
 b.ok(await waitStep("knowledge:basics"), "Enter opens the knowledge form", await substep());
+{ const t = await cardText(); b.ok(!/A Constellation is a set of knowledge in your Project that Luxia answers from/.test(t) && (/Each set of documents or data you add is a Constellation\./.test(t) || !/Constellation/.test(t)), "Phase 2 terminology: at most one short definition in the form card", t); }
 // The type options are separate Tab stops (existing form behaviour; arrow keys are not wired there).
 k = await tabTo(`(a)=>a.getAttribute("role")==="radio"&&/PDF/.test(a.innerText||"")`, 30);
 b.ok(k > 0, "the PDF type option is reachable by Tab", { presses: k });
@@ -140,6 +143,8 @@ b.ok(await waitStep("knowledge:review"), "Continue by keyboard reaches Review", 
 k = await tabTo(`(a)=>a.getAttribute("data-guide-create-target")==="primary"`, 40);
 await press("Enter"); await sleep(2200);
 b.ok(await waitStep("question:start"), "Create Constellation by keyboard; the guide moves to the first question", await substep());
+b.ok(/Your first Constellation is ready/.test(await cardText()), "Phase 2 terminology: success names the first Constellation", await cardText());
+b.ok(!/Constellation created/.test(await b.ev(`[...document.querySelectorAll("[data-sonner-toast]")].map((t) => t.innerText).join(" ")`)), "Phase 2: no duplicate toast while the guide announces it");
 
 // 7 · First question: Start a chat (card), the Capsule tip if shown, then the composer from the card.
 await settle();
@@ -149,6 +154,7 @@ if (k >= 0) await press("Enter");
 await sleep(1200);
 if ((await substep()) === "question:capsule") { await settle(); if ((await reach(primaryInCard, 8)) >= 0) await press("Enter"); await sleep(600); }
 b.ok(await waitStep("question:ask"), "Start a chat by keyboard reaches the composer step", await substep());
+b.ok(/Luxia answers from Keyboard knowledge/.test(await b.ev(`document.body.innerText`)), "Phase 2 terminology: the first chat names its Constellation");
 await settle();
 const composer = `(a)=>a.tagName==="TEXTAREA"&&/Ask something/i.test(a.placeholder||"")`;
 k = await tabTo(composer, 12);
