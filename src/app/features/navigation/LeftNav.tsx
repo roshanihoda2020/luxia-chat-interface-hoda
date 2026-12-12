@@ -514,7 +514,7 @@ function CollapsedStarLogo() {
   );
 }
 
-/** Unified sidebar surface: the darkest stop of the navigation gradient, flat. */
+/** Unified sidebar surface: the dark navigation colour (middle stop of the old gradient), flat. */
 const UNIFIED_SIDEBAR_SURFACE = "#110B24";
 
 function SidebarStarDecoration() {
@@ -1491,7 +1491,7 @@ export function LeftNav({
       if (!target || shellRef.current?.contains(target)) return;
       if (target.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [data-radix-popper-content-wrapper], [data-sonner-toaster]')) return;
       consumeOutsidePress(event);
-      closeFlyout();
+      closeFlyout({ restoreFocus: true });
     };
     document.addEventListener("pointerdown", onDown, true);
     return () => document.removeEventListener("pointerdown", onDown, true);

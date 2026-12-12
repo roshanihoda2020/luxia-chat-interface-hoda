@@ -15,7 +15,7 @@ const press = async (p) => {
   await b.send("Input.dispatchMouseEvent", { type: "mousePressed", x: p.x, y: p.y, button: "left", clickCount: 1 }); await sleep(60);
   await b.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: p.x, y: p.y, button: "left", clickCount: 1 }); await sleep(1200);
 };
-const panelOpen = () => b.ev(`!!document.querySelector("[data-sidebar-overlay-panel]")`);
+const panelOpen = () => b.ev(`!!document.querySelector("[data-sidebar-overlay-panel], [data-resource-finder]")`);
 
 for (const [label, open] of [
   ["Find a Project", async () => b.click(`${S} [data-sidebar-find-project] button`)],
@@ -34,6 +34,20 @@ for (const [label, open] of [
   // A second, deliberate press on the same link now works normally.
   if (p) await press(p);
   b.ok((await b.ev("location.pathname")) !== before, `${label}: the next press on the link opens it (nothing stays blocked)`, await b.ev("location.pathname"));
+}
+
+// Slow press (held 1.8 s) and touch tap outside: still only closes (review finding, N1 fix 2).
+for (const [label, run] of [
+  ["held press", async (p) => { await b.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: p.x, y: p.y }); await b.send("Input.dispatchMouseEvent", { type: "mousePressed", x: p.x, y: p.y, button: "left", clickCount: 1 }); await sleep(1800); await b.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: p.x, y: p.y, button: "left", clickCount: 1 }); await sleep(1200); }],
+  ["touch tap", async (p) => { await b.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 }); await b.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: p.x, y: p.y }] }); await sleep(90); await b.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await sleep(1500); await b.send("Emulation.setTouchEmulationEnabled", { enabled: false }); }],
+]) {
+  await b.go("/projects/project-01" + E, 2500);
+  const p = await linkPoint();
+  await b.ev(`(() => { const x = document.querySelector("${S} [data-sidebar-section=chats] button[aria-label^='Search']"); x?.click(); return !!x; })()`); await sleep(800);
+  const before = await b.ev("location.pathname");
+  if (p) await run(p);
+  b.ok(p && !(await panelOpen()) && (await b.ev("location.pathname")) === before, `Chats search panel: a ${label} outside only closes it`, { p, after: await b.ev("location.pathname") });
+  b.ok(await b.ev(`document.activeElement?.closest("[data-unified-sidebar]") !== null`), `Chats search panel: after a ${label} outside, focus returns to the sidebar trigger`);
 }
 
 // Escape closes without navigating.

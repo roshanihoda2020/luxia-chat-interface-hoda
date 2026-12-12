@@ -287,7 +287,7 @@ function SidebarRow({
         <span className="relative flex-shrink-0" aria-hidden>
           <RowIcon size={16} color={iconColor} />
           {indicator ? (
-            <span className="absolute -right-1 -top-0.5 size-[7px] rounded-full" style={{ background: "var(--luxia-cyan-40, #96dbfb)", boxShadow: "0 0 0 2px var(--luxia-sidebar-bg, #1d1238)" }} data-nav-indicator="" />
+            <span className="absolute -right-1 -top-0.5 size-[7px] rounded-full" style={{ background: "var(--luxia-cyan-40, #96dbfb)", boxShadow: "0 0 0 2px #110B24" }} data-nav-indicator="" />
           ) : null}
         </span>
         <span className={`${meta ? "max-w-[64%] flex-none" : "min-w-0 flex-1"} truncate luxia-type-nav-sidebar ${state === "idle" ? "font-semibold" : ""}`} style={{ color: textColor }}>{label}</span>
