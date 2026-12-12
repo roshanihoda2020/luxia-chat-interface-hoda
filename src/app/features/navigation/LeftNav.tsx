@@ -233,7 +233,7 @@ export type LeftNavProps = {
   onAdminPipelinesClick?: () => void;
   onToolsClick?: () => void;
   onExploreClick?: () => void;
-  onProjectSectionClick?: (section: ProjectNavSection) => void;
+  onProjectSectionClick?: (section: ProjectNavSection, projectId?: string) => void;
   onSwitchProject?: (projectId: string) => void;
   onOpenChat?: (chatId: string) => void;
   /** Whether the current user may delete this Chat (the app's existing rule). Omit to hide row actions. */
@@ -268,6 +268,8 @@ export type LeftNavProps = {
   workspaceChatsPanel?: { openToken: number; inWorkspace: boolean };
   /** Simplified Core UX preview (variants c and e): Projects and conversations in the sidebar. */
   workspace?: SidebarWorkspace;
+  /** Unified sidebar: the last Project worked in, shown in the switcher while no Project is current. */
+  workspaceLastProject?: { id: string; label: string; showGalaxy: boolean; galaxyReady: boolean } | null;
 };
 
 /** Explore Luxia: a compass, drawn at the nav icon size and colour like the Luxia icons. */
@@ -1106,6 +1108,7 @@ export function LeftNav({
   onSecondaryRailOpenChange,
   workspaceChatsPanel,
   workspace,
+  workspaceLastProject,
 }: LeftNavProps) {
   const reactId = useId();
   const constellationsPanelId = `${reactId}-constellations-rail`;
@@ -2228,6 +2231,16 @@ export function LeftNav({
                     showPipelines,
                     counts: { constellations: constellationsCount, chats: chatsCount, dashboards: dashboardCount, vidgets: vidgetsCount, pipelines: pipelinesCount },
                     onSection: (section) => { closeFlyout(); onProjectSectionClick?.(section); },
+                  } : null}
+                  lastProject={!(showProjectNav && projectId) && workspaceLastProject ? {
+                    id: workspaceLastProject.id,
+                    label: workspaceLastProject.label,
+                    section: null,
+                    showGalaxy: workspaceLastProject.showGalaxy,
+                    galaxyReady: workspaceLastProject.galaxyReady,
+                    showPipelines,
+                    counts: { constellations: 0, chats: 0, dashboards: 0, vidgets: 0, pipelines: 0 },
+                    onSection: (section) => { closeFlyout(); onProjectSectionClick?.(section, workspaceLastProject.id); },
                   } : null}
                   active={{ home: homeActive, dataSources: dataSourcesActive, tools: toolsActive, explore: exploreActive, users: organizationUsersActive, accessLevels: accessLevelsActive, adminPipelines: adminPipelinesActive }}
                   exploreUnread={exploreUnreadCount}

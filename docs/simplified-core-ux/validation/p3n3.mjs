@@ -24,7 +24,7 @@ const press = async (x, y) => { for (const type of ["mouseMoved", "mousePressed"
 await b.go("/" + E, 2600);
 const labels = await b.ev(`({ chat: document.querySelector("${S} [data-sidebar-find-chat] button")?.innerText.trim(), project: document.querySelector("${S} [data-sidebar-find-project] button")?.innerText.replace(/\\s+/g, " ").trim() })`);
 b.ok(labels.chat === "Find a chat", "Find a chat is a labelled sidebar row", labels);
-b.ok(/^Find a Project 48$/.test(labels.project ?? ""), "Find a Project is labelled, with the Project count", labels);
+b.ok(/Choose a Project 48 Projects Switch|Switch$/.test(labels.project ?? ""), "the Project switcher (Find a Project) is labelled and reads as a control", labels);
 
 // 2 · Find a Project: complete, grouped, light, focus in the search field.
 await b.click(`${S} [data-sidebar-find-project] button`, { scroll: false }); await sleep(700);

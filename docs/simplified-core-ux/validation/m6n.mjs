@@ -27,25 +27,23 @@ await shot("home");
 
 // 2 · One model inside a Project
 await b.go(P("/projects/project-05"), 2500);
-b.ok(!(await has('[aria-label^="Current Project"]')) && !(await b.ev(`[...document.querySelectorAll('[data-guide="navigation"] button')].some((x)=>/^Open .* panel$/.test(x.getAttribute("aria-label")||""))`)), "no Project selector and no flyout chevrons");
-b.ok(JSON.stringify(await current()) === JSON.stringify(["Project name 05, Project overview"]), "Overview: the Project row is the one current row", await current());
-// Phase 2: the Chats row also has a chevron (latest chats); among Project rows only the open one does.
-b.ok((await b.ev(`document.querySelectorAll('[data-guide="navigation"] [data-guide-project-id] > [data-sidebar-row] [data-sidebar-disclosure]').length`)) === 1, "only the open Project has a chevron");
-b.ok(await b.ev(`(()=>{const c=document.querySelector('[data-sidebar-disclosure] svg');const row=c.closest("[data-sidebar-row]").getBoundingClientRect();return c.getBoundingClientRect().left>row.left+row.width/2})()`), "the chevron sits on the right");
+// P3-N5 (Model C): the switcher is the one Project selector; no flyout triggers, no expand chevrons.
+b.ok((await has('[data-sidebar-switcher][aria-label^="Current Project: Project name 05"]')) && !(await b.ev(`[...document.querySelectorAll('[data-guide="navigation"] button')].some((x)=>/^Open .* panel$/.test(x.getAttribute("aria-label")||""))`)), "one Project selector (the switcher) and no flyout triggers");
+b.ok(JSON.stringify(await current()) === JSON.stringify(["Overview of Project name 05"]), "Overview: the Overview row is the one current row", await current());
+b.ok((await b.ev(`document.querySelectorAll('[data-unified-sidebar] [data-sidebar-disclosure]').length`)) === 0, "no expand chevrons: the Project pages are always shown");
+b.ok(await b.ev(`(()=>{const t=document.querySelector('[data-sidebar-more] [data-sidebar-group-toggle]');const c=[...t.querySelectorAll('svg')].pop();const r=t.getBoundingClientRect();return c.getBoundingClientRect().left>r.left+r.width/2})()`), "the More chevron sits on the right");
 const heights = await b.ev(`[...new Set([...document.querySelectorAll('[data-unified-sidebar] [data-sidebar-row]')].map((x)=>Math.round(x.getBoundingClientRect().height)).filter((h)=>h>0))]`);
 b.ok(JSON.stringify(heights) === "[36]", "every row is 36 px", heights);
 b.ok((await b.ev(`Math.round(document.querySelector('[data-guide="sidebar-chats"]').getBoundingClientRect().top)`)) < 760, "Recent starts above the fold at 1440×900");
 await shot("project-05");
 
-// 3 · The chevron only expands; the label navigates
+// 3 · P3-N5: page rows only navigate; the More group opens by keyboard without navigating
 const before = await path();
-await b.click("[data-sidebar-disclosure]"); await sleep(300);
-b.ok((await b.ev(`document.querySelector("[data-sidebar-disclosure]").getAttribute("aria-expanded")`)) === "false" && (await path()) === before, "chevron collapses without navigating");
-b.ok(await b.ev(`document.getElementById(document.querySelector("[data-sidebar-disclosure]").getAttribute("aria-controls")).hidden`), "the Project pages are hidden");
-await b.ev(`document.querySelector("[data-sidebar-disclosure]").focus()`);
+await b.ev(`document.querySelector("[data-sidebar-more] [data-sidebar-group-toggle]").focus()`);
 await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
 await b.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }); await sleep(300);
-b.ok((await b.ev(`document.querySelector("[data-sidebar-disclosure]").getAttribute("aria-expanded")`)) === "true", "keyboard Enter expands again");
+b.ok((await b.ev(`document.querySelector("[data-sidebar-more] [data-sidebar-group-toggle]").getAttribute("aria-expanded")`)) === "true" && (await path()) === before, "keyboard Enter opens More without navigating");
+await b.click("[data-sidebar-more] [data-sidebar-group-toggle]"); await sleep(300);
 await b.click('[data-sidebar-section="galaxy"] button'); await sleep(1500);
 b.ok(/galaxy/.test(await path()), "Galaxy row navigates", await path());
 b.ok((await current()).length === 1, "Galaxy page: exactly one current row", await current());
@@ -56,9 +54,12 @@ b.ok(await b.ev(`document.querySelector("[data-sidebar-more] [data-sidebar-group
 await b.click("[data-sidebar-more] [data-sidebar-group-toggle]"); await sleep(300);
 await b.click('[data-sidebar-section="vidgets"] button'); await sleep(1500);
 b.ok(JSON.stringify(await current()) === JSON.stringify(["Vidgets"]) && (await b.ev(`document.querySelector("[data-sidebar-more] [data-sidebar-group-toggle]").getAttribute("aria-expanded")`)) === "true", "a More page is current and More stays open", await current());
-const firstRecentProject = await b.ev(`(()=>{const r=document.querySelector('[data-guide="sidebar-chats"] [data-sidebar-row] button');return r?r.getAttribute("aria-label").split(", in ")[1]:null})()`);
-const firstOther = await b.ev(`[...document.querySelectorAll("[data-guide-project-id]")][1]?.innerText.trim()`);
-b.ok(Boolean(firstRecentProject) && (firstOther === firstRecentProject || firstRecentProject === "Project name 05"), "the other Projects follow recent use", { firstRecentProject, firstOther });
+// P3-N5: recent use lives in Find a Project (Recently opened), never as a moving list in the sidebar.
+await b.go(P("/projects/project-07"), 2200); await b.go(P("/projects/project-05"), 2400);
+await b.click("[data-sidebar-switcher]", { scroll: false }); await sleep(600);
+const recentGroup = await b.ev(`(()=>{const g=[...document.querySelectorAll("[data-find-project-finder] [cmdk-group]")].find((x)=>/Recently opened/.test(x.querySelector("[cmdk-group-heading]")?.textContent||""));return g?[...g.querySelectorAll("[data-finder-item]")].map((e)=>e.innerText.split("\\n")[0]):null})()`);
+b.ok(Array.isArray(recentGroup) && recentGroup[0] === "Project name 07" && !recentGroup.includes("Project name 05"), "the other Projects follow recent use (Find a Project: Recently opened)", recentGroup);
+await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(400);
 await b.click("[data-sidebar-all-chats] button"); await sleep(1500);
 b.ok(JSON.stringify(await current()) === JSON.stringify(["All conversations"]), "All conversations is the current row", await current());
 
@@ -85,13 +86,11 @@ await b.ev(`document.querySelector("[data-find-project-finder] [data-finder-item
 b.ok((await path()) === "/projects/project-07", "picking a result opens that Project", await path());
 b.ok(await b.ev(`!!document.querySelector('[data-sidebar-active-project]')&&document.querySelector('[data-sidebar-active-project]').innerText.includes("07")`), "the picked Project becomes the open Project in the sidebar");
 
-// 6 · Chats browse panel keeps search and bulk delete
-await b.go(P("/projects/project-06"), 2500);
-await b.ev(`document.querySelector('[data-sidebar-section="chats"] [data-sidebar-browse]').click()`); await sleep(600);
-b.ok(await has('input[placeholder="Search Chats"]'), "Search Chats opens the Chats browse panel");
-b.ok(await b.ev(`[...document.querySelectorAll("button")].some((x)=>/^Select/.test(x.innerText.trim()))`), "bulk-delete Select is still available");
-await shot("chats-panel");
-await b.ev(`document.querySelector('[aria-label="Close Chats navigation"]').click()`); await sleep(300);
+// 6 · P3-N5: the Chats page keeps search and bulk delete (the sidebar Chats panel is retired)
+await b.go(P("/projects/project-06/chats"), 2500);
+b.ok(await has('input[aria-label="Search Chats"], input[placeholder="Search Chats"]'), "the Chats page has its search");
+b.ok(await has("[data-chats-select-mode]"), "bulk-delete Select is still available (Chats page)");
+await shot("chats-page");
 
 // 7 · New chat follows context
 await b.go(P("/projects/project-05"), 2500);

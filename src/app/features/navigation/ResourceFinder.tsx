@@ -78,7 +78,19 @@ function FinderBody({ props, titleId, onClose }: { props: ResourceFinderProps; t
   const { title, scopeLine, scopes, scope, onScopeChange, placeholder, groups, all, noun, emptyText, onSelect, footer, sheet } = props;
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
-  const results = useMemo(() => (q ? all.filter((item) => matches(item, q)) : []), [all, q]);
+  // Every match is listed; names that equal, start with or contain the whole query come first.
+  const results = useMemo(() => {
+    if (!q) return [];
+    const rank = (item: FinderItem) => {
+      const label = item.label.toLowerCase();
+      if (label === q) return 0;
+      if (label.startsWith(q)) return 1;
+      if (label.includes(q)) return 2;
+      return 3;
+    };
+    return all.filter((item) => matches(item, q)).map((item, index) => ({ item, index, r: rank(item) }))
+      .sort((a, b) => a.r - b.r || a.index - b.index).map(({ item }) => item);
+  }, [all, q]);
   const shownGroups = q ? [{ heading: "", items: results }] : groups;
   const row = (item: FinderItem) => (
     <CommandPrimitive.Item

@@ -262,6 +262,8 @@ export function ChatsLibrary({
   onBack,
   onOpenChat,
   onNewChat,
+  canDeleteChat,
+  onDeleteChats,
 }: {
   projectId: string;
   projectName: string;
@@ -270,8 +272,22 @@ export function ChatsLibrary({
   onBack: () => void;
   onOpenChat: (chatId: string) => void;
   onNewChat: () => void;
+  /** Bulk delete (unified sidebar variants): the existing per-chat delete rule. */
+  canDeleteChat?: (chatId: string) => boolean;
+  /** Opens the existing single confirmation for the selection; `done` receives the ids that were not deleted. */
+  onDeleteChats?: (chatIds: string[], done: (failedIds: string[]) => void) => void;
 }) {
   const [query, setQuery] = useState("");
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
+  const deletable = (chatId: string) => Boolean(onDeleteChats && canDeleteChat?.(chatId));
+  const canSelect = Boolean(onDeleteChats) && chats.some((chat) => deletable(chat.id));
+  const toggle = (chatId: string) => setSelected((prev) => {
+    const next = new Set(prev);
+    if (next.has(chatId)) next.delete(chatId); else next.add(chatId);
+    return next;
+  });
+  const endSelection = () => { setSelecting(false); setSelected(new Set()); };
   const [sourceFilter, setSourceFilter] = useState<"all" | "database" | "pdf">("all");
   const [sort, setSort] = useState<"opened" | "name">("opened");
 
@@ -303,9 +319,16 @@ export function ChatsLibrary({
       onNavigateHome={onNavigateHome}
       onBackToProject={onBack}
       actions={
-        <Button type="button" {...LUXIA_PAGE_HEADER_ACTION.primary} onClick={onNewChat}>
-          New Chat
-        </Button>
+        <>
+          {canSelect ? (
+            <Button type="button" {...LUXIA_PAGE_HEADER_ACTION.secondary} onClick={() => (selecting ? endSelection() : setSelecting(true))} aria-pressed={selecting} data-chats-select-mode="">
+              {selecting ? "Done" : "Select"}
+            </Button>
+          ) : null}
+          <Button type="button" {...LUXIA_PAGE_HEADER_ACTION.primary} onClick={onNewChat}>
+            New Chat
+          </Button>
+        </>
       }
       searchLabel="Search Chats"
       searchValue={query}
@@ -336,6 +359,25 @@ export function ChatsLibrary({
         </div>
       )}
     >
+      {selecting ? (
+        <div role="toolbar" aria-label="Selected Chats" className="mb-3 flex flex-wrap items-center gap-3 rounded-[12px] border bg-white px-3 py-2" style={{ borderColor: "var(--luxia-border-default)" }} data-chats-selection-toolbar="">
+          <span role="status" className="luxia-type-body-dense" style={{ color: "var(--luxia-text-muted)" }}>{selected.size} selected</span>
+          <span className="flex-1" />
+          <Button
+            type="button"
+            {...LUXIA_PAGE_HEADER_ACTION.secondary}
+            disabled={selected.size === 0}
+            onClick={() => onDeleteChats?.([...selected], (failedIds) => {
+              setSelected(new Set(failedIds));
+              if (failedIds.length === 0) setSelecting(false);
+            })}
+            data-chats-delete-selected=""
+          >
+            {selected.size > 1 ? `Delete ${selected.size} Chats…` : "Delete Chat…"}
+          </Button>
+          <Button type="button" {...LUXIA_PAGE_HEADER_ACTION.tertiary} onClick={endSelection}>Cancel</Button>
+        </div>
+      ) : null}
       {filtered.length === 0 ? (
         <EmptyLibrary title="No Chats available for your current access" description="Try another search, or open a Chat whose Constellation you can use." />
       ) : (
@@ -343,7 +385,27 @@ export function ChatsLibrary({
           className="overflow-hidden rounded-[var(--luxia-radius-16)] border bg-white"
           style={{ borderColor: "var(--luxia-border-default)" }}
         >
-          {filtered.map((chat) => (
+          {filtered.map((chat) => selecting ? (
+            <label
+              key={chat.id}
+              className={`flex min-h-[52px] items-center gap-3 border-b px-4 py-2 last:border-b-0 ${deletable(chat.id) ? "cursor-pointer" : "opacity-60"}`}
+              style={{ borderColor: "var(--luxia-border-subtle, #ece8f3)" }}
+              data-chats-select-row={chat.id}
+            >
+              <input
+                type="checkbox"
+                className="size-[18px] accent-[var(--luxia-purple-60)]"
+                checked={selected.has(chat.id)}
+                disabled={!deletable(chat.id)}
+                onChange={() => toggle(chat.id)}
+                aria-label={deletable(chat.id) ? `Select ${chat.label}` : `${chat.label} (you cannot delete this Chat)`}
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate luxia-type-body-dense-strong" style={{ color: "var(--luxia-purple-70)" }}>{chat.label}</span>
+                {chat.constellationName ? <span className="block truncate luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{chat.constellationName}</span> : null}
+              </span>
+            </label>
+          ) : (
             <ProjectPreviewRow
               key={chat.id}
               icon={<LuxiaChatIcon size={16} aria-hidden color="currentColor" />}

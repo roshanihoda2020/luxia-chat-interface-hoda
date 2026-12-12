@@ -1,4 +1,5 @@
 // P3-N1 · Dismissing a temporary surface never activates what is underneath (preview variant e).
+// Since P3-N5 the temporary surfaces are the two finders (the sidebar browse panels are retired).
 // The outside press lands on a real link (a Chat card on the Project Overview); the page must not move.
 // Also checks the non-scrolling click helper: a sidebar click leaves the sidebar scroll untouched.
 // Usage: node p3n1.mjs <outDir>
@@ -19,7 +20,7 @@ const panelOpen = () => b.ev(`!!document.querySelector("[data-sidebar-overlay-pa
 
 for (const [label, open] of [
   ["Find a Project", async () => b.click(`${S} [data-sidebar-find-project] button`)],
-  ["Chats search panel", async () => b.ev(`(() => { const x = document.querySelector("${S} [data-sidebar-section=chats] button[aria-label^='Search']"); x?.click(); return !!x; })()`)],
+  ["Find a chat", async () => b.click(`${S} [data-sidebar-find-chat] button`, { scroll: false })],
 ]) {
   await b.go("/projects/project-01" + E, 2500);
   const p = await linkPoint();
@@ -43,11 +44,11 @@ for (const [label, run] of [
 ]) {
   await b.go("/projects/project-01" + E, 2500);
   const p = await linkPoint();
-  await b.ev(`(() => { const x = document.querySelector("${S} [data-sidebar-section=chats] button[aria-label^='Search']"); x?.click(); return !!x; })()`); await sleep(800);
+  await b.click(`${S} [data-sidebar-find-chat] button`, { scroll: false }); await sleep(800);
   const before = await b.ev("location.pathname");
   if (p) await run(p);
-  b.ok(p && !(await panelOpen()) && (await b.ev("location.pathname")) === before, `Chats search panel: a ${label} outside only closes it`, { p, after: await b.ev("location.pathname") });
-  b.ok(await b.ev(`document.activeElement?.closest("[data-unified-sidebar]") !== null`), `Chats search panel: after a ${label} outside, focus returns to the sidebar trigger`);
+  b.ok(p && !(await panelOpen()) && (await b.ev("location.pathname")) === before, `Find a chat: a ${label} outside only closes it`, { p, after: await b.ev("location.pathname") });
+  b.ok(await b.ev(`document.activeElement?.closest("[data-unified-sidebar]") !== null`), `Find a chat: after a ${label} outside, focus returns to the sidebar trigger`);
 }
 
 // Escape closes without navigating.

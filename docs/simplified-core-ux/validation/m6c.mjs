@@ -24,8 +24,8 @@ const base = kept(t).length;
 await b.ev(`[...document.querySelectorAll("[data-chat-tab]")].find((x)=>/Chat name 01/.test(x.querySelector("[data-chat-tab-name]")?.getAttribute("data-chat-tab-name")||""))?.click()`); await sleep(1200);
 t = await tabs();
 b.ok(t.some((x) => /Chat name 02/.test(x)), "e: the chat opened from the link keeps its tab after switching", t);
-await b.click('[data-unified-sidebar] button[aria-label="Search Chats"]'); await sleep(900);
-await b.ev(`[...document.querySelectorAll("button, a, [role=option], [role=menuitem]")].filter((x)=>!x.closest("[data-unified-sidebar]")&&!x.closest("[data-chat-tab-bar]")).find((x)=>/^\\s*Chat name 03\\b/.test(x.innerText||""))?.click()`); await sleep(1500);
+const openViaFindChat = async (name) => { await b.click('[data-unified-sidebar] [data-sidebar-find-chat] button'); await sleep(600); await b.ev(`document.querySelector("[data-find-chat-finder] [data-finder-input]")?.focus()`); await b.send("Input.insertText", { text: name }); await sleep(450); await b.ev(`document.querySelector("[data-find-chat-finder] [data-finder-item]")?.click()`); await sleep(1400); };
+await openViaFindChat("Chat name 03"); // P3-N3: Find a chat replaces the Chats search panel
 t = await tabs();
 const opened3 = t.some((x) => /Chat name 03/.test(x));
 b.ok(opened3, "e: opening another chat adds its tab", t);

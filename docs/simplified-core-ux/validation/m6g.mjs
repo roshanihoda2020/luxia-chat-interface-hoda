@@ -57,13 +57,13 @@ b.ok(/No knowledge available/.test(await b.ev(`document.querySelector("[data-hom
 await b.ev(`document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))`); await sleep(400);
 await b.type("[data-home-ask-composer] textarea", "What is in my documents?");
 await b.enter("[data-home-ask-composer] textarea"); await sleep(1500);
-b.ok(await b.ev(`!!document.querySelector("[data-unified-sidebar]")`) && !(await b.ev(`[...document.querySelectorAll('[data-unified-sidebar] button[aria-label]')].some((x)=>/in Market Research/.test(x.getAttribute("aria-label")))`)), "Home: no Project conversation is created without knowledge");
+b.ok(await b.ev(`!!document.querySelector("[data-unified-sidebar]")`) && !(await b.ev(`[...document.querySelectorAll('[data-unified-sidebar] [data-sidebar-conversation] > button')].some((x)=>/in Market Research/.test(x.getAttribute("aria-label") || ""))`)), "Home: no Project conversation is created without knowledge");
 // A Project without knowledge is not taken as the context, so personal Ask Luxia answers instead.
 b.ok(await b.ev(`[...document.querySelectorAll("[data-home-ask-composer] button")].some((x)=>/Luxia help/.test(x.innerText))`) && (await b.ev(`document.querySelectorAll("[data-luxia-ai-message], [data-home-ai-message]").length`)) >= 2, "Home: personal Ask Luxia answers the question instead");
 await dismiss();
 
 // 4 · Overview: no ask action is offered
-await b.click(`[data-guide-project-id="${projectId}"] button`); await sleep(1500);
+await b.click(`[data-unified-sidebar] [data-sidebar-project-pages="${projectId}"] [data-sidebar-section=overview] button`); await sleep(1500); // P3-N5: the switcher's pages
 b.ok(!(await has("[data-core-ux-start-chat]")) && !(await has('[aria-label="Ask Navigator"]')) && !(await b.ev(`[...document.querySelectorAll("[data-project-overview-tiles] button")].some((x)=>/^(Open Galaxy|New Chat)$/i.test(x.innerText.trim()))`)), "Overview: no Galaxy, Navigator or New Chat action before knowledge");
 b.ok(await has("[data-home-empty-primary][data-core-ux-add-constellation]"), "Overview: the one next step is adding documents or data");
 await shot("overview-not-ready");

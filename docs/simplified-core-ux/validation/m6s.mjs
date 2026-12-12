@@ -25,8 +25,9 @@ await b.click("[data-sidebar-new-project]"); await sleep(800);
 await b.type('[role=dialog] input', "Market Research"); await sleep(200);
 await b.clickText("[role=dialog] button", "Create Project"); await sleep(2200); await dismiss();
 b.ok(/^\/projects\//.test(await b.ev("location.pathname")), "the new Project opens");
-const sidebarChats = await b.ev(`document.querySelector('[data-sidebar-section="chats"] button')?.innerText.replace(/\\s+/g," ").trim() ?? null`);
-b.ok(/^Chats\s*0$/.test(sidebarChats ?? ""), "sidebar: the unused Chat is not counted", sidebarChats);
+// P3-N5: the sidebar has no counts; the Overview states the Project has no Chats (the unused one is not counted).
+const sidebarChats = await b.ev(`/No Chats yet|\\b0 Chats\\b/.test(document.body.innerText) && !document.querySelector('[data-sidebar-conversation*="Market Research"]')`);
+b.ok(sidebarChats, "the unused Chat is not counted", sidebarChats);
 const overviewChats = await b.ev(`document.querySelector('[data-project-overview-tile="chats"]')?.innerText ?? ""`);
 b.ok(overviewChats.length > 0 && !/Not started|waits for knowledge|1 Chat/.test(overviewChats), "Overview: the unused Chat is neither listed nor counted", overviewChats.slice(0, 200));
 b.ok(!(await has('[aria-label="Ask Navigator"]')), "no Ask Navigator without knowledge");

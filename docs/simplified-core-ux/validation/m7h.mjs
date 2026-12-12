@@ -37,11 +37,16 @@ await b.go("/?core-ux=preview&ux=e", 3000);
 w = await widths();
 b.ok(Object.keys(w).join() === "tools-collection", "saved layout: only the user's own tile is shown", w);
 // New work: open a chat the sidebar lists, then come back Home (no reload).
-await b.ev(`[...document.querySelectorAll('[data-unified-sidebar] button[aria-label]')].find((x)=>/^Chat name 04, /.test(x.getAttribute("aria-label")))?.click()`); await sleep(1500);
-await b.click('[data-unified-sidebar] button[aria-label="Home"]'); await sleep(1500);
+const openViaFindChat = async (name) => { await b.click('[data-unified-sidebar] [data-sidebar-find-chat] button'); await sleep(600); await b.ev(`document.querySelector("[data-find-chat-finder] [data-finder-input]")?.focus()`); await b.send("Input.insertText", { text: name }); await sleep(450); await b.ev(`document.querySelector("[data-find-chat-finder] [data-finder-item]")?.click()`); await sleep(1400); };
+await openViaFindChat("Chat name 04");
+await b.click('[data-unified-sidebar] button[aria-label="Home"]'); await sleep(800);
+// Rows never move under the pointer or focus: the new recency order applies once both leave the sidebar.
+await b.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 900, y: 450 }); await b.ev("document.activeElement?.blur()"); await sleep(800);
 const recent = await b.ev(`[...document.querySelectorAll('[data-unified-sidebar] button[aria-label*=", in Project"]')].map((x)=>x.getAttribute("aria-label"))`);
 b.ok(/^Chat name 04/.test(recent[0] ?? ""), "saved layout: the chat just used is first in the sidebar Recent", recent.slice(0, 3));
-b.ok(await b.ev(`document.querySelectorAll('[data-unified-sidebar] button[aria-label^="Open Project name"], [data-unified-sidebar] button[aria-label$="Project overview"]').length`) >= 3, "saved layout: Projects stay reachable from the sidebar");
+await b.click('[data-unified-sidebar] [data-sidebar-switcher]', { scroll: false }); await sleep(600);
+b.ok(await b.ev(`document.querySelectorAll("[data-find-project-finder] [data-finder-item]").length`) >= 3, "saved layout: Projects stay reachable from the sidebar (switcher)");
+await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(400);
 b.ok(await b.ev(`localStorage.getItem(${JSON.stringify(KEY)}) === ${JSON.stringify(saved)}`), "saved layout: stored layout byte-identical after use");
 // New work: a Project created now appears in the sidebar; the saved layout stays as saved.
 await b.click('[data-unified-sidebar] button[aria-label="New Project"]'); await sleep(900);

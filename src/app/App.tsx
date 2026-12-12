@@ -161,7 +161,7 @@ import {
 import { Toaster, toast } from "sonner";
 import { CoreUxPreviewBanner } from "./features/core-ux/CoreUxPreviewBanner";
 import { CORE_UX_DEMO_USER_PREFIX, isCoreUxPreview, isExpertLayout, isWorkspaceSidebar, useCoreUxPreview, useWorkspaceSidebar } from "./features/core-ux/previewMode";
-import { SIDEBAR_PROJECT_ROWS, type SidebarWorkspace } from "./features/navigation/UnifiedSidebar";
+import type { SidebarWorkspace } from "./features/navigation/UnifiedSidebar";
 
 function readStoredIdList(key: string): string[] {
   try {
@@ -6030,8 +6030,8 @@ export default function App() {
     handleOpenConstellationSettings(projectId, id);
   }
 
-  function handleProjectNavSection(section: ProjectNavSection) {
-    const projectId = contextProjectId;
+  function handleProjectNavSection(section: ProjectNavSection, targetProjectId?: string) {
+    const projectId = targetProjectId ?? contextProjectId;
     if (!projectId) return;
 
     if (section === "overview") {
@@ -7865,16 +7865,12 @@ export default function App() {
   // Project visit order, remembered per user (sidebar order and Find a Project: Recently opened).
   const projectVisitsKey = `luxia-sidebar-unified:v1:${prototypeUserId}:project-visits`;
   const [projectVisits, setProjectVisits] = useState<string[]>(() => readStoredIdList(projectVisitsKey));
-  // The sidebar's order for this session: the visit order at the start, changed only by inserting a
-  // Project that was opened from outside the visible rows.
-  const [sidebarProjectOrder, setSidebarProjectOrder] = useState<string[]>(() => readStoredIdList(projectVisitsKey));
   const projectVisitsKeyRef = useRef(projectVisitsKey);
   useEffect(() => {
     if (projectVisitsKeyRef.current === projectVisitsKey) return;
     projectVisitsKeyRef.current = projectVisitsKey;
     const stored = readStoredIdList(projectVisitsKey);
     setProjectVisits(stored);
-    setSidebarProjectOrder(stored);
   }, [projectVisitsKey]);
   useEffect(() => {
     if (!workspaceSidebarOn || !contextProjectId) return;
@@ -7886,15 +7882,27 @@ export default function App() {
     });
   }, [contextProjectId, workspaceSidebarOn, projectVisitsKey]);
   const sidebarAskLuxia = useLuxiaAiConversations(prototypeUserId);
-  const sidebarBaseOrderRef = useRef<string[]>([]);
-  useEffect(() => {
-    const fromHistory = historyNavigationRef.current;
-    historyNavigationRef.current = false;
-    if (!workspaceSidebarOn || !contextProjectId || fromHistory) return;
-    const base = sidebarBaseOrderRef.current;
-    if (base.slice(0, SIDEBAR_PROJECT_ROWS).includes(contextProjectId)) return;
-    setSidebarProjectOrder([contextProjectId, ...base.filter((projectId) => projectId !== contextProjectId)]);
-  }, [contextProjectId, workspaceSidebarOn]);
+  // The last Project this user worked in (shown in the switcher while no Project is current).
+  const sidebarLastProject = (() => {
+    if (!workspaceSidebarOn) return null;
+    const lastId = projectVisits.find((projectId) => accessibleHomeProjects.some((project) => project.id === projectId && project.status !== "archived"));
+    const lastProject = lastId ? accessibleHomeProjects.find((project) => project.id === lastId) : undefined;
+    if (!lastProject) return null;
+    const membership = getActiveProjectMembership(lastProject.id, projectMembershipsState, prototypeUserId);
+    const galaxyReady = Boolean(membership) && overviewConstellations.some((item) => {
+      if (item.projectId !== lastProject.id) return false;
+      const record = constellationSettingsById[item.id] ?? getConstellationSettingsRecord(item.id);
+      return evaluateConstellationUseAccess({
+        userId: prototypeUserId,
+        projectRole: membership!.projectRole,
+        membershipStatus: membership!.status,
+        connectedSourceIds: record?.connectedSources.map((source) => source.id) ?? [],
+        accessLevels: accessLevelsState,
+        dataSources: dataSourcesState,
+      }).available;
+    });
+    return { id: lastProject.id, label: lastProject.name, showGalaxy: Boolean(membership), galaxyReady };
+  })();
   const sidebarWorkspace: SidebarWorkspace | undefined = (() => {
     if (!workspaceSidebarOn) return undefined;
     const started = (chat: Chat) => INITIAL_CHATS.some((seed) => seed.id === chat.id) || (chatMessages[chat.id]?.length ?? 0) > 0;
@@ -7930,14 +7938,8 @@ export default function App() {
     const recent = [...projectChats, ...asks]
       .sort((a, b) => (b.at - a.at) || (a.order - b.order))
       .map(({ key, id, title, kind, projectId, projectName: name, pinned }) => ({ key, id, title, kind, projectId, projectName: name, pinned }));
-    const orderRank = new Map(sidebarProjectOrder.map((projectId, index) => [projectId, index]));
-    const orderedProjects = projects
-      .slice()
-      .sort((a, b) => (b.updatedAtTimestamp ?? 0) - (a.updatedAtTimestamp ?? 0))
-      .sort((a, b) => (orderRank.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (orderRank.get(b.id) ?? Number.MAX_SAFE_INTEGER));
-    sidebarBaseOrderRef.current = orderedProjects.map((project) => project.id);
-    const currentIndex = contextProjectId ? orderedProjects.findIndex((project) => project.id === contextProjectId) : -1;
-    if (currentIndex >= SIDEBAR_PROJECT_ROWS) orderedProjects.unshift(...orderedProjects.splice(currentIndex, 1));
+    // Model C: no Project list in the sidebar; Find a Project lists them A–Z (and Recently opened).
+    const orderedProjects = projects.slice().sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
     // Find a chat: every conversation this user can open (not only the started ones in Recent).
     const constellationName = new Map(allConstellations.map((entry) => [entry.id, entry.label]));
     const recentRank = new Map(recent.map((item, index) => [item.key, index]));
@@ -8576,6 +8578,7 @@ export default function App() {
 
       <LeftNav
         workspace={sidebarWorkspace}
+        workspaceLastProject={sidebarLastProject}
         collapsed={leftNavCollapsed}
         onToggleCollapsed={handleLeftNavToggle}
         isMobileDrawer={isMobileNav}
@@ -8636,8 +8639,8 @@ export default function App() {
         exploreActive={appView === "explore"}
         exploreUnreadCount={exploreFeed.state.hideIndicator ? 0 : exploreFeed.important.length}
         onExploreClick={() => whenUnsavedNavigationAllows(() => handleOpenExplore())}
-        onProjectSectionClick={(section) => {
-          whenUnsavedNavigationAllows(() => handleProjectNavSection(section));
+        onProjectSectionClick={(section, projectId) => {
+          whenUnsavedNavigationAllows(() => handleProjectNavSection(section, projectId));
         }}
         onSwitchProject={(projectId) => {
           whenUnsavedNavigationAllows(() => {
@@ -8845,6 +8848,8 @@ export default function App() {
                 onBack={() => handleOpenProjectOverview(activeProjectId, "overview")}
                 onOpenChat={handleOpenChatFromHome}
                 onNewChat={() => handleNewChatFromProject(activeProjectId)}
+                canDeleteChat={workspaceSidebarOn ? canDeleteChat : undefined}
+                onDeleteChats={workspaceSidebarOn ? (chatIds, done) => setPendingBulkChatDelete({ ids: chatIds, done }) : undefined}
               />
             ) : projectBrowseMode === "activity" && activeProjectId && projectActivityNavigationContext ? (
               <ActivityLibrary
