@@ -1396,6 +1396,12 @@ the Constellations deleted in the session (`deletedConstellationIds`); Original 
      `pointermove` outside the sidebar and its menus releases the hold.
 - Also removed two keyboard selectors for elements that no longer exist (Organization group toggle, rail menu).
 
+### Secondary Sidebar simplification (13 Dec 2026)
+- Panel headers show the title only: the "· N" counts are removed from every preview panel, and the redundant global
+  subtitles ("Projects you're a member of", "All chats: Ask Luxia and every Project you can open") are gone. Project
+  panels keep their one scope line (the Project's name), so the context stays clear. The `count` prop of
+  `SidebarSecondaryRail` is removed (preview-only; Original never used it).
+
 ### Still open
 - Four-reviewer AI implementation review of this milestone and its review package (AI assessment, not user testing).
 - Queued, in the owner's order: Secondary Sidebar simplification · Constellation selector and settings labels ·

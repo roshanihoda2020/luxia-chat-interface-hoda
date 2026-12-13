@@ -1050,7 +1050,6 @@ function SidebarSecondaryRail({
   listKeyboard = false,
   emptyLabel,
   surface,
-  count,
   subtitle,
   listFooter,
 }: {
@@ -1077,9 +1076,8 @@ function SidebarSecondaryRail({
   status?: string | null;
   /** ↑/↓ move between the search field and the list rows. */
   listKeyboard?: boolean;
-  /** Preview (v3.1): flat surface instead of the gradient, a count after the title and a scope line. */
+  /** Preview (v3.1): flat surface instead of the gradient and a scope line. */
   surface?: string;
-  count?: number;
   subtitle?: string;
   /** Preview (v3.1): a link at the end of the list (also shown when nothing matches). */
   listFooter?: ReactNode;
@@ -1135,7 +1133,6 @@ function SidebarSecondaryRail({
             style={{ color: "rgba(255,255,255,0.92)" }}
           >
             {title}
-            {typeof count === "number" ? <span className="ml-1.5 luxia-type-caption font-normal" style={{ color: "rgba(255,255,255,0.5)" }} data-panel-count="">· {count}</span> : null}
           </p>
           <button
             type="button"
@@ -2435,21 +2432,21 @@ export function LeftNav({
   const previewPanelProps = (kind: FlyoutKind): Partial<Parameters<typeof SidebarSecondaryRail>[0]> => {
     if (!workspace) return {};
     const common = {};
-    if (kind === "projects") return { ...common, title: "Projects", count: switchableProjects.length, subtitle: "Projects you're a member of", listFooter: projectsPageFooter, searchAction: projectSearchAction, toolbar: projectSelectionToolbar };
+    if (kind === "projects") return { ...common, title: "Projects", listFooter: projectsPageFooter, searchAction: projectSearchAction, toolbar: projectSelectionToolbar };
     const scope = projectLabel ?? undefined;
     if (kind === "constellations") return {
-      ...common, count: projectConstellations.length, subtitle: scope,
+      ...common, subtitle: scope,
       searchAction: constellationSearchAction, toolbar: constellationToolbar,
       ...(constellationSelection.selecting ? { rows: selectableRowsFor(constellationResults, constellationSelection, constellationEligible, "constellations", "Constellation", <LuxiaConstellationIcon size={16} color="rgba(255,255,255,0.55)" />, activeConstellationId, "You can't delete this Constellation") } : {}),
     };
-    if (kind === "chats") return { ...common, count: projectChats.filter((item) => item.chatSource !== "galaxy").length, subtitle: scope, searchPlaceholder: "Search chats", closeLabel: "Close Chats", listFooter: projectChatsFooter };
+    if (kind === "chats") return { ...common, subtitle: scope, searchPlaceholder: "Search chats", closeLabel: "Close Chats", listFooter: projectChatsFooter };
     if (kind === "dashboard") return {
-      ...common, title: "Dashboards", closeLabel: "Close Dashboards navigation", count: projectDashboards.length, subtitle: scope,
+      ...common, title: "Dashboards", closeLabel: "Close Dashboards navigation", subtitle: scope,
       searchAction: dashboardSearchAction, toolbar: dashboardToolbar,
       ...(dashboardSelection.selecting ? { rows: selectableRowsFor(dashboardResults, dashboardSelection, dashboardEligible, "dashboards", "Dashboard", <LuxiaDashboardIcon size={16} color="rgba(255,255,255,0.55)" />, activeDashboardId, "Only the Dashboard's creator, a Project Owner or a Project Manager can delete it") } : {}),
     };
-    if (kind === "vidgets") return { ...common, count: projectVidgets.length, subtitle: scope };
-    if (kind === "pipelines") return { ...common, count: projectPipelines.length, subtitle: scope };
+    if (kind === "vidgets") return { ...common, subtitle: scope };
+    if (kind === "pipelines") return { ...common, subtitle: scope };
     return common;
   };
   const findChatPanel = (mode: "desktop" | "mobile") => (
@@ -2457,7 +2454,6 @@ export function LeftNav({
       id={findChatPanelId}
       mode={mode}
       title={findOpenedBy === "search" ? "Search" : "Chats"}
-      count={findOpenedBy === "search" ? undefined : findConversations.length}
       searchPlaceholder={searchMode ? "Search chats, Projects and Constellations" : "Search all chats"}
       noMatchLabel={searchMode ? "No results" : "No matching chats"}
       query={findQuery}
@@ -2470,7 +2466,6 @@ export function LeftNav({
       closeLabel={findOpenedBy === "search" ? "Close Search" : "Close Chats"}
       status={searchResults && findQ ? `${searchResults.total} ${searchResults.total === 1 ? "result" : "results"}` : findStatus}
       listKeyboard
-      subtitle={searchMode ? undefined : "All chats: Ask Luxia and every Project you can open"}
       emptyLabel="No chats yet. Start one with New chat."
       listFooter={workspace ? (
         <button type="button"
