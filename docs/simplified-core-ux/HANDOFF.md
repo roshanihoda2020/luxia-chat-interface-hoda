@@ -1257,7 +1257,9 @@ exists).**
 | Project chat (Constellation) | any member who can open it (`renameChat` rules, unique names) | any member | – | `canDeleteChat` (and never the last chat) | Pin / Unpin / Delete (eligible = deletable) |
 | Galaxy chat | – (named by the Project) | any member | – | never | not selectable ("The Galaxy can't be deleted") |
 | Ask Luxia chat (personal) | owner (always) | owner | – | owner (always) | Pin / Unpin / Delete |
-| Constellation, Dashboard, Vidget, Pipeline | not yet in the sidebar (see Open) | – | – | – | – |
+| Constellation | – (Settings is the row itself) | – | – | Owner, Manager (`canDeleteConstellation`) | Delete (Owner, Manager) |
+| Dashboard | Owner, Manager or its creator (`canRenameDashboard`) | – | – | same (`canDeleteDashboard`) | Delete (eligible = deletable) |
+| Vidget, Pipeline | – | – | – | no delete exists in the prototype (none invented) | – |
 
 **Where:** Projects panel (⋯ + Select), global Chats / Search panel (⋯ + Select, Ask Luxia included), Project Chats
 panel (⋯ now Rename · Pin · Delete; its existing Select gains Pin / Unpin), Recent Activity (⋯ with the same actions).
@@ -1279,10 +1281,15 @@ empty (existing store rule); deleting an open Project chat or Project uses the e
 rename Enter / Escape, filtered Select all, hidden selections, mixed-permission bulk Project delete, bulk chat
 Pin / Unpin / Delete, Project Chats Pin and Galaxy exclusion, phone ⋯ visibility. `p2m4` menu wording updated.
 
-**Open (this milestone):** Constellations (Settings, Delete via `handleDeleteConstellationSettings` /
-`canDeleteConstellation`) and Dashboards (rename / delete via `projectDashboardStore`, `canEditDashboard` /
-`canDeleteDashboard`) panels still use their older rows without ⋯ or Select; Vidgets and Pipelines have no delete in
-the prototype stores (no action is invented).
+**Constellations and Dashboards panels:** their rows gain the ⋯ (Dashboards: Rename… / Delete Dashboard…;
+Constellations: Delete Constellation…) and the Select pattern (Delete). Bulk Constellation delete uses one state
+update (`removeConstellations`, shared with the settings page's single delete); bulk Dashboard delete re-checks each
+Dashboard's rule before `deleteProjectDashboard`. Test: new `p5m2` (12 checks: Analyst sees no destructive action,
+Manager deletes two Constellations with one confirmation, renames and deletes Dashboards).
+**Defect found (pre-existing, prototype):** deleting a *seeded* Constellation (also from its settings page) never
+removed it from the lists, because its settings record falls back to the seed. The Simplified Core UX now remembers
+the Constellations deleted in the session (`deletedConstellationIds`); Original mode is unchanged.
+**To verify next:** what happens to chats of a deleted Constellation (unchanged existing rule; not yet checked).
 
 ### Still open
 - Four-reviewer AI implementation review of this milestone and its review package (AI assessment, not user testing).

@@ -99,6 +99,13 @@ export interface SidebarWorkspace {
   onArchiveProject: (projectId: string) => void;
   onDeleteProject: (projectId: string) => void;
   onDeleteProjects: (projectIds: string[], done: (failedIds: string[]) => void) => void;
+  /** The current Project's Dashboards: Rename / Delete by the existing Dashboard rules (Owner, Manager or creator). */
+  dashboardPermissions: (dashboardId: string) => { rename: boolean; delete: boolean };
+  onRenameDashboard: (dashboardId: string) => void;
+  onDeleteDashboards: (dashboardIds: string[], done: (failedIds: string[]) => void) => void;
+  /** The current Project's Constellations: Delete by the existing rule (Owner, Manager). */
+  canDeleteConstellations: boolean;
+  onDeleteConstellations: (constellationIds: string[], done: (failedIds: string[]) => void) => void;
 }
 
 type Icon = (props: LuxiaIconProps) => ReactElement;

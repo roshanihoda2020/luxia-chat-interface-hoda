@@ -250,6 +250,11 @@ import {
   ProjectDashboardsPage,
   listProjectDashboards,
   useProjectDashboards,
+  getProjectDashboard,
+  renameProjectDashboard,
+  deleteProjectDashboard,
+  canRenameDashboard,
+  canDeleteDashboard,
   ChatsLibrary,
   ConstellationsLibrary,
   ActivityLibrary,
@@ -1304,12 +1309,15 @@ export default function App() {
     return map;
   });
   const [runtimeConstellations, setRuntimeConstellations] = useState<Constellation[]>([]);
+  // Simplified Core UX: Constellations deleted in this session (seeded ones fall back to their seed record, so the
+  // settings removal alone never took them out of the lists). Original mode keeps its behaviour.
+  const [deletedConstellationIds, setDeletedConstellationIds] = useState<ReadonlySet<string>>(() => new Set());
   const allConstellations = useMemo(
     () => applyConstellationNameOverrides(
-      [...CONSTELLATIONS, ...runtimeConstellations],
+      [...CONSTELLATIONS, ...runtimeConstellations].filter((item) => !deletedConstellationIds.has(item.id)),
       constellationSettingsById,
     ),
-    [runtimeConstellations, constellationSettingsById],
+    [runtimeConstellations, constellationSettingsById, deletedConstellationIds],
   );
   // File-in-use by document: every Constellation PDF file that carries a
   // Data Source document reference counts as an attachment of that document.
@@ -4717,24 +4725,31 @@ export default function App() {
     constellationId: string,
   ) {
     if (!guardConstellationDelete(projectId)) return;
+    removeConstellations(projectId, [constellationId]);
+    handleOpenConstellationsList(projectId);
+  }
+
+  /** Removes Constellations of one Project in a single state update (one or several, e.g. from the sidebar). */
+  function removeConstellations(projectId: string, constellationIds: readonly string[]) {
+    const ids = new Set(constellationIds);
+    if (isCoreUxPreview()) setDeletedConstellationIds((prev) => new Set([...prev, ...ids]));
     const nextSettings = { ...constellationSettingsById };
-    delete nextSettings[constellationId];
-    const nextRuntime = runtimeConstellations.filter((item) => item.id !== constellationId);
-    const nextAll = allConstellations.filter((item) => item.id !== constellationId);
+    ids.forEach((id) => { delete nextSettings[id]; });
+    const nextRuntime = runtimeConstellations.filter((item) => !ids.has(item.id));
+    const nextAll = allConstellations.filter((item) => !ids.has(item.id));
 
     setConstellationSettingsById(nextSettings);
     setCapabilityBundlesById((prev) => {
       const next = { ...prev };
-      delete next[constellationId];
+      ids.forEach((id) => { delete next[id]; });
       return next;
     });
     setRuntimeConstellations(nextRuntime);
     syncHomeProjectDerivedCounts(projectId, {
       settingsById: nextSettings,
       constellations: nextAll,
-      omitConstellationIds: new Set([constellationId]),
+      omitConstellationIds: ids,
     });
-    handleOpenConstellationsList(projectId);
   }
 
   /**
@@ -7901,7 +7916,9 @@ export default function App() {
   // Sidebar resource management (Simplified Core UX): one rename dialog and the bulk confirmations, reusing the
   // existing handlers and rules (renameChat, handleRenameProject, the Ask Luxia store, handleDeleteChats,
   // handleDeleteProject with its guard).
-  const [sidebarRename, setSidebarRename] = useState<{ kind: "project" | "chat" | "ask"; id: string; value: string; error: string | null } | null>(null);
+  const [sidebarRename, setSidebarRename] = useState<{ kind: "project" | "chat" | "ask" | "dashboard"; id: string; value: string; error: string | null } | null>(null);
+  const [pendingBulkDashboardDelete, setPendingBulkDashboardDelete] = useState<{ ids: string[]; done: (failedIds: string[]) => void } | null>(null);
+  const [pendingBulkConstellationDelete, setPendingBulkConstellationDelete] = useState<{ projectId: string; ids: string[]; done: (failedIds: string[]) => void } | null>(null);
   const [pendingBulkConversationDelete, setPendingBulkConversationDelete] = useState<{ keys: string[]; done: (failedKeys: string[]) => void } | null>(null);
   const [pendingBulkProjectDelete, setPendingBulkProjectDelete] = useState<{ ids: string[]; skipped: string[]; done: (failedIds: string[]) => void } | null>(null);
   // Pinned chats in the Primary Sidebar: the user's order (per user; prototype storage only). Project chats keep
@@ -8176,6 +8193,18 @@ export default function App() {
         if (chat && chat.chatType !== "galaxy") setSidebarRename({ kind: "chat", id: item.id, value: chat.label, error: null });
       },
       onDeleteConversations: (keys, done) => setPendingBulkConversationDelete({ keys, done }),
+      dashboardPermissions: (dashboardId) => {
+        const dashboard = contextProjectId ? listProjectDashboards(contextProjectId).find((item) => item.id === dashboardId) : undefined;
+        const input = { projectRole: contextProjectMembership?.projectRole, dashboardOwnerId: dashboard?.createdByUserId ?? "", currentUserId: prototypeUserId };
+        return { rename: Boolean(dashboard) && canRenameDashboard(input), delete: Boolean(dashboard) && canDeleteDashboard(input) };
+      },
+      onRenameDashboard: (dashboardId) => {
+        const dashboard = contextProjectId ? listProjectDashboards(contextProjectId).find((item) => item.id === dashboardId) : undefined;
+        if (dashboard) setSidebarRename({ kind: "dashboard", id: dashboardId, value: dashboard.name, error: null });
+      },
+      onDeleteDashboards: (dashboardIds, done) => setPendingBulkDashboardDelete({ ids: dashboardIds, done }),
+      canDeleteConstellations: canDeleteConstellation(contextProjectMembership?.projectRole),
+      onDeleteConstellations: (constellationIds, done) => { if (contextProjectId) setPendingBulkConstellationDelete({ projectId: contextProjectId, ids: constellationIds, done }); },
       canDeleteConversation: (item) => (item.kind === "ask"
         ? true
         : canDeleteChat(item.id) && workingAccessibleChats.some((chat) => chat.id !== item.id)),
@@ -10775,7 +10804,7 @@ export default function App() {
       {sidebarRename ? (
         <LuxiaAiRenameDialog
           open
-          title={sidebarRename.kind === "project" ? "Rename Project" : sidebarRename.kind === "chat" ? "Rename chat" : "Rename conversation"}
+          title={sidebarRename.kind === "project" ? "Rename Project" : sidebarRename.kind === "chat" ? "Rename chat" : sidebarRename.kind === "dashboard" ? "Rename Dashboard" : "Rename conversation"}
           value={sidebarRename.value}
           error={sidebarRename.error}
           onChange={(value) => setSidebarRename((current) => (current ? { ...current, value, error: null } : current))}
@@ -10789,6 +10818,10 @@ export default function App() {
               handleRenameProject(id, name);
             } else if (kind === "ask") {
               renameLuxiaAiConversation(prototypeUserId, id, name);
+            } else if (kind === "dashboard") {
+              const dashboard = getProjectDashboard(id);
+              if (!dashboard || !canRenameDashboard({ projectRole: projectRoleFor(dashboard.projectId), dashboardOwnerId: dashboard.createdByUserId, currentUserId: prototypeUserId })) { toast.error(PROJECT_ACTION_DENIED_MESSAGE); setSidebarRename(null); return; }
+              renameProjectDashboard(id, name);
             } else {
               const error = renameChat(id, name);
               if (error) { setSidebarRename((current) => (current ? { ...current, error } : current)); return; }
@@ -10819,6 +10852,53 @@ export default function App() {
               if (deleted > 0) toast(`${deleted} ${deleted === 1 ? "conversation" : "conversations"} deleted`, { id: "chats-bulk-deleted" });
               if (failed.length > 0) toast.error(`${failed.length} ${failed.length === 1 ? "conversation" : "conversations"} couldn't be deleted`, { id: "chats-bulk-failed" });
               done(failed);
+            }}
+          />
+        );
+      })() : null}
+      {pendingBulkDashboardDelete ? (() => { // Dashboards: each checked again against the Dashboard rules
+        const n = pendingBulkDashboardDelete.ids.length;
+        return (
+          <DeleteChatDialog
+            open
+            entityName={`${n} ${n === 1 ? "Dashboard" : "Dashboards"}`}
+            title={`Delete ${n} ${n === 1 ? "Dashboard" : "Dashboards"}?`}
+            description={<p>Saved outputs stay in the Project. This action cannot be undone.</p>}
+            confirmLabel="Delete"
+            onClose={() => setPendingBulkDashboardDelete(null)}
+            onDelete={() => {
+              const { ids, done } = pendingBulkDashboardDelete;
+              const failed = ids.filter((id) => {
+                const dashboard = getProjectDashboard(id);
+                if (!dashboard || !canDeleteDashboard({ projectRole: projectRoleFor(dashboard.projectId), dashboardOwnerId: dashboard.createdByUserId, currentUserId: prototypeUserId })) return true;
+                return !deleteProjectDashboard(id);
+              });
+              const deleted = ids.length - failed.length;
+              if (deleted > 0) toast(`${deleted} ${deleted === 1 ? "Dashboard" : "Dashboards"} deleted`, { id: "dashboards-bulk-deleted" });
+              if (failed.length > 0) toast.error(PROJECT_ACTION_DENIED_MESSAGE, { id: "dashboards-bulk-failed" });
+              done(failed);
+            }}
+          />
+        );
+      })() : null}
+      {pendingBulkConstellationDelete ? (() => { // Constellations: Owner / Manager only (guardConstellationDelete)
+        const n = pendingBulkConstellationDelete.ids.length;
+        const names = pendingBulkConstellationDelete.ids.map((id) => allConstellations.find((item) => item.id === id)?.label).filter(Boolean).join(", ");
+        return (
+          <DeleteChatDialog
+            open
+            entityName={`${n} ${n === 1 ? "Constellation" : "Constellations"}`}
+            title={`Delete ${n} ${n === 1 ? "Constellation" : "Constellations"}?`}
+            description={<p>{names}. This action cannot be undone.</p>}
+            confirmLabel="Delete"
+            onClose={() => setPendingBulkConstellationDelete(null)}
+            onDelete={() => {
+              const { projectId, ids, done } = pendingBulkConstellationDelete;
+              if (!guardConstellationDelete(projectId)) { done(ids); return; }
+              removeConstellations(projectId, ids);
+              if ((appView === "constellation-settings" || appView === "constellation-create") && settingsConstellationId && ids.includes(settingsConstellationId)) handleOpenConstellationsList(projectId);
+              toast(`${ids.length} ${ids.length === 1 ? "Constellation" : "Constellations"} deleted`, { id: "constellations-bulk-deleted" });
+              done([]);
             }}
           />
         );

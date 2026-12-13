@@ -15,7 +15,7 @@ import {
 import { Check, ChevronDown, ChevronRight, Compass, ListChecks, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Plus, Trash2, Users, WandSparkles, X } from "lucide-react";
 import { ENABLE_CHATS_BULK_DELETE } from "@/app/features/navigation/chatsBulkDelete"; // [chats bulk delete]
 import { BulkSelectButton, BulkSelectionToolbar, SelectableRow, useBulkSelection, type BulkAction } from "@/app/features/navigation/BulkSelection";
-import { conversationActions, projectRowActions, RowActionsMenu, RowTouchContext } from "@/app/features/navigation/RowActionsMenu"; // [chats bulk delete]
+import { conversationActions, projectRowActions, RowActionsMenu, RowTouchContext, type RowActions } from "@/app/features/navigation/RowActionsMenu"; // [chats bulk delete]
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -717,23 +717,43 @@ function ProjectDisclosureSection({
   );
 }
 
-function FlyoutNavRow({
+function FlyoutNavRow(props: {
+  icon: NavIconComponent;
+  label: string;
+  active?: boolean;
+  href?: string;
+  onClick?: () => void;
+  /** Simplified Core UX: the row's ⋯ menu (RowActionsMenu), at the end of the row. */
+  actions?: RowActions;
+}) {
+  if (!props.actions) return <FlyoutNavRowBase {...props} />;
+  return (
+    <div className="group/prow relative">
+      <FlyoutNavRowBase {...props} reserveEnd />
+      <RowActionsMenu actions={props.actions} visible={Boolean(props.active)} />
+    </div>
+  );
+}
+
+function FlyoutNavRowBase({
   icon: Icon,
   label,
   active,
   href,
   onClick,
+  reserveEnd = false,
 }: {
   icon: NavIconComponent;
   label: string;
   active?: boolean;
   href?: string;
   onClick?: () => void;
+  reserveEnd?: boolean;
 }) {
   const activeBg = "rgba(255,255,255,0.07)";
   const idleHoverBg = "rgba(255,255,255,0.05)";
   const className =
-    "w-full flex items-center gap-3 rounded-[10px] px-3.5 h-[40px] text-left no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(150,219,251,0.45)]";
+    `w-full flex items-center gap-3 rounded-[10px] px-3.5 ${reserveEnd ? "pr-10" : ""} h-[40px] text-left no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(150,219,251,0.45)]`;
   const style = { background: active ? activeBg : "transparent" } as const;
 
   const content = (
@@ -1285,6 +1305,8 @@ export function LeftNav({
   // The global Chats panel and the Projects panel use the same selection pattern.
   const findSelection = useBulkSelection();
   const projectSelection = useBulkSelection();
+  const constellationSelection = useBulkSelection();
+  const dashboardSelection = useBulkSelection();
   const chatSelecting = chatSelection.selecting;
   const selectedChatIds = chatSelection.selected;
   const exitChatSelection = chatSelection.exit;
@@ -1580,7 +1602,13 @@ export function LeftNav({
   // [chats bulk delete] closing the Chats panel ends selection mode.
   useEffect(() => { if (flyout !== "chats") exitChatSelection(); }, [flyout, exitChatSelection]);
   const exitFindSelection = findSelection.exit, exitProjectSelection = projectSelection.exit;
-  useEffect(() => { if (flyout !== "findchat") exitFindSelection(); if (flyout !== "projects") exitProjectSelection(); }, [flyout, exitFindSelection, exitProjectSelection]);
+  const exitConstellationSelection = constellationSelection.exit, exitDashboardSelection = dashboardSelection.exit;
+  useEffect(() => {
+    if (flyout !== "findchat") exitFindSelection();
+    if (flyout !== "projects") exitProjectSelection();
+    if (flyout !== "constellations") exitConstellationSelection();
+    if (flyout !== "dashboard") exitDashboardSelection();
+  }, [flyout, exitFindSelection, exitProjectSelection, exitConstellationSelection, exitDashboardSelection]);
 
   // [workspace default layout] open the Chats panel once per workspace entry, reveal the current Chat.
   const workspaceOpenToken = workspaceChatsPanel?.openToken ?? 0;
@@ -1676,12 +1704,14 @@ export function LeftNav({
         if (chatSelecting) { exitChatSelection(); return; }
         if (findSelection.selecting) { findSelection.exit(); return; }
         if (projectSelection.selecting) { projectSelection.exit(); return; }
+        if (constellationSelection.selecting) { constellationSelection.exit(); return; }
+        if (dashboardSelection.selecting) { dashboardSelection.exit(); return; }
         closeFlyout({ restoreFocus: true });
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [flyout, closeFlyout, chatSelecting, exitChatSelection, findSelection, projectSelection]);
+  }, [flyout, closeFlyout, chatSelecting, exitChatSelection, findSelection, projectSelection, constellationSelection, dashboardSelection]);
 
   // v3.1: Find a chat is a temporary search; a press outside the sidebar closes it and is consumed (it never
   // activates what is underneath). The original resource panels stay open, as in the original sidebar.
@@ -1762,6 +1792,7 @@ export function LeftNav({
         icon={LuxiaConstellationIcon}
         label={item.label}
         active={activeConstellationId === item.id}
+        actions={workspace?.canDeleteConstellations ? { label: `Actions for ${item.label}`, items: [{ key: "delete", label: "Delete Constellation…", destructive: true, opensDialog: true, onSelect: () => window.setTimeout(() => workspace.onDeleteConstellations([item.id], () => undefined), 0) }] } : undefined}
         href={projectId ? getConstellationSettingsPath(projectId, item.id) : undefined}
         onClick={() => {
           if (!projectId) return;
@@ -1835,6 +1866,7 @@ export function LeftNav({
         icon={LuxiaDashboardIcon}
         label={item.label}
         active={activeDashboardId === item.id}
+        actions={workspace ? dashboardActions(item) : undefined}
         href={projectId ? getDashboardPath(projectId, item.id) : undefined}
         onClick={() => {
           if (!projectId) return;
@@ -1995,6 +2027,54 @@ export function LeftNav({
       ) : []}
     />
   ) : null;
+
+  function dashboardActions(item: LeftNavDashboardPreview): RowActions | undefined {
+    if (!workspace) return undefined;
+    const may = workspace.dashboardPermissions(item.id);
+    const items = [
+      ...(may.rename ? [{ key: "rename", label: "Rename…", opensDialog: true, onSelect: () => window.setTimeout(() => workspace.onRenameDashboard(item.id), 0) }] : []),
+      ...(may.delete ? [{ key: "delete", label: "Delete Dashboard…", destructive: true, opensDialog: true, onSelect: () => window.setTimeout(() => workspace.onDeleteDashboards([item.id], () => undefined), 0) }] : []),
+    ];
+    return items.length ? { label: `Actions for ${item.label}`, items } : undefined;
+  }
+  // Constellations and Dashboards panels: the same Select pattern (Delete only; eligibility = the existing rules).
+  const constellationResults = constellationQuery.trim() ? constellationSearchRows : quickConstellations;
+  const constellationEligible = workspace?.canDeleteConstellations ? projectConstellations.map((item) => item.id) : [];
+  const constellationSearchAction = workspace && constellationEligible.length && !constellationSelection.selecting ? (
+    <BulkSelectButton onClick={constellationSelection.start} title="Select Constellations to delete several at once" prefix="constellations" />
+  ) : null;
+  const constellationToolbar = workspace && constellationSelection.selecting ? (
+    <BulkSelectionToolbar
+      selection={constellationSelection}
+      eligibleIds={constellationEligible}
+      visibleIds={constellationResults.map((item) => item.id).filter((id) => constellationEligible.includes(id))}
+      searching={Boolean(constellationQuery.trim())}
+      noun={["Constellation", "Constellations"]}
+      prefix="constellations"
+      onDelete={(ids) => workspace.onDeleteConstellations(ids, (failed) => (failed.length ? constellationSelection.set(failed) : constellationSelection.exit()))}
+    />
+  ) : null;
+  const dashboardResults = dashboardQuery.trim() ? dashboardSearchRows : quickDashboardOutputs;
+  const dashboardEligible = workspace ? projectDashboards.filter((item) => workspace.dashboardPermissions(item.id).delete).map((item) => item.id) : [];
+  const dashboardSearchAction = workspace && dashboardEligible.length && !dashboardSelection.selecting ? (
+    <BulkSelectButton onClick={dashboardSelection.start} title="Select Dashboards to delete several at once" prefix="dashboards" />
+  ) : null;
+  const dashboardToolbar = workspace && dashboardSelection.selecting ? (
+    <BulkSelectionToolbar
+      selection={dashboardSelection}
+      eligibleIds={dashboardEligible}
+      visibleIds={dashboardResults.map((item) => item.id).filter((id) => dashboardEligible.includes(id))}
+      searching={Boolean(dashboardQuery.trim())}
+      noun={["Dashboard", "Dashboards"]}
+      prefix="dashboards"
+      onDelete={(ids) => workspace.onDeleteDashboards(ids, (failed) => (failed.length ? dashboardSelection.set(failed) : dashboardSelection.exit()))}
+    />
+  ) : null;
+  const selectableRowsFor = (items: { id: string; label: string }[], selection: typeof constellationSelection, eligible: string[], prefix: string, noun: string, icon: ReactNode, active: string | null | undefined, why: string) =>
+    items.map((item) => (
+      <SelectableRow key={item.id} id={item.id} label={item.label} icon={icon} checked={selection.selected.has(item.id)} onToggle={() => selection.toggle(item.id)}
+        eligible={eligible.includes(item.id)} ineligibleTitle={why} current={active === item.id} prefix={prefix} noun={noun} />
+    ));
 
   const dashboardRows = dashboardQuery.trim()
     ? dashboardSearchRows.map(renderDashboardRow)
@@ -2274,9 +2354,17 @@ export function LeftNav({
     const common = {};
     if (kind === "projects") return { ...common, title: "Projects", count: switchableProjects.length, subtitle: "Projects you're a member of", listFooter: projectsPageFooter, searchAction: projectSearchAction, toolbar: projectSelectionToolbar };
     const scope = projectLabel ?? undefined;
-    if (kind === "constellations") return { ...common, count: projectConstellations.length, subtitle: scope };
+    if (kind === "constellations") return {
+      ...common, count: projectConstellations.length, subtitle: scope,
+      searchAction: constellationSearchAction, toolbar: constellationToolbar,
+      ...(constellationSelection.selecting ? { rows: selectableRowsFor(constellationResults, constellationSelection, constellationEligible, "constellations", "Constellation", <LuxiaConstellationIcon size={16} color="rgba(255,255,255,0.55)" />, activeConstellationId, "You can't delete this Constellation") } : {}),
+    };
     if (kind === "chats") return { ...common, count: projectChats.filter((item) => item.chatSource !== "galaxy").length, subtitle: scope, searchPlaceholder: "Search chats", closeLabel: "Close Chats", listFooter: projectChatsFooter };
-    if (kind === "dashboard") return { ...common, title: "Dashboards", closeLabel: "Close Dashboards navigation", count: projectDashboards.length, subtitle: scope };
+    if (kind === "dashboard") return {
+      ...common, title: "Dashboards", closeLabel: "Close Dashboards navigation", count: projectDashboards.length, subtitle: scope,
+      searchAction: dashboardSearchAction, toolbar: dashboardToolbar,
+      ...(dashboardSelection.selecting ? { rows: selectableRowsFor(dashboardResults, dashboardSelection, dashboardEligible, "dashboards", "Dashboard", <LuxiaDashboardIcon size={16} color="rgba(255,255,255,0.55)" />, activeDashboardId, "Only the Dashboard's creator, a Project Owner or a Project Manager can delete it") } : {}),
+    };
     if (kind === "vidgets") return { ...common, count: projectVidgets.length, subtitle: scope };
     if (kind === "pipelines") return { ...common, count: projectPipelines.length, subtitle: scope };
     return common;
