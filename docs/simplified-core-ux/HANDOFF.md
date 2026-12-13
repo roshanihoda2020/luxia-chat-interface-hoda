@@ -1331,6 +1331,16 @@ the Constellations deleted in the session (`deletedConstellationIds`); Original 
   Projects limited to the user's memberships, Home total = sidebar total, See all results, ⌘K focus, Chats panel
   stays chats-only.
 
+### N-10 resolved: private Data Source names in chat answers (13 Dec 2026)
+- Cause (on main since Aug–Sep 2026): simulated Constellation chat and Galaxy answers listed every connected Data
+  Source by name. Using a Constellation needs only active Project membership (existing rule in
+  `evaluateConstellationUseAccess`, unchanged), so a member could read the name of another user's private source.
+- Fix (both modes, display only, no authorization change): `answerSourceLabel()` in `App.tsx` shows a private
+  source's name only to its owner or to users an Access Level grants a permission
+  (`resolveUserDataSourceAccess`); everyone else reads "Private Data Source". Organizational sources keep their names.
+- Test `p5n10` (8 checks, preview and Original): user-05 in Constellation name 01 no longer sees "Data source name 04".
+- Production: answers and citations must apply the same rule server-side.
+
 ### Still open
 - Four-reviewer AI implementation review of this milestone and its review package (AI assessment, not user testing).
 - Queued, in the owner's order: Secondary Sidebar simplification · Constellation selector and settings labels ·

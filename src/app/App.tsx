@@ -5878,6 +5878,16 @@ export default function App() {
   }
 
 
+  /**
+   * The name a chat answer may show for a connected Data Source. Using a Constellation needs only Project membership
+   * (existing rule), but a private Data Source's name is shown only to its owner or to users an Access Level grants
+   * access; everyone else sees "Private Data Source" (N-10).
+   */
+  function answerSourceLabel(source: { id: string; name: string; ownership: string }): string {
+    if (source.ownership !== "private") return source.name;
+    return resolveUserDataSourceAccess(prototypeUserId, source.id, accessLevelsState, dataSourcesState).permission ? source.name : "Private Data Source";
+  }
+
   function handleOpenConstellationFromProject(projectId: string, constellationId: string) {
     const constellation = allConstellations.find(
       (entry) => entry.id === constellationId && entry.projectId === projectId,
@@ -6837,7 +6847,7 @@ export default function App() {
         : undefined;
       const chatSources = (constellationRecord?.connectedSources ?? []).map((source) => ({
         id: `${aid}-${source.id}`,
-        label: source.name,
+        label: answerSourceLabel(source),
       }));
       setChatMessages(p => ({
         ...p,
@@ -6945,7 +6955,7 @@ export default function App() {
     };
     const accessibleSources = (matchedRecord?.connectedSources ?? []).map((source) => ({
       id: `src-${source.id}`,
-      label: source.name,
+      label: answerSourceLabel(source),
       description:
         `${source.type === "pdf" ? "PDF" : source.type === "csv" ? "CSV" : "Database"} · ${
           source.ownership === "organizational" ? "Organizational" : "Private"
