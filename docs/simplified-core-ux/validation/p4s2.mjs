@@ -100,4 +100,15 @@ await key("Enter", "Enter", 13); await sleep(1300);
 b.ok((await path()).startsWith("/projects/project-07") && (await b.ev(`document.querySelector("${S} [data-sidebar-switcher-name]")?.innerText`)) === "Project name 07", "Enter switches the Project; the header names it", await path());
 b.ok(await b.ev(`document.activeElement && document.activeElement !== document.body`), "focus is not left on <body> after a switch");
 
+// 6 · Review M2: inside Project 02 (pinned and recently opened) the Projects panel lists it once in the short
+// groups, with one ✓; All Projects A–Z stays complete.
+await b.go("/projects/project-02" + E, 2600);
+await b.click(`${S} [data-sidebar-switcher]`, { scroll: false }); await sleep(500);
+await b.ev(`document.querySelector("${Q} [data-finder-footer=all]")?.click()`); await sleep(800);
+const r2 = await b.ev(`(() => { const groups = [...document.querySelectorAll("${PANEL} [role=group]")].map((g) => ({ label: g.getAttribute("aria-label"), rows: [...g.querySelectorAll("[data-switcher-row]")].map((r) => r.innerText.split("\\n")[0]) }));
+  const short = groups.filter((g) => !/All Projects/i.test(g.label)).flatMap((g) => g.rows);
+  return { groups: groups.map((g) => g.label + ":" + g.rows.length), dupes: short.filter((x, i) => short.indexOf(x) !== i), checks: document.querySelectorAll("${PANEL} [data-switcher-row] svg.lucide-check").length,
+    current: document.querySelectorAll("${PANEL} [data-switcher-row][aria-current]").length, az: groups.find((g) => /All Projects/i.test(g.label))?.rows.length }; })()`);
+b.ok(r2.dupes.length === 0 && r2.checks === 1 && r2.az === total, "Projects panel: no repeats in the short groups, one ✓, A–Z complete", r2);
+await b.ev(`document.querySelector("[aria-label='Close Projects navigation']")?.click()`); await sleep(300);
 process.exit(b.done() ? 1 : 0);

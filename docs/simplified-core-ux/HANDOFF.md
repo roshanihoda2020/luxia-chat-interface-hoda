@@ -1085,6 +1085,10 @@ Owner approval of the read-only review `02_UX_Expert_Audits/2026-12-13_Luxia_Nav
   Projects 02–05 left at a chat, Galaxy, Dashboards and Constellations, each opened from all three sidebar entries;
   current Project; no captions; Find a chat resumes the exact chat with its tab and draft; direct links; Back/Forward;
   guard), 25/25. `p4s2` §3 updated (Overview instead of the last place).
+- **M2 · Projects panel lists each Project once in the short groups, with one ✓ (recommended).** Recently opened
+  leaves out Pinned Projects (the quick switch's existing rule); the current Project carries its ✓ and "current" only
+  on its first row; All Projects A–Z stays complete. `LeftNav.tsx` `unifiedProjectRows`. Test: `p4s2` §6 (no repeats,
+  one ✓, A–Z = 48).
 
 ## 10. Test results (latest checkpoint)
 

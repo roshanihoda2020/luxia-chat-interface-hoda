@@ -2080,14 +2080,18 @@ export function LeftNav({
   }
 
   // Preview (v3.1): the original Projects panel with Pinned / Recently opened / All A–Z; a pick opens that Project's Overview.
+  // The current Project carries its ✓ (and "current") once: on its first row in the panel.
+  let currentProjectMarked = false;
   const unifiedProjectRow = (item: LeftNavProjectPreview) => {
+    const isCurrent = projectId === item.id && !currentProjectMarked;
+    if (isCurrent) currentProjectMarked = true;
     return (
       <PanelRow
         key={item.id}
         icon={LuxiaProjectsIcon}
         label={item.label}
         meta={item.projectRole ?? NO_PROJECT_ROLE_LABEL}
-        current={projectId === item.id}
+        current={isCurrent}
         lines={3}
         href={getProjectPath(item.id)}
         onClick={() => navigateAndCloseFlyout(() => { workspace?.onOpenProject(item.id); onMobileClose?.(); })}
@@ -2099,8 +2103,10 @@ export function LeftNav({
     if (!workspace) return null;
     if (projectQuery.trim()) return projectSearchRows.map(unifiedProjectRow);
     const byIdMap = new Map(switchableProjects.map((item) => [item.id, item]));
-    const recentIds = [...new Set(workspace.recentProjectIds ?? [])].filter((id) => byIdMap.has(id)).slice(0, 5);
     const pinnedIds = (workspace.pinnedProjectIds ?? []).filter((id) => byIdMap.has(id));
+    // Each Project appears once in the short groups: Recently opened leaves out Pinned Projects (the quick
+    // switch's rule). All Projects A–Z stays complete.
+    const recentIds = [...new Set(workspace.recentProjectIds ?? [])].filter((id) => byIdMap.has(id) && !pinnedIds.includes(id)).slice(0, 5);
     return (
       <>
         {pinnedIds.length ? <PanelGroup label="Pinned">{pinnedIds.map((id) => unifiedProjectRow(byIdMap.get(id)!))}</PanelGroup> : null}
