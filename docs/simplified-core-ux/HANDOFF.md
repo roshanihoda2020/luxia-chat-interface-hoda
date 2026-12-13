@@ -1341,6 +1341,30 @@ the Constellations deleted in the session (`deletedConstellationIds`); Original 
 - Test `p5n10` (8 checks, preview and Original): user-05 in Constellation name 01 no longer sees "Data source name 04".
 - Production: answers and citations must apply the same rule server-side.
 
+### Final navigation refinement · W2 Organization Secondary Sidebar (owner, 13 Dec 2026)
+- **Organization** is one Primary Sidebar row (rail: one icon) that opens its own Secondary Sidebar, like Projects and
+  Chats. The expandable group, its session memory and the rail dropdown are removed: no layout shift (bottom rows keep
+  their position; at 1280×720 every Project page stays visible).
+- **Panel rows** (existing destinations and rules, no new capabilities): General settings · Users · Access Levels ·
+  Usage for every organization member (read-only for Members, as on main); Analytics (`canViewOrganizationAnalytics`)
+  and Pipeline Admin (`canAdministerPipelines`) for Org Admins only. No search field (short fixed list). The current
+  Organization page is marked `aria-current`; on an Organization page the Organization row is the selected row.
+- **Settings split:** with the workspace sidebar, Account › Settings shows Personal sections only (Profile, My Data);
+  Organization settings (General, Members, Access & Data, Usage, Analytics) open from the panel in the same dialog,
+  titled "Organization settings" (`LuxiaSettingsDialog` `scope`). Original mode keeps the combined dialog.
+- **Icons:** Organization uses Building2; Access Levels uses Shield (as in the Settings dialog), so it no longer shares
+  the Members & Roles icon.
+- **Phone:** panel rows are 44 px on touch in the new sidebar (shared `PanelRow`, all phone panels); Original unchanged.
+- **Permission questions kept unchanged (existing rules on main, owner/product decision needed, not changed):**
+  1. Members can open Access Levels read-only and read every Access Level (`AccessLevels` page, main). Restricting it
+     would change the authorization model.
+  2. Org Admins can edit non-Owner Project roles from User detail (`canEditProjectRoles={canAdministerAccessLevels}`,
+     unchanged from main). Removing it would change the authorization model.
+- **Rewritten expectations:** `p4s1` section 4 (the expandable group's session memory and auto-open → panel, nothing
+  stored, Recent Activity stays, Organization selected on its pages); top-zone name "Search".
+- **New test `p5o1`** (26 checks): Org Admin and Member destination sets, no layout shift, Settings split, current
+  page, 1280×720 Project fit with Organization open, phone sheet with 44 px rows.
+
 ### Still open
 - Four-reviewer AI implementation review of this milestone and its review package (AI assessment, not user testing).
 - Queued, in the owner's order: Secondary Sidebar simplification · Constellation selector and settings labels ·

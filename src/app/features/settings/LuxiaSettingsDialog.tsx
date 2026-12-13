@@ -49,6 +49,8 @@ interface LuxiaSettingsDialogProps extends Omit<
   onSectionChange: (section: AccountSettingsSectionId) => void;
   user: OrganizationUser;
   canViewOrganizationAnalytics?: boolean;
+  /** Which groups the dialog shows: both (default), or only Personal / only Organization. */
+  scope?: "all" | "personal" | "organization";
 }
 
 export function LuxiaSettingsDialog({
@@ -58,14 +60,16 @@ export function LuxiaSettingsDialog({
   activeSection,
   onSectionChange,
   canViewOrganizationAnalytics = false,
+  scope = "all",
   ...contentProps
 }: LuxiaSettingsDialogProps) {
   const identityLine = `${user.name} · ${user.email}`;
   const contentViewportRef = useRef<HTMLDivElement>(null);
   const [analyticsSession, setAnalyticsSession] = useState(createAnalyticsSession);
   const navGroups = useMemo(
-    () => getAccountSettingsNavGroups({ canViewOrganizationAnalytics }),
-    [canViewOrganizationAnalytics],
+    () => getAccountSettingsNavGroups({ canViewOrganizationAnalytics })
+      .filter((group) => scope === "all" || group.label === (scope === "personal" ? "Personal" : "Organization")),
+    [canViewOrganizationAnalytics, scope],
   );
 
   useEffect(() => {
@@ -106,7 +110,7 @@ export function LuxiaSettingsDialog({
                 className="luxia-type-title-modal text-left"
                 style={{ color: "var(--luxia-text-inverse)" }}
               >
-                Settings
+                {scope === "organization" ? "Organization settings" : "Settings"}
               </DialogTitle>
               <DialogDescription
                 className="mt-1 luxia-type-body-dense text-left"

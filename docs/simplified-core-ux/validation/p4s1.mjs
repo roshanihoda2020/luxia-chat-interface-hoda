@@ -36,7 +36,7 @@ const decoration = () => b.ev(`[...document.querySelectorAll("${S} [data-sidebar
 await b.go("/projects/project-02" + E, 2400);
 await b.go("/" + E, 2600);
 let z = await zones();
-b.ok(z && z.top.length === 3 && /^Home$/.test(z.top[0]) && /New chat/.test(z.top[1]) && /^Search all chats$/.test(z.top[2]), "top zone: Home, New chat, Search", z?.top);
+b.ok(z && z.top.length === 3 && /^Home$/.test(z.top[0]) && /New chat/.test(z.top[1]) && /^Search$/.test(z.top[2]), "top zone: Home, New chat, Search", z?.top);
 b.ok(await b.ev(`/⌘K|Ctrl K/.test(document.querySelector("${S} [data-sidebar-search]")?.innerText || "")`), "Search shows its shortcut hint");
 b.ok(z && z.mid[0] === "Projects" && z.mid[1] === "Chats", "global middle zone starts with Projects and Chats", z?.mid);
 b.ok(z && z.overlines[0]?.toUpperCase() === "RECENT ACTIVITY", "then the Recent Activity section", z?.overlines);
@@ -86,17 +86,17 @@ if (await b.ev(`!!document.querySelector("${S} [data-sidebar-middle]")`)) {
   await shot("project-1280x720");
 } else b.ok(false, "the expanded sidebar can be shown at 1280×720");
 
-// 4 · Review M3: an opened Organization group lasts for the session only; a new session starts closed, so Recent
-// Activity and the lower Project pages are not pushed out on later visits. It opens by itself on its pages.
+// 4 · Organization opens its own Secondary Sidebar (owner, 13 Dec 2026; replaces the expandable group of review M3):
+// nothing is remembered, Recent Activity is never pushed out, and on Organization pages the row carries the selection.
 await b.viewport(1440, 900); await b.go("/" + E, 2600);
 const recentBefore = await b.ev(`document.querySelectorAll("${S} [data-sidebar-activity]").length`);
-await b.ev(`document.querySelector("${S} [data-sidebar-organization] > button")?.click()`); await sleep(500);
-const stored = await b.ev(`({ local: Object.keys(localStorage).filter((k) => /organization-open/.test(k)), session: Object.keys(sessionStorage).filter((k) => /organization-open/.test(k)) })`);
-b.ok(stored.local.length === 0 && stored.session.length === 1, "Organization's open state is kept for the session only (not in localStorage)", stored);
+await b.ev(`(document.querySelector("${S} [data-sidebar-organization] > button") ?? document.querySelector("${S} button[data-sidebar-organization]"))?.click()`); await sleep(500);
+const stored = await b.ev(`({ local: Object.keys(localStorage).filter((k) => /organization-open/.test(k)), session: Object.keys(sessionStorage).filter((k) => /organization-open/.test(k)), panel: !!document.querySelector("[role=navigation][aria-label=Organization]"), recent: document.querySelectorAll("${S} [data-sidebar-activity]").length })`);
+b.ok(stored.local.length === 0 && stored.session.length === 0 && stored.panel && stored.recent === recentBefore, "Organization opens a panel; nothing is stored and Recent Activity stays in view", stored);
 await b.ev(`Object.keys(sessionStorage).filter((k) => /organization-open/.test(k)).forEach((k) => sessionStorage.removeItem(k))`); // a new session
 await b.go("/" + E, 2600);
-const fresh = await b.ev(`({ open: document.querySelector("${S} [data-sidebar-organization] > button")?.getAttribute("aria-expanded"), recent: document.querySelectorAll("${S} [data-sidebar-activity]").length })`);
+const fresh = await b.ev(`({ open: (document.querySelector("${S} [data-sidebar-organization] > button") ?? document.querySelector("${S} button[data-sidebar-organization]"))?.getAttribute("aria-expanded"), recent: document.querySelectorAll("${S} [data-sidebar-activity]").length })`);
 b.ok(fresh.open === "false" && fresh.recent === recentBefore && recentBefore >= 1, "a new session starts with Organization closed and Recent Activity in view", { recentBefore, fresh });
 await b.go("/organization/users" + E, 2600);
-b.ok(await b.ev(`document.querySelector("${S} [data-sidebar-organization] > button")?.getAttribute("aria-expanded") === "true"`), "Organization opens by itself on its own pages");
+b.ok(await b.ev(`(() => { const r = document.querySelector("${S} [data-sidebar-organization] > button") ?? document.querySelector("${S} button[data-sidebar-organization]"); return r?.getAttribute("aria-current") === "page" && r?.getAttribute("aria-expanded") === "false"; })()`), "on its own pages Organization is the selected row (its panel stays closed)");
 process.exit(b.done() ? 1 : 0);
