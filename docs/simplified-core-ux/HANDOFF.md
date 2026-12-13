@@ -1089,6 +1089,10 @@ Owner approval of the read-only review `02_UX_Expert_Audits/2026-12-13_Luxia_Nav
   leaves out Pinned Projects (the quick switch's existing rule); the current Project carries its ✓ and "current" only
   on its first row; All Projects A–Z stays complete. `LeftNav.tsx` `unifiedProjectRows`. Test: `p4s2` §6 (no repeats,
   one ✓, A–Z = 48).
+- **M3 · Organization stays open for the session only (recommended).** `useScopedChoice(key, "session")` keeps the
+  manual open choice in sessionStorage; a new session starts closed, so the group no longer keeps lifting the bottom
+  zone (+112 px) and pushing Recent chats and the lower Project pages out on later visits. It still opens by itself
+  on Organization pages; place, items and permissions unchanged. Test: `p4s1` §4.
 
 ## 10. Test results (latest checkpoint)
 

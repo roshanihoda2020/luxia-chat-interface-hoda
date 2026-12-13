@@ -109,11 +109,13 @@ const TEXT = "rgba(255,255,255,0.74)";
 const MUTED = "rgba(255,255,255,0.5)";
 const OVERLINE = "rgba(150,219,251,0.65)";
 
-/** A remembered on/off choice whose key can change (per user). `null` until the user chooses. */
-function useScopedChoice(key: string): [boolean | null, (next: boolean) => void] {
+/** A remembered on/off choice whose key can change (per user). `null` until the user chooses. "session" keeps it
+ * for the browser session only (a new session starts from the default). */
+function useScopedChoice(key: string, scope: "local" | "session" = "local"): [boolean | null, (next: boolean) => void] {
+  const store = () => (scope === "session" ? window.sessionStorage : window.localStorage);
   const read = (k: string): boolean | null => {
     try {
-      const saved = window.localStorage.getItem(STORAGE + k);
+      const saved = store().getItem(STORAGE + k);
       return saved === null ? null : saved === "1";
     } catch {
       return null;
@@ -126,7 +128,7 @@ function useScopedChoice(key: string): [boolean | null, (next: boolean) => void]
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return [value, (next) => {
     setState({ key, value: next });
-    try { window.localStorage.setItem(STORAGE + key, next ? "1" : "0"); } catch { /* prototype only */ }
+    try { store().setItem(STORAGE + key, next ? "1" : "0"); } catch { /* prototype only */ }
   }];
 }
 
@@ -640,7 +642,9 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
   const scope = workspace.storageScope ? `${workspace.storageScope}:` : "";
   const section = project?.section ?? null;
   const orgActive = Boolean(active.users || active.accessLevels || active.adminPipelines);
-  const [orgChoice, setOrgOpen] = useScopedChoice(`${scope}organization-open`);
+  // Review M3: an opened Organization group lasts for the session only, so it never keeps pushing Recent chats
+  // and the lower Project pages out on later visits. It still opens by itself on Organization pages.
+  const [orgChoice, setOrgOpen] = useScopedChoice(`${scope}organization-open`, "session");
   const orgOpen = orgChoice === true || orgActive;
   const inChat = Boolean(workspace.activeChatId);
   const sectionMatch = (target: ProjectNavSection | ProjectNavSection[]) => Boolean(section && (Array.isArray(target) ? target : [target]).includes(section));

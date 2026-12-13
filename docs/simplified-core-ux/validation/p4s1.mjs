@@ -90,4 +90,17 @@ if (await b.ev(`!!document.querySelector("${S} [data-sidebar-middle]")`)) {
   await shot("project-1280x720");
 } else b.ok(false, "the expanded sidebar can be shown at 1280×720");
 
+// 4 · Review M3: an opened Organization group lasts for the session only; a new session starts closed, so
+// Recent chats and the lower Project pages are not pushed out on later visits. It opens by itself on its pages.
+await b.viewport(1440, 900); await b.go("/projects/project-01" + E, 2600);
+const recentBefore = await b.ev(`document.querySelectorAll("${S} [data-sidebar-recent] [data-sidebar-row]").length`);
+await b.ev(`document.querySelector("${S} [data-sidebar-organization] > button")?.click()`); await sleep(500);
+const stored = await b.ev(`({ local: Object.keys(localStorage).filter((k) => /organization-open/.test(k)), session: Object.keys(sessionStorage).filter((k) => /organization-open/.test(k)) })`);
+b.ok(stored.local.length === 0 && stored.session.length === 1, "Organization's open state is kept for the session only (not in localStorage)", stored);
+await b.ev(`Object.keys(sessionStorage).filter((k) => /organization-open/.test(k)).forEach((k) => sessionStorage.removeItem(k))`); // a new session
+await b.go("/projects/project-01" + E, 2600);
+const fresh = await b.ev(`({ open: document.querySelector("${S} [data-sidebar-organization] > button")?.getAttribute("aria-expanded"), recent: document.querySelectorAll("${S} [data-sidebar-recent] [data-sidebar-row]").length })`);
+b.ok(fresh.open === "false" && fresh.recent === recentBefore && recentBefore >= 2, "a new session starts with Organization closed and Recent chats in view", { recentBefore, fresh });
+await b.go("/organization/users" + E, 2600);
+b.ok(await b.ev(`document.querySelector("${S} [data-sidebar-organization] > button")?.getAttribute("aria-expanded") === "true"`), "Organization opens by itself on its own pages");
 process.exit(b.done() ? 1 : 0);
