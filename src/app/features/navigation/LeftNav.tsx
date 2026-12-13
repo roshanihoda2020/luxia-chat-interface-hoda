@@ -1708,7 +1708,8 @@ export function LeftNav({
     const frame = window.requestAnimationFrame(() => {
       const panel = document.querySelector<HTMLElement>(`[id="${CSS.escape(flyoutPanelIds[flyout])}"]`);
       if (!searchFocus && (isMobileDrawer || window.matchMedia("(pointer: coarse)").matches)) { panel?.focus(); return; }
-      panel?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+      // A panel without a search field (Organization) puts focus on its first row.
+      (panel?.querySelector<HTMLElement>('input[type="search"]') ?? panel?.querySelector<HTMLElement>("[data-organization-row]"))?.focus();
     });
     return () => window.cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when a panel opens
@@ -2308,11 +2309,13 @@ export function LeftNav({
       </>
     );
   })();
-  // Typing in Search lists chats, Projects and Constellations; an empty Search shows the chats (Pinned, then by time).
-  const searchRows = searchResults && findQ ? (
-    (
-      <>
+  // Typing in Search lists chats, Projects and Constellations, the group with the best name match first; an empty
+  // Search shows the chats (Pinned, then by time).
+  const searchGroups = searchResults ? {
+    chats: (<>
         {searchResults.chats.length ? <PanelGroup label="Chats">{searchResults.chats.map(findRow)}</PanelGroup> : null}
+    </>),
+    projects: (<>
         {searchResults.projects.length ? (
           <PanelGroup label="Projects">
             {searchResults.projects.map((item) => (
@@ -2329,6 +2332,8 @@ export function LeftNav({
             ))}
           </PanelGroup>
         ) : null}
+    </>),
+    constellations: (<>
         {searchResults.constellations.length ? (
           <PanelGroup label="Constellations">
             {searchResults.constellations.map((item) => (
@@ -2344,8 +2349,10 @@ export function LeftNav({
             ))}
           </PanelGroup>
         ) : null}
-      </>
-    )
+    </>),
+  } : null;
+  const searchRows = searchResults && searchGroups && findQ ? (
+    <>{searchResults.order.map((group) => <Fragment key={group}>{searchGroups[group]}</Fragment>)}</>
   ) : null;
   // Selection in the global Chats panel: every chat this user may delete (Ask Luxia included; never the Galaxy).
   const findEligible = workspace ? findConversations.filter((item) => item.kind !== "galaxy" && workspace.canDeleteConversation({ id: item.id, kind: item.kind })) : [];
@@ -2464,10 +2471,11 @@ export function LeftNav({
       isEmptyList={searchResults && findQ ? searchResults.total === 0 : findMatches.length === 0}
       onClose={closeSecondaryRail}
       closeLabel={findOpenedBy === "search" ? "Close Search" : "Close Chats"}
-      status={searchResults && findQ ? `${searchResults.total} ${searchResults.total === 1 ? "result" : "results"}` : findStatus}
+      // Search announces only a non-zero count (the list itself says "No results"); Chats keeps its count line.
+      status={searchMode ? (findQ && searchResults && searchResults.total > 0 ? `${searchResults.total} ${searchResults.total === 1 ? "result" : "results"}` : null) : findStatus}
       listKeyboard
       emptyLabel="No chats yet. Start one with New chat."
-      listFooter={workspace ? (
+      listFooter={workspace && !(searchMode && findQ) ? (
         <button type="button"
           onClick={() => { prevFlyoutRef.current = null; clearSecondaryRail(); workspace.onAllChats(); onMobileClose?.(); }}
           className="luxia-sidebar-row mt-1 flex h-[36px] w-full items-center gap-2.5 rounded-[8px] px-2.5 text-left luxia-type-nav-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#96dbfb]"

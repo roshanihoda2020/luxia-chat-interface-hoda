@@ -39,11 +39,22 @@ export interface WorkspaceSearchSources<C extends SearchableChat, P extends Sear
   constellations: readonly K[];
 }
 
+export type WorkspaceSearchGroup = "chats" | "projects" | "constellations";
+
+export type WorkspaceSearchHit<C, P, K> =
+  | { group: "chats"; item: C; rank: number }
+  | { group: "projects"; item: P; rank: number }
+  | { group: "constellations"; item: K; rank: number };
+
 export interface WorkspaceSearchResults<C, P, K> {
   chats: C[];
   projects: P[];
   constellations: K[];
   total: number;
+  /** Groups ordered by their best name match (ties: Chats, Projects, Constellations). */
+  order: WorkspaceSearchGroup[];
+  /** One list across groups: best name matches first (exact, starts with, contains, other fields). */
+  flat: WorkspaceSearchHit<C, P, K>[];
 }
 
 export function normalizeQuery(query: string): string {
@@ -63,13 +74,17 @@ function nameRank(query: string, name: string): number {
   return 3;
 }
 
-function ranked<T>(query: string, items: readonly T[], name: (item: T) => string, fields: (item: T) => string[]): T[] {
+function rankedWithScores<T>(query: string, items: readonly T[], name: (item: T) => string, fields: (item: T) => string[]): { item: T; rank: number }[] {
   return items
     .map((item, index) => ({ item, index }))
     .filter(({ item }) => matchesAllWords(query, fields(item)))
     .map((entry) => ({ ...entry, rank: nameRank(query, name(entry.item)) }))
     .sort((a, b) => a.rank - b.rank || a.index - b.index)
-    .map(({ item }) => item);
+    .map(({ item, rank }) => ({ item, rank }));
+}
+
+function ranked<T>(query: string, items: readonly T[], name: (item: T) => string, fields: (item: T) => string[]): T[] {
+  return rankedWithScores(query, items, name, fields).map(({ item }) => item);
 }
 
 export function chatSearchFields(chat: SearchableChat): string[] {
@@ -87,9 +102,28 @@ export function searchWorkspace<C extends SearchableChat, P extends SearchablePr
   sources: WorkspaceSearchSources<C, P, K>,
 ): WorkspaceSearchResults<C, P, K> {
   const q = normalizeQuery(query);
-  if (!q) return { chats: [], projects: [], constellations: [], total: 0 };
-  const chats = ranked(q, sources.chats, (chat) => chat.title, chatSearchFields);
-  const projects = ranked(q, sources.projects, (project) => project.name, (project) => [project.name]);
-  const constellations = ranked(q, sources.constellations, (item) => item.label, (item) => [item.label, item.projectName ?? ""]);
-  return { chats, projects, constellations, total: chats.length + projects.length + constellations.length };
+  if (!q) return { chats: [], projects: [], constellations: [], total: 0, order: ["chats", "projects", "constellations"], flat: [] };
+  const chats = rankedWithScores(q, sources.chats, (chat) => chat.title, chatSearchFields);
+  const projects = rankedWithScores(q, sources.projects, (project) => project.name, (project) => [project.name]);
+  const constellations = rankedWithScores(q, sources.constellations, (item) => item.label, (item) => [item.label, item.projectName ?? ""]);
+  const best = (list: { rank: number }[]) => (list.length ? list[0].rank : Number.POSITIVE_INFINITY);
+  const groupIndex: Record<WorkspaceSearchGroup, number> = { chats: 0, projects: 1, constellations: 2 };
+  const order = (["chats", "projects", "constellations"] as const)
+    .slice()
+    .sort((a, b) => best({ chats, projects, constellations }[a]) - best({ chats, projects, constellations }[b]) || groupIndex[a] - groupIndex[b]);
+  const flat: WorkspaceSearchHit<C, P, K>[] = [
+    ...chats.map(({ item, rank }) => ({ group: "chats" as const, item, rank })),
+    ...projects.map(({ item, rank }) => ({ group: "projects" as const, item, rank })),
+    ...constellations.map(({ item, rank }) => ({ group: "constellations" as const, item, rank })),
+  ].map((hit, index) => ({ hit, index }))
+    .sort((a, b) => a.hit.rank - b.hit.rank || groupIndex[a.hit.group] - groupIndex[b.hit.group] || a.index - b.index)
+    .map(({ hit }) => hit);
+  return {
+    chats: chats.map(({ item }) => item),
+    projects: projects.map(({ item }) => item),
+    constellations: constellations.map(({ item }) => item),
+    total: chats.length + projects.length + constellations.length,
+    order,
+    flat,
+  };
 }

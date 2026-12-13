@@ -82,6 +82,8 @@ await b.ev(`document.querySelector("${S} [data-sidebar-section=chats] [data-side
 await b.click(`${S} [data-sidebar-search] > button`, { scroll: false }); await sleep(600);
 await typeIn(`${SR} input[type=search]`, "zzzz-none");
 b.ok(/No results/.test(await b.ev(`document.querySelector("${SR}")?.innerText`)), "Search: no match is stated");
+b.ok(!(await b.ev(`!!document.querySelector("${SR} [data-find-chat-all]")`)), "Search: a typed search ends at its results (no See all chats link)");
+await typeIn(`${SR} input[type=search]`, "");
 await b.ev(`document.querySelector("${SR} [data-find-chat-all]")?.click()`); await sleep(1400);
 b.ok(/All chats/.test(await b.ev(`document.querySelector("h1")?.innerText`)) && !(await info(SR, "x")), "Search: the end link opens the All chats page");
 

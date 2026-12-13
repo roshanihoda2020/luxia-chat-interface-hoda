@@ -34,10 +34,17 @@ for (const [user, expected] of [["user-05", "general,users,access-levels,usage,a
   b.ok(!(await b.ev(`!!document.querySelector("${ORG} input[type=search]")`)), `${user}: no search field for a short fixed list`);
   await shot("panel");
 
+  // 1b · Keyboard: Enter on Organization moves focus to the panel's first row (review finding).
+  await escape(b);
+  await b.ev(`${orgButton}.focus()`);
+  await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
+  await b.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }); await sleep(800);
+  b.ok(await b.ev(`document.activeElement?.getAttribute("data-organization-row") === "general"`), `${user}: keyboard: focus moves into the Organization panel`, await b.ev(`document.activeElement?.outerHTML.slice(0, 80)`));
+
   // 2 · Organization settings from the panel: Organization sections only.
   await b.ev(`document.querySelector("${ORG} [data-organization-row=general]").click()`); await sleep(900);
   const org = await dialog(b);
-  b.ok(org && org.title === "Organization settings" && org.nav.includes("General") && !org.nav.includes("Profile"), `${user}: General settings opens Organization settings only`, org);
+  b.ok(org && org.title === "Organization settings" && org.nav.length === 0 && await b.ev(`/Your organization role/.test(document.querySelector("[role=dialog]")?.innerText ?? "")`), `${user}: General settings opens that section directly (the panel is its only menu, no second menu)`, org);
   b.ok(!(await b.ev(`!!document.querySelector("${ORG}")`)), `${user}: choosing a destination closes the panel`);
   await shot("org-settings");
   await escape(b);

@@ -126,6 +126,8 @@ export function LuxiaSettingsDialog({
           </div>
 
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden md:flex-row md:items-stretch">
+            {/* Organization settings open on one section from the Organization panel, which is their only menu. */}
+            {scope === "organization" ? null : (
             <nav
               className="luxia-scrollbar luxia-scrollbar-dark luxia-scrollbar-vertical w-full shrink-0 overflow-x-auto overflow-y-hidden md:flex md:h-full md:w-[var(--luxia-account-settings-nav-width)] md:min-w-[var(--luxia-account-settings-nav-width)] md:max-w-[var(--luxia-account-settings-nav-width)] md:flex-col md:self-stretch md:overflow-x-hidden md:overflow-y-auto"
               aria-label="Settings sections"
@@ -189,6 +191,7 @@ export function LuxiaSettingsDialog({
               ))}
             </div>
           </nav>
+            )}
 
           <div
             ref={contentViewportRef}

@@ -24,4 +24,12 @@ for (const [mode, query] of [["preview", "?core-ux=preview&ux=e"], ["original", 
   b.ok(/Data source name 0[1-35-9]|Data Source Name/.test(answer), `${mode}: the organizational source keeps its name`, answer);
   await b.shot(`p5n10-${mode}`);
 }
+// Constellation Settings (Data Sources and Access): the same rule for the connected source list and access rows.
+for (const tab of ["connected-data-sources", "access"]) {
+  await b.go(`/projects/project-01/constellations/con1/settings?tab=${tab}&core-ux=preview&ux=e`, 3200);
+  const page = await b.ev(`document.body.innerText`);
+  b.ok(!/Data source name 04/.test(page), `Constellation Settings (${tab}): user-03's private source is not named`);
+  b.ok(/Private Data Source/.test(page), `Constellation Settings (${tab}): it reads "Private Data Source"`);
+  await b.shot(`p5n10-settings-${tab}`);
+}
 process.exit(b.done() ? 1 : 0);

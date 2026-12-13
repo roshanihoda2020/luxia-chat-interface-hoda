@@ -9423,6 +9423,7 @@ export default function App() {
               return (
                 <ConstellationSettingsPage
                   record={settingsPageRecord}
+                  sourceDisplayName={answerSourceLabel}
                   unavailable={settingsUnavailable || !settingsRecord}
                   unavailableReason="This Constellation settings view is unavailable."
                   activeSection={settingsSection}

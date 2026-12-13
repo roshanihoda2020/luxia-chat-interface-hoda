@@ -48,7 +48,7 @@ for (const user of ["user-05", "user-01"]) {
 
   // 3 · Home Search: same engine, same total, "See all results" opens the panel with the query.
   await b.go("/" + P, 2800);
-  await type(b, `input[aria-label^="Search Projects"]`, "01");
+  await type(b, `input[aria-label="Search chats, Projects and Constellations"]`, "01");
   const home = await b.ev(`[...document.querySelectorAll("[data-home-search-result]")].map((e) => e.getAttribute("data-home-search-result"))`);
   const seeAll = await b.ev(`document.querySelector("[data-home-search-result=see-all]")?.innerText ?? ""`);
   const homeTotal = Number(seeAll.match(/\((\d+)\)/)?.[1] ?? -1);
@@ -59,6 +59,21 @@ for (const user of ["user-05", "user-01"]) {
   b.ok(await b.ev(`document.querySelector("${PANEL} input[type=search]")?.value === "01"`), `${user}: See all results opens Search with the query`);
   b.ok((await panelTotal(b)) === total, `${user}: the panel shows every result`);
   await shot("see-all");
+
+  // 3b · Ranking (review finding): an exact name comes first on Home and leads its group in the sidebar
+  // (user-05 is a member of Project name 06).
+  if (user === "user-05") {
+  await b.go("/" + P, 2800);
+  await type(b, `input[aria-label="Search chats, Projects and Constellations"]`, "Project name 06");
+  const first = await b.ev(`document.querySelector("[data-home-search-result]")?.innerText.split("\\n")[0] ?? ""`);
+  b.ok(first === "Project name 06", `${user}: Home: the exact Project name is the first result`, first);
+  b.ok(await b.ev(`(() => { const s = document.querySelector("[data-home-search-result=see-all]")?.closest("li"); return !!s && getComputedStyle(s).position === "sticky"; })()`), `${user}: Home: See all results stays visible at the bottom`);
+  await b.ev(`(document.querySelector("${S} [data-sidebar-search] > button") ?? document.querySelector("${S} button[data-sidebar-search]")).click()`); await sleep(800);
+  await type(b, `${PANEL} input[type=search]`, "Project name 06");
+  const g2 = await groups(b);
+  b.ok(g2[0] === "PROJECTS", `${user}: sidebar: the group with the exact name comes first`, g2);
+  await b.ev(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`); await sleep(400);
+  }
 
   // 4 · ⌘K opens Search; Chats stays a chats-only browser.
   await b.ev(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`); await sleep(400);

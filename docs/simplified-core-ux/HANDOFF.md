@@ -1402,6 +1402,28 @@ the Constellations deleted in the session (`deletedConstellationIds`); Original 
   panels keep their one scope line (the Project's name), so the context stays clear. The `count` prop of
   `SidebarSecondaryRail` is removed (preview-only; Original never used it).
 
+### Final navigation review: four AI reviewers on `4c4d843` (13 Dec 2026; AI assessment, not user testing)
+- Scores: UX PM 7.5, Vision A 7.5, Vision B 7, Vision C 7.5. No regressions against the approved direction.
+  Reports: session scratchpad `review/` (ux-pm, vision-a, vision-b, vision-c).
+- **Fixed (no rule changes):**
+  1. Home Search ranked exact names below chats → the engine returns one cross-group order (exact, starts with,
+     contains, other fields; ties Chats · Projects · Constellations) used by Home; the sidebar orders its groups by
+     their best match; "See all results" is a sticky last option.
+  2. Organization had two menus and two names (panel Users / Access Levels vs dialog Members / Access & Data) → the
+     Organization settings dialog opens on the chosen section without its own side menu; the panel is the only menu.
+  3. Search states read like Chats → empty Search has no count line, a typed search announces only a non-zero result
+     count and ends at its results (no "See all chats"); Home and sidebar use one placeholder and name.
+  4. N-10 was incomplete → Constellation Settings (Connected Data Sources and Access) uses the same display rule
+     (`sourceDisplayName`), so a private source this user can't access reads "Private Data Source" there too.
+  5. Keyboard: opening Organization with Enter moves focus to its first row.
+- **Prototype-only, not changed:** the preview banner covers panel headers at 1024 px and on phones; it is part of the
+  preview switch and goes with the promotion/cleanup decision.
+- **Owner decisions (authorization, not changed):** Org Admin can change Project roles from User detail, including
+  their own row (Vision C: an Org Admin who is Analyst can make themselves Project Manager; Owner stays blocked).
+  Members can read Access Levels (reviewers: acceptable read-only).
+- Tests: `p5s1` +3 (ranking, sticky See all), `p5o1` +1 (keyboard focus) and dialog check, `p5n10` +4 (Settings);
+  `p3n3` / `p4s4` expectations for the Search states.
+
 ### Still open
 - Four-reviewer AI implementation review of this milestone and its review package (AI assessment, not user testing).
 - Queued, in the owner's order: Secondary Sidebar simplification · Constellation selector and settings labels ·

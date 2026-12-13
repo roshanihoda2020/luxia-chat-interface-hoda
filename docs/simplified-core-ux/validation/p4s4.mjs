@@ -32,7 +32,7 @@ let i = await info();
 b.ok(i && !i.dialog && i.focusInSearch && await b.ev(`document.querySelector("${F} input[type=search]")?.placeholder`) === "Search chats, Projects and Constellations", "Search opens as a Secondary Sidebar panel with focus in search and a global scope", i);
 b.ok(i && /^pinned$/i.test(i.groups[0] ?? "") && i.groups.slice(1).every((g) => /^(today|previous 7 days|older)$/i.test(g)), "chats are grouped: Pinned, then by time", i?.groups);
 b.ok(i && i.firstLines.length >= 3 && /^(Project name \d+|Ask Luxia)/.test(i.firstLines[1]) && TIME.test(i.firstLines[i.firstLines.length - 1]), "each row: the title, its Project or Ask Luxia, and the time at the right", i?.firstLines);
-b.ok(i && /^\d+ chats?$/.test(i.status ?? ""), "the panel states its count", i?.status);
+b.ok(i && !i.status, "empty Search has no count line (a count is announced only for results)", i?.status);
 await shot("search");
 // Review M4: newest first inside the Today group (times "now", "Nm", "Nh" never decrease in age).
 const todayAges = await b.ev(`(() => { const g = [...document.querySelectorAll("${F} [role=group]")].find((x) => /today/i.test(x.getAttribute("aria-label") || "")); if (!g) return null;
@@ -59,7 +59,9 @@ const globalRows = await b.ev(`[...document.querySelectorAll("${F} [data-find-ch
 b.ok(globalRows.some((t) => /Project name 0[2-9]|Ask Luxia/.test(t)), "Search from inside a Project still lists other Projects and Ask Luxia", globalRows.slice(0, 6));
 await typeIn(`${F} input[type=search]`, "zzzz-none");
 b.ok(/No results/.test(await b.ev(`document.querySelector("${F}")?.innerText`)), "no match is stated");
-await b.click(`${F} [data-find-chat-all]`, { scroll: false }); await sleep(1300);
+b.ok(!(await b.ev(`!!document.querySelector("${F} [data-find-chat-all]")`)), "a typed search ends at its results (no See all chats link)");
+await b.ev(`(() => { const i = document.querySelector("${F} input[type=search]"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, ""); i.dispatchEvent(new Event("input", { bubbles: true })); })()`); await sleep(400);
+await b.ev(`document.querySelector("${F} [data-find-chat-all]")?.click()`); await sleep(1300);
 b.ok((await path()) === "/conversations" && /All chats/.test(await b.ev(`document.querySelector("h1")?.innerText || ""`)) && (await panels()).length === 0, "See all chats opens the All chats page at /conversations", await path());
 
 // 4 · ⌘K / Ctrl+K and Esc restoring the previous panel.
