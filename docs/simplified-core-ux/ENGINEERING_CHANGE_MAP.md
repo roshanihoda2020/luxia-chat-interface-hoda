@@ -571,6 +571,11 @@ Plan and design: the Phase 2 Expert Review package (owner-approved 11 Dec 2026).
 - **Presentation dataset (preview/demo only, never ships):** `presentationDataset.ts` generic `<Type> Name NN` names,
   Lorem ipsum descriptions, sample messages, 4-Project catalog (`presentSeed` filter), `luxia-pres:v2:` namespace with
   validated migration. Production: remove the module.
+- **Unified Search (production-intended):** new `search/workspaceSearch.ts` (engine, `OPEN_WORKSPACE_SEARCH_EVENT`);
+  `LeftNav.tsx` Search mode renders grouped results and listens for the event; `UnifiedSidebar.tsx`
+  `SidebarWorkspace` adds `constellations`, `onOpenConstellation`; `home/GlobalSearch.tsx` optional `unified`
+  source (+ "See all results"); `home/types.ts` / `HomePage.tsx` pass `unifiedSearch`; `App.tsx` supplies both.
+  Production: the same lists come from the server already filtered by membership and Data Source access.
 
 ## 7. Preview-only Demo Infrastructure — preview-only, never ships
 - **Objective:** design review and A/B comparison.

@@ -17,7 +17,7 @@ const order = () => b.ev(`(() => { const out = []; for (const e of document.quer
   const k = (e.getAttribute("aria-label") || e.innerText).replace(/ (of|in) Project name \\d+/, "").replace(/^(Current|Last) Project: .*/, "SWITCHER").replace(/^New chat .*/, "New chat").replace(/^(Show|Hide) (.*) panel$/, "$2").split(",")[0].trim();
   if (out[out.length - 1] !== k) out.push(k); } return out; })()`);
 const tops = () => b.ev(`[...document.querySelectorAll("${S} button")].filter((e) => e.offsetParent !== null).map((e) => Math.round(e.getBoundingClientRect().top))`);
-const EXPECTED = ["Home", "New chat", "Search all chats", "SWITCHER", "Overview", "Galaxy", "Constellations", "Chats", "Dashboards", "Vidgets", "Pipelines", "Members & Roles", "Data Sources", "Tools", "Explore Luxia", "Organization"];
+const EXPECTED = ["Home", "New chat", "Search", "SWITCHER", "Overview", "Galaxy", "Constellations", "Chats", "Dashboards", "Vidgets", "Pipelines", "Members & Roles", "Data Sources", "Tools", "Explore Luxia", "Organization"];
 
 // 1 · Rail at 1024: same places, same order; one current row.
 await b.go("/projects/project-01" + E, 2600);

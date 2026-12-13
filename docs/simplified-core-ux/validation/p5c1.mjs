@@ -110,20 +110,20 @@ await shot("project-chats");
 await b.type(`[role=navigation][aria-label=Chats] input[type=search]`, "market"); await sleep(500);
 await b.click(`[data-chats-search-all]`); await sleep(900);
 const handoff = await b.ev(`({ title: document.querySelector("[role=navigation][aria-label=Search]") ? "Search" : null, value: document.activeElement?.value, focused: document.activeElement?.getAttribute("placeholder") })`);
-b.ok(handoff.title === "Search" && handoff.value === "market" && handoff.focused === "Search all chats", "Search all chats keeps the query and focuses global search", handoff);
+b.ok(handoff.title === "Search" && handoff.value === "market" && handoff.focused === "Search chats, Projects and Constellations", "Search all chats keeps the query and focuses global search", handoff);
 
 // 7 · Search from every context (⌘K and the Search row), field focused, global scope.
 for (const [name, route] of [["home", "/"], ["overview", "/projects/project-01"], ["project page", "/projects/project-01/dashboard"], ["active chat", "/projects/project-01/constellations/con1/chats/chat-01"], ["global page", "/data-sources"]]) {
   await b.go(route + P, 2800);
   await cmdK(); await sleep(800);
   const s = await b.ev(`(() => { const p = document.querySelector("[role=navigation][aria-label=Search]"); return { open: Boolean(p), rows: p ? p.querySelectorAll("[data-find-chat-row]").length : 0, focus: document.activeElement?.getAttribute("placeholder") }; })()`);
-  b.ok(s.open && s.focus === "Search all chats" && s.rows >= 8, `⌘K opens global search with the field focused (${name})`, s);
+  b.ok(s.open && s.focus === "Search chats, Projects and Constellations" && s.rows >= 8, `⌘K opens global search with the field focused (${name})`, s);
   await esc(); await sleep(400);
   b.ok((await b.ev(`document.activeElement?.closest("[data-sidebar-search]") !== null || document.activeElement === document.body`)), `Esc closes Search and focus returns (${name})`);
 }
 await b.go("/projects/project-01" + P, 2600);
 await b.click(`${S} [data-sidebar-search] > button`, { scroll: false }); await sleep(800);
-b.ok((await focusPlaceholder()) === "Search all chats", "the visible Search row opens global search (pointer)");
+b.ok((await focusPlaceholder()) === "Search chats, Projects and Constellations", "the visible Search row opens global search (pointer)");
 await b.type(`[role=navigation][aria-label=Search] input[type=search]`, "Chat Name 06"); await sleep(500);
 const other = await b.ev(`[...document.querySelectorAll("[role=navigation][aria-label=Search] [data-find-chat-row]")].map((e) => e.innerText)`);
 b.ok(other.length > 0 && other.every((t) => !/Project Name 01/.test(t)), "from inside one Project, Search finds chats in another Project", other);
@@ -176,7 +176,7 @@ await b.ev(`[...document.querySelectorAll("button")].find((x) => x.getAttribute(
 const railOrder = await b.ev(`[...document.querySelectorAll("nav[data-unified-sidebar=rail] [data-sidebar-row]")].slice(0, 5).map((e) => e.getAttribute("aria-label"))`);
 b.ok(/^Home$/.test(railOrder[0]) && /New chat/.test(railOrder[1]) && /Search/.test(railOrder[2]) && railOrder[3] === "Projects" && railOrder[4] === "Chats", "rail: Home, New chat, Search, Projects, Chats", railOrder);
 await cmdK(); await sleep(700);
-b.ok((await focusPlaceholder()) === "Search all chats", "⌘K works from the rail");
+b.ok((await focusPlaceholder()) === "Search chats, Projects and Constellations", "⌘K works from the rail");
 await esc(); await sleep(300);
 await shot("rail");
 await b.ev(`[...document.querySelectorAll("button")].find((x) => x.getAttribute("aria-label") === "Expand sidebar")?.click()`); await sleep(500);
@@ -186,7 +186,7 @@ await b.ev(`[...document.querySelectorAll("button")].find((x) => x.getAttribute(
 const touch = await b.ev(`["[data-sidebar-search] > button", "[data-sidebar-projects] > button", "[data-sidebar-chats] > button"].map((sel) => Math.round(document.querySelector("${S} " + sel)?.getBoundingClientRect().height || 0))`);
 b.ok(touch.every((hgt) => hgt >= 44), "phone drawer: Search, Projects and Chats are at least 44 px tall", touch);
 await b.click(`${S} [data-sidebar-search] > button`, { scroll: false }); await sleep(800);
-b.ok((await focusPlaceholder()) === "Search all chats", "phone: Search opens as a sheet with its field focused (pointer and touch, no keyboard needed to open)");
+b.ok((await focusPlaceholder()) === "Search chats, Projects and Constellations", "phone: Search opens as a sheet with its field focused (pointer and touch, no keyboard needed to open)");
 await shot("phone-search");
 await b.viewport(1440, 900);
 
@@ -195,7 +195,7 @@ await b.go("/" + P, 2600);
 await b.ev(`document.querySelector("${S} [data-sidebar-row] > button").focus()`);
 const tabOrder = [];
 for (let i = 0; i < 3; i++) { tabOrder.push(await b.ev(`document.activeElement?.getAttribute("aria-label")`)); await b.ev(`(() => { const all = [...document.querySelectorAll("${S} button")].filter((e) => e.getClientRects().length && e.tabIndex >= 0); all[all.indexOf(document.activeElement) + 1]?.focus(); })()`); }
-b.ok(tabOrder[0] === "Home" && /New chat/.test(tabOrder[1]) && tabOrder[2] === "Search all chats", "keyboard order: Home, New chat, Search", tabOrder);
+b.ok(tabOrder[0] === "Home" && /New chat/.test(tabOrder[1]) && tabOrder[2] === "Search", "keyboard order: Home, New chat, Search", tabOrder);
 
 // 13 · Isolation: the test dataset and another user never see these pins or this activity.
 const keys = await b.ev(`Object.keys(localStorage).filter((k) => /pinned-chat-order|project-visit-times|recent-activity-open/.test(k))`);

@@ -25,7 +25,7 @@ const press = async (x, y) => { for (const type of ["mouseMoved", "mousePressed"
 // 1 · Labelled entry points.
 await b.go("/" + E, 2600);
 const labels = await b.ev(`({ search: document.querySelector("${S} [data-sidebar-search] > button")?.getAttribute("aria-label"), keys: document.querySelector("${S} [data-sidebar-search] > button")?.getAttribute("aria-keyshortcuts"), projects: document.querySelector("${S} [data-sidebar-projects] > button")?.getAttribute("aria-label"), projectsControls: document.querySelector("${S} [data-sidebar-projects] > button")?.getAttribute("aria-controls"), chats: document.querySelector("${S} [data-sidebar-chats] > button")?.getAttribute("aria-label") })`);
-b.ok(labels.search === "Search all chats" && labels.keys === "Meta+K Control+K", "Search is a labelled sidebar row with its shortcut", labels);
+b.ok(labels.search === "Search" && labels.keys === "Meta+K Control+K", "Search is a labelled sidebar row with its shortcut", labels);
 b.ok(labels.projects === "Projects" && Boolean(labels.projectsControls) && labels.chats === "Chats", "Projects and Chats are labelled rows that control their panels", labels);
 
 // 2 · The Projects panel: complete, grouped, focus in the search field.
@@ -63,7 +63,7 @@ b.ok(/chat-01/.test(await b.ev("location.pathname")), "after closing, the next p
 await b.go("/projects/project-01" + E, 2600);
 await b.click(`${S} [data-sidebar-search] > button`, { scroll: false }); await sleep(700);
 let c = await info(SR, "[data-find-chat-row]");
-b.ok(c && c.title === "Search" && /every Project/.test(c.scope || "") && /^(Pinned|PINNED)$/.test(c.groups[0] ?? "") && /^(Today|TODAY|Previous 7 days|PREVIOUS 7 DAYS|Older|OLDER)$/.test(c.groups[1] ?? "") && c.focusInInput, "Search: titled, global scope, Pinned then newest first, focus in search", c);
+b.ok(c && c.title === "Search" && !c.scope && /^(Pinned|PINNED)$/.test(c.groups[0] ?? "") && /^(Today|TODAY|Previous 7 days|PREVIOUS 7 DAYS|Older|OLDER)$/.test(c.groups[1] ?? "") && c.focusInInput, "Search: titled, global scope, Pinned then newest first, focus in search", c);
 await shot("search-open");
 await typeIn(`${SR} input[type=search]`, "Chat name 11");
 c = await info(SR, "[data-find-chat-row]");
@@ -81,7 +81,7 @@ b.ok(pcInfo && pcInfo.scope === "Project name 01" && pcInfo.items > 0, "a Projec
 await b.ev(`document.querySelector("${S} [data-sidebar-section=chats] [data-sidebar-panel-toggle]")?.click()`); await sleep(400);
 await b.click(`${S} [data-sidebar-search] > button`, { scroll: false }); await sleep(600);
 await typeIn(`${SR} input[type=search]`, "zzzz-none");
-b.ok(/No matching chats/.test(await b.ev(`document.querySelector("${SR}")?.innerText`)), "Search: no match is stated");
+b.ok(/No results/.test(await b.ev(`document.querySelector("${SR}")?.innerText`)), "Search: no match is stated");
 await b.ev(`document.querySelector("${SR} [data-find-chat-all]")?.click()`); await sleep(1400);
 b.ok(/All chats/.test(await b.ev(`document.querySelector("h1")?.innerText`)) && !(await info(SR, "x")), "Search: the end link opens the All chats page");
 

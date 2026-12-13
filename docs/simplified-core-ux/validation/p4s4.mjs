@@ -29,7 +29,7 @@ const TIME = /^(now|\d+[mh]|Mon|Tue|Wed|Thu|Fri|Sat|Sun|\d{1,2} [A-Z][a-z]{2})$/
 await b.go("/projects/project-01" + E, 2600);
 await b.click(`${S} [data-sidebar-search] > button`, { scroll: false }); await sleep(700);
 let i = await info();
-b.ok(i && !i.dialog && i.focusInSearch && /every Project/.test(i.scope || ""), "Search opens as a Secondary Sidebar panel with focus in search and a global scope", i);
+b.ok(i && !i.dialog && i.focusInSearch && await b.ev(`document.querySelector("${F} input[type=search]")?.placeholder`) === "Search chats, Projects and Constellations", "Search opens as a Secondary Sidebar panel with focus in search and a global scope", i);
 b.ok(i && /^pinned$/i.test(i.groups[0] ?? "") && i.groups.slice(1).every((g) => /^(today|previous 7 days|older)$/i.test(g)), "chats are grouped: Pinned, then by time", i?.groups);
 b.ok(i && i.firstLines.length >= 3 && /^(Project name \d+|Ask Luxia)/.test(i.firstLines[1]) && TIME.test(i.firstLines[i.firstLines.length - 1]), "each row: the title, its Project or Ask Luxia, and the time at the right", i?.firstLines);
 b.ok(i && /^\d+ chats?$/.test(i.status ?? ""), "the panel states its count", i?.status);
@@ -43,7 +43,7 @@ b.ok(Array.isArray(todayAges) && todayAges.length >= 2 && todayAges.every((v, i)
 await typeIn(`${F} input[type=search]`, "Chat name 11");
 i = await info();
 const first = await b.ev(`document.querySelector("${F} [data-find-chat-row]")?.innerText.replace(/\\n/g, " | ")`);
-b.ok(i && i.rows >= 1 && /Chat name 11/.test(first ?? "") && /Project name 04/.test(first ?? "") && /match/.test(i.status ?? ""), "a never-opened chat in another Project is found with a match count", { i, first });
+b.ok(i && i.rows >= 1 && /Chat name 11/.test(first ?? "") && /Project name 04/.test(first ?? "") && /match|result/.test(i.status ?? ""), "a never-opened chat in another Project is found with a match count", { i, first });
 await key("ArrowDown", "ArrowDown", 40);
 b.ok(await b.ev(`document.activeElement?.hasAttribute("data-find-chat-row")`), "↓ moves from search into the results");
 await key("Enter", "Enter", 13); await sleep(1300);
@@ -58,7 +58,7 @@ await b.click(`${S} [data-sidebar-search] > button`, { scroll: false }); await s
 const globalRows = await b.ev(`[...document.querySelectorAll("${F} [data-find-chat-row]")].map((e) => e.innerText.split("\\n")[1] || "")`);
 b.ok(globalRows.some((t) => /Project name 0[2-9]|Ask Luxia/.test(t)), "Search from inside a Project still lists other Projects and Ask Luxia", globalRows.slice(0, 6));
 await typeIn(`${F} input[type=search]`, "zzzz-none");
-b.ok(/No matching chats/.test(await b.ev(`document.querySelector("${F}")?.innerText`)), "no match is stated");
+b.ok(/No results/.test(await b.ev(`document.querySelector("${F}")?.innerText`)), "no match is stated");
 await b.click(`${F} [data-find-chat-all]`, { scroll: false }); await sleep(1300);
 b.ok((await path()) === "/conversations" && /All chats/.test(await b.ev(`document.querySelector("h1")?.innerText || ""`)) && (await panels()).length === 0, "See all chats opens the All chats page at /conversations", await path());
 

@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback, type ReactNode } from "react";
+import { OPEN_WORKSPACE_SEARCH_EVENT } from "@/app/features/search/workspaceSearch";
 import { createPortal } from "react-dom";
 import {
   LoginPage,
@@ -2684,7 +2685,8 @@ export default function App() {
               ? "Yesterday"
               : `${Math.max(2, Math.round(hoursAgo / 24))} days ago`,
         lastOpenedTimestamp: Date.now() - hoursAgo * 3_600_000,
-        started: INITIAL_CHATS.some((seed) => seed.id === chat.id) || (chatMessages[chat.id]?.length ?? 0) > 0,
+        // Simplified Core UX only: Original mode keeps main's Overview (no "Not started" state).
+        started: isCoreUxPreview() ? INITIAL_CHATS.some((seed) => seed.id === chat.id) || (chatMessages[chat.id]?.length ?? 0) > 0 : undefined,
       };
     });
   }, [chats, persistedChats, allConstellations, deletedChatIds, chatMessages]);
@@ -8110,6 +8112,11 @@ export default function App() {
     ].sort((a, b) => b.at - a.at).slice(0, 6).map(({ at: _at, ...item }) => item);
     return {
       projects: orderedProjects.map((project) => ({ id: project.id, name: project.name, role: project.viewerProjectRole ?? undefined })),
+      // Search: the Constellations this user can open (the same access rules as Home), in active Projects only.
+      constellations: workingAccessibleOverviewConstellations
+        .filter((item) => projectName.has(item.projectId))
+        .map((item) => ({ id: item.id, label: item.label, projectId: item.projectId, projectName: projectName.get(item.projectId) })),
+      onOpenConstellation: (projectId, constellationId) => whenUnsavedNavigationAllows(() => handleOpenConstellationFromProject(projectId, constellationId)),
       conversations,
       pinnedChats,
       recentActivity,
@@ -8951,6 +8958,13 @@ export default function App() {
               onOpenGalaxySettings={handleOpenGalaxySettingsFromOverview}
               onOpenChat={handleOpenChatFromHome}
               onOpenConstellation={handleOpenConstellationFromProject}
+              unifiedSearch={sidebarWorkspace ? {
+                chats: sidebarWorkspace.conversations,
+                projects: sidebarWorkspace.projects,
+                constellations: sidebarWorkspace.constellations,
+                onOpenAsk: sidebarWorkspace.onOpenAsk,
+                onSeeAll: (query) => window.dispatchEvent(new CustomEvent(OPEN_WORKSPACE_SEARCH_EVENT, { detail: { query } })),
+              } : undefined}
               searchConstellations={workingAccessibleOverviewConstellations.map((item) => ({
                 id: item.id,
                 label: item.label,
@@ -10804,6 +10818,7 @@ export default function App() {
       {sidebarRename ? (
         <LuxiaAiRenameDialog
           open
+          autoFocus
           title={sidebarRename.kind === "project" ? "Rename Project" : sidebarRename.kind === "chat" ? "Rename chat" : sidebarRename.kind === "dashboard" ? "Rename Dashboard" : "Rename conversation"}
           value={sidebarRename.value}
           error={sidebarRename.error}

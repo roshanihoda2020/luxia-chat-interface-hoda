@@ -15,6 +15,7 @@ import {
 import { Check, ChevronDown, ChevronRight, Compass, ListChecks, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Plus, Trash2, Users, WandSparkles, X } from "lucide-react";
 import { ENABLE_CHATS_BULK_DELETE } from "@/app/features/navigation/chatsBulkDelete"; // [chats bulk delete]
 import { BulkSelectButton, BulkSelectionToolbar, SelectableRow, useBulkSelection, type BulkAction } from "@/app/features/navigation/BulkSelection";
+import { chatSearchFields, OPEN_WORKSPACE_SEARCH_EVENT, searchChats, searchWorkspace } from "@/app/features/search/workspaceSearch";
 import { conversationActions, projectRowActions, RowActionsMenu, RowTouchContext, type RowActions } from "@/app/features/navigation/RowActionsMenu"; // [chats bulk delete]
 import {
   DropdownMenu,
@@ -1750,6 +1751,28 @@ export function LeftNav({
     return () => window.removeEventListener("keydown", onKey);
   }, [workspace, isMobileDrawer, mobileOpen, flyout, toggleFlyout, findChatPanelId]);
 
+  // Home's "See all results": the Search panel opens with the same query.
+  useEffect(() => {
+    if (!workspace) return;
+    const onOpen = (event: Event) => {
+      const query = (event as CustomEvent<{ query?: string }>).detail?.query ?? "";
+      if (isMobileDrawer && !mobileOpen) return;
+      unifiedTriggerRef.current = document.querySelector<HTMLElement>("button[data-sidebar-search]");
+      autoOpenedChatsRef.current = false;
+      prevFlyoutRef.current = null;
+      setFindOpenedBy("search");
+      setFindQuery(query);
+      if (flyout === "findchat") {
+        window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`[id="${CSS.escape(findChatPanelId)}"] input[type="search"]`)?.focus());
+        return;
+      }
+      focusSearchRef.current = true;
+      setFlyout("findchat");
+    };
+    window.addEventListener(OPEN_WORKSPACE_SEARCH_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_WORKSPACE_SEARCH_EVENT, onOpen);
+  }, [workspace, isMobileDrawer, mobileOpen, flyout, findChatPanelId]);
+
   // Unified sidebar phone drawer: a modal dialog. Focus moves to its first row and stays inside.
   useEffect(() => {
     if (!workspace || !isMobileDrawer || !mobileOpen) return;
@@ -2216,17 +2239,12 @@ export function LeftNav({
   // newest first by time. Each row names its Project (or Ask Luxia) with the time at the right.
   const findConversations = workspace?.conversations ?? [];
   const findQ = findQuery.trim().toLowerCase();
-  const conversationMatches = (query: string) => (item: SidebarConversation) => query.split(/\s+/).every((part) => [item.title, item.projectName ?? "", item.detail ?? "", item.kind === "ask" ? "Ask Luxia" : "", item.kind === "galaxy" ? "Galaxy" : ""].join(" ").toLowerCase().includes(part));
-  // Titles equal to, starting with or containing the whole query come first (the approved finder rule), then
-  // matches across title, Project and Constellation; each band keeps the newest-first order.
-  const findRank = (title: string) => { const t = title.toLowerCase(); return t === findQ ? 0 : t.startsWith(findQ) ? 1 : t.includes(findQ) ? 2 : 3; };
-  const findMatches = findQ
-    ? findConversations
-      .filter(conversationMatches(findQ))
-      .map((item, index) => ({ item, index, rank: findRank(item.title) }))
-      .sort((a, b) => a.rank - b.rank || a.index - b.index)
-      .map(({ item }) => item)
-    : findConversations;
+  const conversationMatches = (query: string) => (item: SidebarConversation) => query.split(/\s+/).every((part) => chatSearchFields(item).join(" ").toLowerCase().includes(part));
+  // The shared search engine (the same matching and ranking as Home Search and the Search panel).
+  const findMatches = searchChats(findQuery, findConversations);
+  // Search (the sidebar Search row, ⌘K and Home's "See all results"): chats, Projects and Constellations in one list.
+  const searchMode = findOpenedBy === "search";
+  const searchResults = workspace && searchMode ? searchWorkspace(findQuery, { chats: findConversations, projects: workspace.projects, constellations: workspace.constellations }) : null;
   const findOpenId = (item: { kind: string; id: string }) => (item.kind === "ask" ? item.id === workspace?.activeAskId : item.id === workspace?.activeChatId);
   const findRow = (item: SidebarConversation) => (
     <PanelRow
@@ -2267,6 +2285,45 @@ export function LeftNav({
       </>
     );
   })();
+  // Typing in Search lists chats, Projects and Constellations; an empty Search shows the chats (Pinned, then by time).
+  const searchRows = searchResults && findQ ? (
+    (
+      <>
+        {searchResults.chats.length ? <PanelGroup label="Chats">{searchResults.chats.map(findRow)}</PanelGroup> : null}
+        {searchResults.projects.length ? (
+          <PanelGroup label="Projects">
+            {searchResults.projects.map((item) => (
+              <PanelRow
+                key={`project:${item.id}`}
+                icon={LuxiaProjectsIcon}
+                label={item.name}
+                meta={item.role ?? NO_PROJECT_ROLE_LABEL}
+                current={projectId === item.id}
+                href={getProjectPath(item.id)}
+                onClick={() => navigateAndCloseFlyout(() => { workspace?.onOpenProject(item.id); onMobileClose?.(); })}
+                dataAttrs={{ "data-find-chat-row": `project:${item.id}`, "data-search-result": "project" }}
+              />
+            ))}
+          </PanelGroup>
+        ) : null}
+        {searchResults.constellations.length ? (
+          <PanelGroup label="Constellations">
+            {searchResults.constellations.map((item) => (
+              <PanelRow
+                key={`constellation:${item.id}`}
+                icon={LuxiaConstellationIcon}
+                label={item.label}
+                meta={item.projectName}
+                current={activeConstellationId === item.id}
+                onClick={() => navigateAndCloseFlyout(() => { workspace?.onOpenConstellation(item.projectId, item.id); onMobileClose?.(); })}
+                dataAttrs={{ "data-find-chat-row": `constellation:${item.id}`, "data-search-result": "constellation" }}
+              />
+            ))}
+          </PanelGroup>
+        ) : null}
+      </>
+    )
+  ) : null;
   // Selection in the global Chats panel: every chat this user may delete (Ask Luxia included; never the Galaxy).
   const findEligible = workspace ? findConversations.filter((item) => item.kind !== "galaxy" && workspace.canDeleteConversation({ id: item.id, kind: item.kind })) : [];
   const findEligibleKeys = findEligible.map((item) => item.key);
@@ -2375,19 +2432,19 @@ export function LeftNav({
       mode={mode}
       title={findOpenedBy === "search" ? "Search" : "Chats"}
       count={findOpenedBy === "search" ? undefined : findConversations.length}
-      searchPlaceholder="Search all chats"
-      noMatchLabel="No matching chats"
+      searchPlaceholder={searchMode ? "Search chats, Projects and Constellations" : "Search all chats"}
+      noMatchLabel={searchMode ? "No results" : "No matching chats"}
       query={findQuery}
       onQueryChange={setFindQuery}
-      rows={findSelection.selecting ? (findQ ? findMatches : [...(workspace?.pinnedChats ?? []), ...findConversations.filter((item) => !item.pinned)]).map(findSelectableRow) : findRows}
-      searchAction={findSearchAction}
-      toolbar={findSelectionToolbar}
-      isEmptyList={findMatches.length === 0}
+      rows={searchRows ?? (findSelection.selecting ? (findQ ? findMatches : [...(workspace?.pinnedChats ?? []), ...findConversations.filter((item) => !item.pinned)]).map(findSelectableRow) : findRows)}
+      searchAction={searchMode ? undefined : findSearchAction}
+      toolbar={searchMode ? undefined : findSelectionToolbar}
+      isEmptyList={searchResults && findQ ? searchResults.total === 0 : findMatches.length === 0}
       onClose={closeSecondaryRail}
       closeLabel={findOpenedBy === "search" ? "Close Search" : "Close Chats"}
-      status={findStatus}
+      status={searchResults && findQ ? `${searchResults.total} ${searchResults.total === 1 ? "result" : "results"}` : findStatus}
       listKeyboard
-      subtitle={findOpenedBy === "search" ? "All chats: Ask Luxia and every Project" : "All chats: Ask Luxia and every Project you can open"}
+      subtitle={searchMode ? undefined : "All chats: Ask Luxia and every Project you can open"}
       emptyLabel="No chats yet. Start one with New chat."
       listFooter={workspace ? (
         <button type="button"

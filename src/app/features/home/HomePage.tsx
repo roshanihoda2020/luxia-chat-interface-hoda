@@ -27,7 +27,7 @@ import {
   VIDGET_CHANNEL_LABELS,
   VIDGET_STATUS_LABELS,
 } from "@/app/features/vidgets";
-import { GlobalSearch, type HomeSearchResult } from "./GlobalSearch";
+import { GlobalSearch, type HomeSearchResult, type HomeUnifiedSearch } from "./GlobalSearch";
 import { HomeHeader } from "./HomeHeader";
 import {
   type HomeCollectionItem,
@@ -225,6 +225,7 @@ export function HomePage({
   onOpenProjectVidgets,
   onOpenVidgetSettings,
   searchConstellations,
+  unifiedSearch,
   onNavigateProjectDestination,
   homeTileDataSources = [],
   onOpenDataSource,
@@ -2046,6 +2047,7 @@ export function HomePage({
         recentWork={workWithPin}
         constellations={constellations}
         onSelect={handleSearchSelect}
+        unified={unifiedSearch}
       />
   );
 

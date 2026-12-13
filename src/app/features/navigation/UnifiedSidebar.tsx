@@ -53,6 +53,9 @@ export interface SidebarActivity {
 export interface SidebarWorkspace {
   /** Accessible, non-archived Projects, A–Z. */
   projects: { id: string; name: string; role?: string }[];
+  /** Constellations this user can open (Search). */
+  constellations: { id: string; label: string; projectId: string; projectName?: string }[];
+  onOpenConstellation: (projectId: string, constellationId: string) => void;
   /** Projects this user opened, most recent first (the panel's Recently opened group). */
   recentProjectIds?: string[];
   /** Projects this user pinned (shared with Home). */
@@ -680,7 +683,7 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
   );
 
   const newChatLabel = project ? `New chat in ${project.label}` : "New chat with Ask Luxia";
-  const searchTitle = `Search all chats (${FIND_SHORTCUT})`;
+  const searchTitle = `Search chats, Projects and Constellations (${FIND_SHORTCUT})`;
   const projectPages = (railMode: boolean, height: number) => project ? (
     <div className="space-y-0.5" role="group" aria-label={`${project.label} pages`} data-sidebar-project-pages={project.id}>
       <SidebarRow rail={railMode} height={height} icon={OverviewIcon} label="Overview" ariaLabel={`Overview of ${project.label}`} state={overviewState} onNavigate={go(() => project.onSection("overview"))} dataAttrs={{ "data-sidebar-section": "overview" }} />
@@ -710,7 +713,7 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
         <div className="flex-none space-y-0.5">
           <SidebarRow rail height={railH} icon={LuxiaHomeIcon} label="Home" state={homeState} onNavigate={go(props.onHome)} />
           <SidebarRow rail height={railH} icon={NewChatIcon} accent label={newChatLabel} title="New chat" onNavigate={go(workspace.onNewChat)} dataGuide="sidebar-new-chat" />
-          <SidebarRow rail height={railH} icon={SearchIcon} label="Search all chats" title={searchTitle} state={searchOpen ? "ancestor" : "idle"} expanded={searchOpen} controls={props.panelIds.findchat} keyShortcuts="Meta+K Control+K" onNavigate={(trigger) => props.onSearch(trigger)} dataAttrs={{ "data-sidebar-search": "" }} />
+          <SidebarRow rail height={railH} icon={SearchIcon} label="Search" title={searchTitle} state={searchOpen ? "ancestor" : "idle"} expanded={searchOpen} controls={props.panelIds.findchat} keyShortcuts="Meta+K Control+K" onNavigate={(trigger) => props.onSearch(trigger)} dataAttrs={{ "data-sidebar-search": "" }} />
         </div>
         <div className="mx-1 my-2 h-px flex-none" style={{ background: DIVIDER }} />
         <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden luxia-scrollbar luxia-scrollbar-dark" data-guide="sidebar-projects">
@@ -778,7 +781,7 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
           icon={SearchIcon}
           label="Search"
           meta={touch || searchOpen ? undefined : FIND_SHORTCUT}
-          ariaLabel="Search all chats"
+          ariaLabel="Search"
           title={searchTitle}
           keyShortcuts="Meta+K Control+K"
           height={rowH}

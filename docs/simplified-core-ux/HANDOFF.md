@@ -1124,6 +1124,24 @@ Owner approval of the read-only review `02_UX_Expert_Audits/2026-12-13_Luxia_Nav
     saved state). The full suite runs flag-off unchanged.
   - **Open (owner):** the scale fixture stays in the isolated study copy; a test-only in-app scale switch was not added.
 
+## Delivery baseline (owner requirement, 13 Dec 2026)
+- **Previously shared main (the delivery baseline):** `f1ce174f2ab468031fbe9384279d5c111342c194`
+  ("Improve Home layouts, resource collections, and navigation", 7 Dec 2026). Verified on 13 Dec 2026: local `main`,
+  `origin/main` (ls-remote) and the merge base of `feature/simplified-core-ux` are all this commit.
+- The delivery is the **net tree difference** `f1ce174` → final approved, cleaned, validated candidate (not the
+  development history). Files changed and later restored, or created and later removed, are excluded.
+- If remote main moves before the merge, two comparisons are kept: `f1ce174` → final, and latest main → final, with
+  independent engineering changes identified and preserved.
+- Deliverables (`~/Desktop/Luxia/07_Final_Deliverables/`): changed-files-only ZIP, deletion/rename manifest, change
+  manifest, folder structure, full Git patch (renames, modes, binaries), validation report, engineering handover,
+  merge report. ZIP and patch are each verified by rebuilding from an isolated `f1ce174` copy and comparing hashes.
+- Merge: one squash merge, only after explicit owner approval; feature branch kept.
+- **Locked (owner, 13 Dec 2026):** the baseline is `f1ce174` and never changes silently. The final product is the latest
+  visually and functionally approved implementation, not a preview variant. At the cleanup gate, recommend the
+  safest way to make it the normal application experience while removing obsolete implementations, preview-only code
+  and development artifacts, keeping functionality, contracts, tests, permissions and Git history. After the approved
+  merge, verify the actual main tree against the delivery package.
+
 ## Phase 6 · Approved Contextual Sidebar Architecture (owner-approved, 13 Dec 2026)
 
 Supersedes the V2 "Two collections" plan (N1–N9). Owner decisions kept: D1 (the dark quick switch is retired; the
@@ -1290,6 +1308,28 @@ Manager deletes two Constellations with one confirmation, renames and deletes Da
 removed it from the lists, because its settings record falls back to the seed. The Simplified Core UX now remembers
 the Constellations deleted in the session (`deletedConstellationIds`); Original mode is unchanged.
 **To verify next:** what happens to chats of a deleted Constellation (unchanged existing rule; not yet checked).
+
+### Final navigation refinement · W1 Unified Search (owner, 13 Dec 2026)
+- **One engine:** `src/app/features/search/workspaceSearch.ts` (`searchWorkspace`, `searchChats`). It works over the
+  lists the user can already open (sidebar workspace data: chats incl. Ask Luxia, Projects, Constellations from
+  `workingAccessibleOverviewConstellations`), so it never widens visibility. Every word must match; names equal to /
+  starting with / containing the query rank first. Names only for Projects (no descriptions); no message content.
+- **Sidebar Search (row, ⌘K / Ctrl K):** an empty query lists the chats (Pinned, then by time); typing shows grouped
+  results Chats · Projects · Constellations with a result count. No bulk Select in Search (Select stays in Chats).
+  The Search row's accessible name is "Search"; the placeholder "Search chats, Projects and Constellations".
+- **Home Search** (workspace sidebar on): the same engine and lists, so the same query gives the same results; the
+  last option "See all results (N)" opens the sidebar Search panel with the query (`OPEN_WORKSPACE_SEARCH_EVENT`).
+  Original mode keeps main's Home Search unchanged.
+- **Scoped searches unchanged:** Projects, Chats, Project Chats, Constellations, Dashboards, Vidgets, Pipelines.
+- **Original-mode leaks fixed** (found by the read-only cleanup inventory): `started` on Overview chats is now
+  computed only in the preview (Original never shows "Not started"); the rename dialog's `autoFocus` is opt-in
+  (sidebar only), so Home's rename behaves as on main.
+- **Rewritten expectations (design change, not weakened):** `p5c1` focus label → new placeholder and row name
+  "Search"; `p4s4` scope check → placeholder (the redundant scope subtitle is removed), status "match|result",
+  empty state "No results"; `p3n3` no scope subtitle, "No results"; `p3n7` row name "Search".
+- **New test `p5s1`** (22 checks, user-05 Org Admin and user-01 Member): grouped results, no Select in Search,
+  Projects limited to the user's memberships, Home total = sidebar total, See all results, ⌘K focus, Chats panel
+  stays chats-only.
 
 ### Still open
 - Four-reviewer AI implementation review of this milestone and its review package (AI assessment, not user testing).
