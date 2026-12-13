@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback, type ReactNode } from "react";
 import { OPEN_WORKSPACE_SEARCH_EVENT } from "@/app/features/search/workspaceSearch";
+import { DESTRUCTIVE_CONFIRM } from "@/app/features/shared/destructiveConfirmCopy";
 import { createPortal } from "react-dom";
 import {
   LoginPage,
@@ -10916,7 +10917,8 @@ export default function App() {
             open
             entityName={`${n} ${n === 1 ? "Constellation" : "Constellations"}`}
             title={`Delete ${n} ${n === 1 ? "Constellation" : "Constellations"}?`}
-            description={<p>{names}. This action cannot be undone.</p>}
+            // The approved Constellation delete wording (Settings page), for one or several.
+            description={<p>{names}. {n === 1 ? DESTRUCTIVE_CONFIRM.constellationDelete.description : "This permanently removes the Constellations and their configuration. Connected Data Sources will not be deleted."}</p>}
             confirmLabel="Delete"
             onClose={() => setPendingBulkConstellationDelete(null)}
             onDelete={() => {

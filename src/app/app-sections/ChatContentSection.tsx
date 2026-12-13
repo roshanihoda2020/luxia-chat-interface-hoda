@@ -534,20 +534,15 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
                     {target.pinned ? <PinOff size={14} aria-hidden /> : <Pin size={14} aria-hidden />}{target.pinned ? "Unpin tab" : "Pin tab"}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem data-chat-tab-menu-item="close-others" disabled={others === 0 || !onCloseOthers}
-                    title={others === 0 ? "No other unpinned tabs are open" : undefined} onSelect={() => { menuReturnRef.current = target.id; onCloseOthers?.(target.id); setMenu(null); }}>
-                    <XSquare size={14} aria-hidden />Close other tabs
-                  </DropdownMenuItem>
+                  {/* Only when there is another unpinned tab to close. */}
+                  {others > 0 && onCloseOthers ? (
+                    <DropdownMenuItem data-chat-tab-menu-item="close-others" onSelect={() => { menuReturnRef.current = target.id; onCloseOthers(target.id); setMenu(null); }}>
+                      <XSquare size={14} aria-hidden />Close other tabs
+                    </DropdownMenuItem>
+                  ) : null}
                   <DropdownMenuItem data-chat-tab-menu-item="close" onSelect={() => { menuReturnRef.current = null; onClose(target.id); setMenu(null); }}>
                     <X size={14} aria-hidden />Close tab
                   </DropdownMenuItem>
-                  {/* Without the Open tabs menu (Simplified Core UX), Close all tabs lives here; chats are kept. */}
-                  {!OPEN_TABS_MENU_ON && refined && onCloseAll ? (
-                    <DropdownMenuItem data-chat-tab-menu-item="close-all" data-chat-tabs-close-all="" disabled={!chats.some((chat) => !chat.pinned)}
-                      onSelect={() => { menuReturnRef.current = null; onCloseAll(); setMenu(null); }}>
-                      <X size={14} aria-hidden />Close all tabs
-                    </DropdownMenuItem>
-                  ) : null}
                 </>
               ) : null}
             </DropdownMenuContent>

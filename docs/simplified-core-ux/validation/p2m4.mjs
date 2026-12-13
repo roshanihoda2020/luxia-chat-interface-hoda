@@ -1,6 +1,6 @@
 // P2-M4 · Conversation management (preview variant e), updated for the contextual sidebar: one ⋯ menu on the Chats
 // panel's rows (hidden at rest) with Pin/Unpin and "Delete chat…" (the existing rule and confirmation, never on the
-// Galaxy); rename from the chat header, synchronised with the tab and the Chats panel; Close all tabs in the Open
+// Galaxy); rename from the chat header, synchronised with the tab and the Chats panel; tab close items in the Open
 // tabs menu (never deletes), a 24 px close target, tabs that keep a readable title, and close-versus-delete wording.
 // The Primary Sidebar no longer lists conversations (they live in the Chats panel and Search); each former check is
 // kept and mapped (see HANDOFF, "Rewritten tests").
@@ -94,7 +94,8 @@ const headerItems = await b.ev(`[...document.querySelectorAll("[role=menuitem]")
 if (headerItems.length) b.ok(headerItems.includes("Delete chat…"), "header menu: Delete chat…", headerItems);
 await key("Escape", "Escape", 27); await sleep(300);
 
-// 8 · Tabs: 24 px close target; Close all tabs (in the tab ⋯ menu; no Open tabs menu in the preview) keeps the chats.
+// 8 · Tabs: 24 px close target. The tab ⋯ menu has no Close all tabs (owner, 13 Dec 2026); Close other tabs appears
+// only when another unpinned tab is open, and closing tabs keeps the chats.
 const closeSize = await b.ev(`(() => { const r = document.querySelector("[data-chat-tab-close]").getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })()`);
 b.ok(closeSize[0] >= 24 && closeSize[1] >= 24, "tab close target is at least 24 × 24 px", closeSize);
 // Open chats in the app (tabs live in the session): through Search.
@@ -103,15 +104,21 @@ await openViaSearch("Chat name 03");
 await openViaSearch("Chat name 06");
 await openViaSearch("Chat name 01");
 b.ok(!(await b.ev(`document.querySelector("[data-chat-tabs-menu]")`)), "no Open tabs menu beside the tabs");
+const tabMenuItems = () => b.ev(`[...document.querySelectorAll("[data-chat-tab-menu] [role=menuitem]")].map((e) => e.getAttribute("data-chat-tab-menu-item"))`);
 await b.click("[data-chat-tab][data-active] [data-chat-tab-more]"); await sleep(600);
-b.ok(await b.ev(`/^Close all tabs$/.test(document.querySelector("[data-chat-tabs-close-all]")?.innerText.trim() ?? "")`), "tab ⋯ menu: Close all tabs");
-await shot("close-all");
-await b.ev(`document.querySelector("[data-chat-tabs-close-all]").click()`); await sleep(1000);
-const afterAll = await b.ev(`({ tabs: [...document.querySelectorAll("[data-chat-tab]")].map((t) => ({ name: t.querySelector("[data-chat-tab-name]")?.dataset.chatTabName, pinned: !!t.querySelector("svg.lucide-pin") })), path: location.pathname })`);
-b.ok(afterAll.tabs.every((t) => t.pinned), "Close all tabs: only pinned tabs stay (or the Chats page)", afterAll);
-b.ok(/tabs? closed\. The chats are kept\./.test(await toastText()), "Close all tabs: the toast says the chats are kept", await toastText());
-await b.ev(`document.querySelector("${S} [data-sidebar-search] > button, ${S} [data-sidebar-search]")?.click()`); await sleep(700);
-b.ok(await b.ev(`!!document.querySelector("[role=navigation][aria-label=Search] [data-find-chat-row='chat:chat-03']")`), "Close all tabs: the chats still exist (Search)");
+const many = await tabMenuItems();
+b.ok(many.includes("close-others") && !many.includes("close-all"), "tab ⋯ menu with other tabs open: Close other tabs, no Close all tabs", many);
+await shot("close-others");
+const chosen = await b.ev(`document.querySelector("[data-chat-tab][data-active] [data-chat-tab-name]")?.dataset.chatTabName`);
+await b.ev(`document.querySelector('[data-chat-tab-menu-item="close-others"]').click()`); await sleep(1000);
+const afterOthers = await b.ev(`[...document.querySelectorAll("[data-chat-tab]")].map((t) => ({ name: t.querySelector("[data-chat-tab-name]")?.dataset.chatTabName, pinned: !!t.querySelector("svg.lucide-pin") }))`);
+b.ok(afterOthers.some((t) => t.name === chosen) && afterOthers.every((t) => t.name === chosen || t.pinned), "Close other tabs: only the chosen tab and pinned tabs stay", { chosen, afterOthers });
+await b.click("[data-chat-tab][data-active] [data-chat-tab-more]"); await sleep(600);
+const single = await tabMenuItems();
+b.ok(!single.includes("close-others") && !single.includes("close-all"), "with no other unpinned tab, Close other tabs is not offered", single);
+await key("Escape", "Escape", 27); await sleep(300);
+await b.ev(`(document.querySelector("${S} [data-sidebar-search] > button") || document.querySelector("${S} button[data-sidebar-search]"))?.click()`); await sleep(700);
+b.ok(await b.ev(`!!document.querySelector("[role=navigation][aria-label=Search] [data-find-chat-row='chat:chat-03']")`), "closing tabs keeps the chats (Search)");
 await key("Escape", "Escape", 27); await sleep(300);
 
 // 9 · At 1024 with many tabs, tabs keep a readable width.

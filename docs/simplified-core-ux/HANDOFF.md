@@ -1365,6 +1365,24 @@ the Constellations deleted in the session (`deletedConstellationIds`); Original 
 - **New test `p5o1`** (26 checks): Org Admin and Member destination sets, no layout shift, Settings split, current
   page, 1280×720 Project fit with Organization open, phone sheet with 44 px rows.
 
+### N-34 resolved, Constellation lifecycle verified, tab menu simplified (13 Dec 2026)
+- **N-34 (Capsule discard warning without edits):** the guard's saved state was captured once, 150 ms after mount.
+  The Capsule's Instructions section reports its value only when it mounts (when the Capsule is expanded, e.g. at
+  1280×720 where it starts collapsed), so expanding it looked like an edit. Now each section's first reported value
+  is its saved value (`savedSectionSignatures` in `ConstellationSidebarSection.tsx`); Save stores the current values.
+  `p5n34` (6 checks, 1280×720 and 1440×900): expanding is not an edit; a real edit still asks. Verified to fail on the
+  previous code at 1280×720.
+- **Constellation deletion and its chats (existing rule kept, no cascade):** deleting removes the Constellation and its
+  configuration only. Its chats keep their history, stay in Search / Chats / Recent Activity, and open with the
+  existing "Constellation unavailable" Capsule state and "Constellation: Choose knowledge" in the composer. The
+  deleted Constellation leaves Search, the Constellations panel and every count. The sidebar's bulk confirmation now
+  uses the approved Settings-page wording ("…and its configuration. Connected Data Sources will not be deleted.").
+  `p5c2` (10 checks).
+- **Tab ⋯ menu:** "Close all tabs" (added when the Open tabs menu was removed; not requested) is removed. "Close other
+  tabs" appears only when another unpinned tab is open (no disabled item). Closing tabs never deletes chats.
+  Rewritten expectations: `p2m4` section 8, `p2m1` and `p3n8` menu lists.
+- Left for the approved cleanup: the now-unused `onCloseAll` wiring to `OpenTabsMenu` in the preview.
+
 ### Still open
 - Four-reviewer AI implementation review of this milestone and its review package (AI assessment, not user testing).
 - Queued, in the owner's order: Secondary Sidebar simplification · Constellation selector and settings labels ·

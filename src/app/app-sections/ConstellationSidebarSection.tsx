@@ -924,19 +924,18 @@ export function ConstellationSidebar({
   });
 
   const [sectionSignatures, setSectionSignatures] = useState<Record<string, string>>({});
-  const [savedConstellationSnapshot, setSavedConstellationSnapshot] = useState<string | null>(null);
+  // Saved value per section. A section's first reported value is its saved value, so a section that mounts later
+  // (expanding the Capsule) is never mistaken for an edit (N-34).
+  const [savedSectionSignatures, setSavedSectionSignatures] = useState<Record<string, string>>({});
   const [constellationSaving, setConstellationSaving] = useState(false);
   const [constellationFeedback, setConstellationFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   const registerSectionSignature = useCallback((sectionId: string, signature: string) => {
     setSectionSignatures((prev) => (prev[sectionId] === signature ? prev : { ...prev, [sectionId]: signature }));
+    setSavedSectionSignatures((prev) => (sectionId in prev ? prev : { ...prev, [sectionId]: signature }));
   }, []);
 
-  // KB commits via onCommitKnowledgeBase → capabilityBundlesById; exclude from Chat dirty snapshot.
-  const currentConstellationSnapshot = useMemo(
-    () => JSON.stringify({ sections: sectionSignatures }),
-    [sectionSignatures],
-  );
+  // KB commits via onCommitKnowledgeBase → capabilityBundlesById; not part of the Chat dirty check.
 
   function closeKbWorkspace() {
     setKbWorkspaceOpen(false);
@@ -989,20 +988,13 @@ export function ConstellationSidebar({
 
   useEffect(() => {
     setSectionSignatures({});
-    setSavedConstellationSnapshot(null);
+    setSavedSectionSignatures({});
     setConstellationFeedback(null);
     setKbWorkspaceOpen(false);
     kbLeaveActionRef.current = closeKbWorkspace;
   }, [constellation.id]);
 
-  useEffect(() => {
-    if (savedConstellationSnapshot === null) {
-      const timer = window.setTimeout(() => setSavedConstellationSnapshot(currentConstellationSnapshot), 150);
-      return () => window.clearTimeout(timer);
-    }
-  }, [savedConstellationSnapshot, currentConstellationSnapshot, constellation.id]);
-
-  const constellationDirty = savedConstellationSnapshot !== null && currentConstellationSnapshot !== savedConstellationSnapshot;
+  const constellationDirty = Object.entries(sectionSignatures).some(([sectionId, signature]) => savedSectionSignatures[sectionId] !== signature);
   const constellationDirtyRef = useRef(false);
   constellationDirtyRef.current = constellationDirty;
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
@@ -1059,7 +1051,7 @@ export function ConstellationSidebar({
     setConstellationSaving(true);
     setConstellationFeedback(null);
     window.setTimeout(() => {
-      setSavedConstellationSnapshot(currentConstellationSnapshot);
+      setSavedSectionSignatures(sectionSignatures);
       setConstellationSaving(false);
       setConstellationFeedback({ type: "success", message: "Constellation saved." });
       window.setTimeout(() => setConstellationFeedback(null), 2500);
