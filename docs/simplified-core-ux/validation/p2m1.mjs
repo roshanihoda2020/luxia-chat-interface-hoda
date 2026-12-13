@@ -121,7 +121,7 @@ await b.send("Input.dispatchKeyEvent", { type: "keyUp", key: "F10", code: "F10",
 await sleep(600);
 const menu = await b.ev(`(() => { const m = document.querySelector("[data-chat-tab-menu]"); return m ? { role: m.getAttribute("role"), items: [...m.querySelectorAll("[role=menuitem]")].map((i) => i.innerText.trim()), focusIn: m.contains(document.activeElement) } : null; })()`);
 b.ok(menu && menu.role === "menu", "tab menu: Shift+F10 opens a role=menu", menu);
-b.ok(menu && /^Rename,(Pin tab|Unpin tab),Close other tabs,Close tab$/.test(menu.items.join(",")), "tab menu: Rename, Pin tab / Unpin tab, Close other tabs, Close tab (no Duplicate)", menu?.items);
+b.ok(menu && /^Rename,(Pin tab|Unpin tab),Close other tabs,Close tab,Close all tabs$/.test(menu.items.join(",")), "tab menu: Rename, Pin tab / Unpin tab, Close other tabs, Close tab, Close all tabs (no Duplicate)", menu?.items);
 b.ok(menu?.focusIn, "tab menu: focus moves into the menu");
 await shot("tab-menu");
 await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });

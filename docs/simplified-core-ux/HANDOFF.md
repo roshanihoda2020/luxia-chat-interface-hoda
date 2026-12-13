@@ -1238,12 +1238,62 @@ strip's standard inset. `ChatContentSection.tsx` (`OPEN_TABS_MENU_ON`). Phone co
 the name in the narrow inline row so the name stays readable (`composerContext.css`, preview-only selector).
 Tests: `p2m4` §8, `p2m6`, `p3n8` updated; `p4o0`/`p4o1` Original unchanged.
 
+### Milestone 2 · Sidebar resource management (owner, 13 Dec 2026)
+One ⋯ menu and one rule set for every resource row (`RowActionsMenu.tsx`: `RowActionsMenu`, `conversationActions`,
+`projectRowActions`), used by the Secondary Sidebar panels and by the Primary Sidebar's Recent Activity. One selection
+pattern for the panels (`BulkSelection.tsx`), extracted unchanged from the existing Project Chats bulk delete (same
+Select button, checkbox, toolbar, "N hidden" chip, red Delete, ✕, wording and confirmation). Existing handlers only:
+`renameChat`, `handleRenameProject`, `renameLuxiaAiConversation`, `handleDeleteChats`, `deleteLuxiaAiConversations`,
+`handleDeleteProject` (+ `guardProjectDelete`), the existing Archive/Delete Project dialogs, `handleChatPin` and the pin
+stores. The rename dialog is the existing `LuxiaAiRenameDialog` with a title ("Rename Project", "Rename chat") and an
+inline error (duplicate chat names). Permission checks are repeated in the handlers, not only in menu visibility.
+
+**Resource × action × role (confirmed in code; Org Admin has no Project rights without a Project role; no Viewer role
+exists).**
+
+| Resource | Rename | Pin / Unpin | Archive | Delete | Bulk select |
+|---|---|---|---|---|---|
+| Project | Owner, Manager (`userCanConfigureProject`) | any member | Owner, Manager | Owner only | Pin / Unpin all; Delete only the selected Projects this user owns (the confirmation names them and says how many stay) |
+| Project chat (Constellation) | any member who can open it (`renameChat` rules, unique names) | any member | – | `canDeleteChat` (and never the last chat) | Pin / Unpin / Delete (eligible = deletable) |
+| Galaxy chat | – (named by the Project) | any member | – | never | not selectable ("The Galaxy can't be deleted") |
+| Ask Luxia chat (personal) | owner (always) | owner | – | owner (always) | Pin / Unpin / Delete |
+| Constellation, Dashboard, Vidget, Pipeline | not yet in the sidebar (see Open) | – | – | – | – |
+
+**Where:** Projects panel (⋯ + Select), global Chats / Search panel (⋯ + Select, Ask Luxia included), Project Chats
+panel (⋯ now Rename · Pin · Delete; its existing Select gains Pin / Unpin), Recent Activity (⋯ with the same actions).
+Home and Search rows never get a ⋯.
+
+**Selection rules:** Select is visible beside the search whenever the panel opens. Rows become checkbox labels (a
+row click toggles). Select all acts on the visible (filtered) eligible rows; selections hidden by the search are
+shown as "N hidden" (one click clears them). Never acted on silently: Delete names the count (and for Projects the
+names). Pin / Unpin apply at once (no confirmation), shown only when they would change something (icon buttons with
+names, so the count stays readable in the 280 px panel). Escape leaves selection first, then closes the panel;
+closing the panel ends selection. Failed or skipped items stay selected.
+
+**Access:** the ⋯ sits at the end of every row: on pointer devices it appears on hover and keyboard focus and stays
+visible on the active row; in the phone drawer and its panels it is always visible with a 44 px target.
+Items that open a dialog move focus into it. Deleting the open Ask Luxia conversation leaves Home's conversation
+empty (existing store rule); deleting an open Project chat or Project uses the existing safe navigation.
+
+**Test:** new `p5m1` (24 checks): Ask Luxia delete from Recent Activity, menus by role (Analyst / Manager / Owner),
+rename Enter / Escape, filtered Select all, hidden selections, mixed-permission bulk Project delete, bulk chat
+Pin / Unpin / Delete, Project Chats Pin and Galaxy exclusion, phone ⋯ visibility. `p2m4` menu wording updated.
+
+**Open (this milestone):** Constellations (Settings, Delete via `handleDeleteConstellationSettings` /
+`canDeleteConstellation`) and Dashboards (rename / delete via `projectDashboardStore`, `canEditDashboard` /
+`canDeleteDashboard`) panels still use their older rows without ⋯ or Select; Vidgets and Pipelines have no delete in
+the prototype stores (no action is invented).
+
 ### Still open
 - Four-reviewer AI implementation review of this milestone and its review package (AI assessment, not user testing).
 - Queued, in the owner's order: Secondary Sidebar simplification · Constellation selector and settings labels ·
   neutral presentation data · Onboarding Final Acceptance. N10 cleanup. N-10 and N-34 remain open.
 
 ## 10. Test results (latest checkpoint)
+
+- **P6 contextual sidebar + immediate corrections + resource management (13 Dec 2026):** tsc and both builds pass.
+  Full regression **1,595 checks in 48 runs, 0 failures** (p2m1 re-run after its tab-menu wording update), including
+  `p5c1` 57, `p5m1` 24, `p4p1` 21, `p4o0` Original pixels (9/10 byte-identical, 1 within noise), `p4o1` 26.
 
 - **P5 review refinements M1–M6:** tsc and both builds pass. Full regression **1526 checks in 48 runs, 0 failures** (including `p3n6` rewritten for Overview-first, new `p4p1`, `p4o0` Original pixels and `p4o1` Original behaviour). Production build: `?dataset=presentation` has no effect (no presentation data, no storage namespace).
 

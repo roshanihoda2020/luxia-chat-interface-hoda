@@ -38,7 +38,7 @@ b.ok((await b.ev(`getComputedStyle(document.activeElement).opacity`)) === "1", "
 // 2 · The menu: Pin (or Unpin) · Delete chat… (keyboard-opened).
 await openMenu("chat:chat-02");
 const items = await menuItems();
-b.ok(/^(Pin|Unpin),Delete chat…$/.test(items.join(",")), "chat menu: Pin or Unpin · Delete chat…", items);
+b.ok(/^Rename…,(Pin|Unpin),Delete chat…$/.test(items.join(",")), "chat menu: Rename… · Pin or Unpin · Delete chat…", items);
 await shot("row-menu");
 await key("Escape", "Escape", 27); await sleep(300);
 

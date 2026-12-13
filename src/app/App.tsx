@@ -344,7 +344,7 @@ import { ToolsPage } from "@/app/features/tools";
 import { connectedTabsClass, ENABLE_CONNECTED_WORKSPACE_TABS } from "@/app/features/chat/connectedWorkspaceTabs"; // [connected-tabs experiment]
 import { ConnectedWorkspaceColumn } from "@/app/features/chat/ConnectedWorkspaceColumn"; // [connected-tabs experiment]
 import { ENABLE_WORKSPACE_DEFAULT_LAYOUT, SHOW_FIND_CHATS_HEADER_ACTION, WORKSPACE_CHATS_PANEL_MIN_VIEWPORT } from "@/app/features/chat/workspaceLayoutDefaults"; // [workspace default layout]
-import { deleteLuxiaAiConversation, getLuxiaAiConversation, LUXIA_AI_WORKSPACE_AVAILABLE, LuxiaAiWorkspacePage, renameLuxiaAiConversation, setHomeLuxiaAiConversation, useLuxiaAiConversations } from "@/app/features/luxia-ai";
+import { deleteLuxiaAiConversation, deleteLuxiaAiConversations, getLuxiaAiConversation, LUXIA_AI_WORKSPACE_AVAILABLE, LuxiaAiWorkspacePage, renameLuxiaAiConversation, setHomeLuxiaAiConversation, useLuxiaAiConversations } from "@/app/features/luxia-ai";
 import { ExplorePage } from "@/app/features/explore/ExplorePage";
 import { useExploreFeed } from "@/app/features/explore/useExploreFeed";
 import type { ExploreAction, ExploreContentSectionId, ExploreReturnTo, ExploreSectionId } from "@/app/features/explore/types";
@@ -409,6 +409,7 @@ import {
 } from "@/app/app-sections/appSectionShared";
 import { PageHeader } from "@/app/app-sections/ChatHeaderSection";
 import { DeleteChatDialog } from "@/app/app-sections/ChatDialogs";
+import { LuxiaAiRenameDialog } from "@/app/features/luxia-ai/LuxiaAiDeleteDialog";
 import { KnowledgeChangeNotice, type KnowledgeNotice } from "@/app/features/chat-context/KnowledgeChangeNotice";
 import type { HomeProjectChatController } from "@/app/features/home/HomeProjectChat";
 import { NEW_CHAT_TITLE, titleFromQuestion, uniqueTitle, validateChatTitle } from "@/app/features/chat/chatTitles";
@@ -7897,6 +7898,12 @@ export default function App() {
   // uses the existing handlers, so Chat Tabs stay in sync.
   const workspaceSidebarOn = useWorkspaceSidebar();
   const [pendingAskDeleteId, setPendingAskDeleteId] = useState<string | null>(null);
+  // Sidebar resource management (Simplified Core UX): one rename dialog and the bulk confirmations, reusing the
+  // existing handlers and rules (renameChat, handleRenameProject, the Ask Luxia store, handleDeleteChats,
+  // handleDeleteProject with its guard).
+  const [sidebarRename, setSidebarRename] = useState<{ kind: "project" | "chat" | "ask"; id: string; value: string; error: string | null } | null>(null);
+  const [pendingBulkConversationDelete, setPendingBulkConversationDelete] = useState<{ keys: string[]; done: (failedKeys: string[]) => void } | null>(null);
+  const [pendingBulkProjectDelete, setPendingBulkProjectDelete] = useState<{ ids: string[]; skipped: string[]; done: (failedIds: string[]) => void } | null>(null);
   // Pinned chats in the Primary Sidebar: the user's order (per user; prototype storage only). Project chats keep
   // their existing pin flag; Ask Luxia conversations are pinned through this list alone.
   const chatPinOrderKey = `luxia-sidebar-unified:v1:${prototypeUserId}:pinned-chat-order`;
@@ -8122,6 +8129,53 @@ export default function App() {
         if (item.kind !== "ask") handleChatPin(item.id);
         writeChatPinOrder(wasPinned ? chatPinOrder.filter((entry) => entry !== key) : [...chatPinOrder.filter((entry) => entry !== key), key]);
       },
+      onSetChatsPinned: (items, pinned) => {
+        let order = chatPinOrder;
+        for (const item of items) {
+          const key = `${item.kind === "ask" ? "ask" : "chat"}:${item.id}`;
+          const isPinned = item.kind === "ask" ? order.includes(key) : Boolean(workingAccessibleChats.find((chat) => chat.id === item.id)?.pinned);
+          if (isPinned === pinned) continue;
+          if (item.kind !== "ask") handleChatPin(item.id);
+          order = pinned ? [...order.filter((entry) => entry !== key), key] : order.filter((entry) => entry !== key);
+        }
+        writeChatPinOrder(order);
+      },
+      onSetProjectsPinned: (projectIds, pinned) => {
+        const active = new Set(homeProjects.filter((project) => project.status !== "archived").map((project) => project.id));
+        const next = pinned
+          ? [...pinnedProjectIds, ...projectIds.filter((id) => active.has(id) && !pinnedProjectIds.includes(id))]
+          : pinnedProjectIds.filter((id) => !projectIds.includes(id));
+        setPinnedProjectIds(next);
+        writePinnedProjectIds(prototypeUserId, next);
+        setHomeProjects((prev) => prev.map((project) => (projectIds.includes(project.id) ? { ...project, isPinned: next.includes(project.id) } : project)));
+      },
+      projectPermissions: (projectId) => ({
+        rename: userCanConfigureProject(projectId),
+        archive: userCanArchiveProject(projectId),
+        delete: userCanDeleteProject(projectId),
+      }),
+      onRenameProject: (projectId) => {
+        const project = homeProjects.find((entry) => entry.id === projectId);
+        if (project && userCanConfigureProject(projectId)) setSidebarRename({ kind: "project", id: projectId, value: project.name, error: null });
+      },
+      onArchiveProject: (projectId) => { if (userCanArchiveProject(projectId)) requestArchiveProject(projectId); },
+      onDeleteProject: (projectId) => { if (userCanDeleteProject(projectId)) requestDeleteProject(projectId); },
+      onDeleteProjects: (projectIds, done) => {
+        const ids = projectIds.filter((id) => userCanDeleteProject(id));
+        if (ids.length === 0) { toast.error(PROJECT_ACTION_DENIED_MESSAGE); return; }
+        setPendingBulkProjectDelete({ ids, skipped: projectIds.filter((id) => !ids.includes(id)), done });
+      },
+      canRenameConversation: (item) => item.kind !== "galaxy",
+      onRenameConversation: (item) => {
+        if (item.kind === "ask") {
+          const conversation = sidebarAskLuxia.conversations.find((entry) => entry.id === item.id);
+          if (conversation) setSidebarRename({ kind: "ask", id: item.id, value: conversation.title, error: null });
+          return;
+        }
+        const chat = workingAccessibleChats.find((entry) => entry.id === item.id);
+        if (chat && chat.chatType !== "galaxy") setSidebarRename({ kind: "chat", id: item.id, value: chat.label, error: null });
+      },
+      onDeleteConversations: (keys, done) => setPendingBulkConversationDelete({ keys, done }),
       canDeleteConversation: (item) => (item.kind === "ask"
         ? true
         : canDeleteChat(item.id) && workingAccessibleChats.some((chat) => chat.id !== item.id)),
@@ -10714,6 +10768,88 @@ export default function App() {
               deleteLuxiaAiConversation(prototypeUserId, pendingAskDeleteId);
               toast("Conversation deleted", { id: "luxia-ask-deleted" });
               restoreFocusAfterRemoval();
+            }}
+          />
+        );
+      })() : null}
+      {sidebarRename ? (
+        <LuxiaAiRenameDialog
+          open
+          title={sidebarRename.kind === "project" ? "Rename Project" : sidebarRename.kind === "chat" ? "Rename chat" : "Rename conversation"}
+          value={sidebarRename.value}
+          error={sidebarRename.error}
+          onChange={(value) => setSidebarRename((current) => (current ? { ...current, value, error: null } : current))}
+          onCancel={() => setSidebarRename(null)}
+          onConfirm={() => {
+            const { kind, id, value } = sidebarRename;
+            const name = value.trim();
+            if (!name) return;
+            if (kind === "project") {
+              if (!userCanConfigureProject(id)) { toast.error(PROJECT_ACTION_DENIED_MESSAGE); setSidebarRename(null); return; }
+              handleRenameProject(id, name);
+            } else if (kind === "ask") {
+              renameLuxiaAiConversation(prototypeUserId, id, name);
+            } else {
+              const error = renameChat(id, name);
+              if (error) { setSidebarRename((current) => (current ? { ...current, error } : current)); return; }
+            }
+            setSidebarRename(null);
+          }}
+        />
+      ) : null}
+      {pendingBulkConversationDelete ? (() => { // one confirmation for chats and Ask Luxia conversations together
+        const n = pendingBulkConversationDelete.keys.length;
+        return (
+          <DeleteChatDialog
+            open
+            entityName={`${n} ${n === 1 ? "conversation" : "conversations"}`}
+            title={`Delete ${n} ${n === 1 ? "conversation" : "conversations"}?`}
+            description={<p>This action cannot be undone.</p>}
+            confirmLabel="Delete"
+            onClose={() => setPendingBulkConversationDelete(null)}
+            onDelete={() => {
+              const { keys, done } = pendingBulkConversationDelete;
+              const askIds = keys.filter((key) => key.startsWith("ask:")).map((key) => key.slice(4));
+              const chatIds = keys.filter((key) => key.startsWith("chat:")).map((key) => key.slice(5)).filter((id) => canDeleteChat(id));
+              const blocked = keys.filter((key) => key.startsWith("chat:") && !chatIds.includes(key.slice(5)));
+              const failedChats = chatIds.length ? handleDeleteChats(chatIds) : [];
+              if (askIds.length) deleteLuxiaAiConversations(prototypeUserId, askIds);
+              const failed = [...blocked, ...failedChats.map((id) => `chat:${id}`)];
+              const deleted = keys.length - failed.length;
+              if (deleted > 0) toast(`${deleted} ${deleted === 1 ? "conversation" : "conversations"} deleted`, { id: "chats-bulk-deleted" });
+              if (failed.length > 0) toast.error(`${failed.length} ${failed.length === 1 ? "conversation" : "conversations"} couldn't be deleted`, { id: "chats-bulk-failed" });
+              done(failed);
+            }}
+          />
+        );
+      })() : null}
+      {pendingBulkProjectDelete ? (() => { // Projects: only those this user may delete (Project Owner) are ever sent
+        const n = pendingBulkProjectDelete.ids.length;
+        const names = pendingBulkProjectDelete.ids.map((id) => homeProjects.find((project) => project.id === id)?.name).filter(Boolean).join(", ");
+        return (
+          <DeleteChatDialog
+            open
+            entityName={`${n} ${n === 1 ? "Project" : "Projects"}`}
+            title={`Delete ${n} ${n === 1 ? "Project" : "Projects"}?`}
+            description={<>
+              <p>{names}. Their chats, Constellations and settings are deleted too. This action cannot be undone.</p>
+              {pendingBulkProjectDelete.skipped.length ? <p className="mt-2">{pendingBulkProjectDelete.skipped.length} selected {pendingBulkProjectDelete.skipped.length === 1 ? "Project stays" : "Projects stay"}: only a Project Owner can delete a Project.</p> : null}
+            </>}
+            confirmLabel="Delete"
+            onClose={() => setPendingBulkProjectDelete(null)}
+            onDelete={() => {
+              const { ids, skipped, done } = pendingBulkProjectDelete;
+              const failed = ids.filter((id) => !userCanDeleteProject(id));
+              const deletedIds = ids.filter((id) => !failed.includes(id));
+              deletedIds.forEach((id) => handleDeleteProject(id));
+              // One pin update for the whole selection (each single delete reads the same pin list).
+              const nextPins = pinnedProjectIds.filter((id) => !deletedIds.includes(id));
+              setPinnedProjectIds(nextPins);
+              writePinnedProjectIds(prototypeUserId, nextPins);
+              const deleted = ids.length - failed.length;
+              if (deleted > 0) toast(`${deleted} ${deleted === 1 ? "Project" : "Projects"} deleted`, { id: "projects-bulk-deleted" });
+              if (failed.length > 0) toast.error(PROJECT_ACTION_DENIED_MESSAGE, { id: "projects-bulk-failed" });
+              done([...failed, ...skipped]);
             }}
           />
         );

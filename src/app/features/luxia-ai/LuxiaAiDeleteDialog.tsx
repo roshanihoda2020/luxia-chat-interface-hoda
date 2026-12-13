@@ -12,7 +12,11 @@ export const LUXIA_AI_DELETE_ICON_TONE =
  * Rename an Ask Luxia conversation from Home: same title, field and limits as the workspace's
  * rename dialog (the workspace keeps its own copy untouched). The caller applies the store rename.
  */
-export function LuxiaAiRenameDialog({ open, value, onChange, onCancel, onConfirm }: {
+export function LuxiaAiRenameDialog({ open, value, onChange, onCancel, onConfirm, title = "Rename conversation", error }: {
+  /** The same dialog renames other resources from the sidebar ("Rename Project", "Rename chat"). */
+  title?: string;
+  /** A rule the new name breaks (e.g. a duplicate chat name), shown under the field. */
+  error?: string | null;
   open: boolean;
   value: string;
   onChange: (value: string) => void;
@@ -24,7 +28,7 @@ export function LuxiaAiRenameDialog({ open, value, onChange, onCancel, onConfirm
       open={open}
       onClose={onCancel}
       size="compact"
-      title="Rename conversation"
+      title={title}
       footer={<>
         <Button type="button" variant="secondary" onClick={onCancel}>Cancel</Button>
         <Button type="button" variant="primary" onClick={onConfirm} disabled={!value.trim()} data-luxia-ai-rename-confirm="">Rename</Button>
@@ -40,7 +44,10 @@ export function LuxiaAiRenameDialog({ open, value, onChange, onCancel, onConfirm
           className="h-10 w-full rounded-[10px] border px-3 luxia-type-body-dense outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]"
           style={{ borderColor: "var(--luxia-border-default)", color: "var(--luxia-text-primary)" }}
           data-luxia-ai-rename-input=""
+          autoFocus
+          aria-invalid={error ? true : undefined}
         />
+        {error ? <span role="alert" className="mt-1.5 block luxia-type-caption" style={{ color: "var(--luxia-error-70, #B42318)" }}>{error}</span> : null}
       </label>
     </LuxiaDialog>
   );

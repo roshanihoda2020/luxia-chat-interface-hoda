@@ -12,9 +12,10 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { Check, ChevronDown, ChevronRight, Compass, ListChecks, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, Trash2, Users, WandSparkles, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Compass, ListChecks, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Plus, Trash2, Users, WandSparkles, X } from "lucide-react";
 import { ENABLE_CHATS_BULK_DELETE } from "@/app/features/navigation/chatsBulkDelete"; // [chats bulk delete]
-import { SelectionCheckbox } from "@/app/features/navigation/SelectionCheckbox"; // [chats bulk delete]
+import { BulkSelectButton, BulkSelectionToolbar, SelectableRow, useBulkSelection, type BulkAction } from "@/app/features/navigation/BulkSelection";
+import { conversationActions, projectRowActions, RowActionsMenu, RowTouchContext } from "@/app/features/navigation/RowActionsMenu"; // [chats bulk delete]
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,7 +31,7 @@ import {
   TooltipTrigger,
 } from "@/app/components/ui/tooltip";
 import { AccountMenu } from "@/app/features/navigation/AccountMenu";
-import type { SidebarConversation, SidebarWorkspace } from "@/app/features/navigation/UnifiedSidebar";
+import type { SidebarConversation, SidebarWorkspace, WorkspaceChatKind } from "@/app/features/navigation/UnifiedSidebar";
 import { UnifiedSidebar, relativeTime } from "@/app/features/navigation/UnifiedSidebar";
 import { LX } from "@/app/features/active-data-tables/luxiaTokens";
 import type { ProjectNavSection } from "@/app/features/project-overview/types";
@@ -868,27 +869,7 @@ function PanelRow({
   return (
     <div className="group/prow relative">
       {row}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            aria-label={actions.label}
-            className="absolute right-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-[8px] opacity-0 transition-opacity group-hover/prow:opacity-100 group-focus-within/prow:opacity-100 data-[state=open]:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:h-11 [@media(hover:none)]:w-11 [@media(hover:none)]:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#96dbfb]"
-            style={{ color: "rgba(255,255,255,0.85)" }}
-            data-panel-row-actions=""
-          >
-            <MoreHorizontal size={16} strokeWidth={1.9} aria-hidden />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent side="right" align="start" sideOffset={8} className="min-w-[168px]" data-panel-row-menu=""
-          onCloseAutoFocus={(event) => { if (menuOpensDialog.current) { event.preventDefault(); menuOpensDialog.current = false; } }}>
-          {actions.items.map((item) => (
-            <DropdownMenuItem key={item.key} variant={item.destructive ? "destructive" : undefined} onSelect={() => { menuOpensDialog.current = Boolean(item.opensDialog); item.onSelect(); }} data-panel-row-action={item.key}>
-              {item.label}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <RowActionsMenu actions={actions} visible={Boolean(active || current)} />
     </div>
   );
 }
@@ -1165,7 +1146,7 @@ function SidebarSecondaryRail({
             {searching ? noMatchLabel : emptyLabel ?? `No available ${title}`}
           </p>
         ) : (
-          <div className="space-y-px">{rows}</div>
+          <RowTouchContext.Provider value={mode === "mobile"}><div className="space-y-px">{rows}</div></RowTouchContext.Provider>
         )}
         {listFooter}
       </div>
@@ -1300,9 +1281,13 @@ export function LeftNav({
   /** [workspace default layout] true while the Chats panel is open only because the workspace default opened it. */
   const autoOpenedChatsRef = useRef(false);
   // [chats bulk delete] selection mode in the Chats panel; ids survive search changes.
-  const [chatSelecting, setChatSelecting] = useState(false);
-  const [selectedChatIds, setSelectedChatIds] = useState<ReadonlySet<string>>(() => new Set());
-  const exitChatSelection = useCallback(() => { setChatSelecting(false); setSelectedChatIds(new Set()); }, []);
+  const chatSelection = useBulkSelection();
+  // The global Chats panel and the Projects panel use the same selection pattern.
+  const findSelection = useBulkSelection();
+  const projectSelection = useBulkSelection();
+  const chatSelecting = chatSelection.selecting;
+  const selectedChatIds = chatSelection.selected;
+  const exitChatSelection = chatSelection.exit;
   const [constellationQuery, setConstellationQuery] = useState("");
   const [chatQuery, setChatQuery] = useState("");
   const [dashboardQuery, setDashboardQuery] = useState("");
@@ -1594,6 +1579,8 @@ export function LeftNav({
 
   // [chats bulk delete] closing the Chats panel ends selection mode.
   useEffect(() => { if (flyout !== "chats") exitChatSelection(); }, [flyout, exitChatSelection]);
+  const exitFindSelection = findSelection.exit, exitProjectSelection = projectSelection.exit;
+  useEffect(() => { if (flyout !== "findchat") exitFindSelection(); if (flyout !== "projects") exitProjectSelection(); }, [flyout, exitFindSelection, exitProjectSelection]);
 
   // [workspace default layout] open the Chats panel once per workspace entry, reveal the current Chat.
   const workspaceOpenToken = workspaceChatsPanel?.openToken ?? 0;
@@ -1687,12 +1674,14 @@ export function LeftNav({
         event.preventDefault();
         // In selection mode, Escape first leaves selection (the panel stays open).
         if (chatSelecting) { exitChatSelection(); return; }
+        if (findSelection.selecting) { findSelection.exit(); return; }
+        if (projectSelection.selecting) { projectSelection.exit(); return; }
         closeFlyout({ restoreFocus: true });
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [flyout, closeFlyout, chatSelecting, exitChatSelection]);
+  }, [flyout, closeFlyout, chatSelecting, exitChatSelection, findSelection, projectSelection]);
 
   // v3.1: Find a chat is a temporary search; a press outside the sidebar closes it and is consumed (it never
   // activates what is underneath). The original resource panels stay open, as in the original sidebar.
@@ -1904,64 +1893,29 @@ export function LeftNav({
   const chatResults = chatQuery.trim() ? chatSearchRows : quickChats;
   const visibleSelectableIds = bulkDeleteEnabled ? chatResults.filter((c) => chatCanBeSelected(c.id)).map((c) => c.id) : [];
   const selectableIds = bulkDeleteEnabled ? new Set(projectChats.filter((c) => chatCanBeSelected(c.id)).map((c) => c.id)) : new Set<string>();
-  const selectedChatList = [...selectedChatIds].filter((chatId) => selectableIds.has(chatId));
-  const visibleSelectableSet = new Set(visibleSelectableIds);
-  const hiddenSelectedChats = selectedChatList.filter((chatId) => !visibleSelectableSet.has(chatId)).length;
-  const allVisibleChatsSelected = visibleSelectableIds.length > 0 && visibleSelectableIds.every((chatId) => selectedChatIds.has(chatId));
-  const someVisibleChatsSelected = visibleSelectableIds.some((chatId) => selectedChatIds.has(chatId));
-  const toggleChatSelected = (chatId: string) => setSelectedChatIds((current) => {
-    const next = new Set(current);
-    if (next.has(chatId)) next.delete(chatId); else next.add(chatId);
-    return next;
-  });
-  const toggleAllVisibleChats = () => setSelectedChatIds((current) => {
-    const next = new Set(current);
-    if (allVisibleChatsSelected) visibleSelectableIds.forEach((chatId) => next.delete(chatId));
-    else visibleSelectableIds.forEach((chatId) => next.add(chatId));
-    return next;
-  });
-  const requestBulkChatDelete = () => {
-    if (!onRequestDeleteChats || selectedChatList.length === 0) return;
-    onRequestDeleteChats(selectedChatList, (failed) => {
+  const requestBulkChatDelete = (ids: string[]) => {
+    if (!onRequestDeleteChats || ids.length === 0) return;
+    onRequestDeleteChats(ids, (failed) => {
       if (failed.length === 0) exitChatSelection();
-      else setSelectedChatIds(new Set(failed)); // keep what could not be deleted
+      else chatSelection.set(failed); // keep what could not be deleted
     });
   };
   function renderSelectableChatRow(item: LeftNavChatPreview) {
-    const eligible = chatCanBeSelected(item.id);
-    const checked = selectedChatIds.has(item.id);
-    const current = activeChatId === item.id;
-    if (!eligible) {
-      return (
-        <div
-          key={item.id}
-          aria-disabled="true"
-          title={item.chatSource === "galaxy" ? "The Galaxy can't be deleted" : "You can't delete this Chat"}
-          className="flex h-[40px] w-full items-center gap-3 rounded-[10px] px-3.5 opacity-45"
-          data-chats-select-row={item.id}
-          data-ineligible=""
-        >
-          <span className="flex size-5 shrink-0 items-center justify-center" aria-hidden>
-            {item.chatSource === "galaxy" ? <LuxiaGalaxyIcon size={16} color="rgba(255,255,255,0.55)" /> : <LuxiaChatIcon size={16} color="rgba(255,255,255,0.55)" />}
-          </span>
-          <span className="min-w-0 flex-1 truncate luxia-type-nav-sidebar" style={{ color: "rgba(255,255,255,0.7)" }}>{item.label}</span>
-        </div>
-      );
-    }
-    // The whole row is the checkbox's label: a click toggles selection, it never opens the Chat.
-    // Selected = violet tint; the open Chat keeps its own "Open" marker (open ≠ selected).
+    const galaxy = item.chatSource === "galaxy";
     return (
-      <label
+      <SelectableRow
         key={item.id}
-        className="flex h-[40px] w-full cursor-pointer items-center gap-3 rounded-[10px] px-3.5 transition-colors hover:bg-[rgba(255,255,255,0.05)]"
-        style={checked ? { background: "rgba(142,99,235,0.24)" } : undefined}
-        data-chats-select-row={item.id}
-        data-selected={checked ? "" : undefined}
-      >
-        <SelectionCheckbox checked={checked} onChange={() => toggleChatSelected(item.id)} label={`Select chat ${item.label}`} dataAttr="data-chats-select" />
-        <span className="min-w-0 flex-1 truncate luxia-type-nav-sidebar" style={{ color: checked || current ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.72)" }}>{item.label}</span>
-        {current ? <span className="shrink-0 luxia-type-caption" style={{ color: "rgba(150,219,251,0.85)" }} data-chats-select-current="">Open</span> : null}
-      </label>
+        id={item.id}
+        label={item.label}
+        icon={galaxy ? <LuxiaGalaxyIcon size={16} color="rgba(255,255,255,0.55)" /> : <LuxiaChatIcon size={16} color="rgba(255,255,255,0.55)" />}
+        checked={selectedChatIds.has(item.id)}
+        onToggle={() => chatSelection.toggle(item.id)}
+        eligible={chatCanBeSelected(item.id)}
+        ineligibleTitle={galaxy ? "The Galaxy can't be deleted" : "You can't delete this Chat"}
+        current={activeChatId === item.id}
+        prefix="chats"
+        noun="chat"
+      />
     );
   }
   // The Chats panel in Project scope: Galaxy first, the pins, then Today / Previous 7 days / Older by activity.
@@ -1969,10 +1923,18 @@ export function LeftNav({
   const chatHref = (item: LeftNavChatPreview) => (item.chatSource === "constellation" && projectId && item.constellationId
     ? getConstellationChatPath(projectId, item.constellationId, item.id)
     : getChatPath(item.id));
-  const pinActions = (title: string, pinned: boolean, onToggle: () => void) => ({
-    label: `Actions for ${title}`,
-    items: [{ key: pinned ? "unpin" : "pin", label: pinned ? "Unpin" : "Pin", onSelect: onToggle }],
-  });
+  // Bulk Pin / Unpin for a selection: each button appears only when it would change something.
+  function pinBulkActions<T extends { pinned: boolean }>(selected: T[], apply: (items: T[], pinned: boolean) => void): BulkAction[] {
+    const toPin = selected.filter((item) => !item.pinned);
+    const toUnpin = selected.filter((item) => item.pinned);
+    return [
+      ...(toPin.length ? [{ key: "pin", label: "Pin", icon: Pin, onClick: () => apply(toPin, true), ariaLabel: `Pin ${toPin.length} selected` }] : []),
+      ...(toUnpin.length ? [{ key: "unpin", label: "Unpin", icon: PinOff, onClick: () => apply(toUnpin, false), ariaLabel: `Unpin ${toUnpin.length} selected` }] : []),
+    ];
+  }
+  // ⋯ menus: the shared rules (RowActionsMenu.tsx), also used by the Primary Sidebar's Recent Activity.
+  const chatActions = (item: { id: string; kind: WorkspaceChatKind; title: string; pinned: boolean }) => (workspace ? conversationActions(workspace, item) : undefined);
+  const projectActions = (item: { id: string; label: string }) => (workspace ? projectRowActions(workspace, item) : undefined);
   const unifiedChatRow = (item: LeftNavChatPreview) => (
     <PanelRow
       key={item.id}
@@ -1984,7 +1946,7 @@ export function LeftNav({
       draft={item.draft && activeChatId !== item.id}
       href={chatHref(item)}
       onClick={() => navigateChildEntity(() => onOpenChat?.(item.id))}
-      actions={workspace ? pinActions(item.chatSource === "galaxy" ? "Galaxy" : item.label, Boolean(item.pinned), () => workspace.onTogglePinChat({ id: item.id, kind: item.chatSource === "galaxy" ? "galaxy" : "constellation" })) : undefined}
+      actions={chatActions({ id: item.id, kind: item.chatSource === "galaxy" ? "galaxy" : "constellation", title: item.chatSource === "galaxy" ? "Galaxy" : item.label, pinned: Boolean(item.pinned) })}
       dataAttrs={{ "data-luxia-chat-row": item.id }}
     />
   );
@@ -2016,73 +1978,22 @@ export function LeftNav({
         ? chatSearchRows.map(renderChatRow)
         : quickChats.map(renderChatRow);
   const chatSearchAction = bulkDeleteEnabled && !chatSelecting && selectableIds.size > 0 ? (
-    <button
-      type="button"
-      onClick={() => setChatSelecting(true)}
-      title="Select Chats to delete several at once"
-      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[8px] border px-2.5 luxia-type-caption font-semibold transition-colors hover:bg-[rgba(255,255,255,0.1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(150,219,251,0.45)]"
-      style={{ borderColor: "rgba(255,255,255,0.14)", color: "rgba(255,255,255,0.85)" }}
-      data-chats-select-start=""
-    >
-      <ListChecks size={14} aria-hidden />
-      Select
-    </button>
+    <BulkSelectButton onClick={chatSelection.start} title="Select Chats to delete several at once" prefix="chats" />
   ) : null;
   const chatSelectionToolbar = bulkDeleteEnabled && chatSelecting ? (
-    <div className="mt-2 flex min-w-0 items-center gap-1 pl-1" data-chats-selection="">
-      <label className="inline-flex min-h-8 min-w-0 cursor-pointer items-center gap-2 luxia-type-caption font-semibold" style={{ color: "rgba(255,255,255,0.9)" }}>
-        <SelectionCheckbox
-          checked={allVisibleChatsSelected}
-          indeterminate={someVisibleChatsSelected}
-          onChange={toggleAllVisibleChats}
-          disabled={visibleSelectableIds.length === 0}
-          label={chatQuery.trim() ? "Select all matching Chats" : "Select all Chats"}
-          dataAttr="data-chats-select-all"
-        />
-        <span role="status" aria-live="polite" className="min-w-0 truncate" data-chats-selected-count="">
-          {selectedChatList.length > 0 ? `${selectedChatList.length} selected` : chatQuery.trim() ? "Select all matches" : "Select all"}
-        </span>
-      </label>
-      {hiddenSelectedChats > 0 ? (
-        <button
-          type="button"
-          onClick={() => setSelectedChatIds(new Set())}
-          aria-label={`${hiddenSelectedChats} selected ${hiddenSelectedChats === 1 ? "Chat is" : "Chats are"} hidden by the search. Clear all selections`}
-          title="Hidden by the search · click to clear all selections"
-          className="inline-flex h-6 shrink-0 items-center gap-0.5 rounded-full px-2 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(150,219,251,0.45)]"
-          style={{ background: "rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.85)" }}
-          data-chats-deselect-all=""
-        >
-          {hiddenSelectedChats} hidden
-          <X size={11} aria-hidden />
-        </button>
-      ) : null}
-      <span className="ml-auto flex shrink-0 items-center gap-0.5">
-        <button
-          type="button"
-          onClick={requestBulkChatDelete}
-          disabled={selectedChatList.length === 0}
-          aria-label={selectedChatList.length > 0 ? `Delete ${selectedChatList.length} selected ${selectedChatList.length === 1 ? "Chat" : "Chats"}` : "Delete selected Chats"}
-          className="inline-flex h-8 items-center gap-1 rounded-[8px] px-2 luxia-type-caption font-semibold transition-colors enabled:hover:bg-[rgba(248,113,113,0.14)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(150,219,251,0.45)]"
-          style={{ color: "#FCA5A5" }}
-          data-chats-delete-selected=""
-        >
-          <Trash2 size={14} aria-hidden />
-          Delete
-        </button>
-        <button
-          type="button"
-          onClick={exitChatSelection}
-          aria-label="Exit selection mode"
-          title="Exit selection mode"
-          className="flex size-8 items-center justify-center rounded-[8px] transition-colors hover:bg-[rgba(255,255,255,0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(150,219,251,0.45)]"
-          style={{ color: "rgba(255,255,255,0.7)" }}
-          data-chats-select-cancel=""
-        >
-          <X size={15} aria-hidden />
-        </button>
-      </span>
-    </div>
+    <BulkSelectionToolbar
+      selection={chatSelection}
+      eligibleIds={[...selectableIds]}
+      visibleIds={visibleSelectableIds}
+      searching={Boolean(chatQuery.trim())}
+      noun={["Chat", "Chats"]}
+      prefix="chats"
+      onDelete={requestBulkChatDelete}
+      actions={workspace ? pinBulkActions(
+        projectChats.filter((item) => selectedChatIds.has(item.id)).map((item) => ({ id: item.id, kind: (item.chatSource === "galaxy" ? "galaxy" : "constellation") as WorkspaceChatKind, pinned: Boolean(item.pinned) })),
+        (items, pinned) => workspace.onSetChatsPinned(items, pinned),
+      ) : []}
+    />
   ) : null;
 
   const dashboardRows = dashboardQuery.trim()
@@ -2138,7 +2049,6 @@ export function LeftNav({
   const unifiedProjectRow = (item: LeftNavProjectPreview) => {
     const isCurrent = projectId === item.id && !currentProjectMarked;
     if (isCurrent) currentProjectMarked = true;
-    const pinned = Boolean(workspace?.pinnedProjectIds?.includes(item.id));
     return (
       <PanelRow
         key={item.id}
@@ -2149,7 +2059,7 @@ export function LeftNav({
         lines={3}
         href={getProjectPath(item.id)}
         onClick={() => navigateAndCloseFlyout(() => { workspace?.onOpenProject(item.id); onMobileClose?.(); })}
-        actions={workspace ? pinActions(item.label, pinned, () => workspace.onTogglePinProject(item.id)) : undefined}
+        actions={projectActions(item)}
         dataAttrs={{ "data-switcher-row": "" }}
       />
     );
@@ -2184,6 +2094,44 @@ export function LeftNav({
     );
   })();
 
+  // Selection in the Projects panel: every Project can be pinned or unpinned; Delete acts only on the Projects
+  // this user may delete (Project Owner), and the confirmation names them.
+  const projectSearchIds = new Set((projectQuery.trim() ? projectSearchRows : switchableProjects).map((item) => item.id));
+  const projectAllIds = switchableProjects.map((item) => item.id);
+  const projectSelectedIds = projectAllIds.filter((id) => projectSelection.selected.has(id));
+  const projectDeletable = (id: string) => Boolean(workspace?.projectPermissions(id).delete);
+  const projectSelectableRow = (item: LeftNavProjectPreview) => (
+    <SelectableRow
+      key={item.id}
+      id={item.id}
+      label={item.label}
+      meta={item.projectRole ?? NO_PROJECT_ROLE_LABEL}
+      icon={<LuxiaProjectsIcon size={16} color="rgba(255,255,255,0.55)" />}
+      checked={projectSelection.selected.has(item.id)}
+      onToggle={() => projectSelection.toggle(item.id)}
+      eligible
+      current={projectId === item.id}
+      prefix="projects"
+      noun="Project"
+    />
+  );
+  const projectSearchAction = workspace && !projectSelection.selecting && projectAllIds.length > 0 ? (
+    <BulkSelectButton onClick={projectSelection.start} title="Select Projects to pin, unpin or delete several at once" prefix="projects" />
+  ) : null;
+  const projectSelectionToolbar = workspace && projectSelection.selecting ? (
+    <BulkSelectionToolbar
+      selection={projectSelection}
+      eligibleIds={projectAllIds}
+      visibleIds={projectAllIds.filter((id) => projectSearchIds.has(id))}
+      searching={Boolean(projectQuery.trim())}
+      noun={["Project", "Projects"]}
+      prefix="projects"
+      onDelete={(ids) => workspace.onDeleteProjects(ids, (failed) => (failed.length ? projectSelection.set(failed) : projectSelection.exit()))}
+      deleteDisabled={!projectSelectedIds.some(projectDeletable)}
+      actions={pinBulkActions(projectSelectedIds.map((id) => ({ id, pinned: Boolean(workspace.pinnedProjectIds?.includes(id)) })), (items, pinned) => workspace.onSetProjectsPinned(items.map((item) => item.id), pinned))}
+    />
+  ) : null;
+
   // The global Chats panel: every chat this user can open (Ask Luxia and every Project), Pinned first, then
   // newest first by time. Each row names its Project (or Ask Luxia) with the time at the right.
   const findConversations = workspace?.conversations ?? [];
@@ -2215,15 +2163,7 @@ export function LeftNav({
         if (item.kind === "ask") workspace?.onOpenAsk(item.id); else workspace?.onOpenChat(item.id);
         onMobileClose?.();
       }}
-      actions={workspace ? {
-        label: `Actions for ${item.title}`,
-        items: [
-          { key: item.pinned ? "unpin" : "pin", label: item.pinned ? "Unpin" : "Pin", onSelect: () => workspace.onTogglePinChat({ id: item.id, kind: item.kind }) },
-          ...(item.kind !== "galaxy" && workspace.canDeleteConversation({ id: item.id, kind: item.kind })
-            ? [{ key: "delete", label: item.kind === "ask" ? "Delete conversation…" : "Delete chat…", destructive: true, opensDialog: true, onSelect: () => window.setTimeout(() => workspace.onDeleteConversation({ id: item.id, kind: item.kind }), 0) }]
-            : []),
-        ],
-      } : undefined}
+      actions={chatActions({ id: item.id, kind: item.kind, title: item.title, pinned: Boolean(item.pinned) })}
       dataAttrs={{ "data-find-chat-row": item.key }}
     />
   );
@@ -2247,6 +2187,42 @@ export function LeftNav({
       </>
     );
   })();
+  // Selection in the global Chats panel: every chat this user may delete (Ask Luxia included; never the Galaxy).
+  const findEligible = workspace ? findConversations.filter((item) => item.kind !== "galaxy" && workspace.canDeleteConversation({ id: item.id, kind: item.kind })) : [];
+  const findEligibleKeys = findEligible.map((item) => item.key);
+  const findVisibleKeys = findMatches.filter((item) => findEligibleKeys.includes(item.key)).map((item) => item.key);
+  const findSelectableRow = (item: SidebarConversation) => (
+    <SelectableRow
+      key={item.key}
+      id={item.key}
+      label={item.title}
+      meta={item.kind === "ask" ? "Ask Luxia" : item.kind === "galaxy" ? `${item.projectName} · Galaxy` : item.projectName}
+      icon={item.kind === "galaxy" ? <LuxiaGalaxyIcon size={16} color="rgba(255,255,255,0.55)" /> : <LuxiaChatIcon size={16} color="rgba(255,255,255,0.55)" />}
+      checked={findSelection.selected.has(item.key)}
+      onToggle={() => findSelection.toggle(item.key)}
+      eligible={findEligibleKeys.includes(item.key)}
+      ineligibleTitle={item.kind === "galaxy" ? "The Galaxy can't be deleted" : "You can't delete this chat"}
+      current={findOpenId(item)}
+      prefix="allchats"
+      noun="chat"
+    />
+  );
+  const findSelectedItems = findConversations.filter((item) => findSelection.selected.has(item.key));
+  const findSearchAction = workspace && !findSelection.selecting && findEligibleKeys.length > 0 ? (
+    <BulkSelectButton onClick={findSelection.start} title="Select chats to pin, unpin or delete several at once" prefix="allchats" />
+  ) : null;
+  const findSelectionToolbar = workspace && findSelection.selecting ? (
+    <BulkSelectionToolbar
+      selection={findSelection}
+      eligibleIds={findEligibleKeys}
+      visibleIds={findVisibleKeys}
+      searching={Boolean(findQ)}
+      noun={["Chat", "Chats"]}
+      prefix="allchats"
+      onDelete={(keys) => workspace.onDeleteConversations(keys, (failed) => (failed.length ? findSelection.set(failed) : findSelection.exit()))}
+      actions={pinBulkActions(findSelectedItems.map((item) => ({ id: item.id, kind: item.kind, pinned: Boolean(item.pinned) })), (items, pinned) => workspace.onSetChatsPinned(items, pinned))}
+    />
+  ) : null;
   // From this Project's chats to global search, keeping the query (one action).
   const searchAllChats = () => {
     autoOpenedChatsRef.current = false;
@@ -2278,7 +2254,9 @@ export function LeftNav({
   const originalProjectRows = projectQuery.trim()
     ? projectSearchRows.map(renderProjectRow)
     : projectBrowseRows.map(renderProjectRow);
-  const projectRows = workspace ? unifiedProjectRows : originalProjectRows;
+  const projectRows = workspace
+    ? (projectSelection.selecting ? (projectQuery.trim() ? projectSearchRows : projectsAZ).map(projectSelectableRow) : unifiedProjectRows)
+    : originalProjectRows;
   const projectStatus = workspace
     ? (projectQuery.trim()
       ? `${projectSearchRows.length} ${projectSearchRows.length === 1 ? "Project matches" : "Projects match"}`
@@ -2294,7 +2272,7 @@ export function LeftNav({
   const previewPanelProps = (kind: FlyoutKind): Partial<Parameters<typeof SidebarSecondaryRail>[0]> => {
     if (!workspace) return {};
     const common = {};
-    if (kind === "projects") return { ...common, title: "Projects", count: switchableProjects.length, subtitle: "Projects you're a member of", listFooter: projectsPageFooter };
+    if (kind === "projects") return { ...common, title: "Projects", count: switchableProjects.length, subtitle: "Projects you're a member of", listFooter: projectsPageFooter, searchAction: projectSearchAction, toolbar: projectSelectionToolbar };
     const scope = projectLabel ?? undefined;
     if (kind === "constellations") return { ...common, count: projectConstellations.length, subtitle: scope };
     if (kind === "chats") return { ...common, count: projectChats.filter((item) => item.chatSource !== "galaxy").length, subtitle: scope, searchPlaceholder: "Search chats", closeLabel: "Close Chats", listFooter: projectChatsFooter };
@@ -2313,7 +2291,9 @@ export function LeftNav({
       noMatchLabel="No matching chats"
       query={findQuery}
       onQueryChange={setFindQuery}
-      rows={findRows}
+      rows={findSelection.selecting ? (findQ ? findMatches : [...(workspace?.pinnedChats ?? []), ...findConversations.filter((item) => !item.pinned)]).map(findSelectableRow) : findRows}
+      searchAction={findSearchAction}
+      toolbar={findSelectionToolbar}
       isEmptyList={findMatches.length === 0}
       onClose={closeSecondaryRail}
       closeLabel={findOpenedBy === "search" ? "Close Search" : "Close Chats"}

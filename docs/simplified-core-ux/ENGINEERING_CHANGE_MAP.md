@@ -558,6 +558,16 @@ Plan and design: the Phase 2 Expert Review package (owner-approved 11 Dec 2026).
   record access server-side per user; keep the inclusion, ordering, removal and navigation rules (HANDOFF, Phase 6).
 - **Constellation selector (production-intended):** `UnifiedContextControl.tsx` visible `Constellation:` / `Galaxy:`
   label, `contextGuidance()`, `hasDraft`; `HomeAskContextPicker.tsx` title "Change Constellation" + Project line.
+- **Resource management (production-intended):** `navigation/RowActionsMenu.tsx` (one ⋯ menu + action rules),
+  `navigation/BulkSelection.tsx` (selection pattern extracted from the Project Chats bulk delete), `LeftNav.tsx`
+  (Projects / Chats / Project Chats panels), `UnifiedSidebar.tsx` (Recent Activity ⋯; `SidebarWorkspace` adds
+  `onDeleteConversations`, `onSetChatsPinned`, `onSetProjectsPinned`, `canRenameConversation`,
+  `onRenameConversation`, `projectPermissions`, `onRenameProject`, `onArchiveProject`, `onDeleteProject`,
+  `onDeleteProjects`), `App.tsx` (handlers on the existing guards and stores; bulk confirmations reuse
+  `DeleteChatDialog`; rename reuses `LuxiaAiRenameDialog`, which gains `title` and `error`),
+  `luxia-ai/index.ts` exports `deleteLuxiaAiConversations`. Production: same rules server-side.
+- **Open tabs menu (preview only):** `ChatContentSection.tsx` `OPEN_TABS_MENU_ON` (Original keeps the menu); Close all
+  tabs in the tab ⋯ menu.
 - **Presentation dataset (preview/demo only, never ships):** `presentationDataset.ts` generic `<Type> Name NN` names,
   Lorem ipsum descriptions, sample messages, 4-Project catalog (`presentSeed` filter), `luxia-pres:v2:` namespace with
   validated migration. Production: remove the module.

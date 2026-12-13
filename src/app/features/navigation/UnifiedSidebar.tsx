@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useId, useLayoutEffect, useRef, useState, type B
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, Compass, Info, LayoutGrid, Plus, Search, SquarePen, Users, WandSparkles } from "lucide-react";
 import { LuxiaPipelineIcon, LuxiaSidebarIcons, type LuxiaIconProps } from "@/assets/icons";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/components/ui/tooltip";
+import { conversationActions, projectRowActions, RowActionsMenu, RowTouchContext } from "@/app/features/navigation/RowActionsMenu";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -83,6 +84,21 @@ export interface SidebarWorkspace {
   onTogglePinChat: (item: { id: string; kind: WorkspaceChatKind }) => void;
   onDeleteConversation: (item: { id: string; kind: WorkspaceChatKind }) => void;
   canDeleteConversation: (item: { id: string; kind: WorkspaceChatKind }) => boolean;
+  /** Bulk: delete chats and Ask Luxia conversations by key (`chat:<id>`, `ask:<id>`) after one confirmation. */
+  onDeleteConversations: (keys: string[], done: (failedKeys: string[]) => void) => void;
+  /** Bulk Pin / Unpin (no confirmation). */
+  onSetChatsPinned: (items: { id: string; kind: WorkspaceChatKind }[], pinned: boolean) => void;
+  onSetProjectsPinned: (projectIds: string[], pinned: boolean) => void;
+  canRenameConversation: (item: { id: string; kind: WorkspaceChatKind }) => boolean;
+  /** Opens the rename dialog (Enter saves, Escape cancels); the name updates everywhere. */
+  onRenameConversation: (item: { id: string; kind: WorkspaceChatKind }) => void;
+  /** What this user may do with a Project, from the existing Project-role rules (Org Admin is not Owner). */
+  projectPermissions: (projectId: string) => { rename: boolean; archive: boolean; delete: boolean };
+  onRenameProject: (projectId: string) => void;
+  /** The existing Archive and Delete Project confirmations. */
+  onArchiveProject: (projectId: string) => void;
+  onDeleteProject: (projectId: string) => void;
+  onDeleteProjects: (projectIds: string[], done: (failedIds: string[]) => void) => void;
 }
 
 type Icon = (props: LuxiaIconProps) => ReactElement;
@@ -718,9 +734,16 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
     const isProject = item.type === "project";
     const context = isProject ? "Project" : `Chat · ${item.chatKind === "ask" ? "Ask Luxia" : item.projectName ?? ""}`;
     const isOpen = isProject ? false : item.chatKind === "ask" ? item.id === workspace.activeAskId : item.id === workspace.activeChatId;
+    // The same ⋯ menu and rules as the Projects and Chats panels.
+    const pinned = isProject
+      ? Boolean(workspace.pinnedProjectIds?.includes(item.id))
+      : workspace.pinnedChats.some((chat) => chat.key === item.key);
+    const actions = isProject
+      ? projectRowActions(workspace, { id: item.id, label: item.title })
+      : conversationActions(workspace, { id: item.id, kind: item.chatKind ?? "constellation", title: item.title, pinned });
     return (
+      <div key={item.key} className="group/prow relative">
       <SidebarRow
-        key={item.key}
         icon={isProject ? LuxiaProjectsIcon : chatIcon(item.chatKind)}
         label={item.title}
         subline={context}
@@ -730,11 +753,15 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
         state={isOpen && !openPanel ? "ancestor" : "idle"}
         onNavigate={go(() => (isProject ? workspace.onOpenProject(item.id) : item.chatKind === "ask" ? workspace.onOpenAsk(item.id) : workspace.onOpenChat(item.id)))}
         dataAttrs={{ "data-sidebar-activity": item.key }}
+        trailing={<span aria-hidden className={`${activityH >= 44 ? "w-11" : "w-7"} flex-shrink-0`} />}
       />
+      <RowActionsMenu actions={actions} />
+      </div>
     );
   };
 
   return (
+    <RowTouchContext.Provider value={touch}>
     <nav aria-label="Main" className="flex h-full min-h-0 flex-col" data-core-ux-workspace-nav="" data-unified-sidebar="" {...navKeys}>
       {/* Home, New chat and Search (fixed, the same in every context). */}
       <div className="flex-none space-y-0.5 px-2">
@@ -836,5 +863,6 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
         {orgRows}
       </div>
     </nav>
+    </RowTouchContext.Provider>
   );
 }
