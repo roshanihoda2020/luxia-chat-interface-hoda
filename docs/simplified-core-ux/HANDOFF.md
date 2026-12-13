@@ -1409,6 +1409,12 @@ the Constellations deleted in the session (`deletedConstellationIds`); Original 
 
 ## 10. Test results (latest checkpoint)
 
+- **Final navigation refinement, combined (`8a325cd` + test updates, 13 Dec 2026):** tsc, production build (flags off)
+  and preview build pass. Full regression **57 runs, 0 failures** after updating three expectations written for the
+  removed Organization group / rail menu (`p2m3` rail Organization opens its panel, chevron of the panel mark excluded
+  from the stroke check; `m6n` section 8 reads the Organization panel). New today: `p5s1` 22, `p5n10` 8, `p5o1` 26,
+  `p5n34` 6, `p5c2` 10, `p5r1` 16. Original mode: `p4o0` pixels and `p4o1` behaviour pass.
+
 - **P6 contextual sidebar + immediate corrections + resource management (13 Dec 2026):** tsc and both builds pass.
   Full regression **1,595 checks in 48 runs, 0 failures** (p2m1 re-run after its tab-menu wording update), including
   `p5c1` 57, `p5m1` 24, `p4p1` 21, `p4o0` Original pixels (9/10 byte-identical, 1 within noise), `p4o1` 26.
