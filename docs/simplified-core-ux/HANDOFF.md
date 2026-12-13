@@ -1431,6 +1431,10 @@ the Constellations deleted in the session (`deletedConstellationIds`); Original 
 
 ## 10. Test results (latest checkpoint)
 
+- **After the AI review fixes (`6576b3e` + `m4b` selector, 14 Dec 2026):** tsc and both builds pass. Full regression
+  **56 runs, 0 failures** (`m4b` read Home Search by its former accessible name; updated to the shared name).
+  Original mode: `p4o0` 9/10 byte-identical, 1 within render noise; `p4o1` 26/26.
+
 - **Final navigation refinement, combined (`8a325cd` + test updates, 13 Dec 2026):** tsc, production build (flags off)
   and preview build pass. Full regression **57 runs, 0 failures** after updating three expectations written for the
   removed Organization group / rail menu (`p2m3` rail Organization opens its panel, chevron of the panel mark excluded

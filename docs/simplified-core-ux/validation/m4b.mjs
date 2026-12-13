@@ -20,14 +20,14 @@ await b.go("/?core-ux=preview", 3000);
 const original = await userName();
 const before = await keys(`k.includes("user-05")`);
 b.ok(!(await has("[data-core-ux-setup-panel]")) && !(await has("[data-core-ux-guide-card]")), "experienced user: no setup panel, no guide");
-b.ok(await above('input[aria-label^="Search Projects"]', "[data-home-start-panel]"), "Search above Ask Luxia");
+b.ok(await above('input[aria-label^="Search "]', "[data-home-start-panel]"), "Search above Ask Luxia");
 await shot("everyday-home");
 
 // 2 · Restart First-Time Demo: a fresh isolated user; the panel leads, Start + Explore on my own.
 await b.click("[data-core-ux-restart-demo]"); await sleep(2200);
 b.ok((await userName()) !== original, "restart signs in a fresh demo user", await userName());
 b.ok((await panel()) === "new" && !(await has("[data-core-ux-resume-setup]")), "never started: Start guided setup, no Resume");
-b.ok(await above('input[aria-label^="Search Projects"]', "[data-core-ux-setup-panel]") && await above("[data-core-ux-setup-panel]", "[data-home-start-panel]"), "order: Search, setup, Ask Luxia");
+b.ok(await above('input[aria-label^="Search "]', "[data-core-ux-setup-panel]") && await above("[data-core-ux-setup-panel]", "[data-home-start-panel]"), "order: Search, setup, Ask Luxia");
 b.ok((await b.ev(`document.querySelectorAll("[data-home-tile-id]").length`)) === 0, "no empty collections before there is anything to list");
 await shot("first-time-home");
 
