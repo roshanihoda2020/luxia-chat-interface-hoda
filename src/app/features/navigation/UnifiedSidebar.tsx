@@ -203,6 +203,7 @@ function SidebarRow({
   title,
   expanded,
   controls,
+  keyShortcuts,
   onNavigate,
   panel,
   disclosure,
@@ -226,6 +227,8 @@ function SidebarRow({
   /** For a row that opens a panel itself (Find a chat): its state and the panel it controls. */
   expanded?: boolean;
   controls?: string;
+  /** aria-keyshortcuts for a row with a keyboard shortcut (Find a chat). */
+  keyShortcuts?: string;
   onNavigate: (trigger: HTMLElement) => void;
   /** The › that opens this row's Secondary Sidebar panel. */
   panel?: { label: string; open: boolean; controls: string; onToggle: (trigger: HTMLElement) => void };
@@ -250,7 +253,8 @@ function SidebarRow({
           <button
             type="button"
             onClick={(event) => (panel ? panel.onToggle(event.currentTarget) : onNavigate(event.currentTarget))}
-            aria-label={panel ? `${panel.open ? "Hide" : "Show"} ${panel.label} panel` : name}
+            aria-label={panel ? panel.label : name}
+            aria-description={panel ? `${panel.open ? "Hides" : "Shows"} the ${panel.label} panel` : undefined}
             aria-current={selected ? "page" : undefined}
             aria-expanded={panel?.open}
             aria-controls={panel?.controls}
@@ -312,6 +316,7 @@ function SidebarRow({
         aria-current={selected ? "page" : undefined}
         aria-expanded={expanded}
         aria-controls={controls}
+        aria-keyshortcuts={keyShortcuts}
         title={title ?? (meta ? `${label} · ${meta}` : label)}
         data-guide={dataGuide}
         className={`flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-[8px] text-left ${pad} ${panel || disclosure || actions ? "pr-1" : "pr-2.5"} ${FOCUS}`}
@@ -514,6 +519,9 @@ const RailProjectTile = forwardRef<HTMLButtonElement, { name: string; role?: str
 );
 
 /** Relative time for captions ("3h", "Mon", "14 Nov"). */
+/** Review M5: the shortcut hint names the platform's key (⌘K on Apple devices, Ctrl K elsewhere). */
+const FIND_SHORTCUT = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent) ? "⌘K" : "Ctrl K";
+
 export function relativeTime(at: number | undefined, now = Date.now()): string {
   if (!at) return "";
   const diff = now - at;
@@ -830,9 +838,10 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
         <SidebarRow
           icon={FindIcon}
           label="Find a chat"
-          meta={touch || openPanel === "findchat" ? undefined : "⌘K"}
+          meta={touch || openPanel === "findchat" ? undefined : FIND_SHORTCUT}
           ariaLabel="Find a chat"
-          title="Find a chat (⌘K)"
+          title={`Find a chat (${FIND_SHORTCUT})`}
+          keyShortcuts="Meta+K Control+K"
           height={rowH}
           state={openPanel === "findchat" ? "ancestor" : "idle"}
           onNavigate={(trigger) => props.onTogglePanel("findchat", trigger)}

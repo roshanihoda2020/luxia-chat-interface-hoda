@@ -1096,6 +1096,11 @@ Owner approval of the read-only review `02_UX_Expert_Audits/2026-12-13_Luxia_Nav
 - **M4 · Find a chat lists newest first inside each time group (recommended).** Rows were in source order (2h, 10h,
   2h). `LeftNav.tsx` sorts by last activity before grouping; untimed conversations keep their order after the timed
   ones. Search ranking (whole-name matches first) unchanged. Test: `p4s4` (Today ages never decrease).
+- **M5 · Accessibility and copy (approved).** The Find a chat hint names the platform's shortcut (⌘K on Apple
+  devices, "Ctrl K" elsewhere) and the row exposes `aria-keyshortcuts="Meta+K Control+K"`. On the rail, collection
+  icons are named by their place ("Constellations") with `aria-current`, `aria-expanded` and a description of the panel
+  action, instead of "Show Constellations panel". Test: `p4s5` §6 (macOS and Windows user agents).
+  Withdrawn study finding: `/settings/personal` correctly opens the Settings dialog over Home (not a defect).
 
 ## 10. Test results (latest checkpoint)
 

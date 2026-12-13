@@ -85,4 +85,15 @@ await shot("phone-chats-panel");
 await b.click(`[aria-label="Close Chats navigation"]`); await sleep(600);
 b.ok((await panels()).length === 0 && (await b.ev(`!!document.querySelector("[role=dialog][aria-label=Navigation] ${S}")`)), "phone: closing the panel returns to the drawer");
 
+// 6 · Review M5: on the rail a selected collection is named by its place (with aria-current and its panel state);
+// the Find a chat hint names the platform's shortcut and the row exposes aria-keyshortcuts.
+await b.viewport(1100, 800); await b.go("/projects/project-01/constellations" + E, 2600);
+const railSel = await b.ev(`(() => { const e = document.querySelector("${S}[data-unified-sidebar=rail] [data-sidebar-section=constellations]"); return e ? { name: e.getAttribute("aria-label"), current: e.getAttribute("aria-current"), expanded: e.getAttribute("aria-expanded") } : null; })()`);
+b.ok(railSel && railSel.name === "Constellations" && railSel.current === "page" && railSel.expanded === "false", "rail: the selected collection is named by its place and announced as the current page", railSel);
+await b.viewport(1440, 900); await b.go("/" + E, 2600);
+const mac = await b.ev(`({ hint: document.querySelector("${S} [data-sidebar-find-chat]")?.innerText.replace(/\\s+/g, " ").trim(), keys: document.querySelector("${S} [data-sidebar-find-chat] > button")?.getAttribute("aria-keyshortcuts") })`);
+b.ok(/⌘K$/.test(mac.hint) && mac.keys === "Meta+K Control+K", "Find a chat: ⌘K on macOS, aria-keyshortcuts set", mac);
+await b.send("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36", platform: "Win32" });
+await b.go("/" + E, 2600);
+b.ok(/Ctrl K$/.test(await b.ev(`document.querySelector("${S} [data-sidebar-find-chat]")?.innerText.replace(/\\s+/g, " ").trim()`)), "Find a chat: Ctrl K on Windows");
 process.exit(b.done() ? 1 : 0);
