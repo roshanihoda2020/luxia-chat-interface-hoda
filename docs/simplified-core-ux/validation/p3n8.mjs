@@ -41,7 +41,7 @@ const more = await b.ev(`(() => { const m = document.querySelector("[data-chat-t
 b.ok(more && more.visible && /^Tab options for Chat name 01$/.test(more.label) && more.others === 0, "the active tab (only) has a visible ⋯ Tab options button", more);
 await b.click("[data-chat-tab][data-active] [data-chat-tab-more]", { scroll: false }); await sleep(600);
 const items = await b.ev(`[...document.querySelectorAll("[data-chat-tab-menu] [role=menuitem]")].map((e) => e.innerText.trim())`);
-b.ok(/^Rename,(Pin tab|Unpin tab),Close other tabs,Close tab$/.test(items.join(",")), "⋯ opens the tab menu: Rename, Pin, Close other tabs, Close tab (no Delete)", items);
+b.ok(/^Rename,(Pin tab|Unpin tab),Close other tabs,Close tab,Close all tabs$/.test(items.join(",")), "⋯ opens the tab menu: Rename, Pin, Close other tabs, Close tab, Close all tabs (no Delete)", items);
 await shot("tab-menu-from-more");
 await key("Escape", "Escape", 27);
 

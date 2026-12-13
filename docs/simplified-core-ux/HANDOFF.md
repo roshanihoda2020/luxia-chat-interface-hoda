@@ -1230,6 +1230,14 @@ by the new rows and panels; no assertion was removed without an equivalent:
 - **Prototype limitation:** access history is local to one browser (no server, no cross-device history), and only
   opens made after this change are known; production should record access server-side per user.
 
+**4 · Open tabs menu removed from the preview** (owner, 13 Dec 2026). The ⌄ "Search open tabs" control left of
+the Chat Tabs is gone in the Simplified Core UX; Original mode keeps it unchanged (so `OpenTabsMenu.tsx` stays).
+Every tab stays in the strip, which scrolls when tabs do not fit (also on phones, which previously showed only the
+active tab plus the menu). "Close all tabs" (chats kept) moved into each tab's ⋯ menu. The first tab starts at the
+strip's standard inset. `ChatContentSection.tsx` (`OPEN_TABS_MENU_ON`). Phone composer: "Constellation:" sits above
+the name in the narrow inline row so the name stays readable (`composerContext.css`, preview-only selector).
+Tests: `p2m4` §8, `p2m6`, `p3n8` updated; `p4o0`/`p4o1` Original unchanged.
+
 ### Still open
 - Four-reviewer AI implementation review of this milestone and its review package (AI assessment, not user testing).
 - Queued, in the owner's order: Secondary Sidebar simplification · Constellation selector and settings labels ·

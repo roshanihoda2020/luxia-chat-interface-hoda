@@ -94,7 +94,7 @@ const headerItems = await b.ev(`[...document.querySelectorAll("[role=menuitem]")
 if (headerItems.length) b.ok(headerItems.includes("Delete chat…"), "header menu: Delete chat…", headerItems);
 await key("Escape", "Escape", 27); await sleep(300);
 
-// 8 · Tabs: 24 px close target; Close all tabs in the Open tabs menu keeps the chats.
+// 8 · Tabs: 24 px close target; Close all tabs (in the tab ⋯ menu; no Open tabs menu in the preview) keeps the chats.
 const closeSize = await b.ev(`(() => { const r = document.querySelector("[data-chat-tab-close]").getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })()`);
 b.ok(closeSize[0] >= 24 && closeSize[1] >= 24, "tab close target is at least 24 × 24 px", closeSize);
 // Open chats in the app (tabs live in the session): through Search.
@@ -102,8 +102,9 @@ const openViaSearch = async (q) => { await b.ev(`(document.querySelector("${S} [
 await openViaSearch("Chat name 03");
 await openViaSearch("Chat name 06");
 await openViaSearch("Chat name 01");
-await b.click("[data-chat-tabs-menu]"); await sleep(600);
-b.ok(await b.ev(`!!document.querySelector("[data-chat-tabs-close-all]") && /chats (are )?kept/i.test(document.querySelector("[data-chat-tabs-close-all]").innerText)`), "Open tabs menu: Close all tabs, saying the chats are kept");
+b.ok(!(await b.ev(`document.querySelector("[data-chat-tabs-menu]")`)), "no Open tabs menu beside the tabs");
+await b.click("[data-chat-tab][data-active] [data-chat-tab-more]"); await sleep(600);
+b.ok(await b.ev(`/^Close all tabs$/.test(document.querySelector("[data-chat-tabs-close-all]")?.innerText.trim() ?? "")`), "tab ⋯ menu: Close all tabs");
 await shot("close-all");
 await b.ev(`document.querySelector("[data-chat-tabs-close-all]").click()`); await sleep(1000);
 const afterAll = await b.ev(`({ tabs: [...document.querySelectorAll("[data-chat-tab]")].map((t) => ({ name: t.querySelector("[data-chat-tab-name]")?.dataset.chatTabName, pinned: !!t.querySelector("svg.lucide-pin") })), path: location.pathname })`);

@@ -268,3 +268,17 @@
 .luxia-composer-context--inline .luxia-ctx-name { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-refined-phone] .luxia-composer-context--inline [data-core-ux-context-trigger] > .luxia-ctx-name:first-of-type,
 [data-refined-phone] .luxia-composer-context--inline [data-core-ux-context-trigger] > .luxia-ctx-name:first-of-type + span { display: none; }
+
+/* Simplified Core UX: "Constellation: <name>" keeps a readable name on narrow composers. The group takes its own
+   line (Assistant follows), and a long name may use two lines instead of shrinking to a letter. */
+.luxia-composer-context--inline [data-luxia-ctx-group="unified"] { flex: 1 1 100%; }
+.luxia-composer-context--inline [data-luxia-ctx-group="unified"] .luxia-ctx-value { min-width: 0; height: auto; min-height: 28px; }
+.luxia-composer-context--inline [data-luxia-ctx-group="unified"] .luxia-ctx-name {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+.luxia-composer-context--inline [data-luxia-ctx-group="unified"] { flex-wrap: wrap; row-gap: 0; white-space: normal; }
+.luxia-composer-context--inline [data-luxia-ctx-group="unified"] > .luxia-ctx-label { flex: 1 1 100%; }

@@ -38,7 +38,7 @@ let m = await measure();
 b.ok(m.opener === "Knowledge", "390: a labelled Knowledge button", m);
 b.ok(!m.settingsButton, "390: Constellation Settings is in ⋯ (no separate row)", m);
 b.ok(m.crumbH !== null && m.crumbH <= 24, "390: breadcrumbs stay in place on one line", m);
-b.ok(m.visibleTabs === 1 && /^\+\d+/.test(m.tabsButton ?? ""), "390: the active chat plus \"+N\" open tabs", m);
+b.ok(m.visibleTabs >= 1 && !m.tabsButton, "390: tabs stay in the strip (it scrolls); no Open tabs menu", m);
 b.ok(m.room >= 330, "390: at least 330 px between the tabs and the composer (was ≈ 300)", m);
 b.ok(m.docW <= 390, "390: no horizontal scroll", m);
 await shot("390-chat");

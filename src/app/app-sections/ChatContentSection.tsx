@@ -20,6 +20,7 @@ import { getProjectNameById } from "@/app/features/project";
 import type { HomeProjectCard } from "@/app/features/home";
 import { LX } from "@/app/features/active-data-tables/tokens";
 import { CHROME_TAB_STATES_ACTIVE, connectedTabsClass, ENABLE_CONNECTED_WORKSPACE_TABS, OPEN_TABS_MENU_ACTIVE, TAB_POLISH_ACTIVE } from "@/app/features/chat/connectedWorkspaceTabs"; // [connected-tabs experiment]
+import { isCoreUxPreview } from "@/app/features/core-ux/previewMode";
 import { OpenTabsMenu } from "@/app/features/chat/OpenTabsMenu"; // [connected-tabs experiment · open tabs menu]
 import { compactTabTitles } from "@/app/features/chat/tabTitles"; // [connected-tabs experiment · final polish]
 import { ChatTabPreview, ChatTabPreviewProvider, type ChatTabPreviewDetails } from "@/app/features/chat/ChatTabPreview"; // [connected-tabs experiment · final polish]
@@ -46,8 +47,13 @@ const CHROME_ACTIVE_MIN = 160;
 const CHROME_COMFORTABLE = 140;
 /** Extra space before Add tab so the active tab's concave corner (10px) never meets it (matches the CSS). */
 const CHROME_ADD_CLEARANCE = 9;
+/**
+ * The Open tabs menu stays in Original mode only. The Simplified Core UX has no Open tabs control: every tab is in
+ * the strip (which scrolls when they do not fit) and the sidebar's Chats panel lists every chat.
+ */
+const OPEN_TABS_MENU_ON = OPEN_TABS_MENU_ACTIVE && !isCoreUxPreview();
 /** [connected-tabs experiment · open tabs menu] menu button + room for the first active tab's left concave corner (matches the CSS). */
-const OPEN_TABS_MENU_SPACE = OPEN_TABS_MENU_ACTIVE ? 36 + 11 : 0;
+const OPEN_TABS_MENU_SPACE = OPEN_TABS_MENU_ON ? 36 + 11 : 0;
 // [connected-tabs experiment] controls match the 36px tab height there.
 const NEW_TAB_WIDTH = ENABLE_CONNECTED_WORKSPACE_TABS ? 36 : 30;
 const MORE_TABS_WIDTH = 50;
@@ -145,7 +151,8 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
     visibleChats = chats.filter((chat) => shownIds.has(chat.id));
     hiddenChats = chats.filter((chat) => !shownIds.has(chat.id));
   }
-  if (compact) {
+  // Phones: only the active tab while the Open tabs menu lists the others (Original); otherwise every tab stays reachable.
+  if (compact && OPEN_TABS_MENU_ON) {
     visibleChats = chats.filter((chat) => chat.id === activeId);
     hiddenChats = [];
   }
@@ -162,7 +169,7 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
   let stripOverflows = false;
   let hiddenTabCount = 0;
   if (CHROME_TAB_STATES_ACTIVE && barWidth > 0) {
-    const n = compact ? 1 : Math.max(1, chats.length);
+    const n = compact && OPEN_TABS_MENU_ON ? 1 : Math.max(1, chats.length);
     const room = barWidth - NEW_TAB_WIDTH - TAB_GAP - CHROME_ADD_CLEARANCE - (OPEN_TABS_MENU_SPACE ? OPEN_TABS_MENU_SPACE + TAB_GAP : 0) - (n - 1) * TAB_GAP;
     const share = Math.min(CHROME_TAB_MAX, room / n);
     if (n === 1 || share >= CHROME_COMFORTABLE) {
@@ -290,13 +297,13 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
 
   return (
     <ChatTabPreviewProvider>{/* [connected-tabs experiment · final polish] shared hover delay; inert when previews are off */}
-    <div ref={barRef} className={`flex min-w-0 items-center gap-1.5 overflow-hidden px-0.5 py-2 flex-shrink-0 ${connectedTabsClass("bar")} ${connectedTabsClass("chromeStates")} ${connectedTabsClass("polish")} ${connectedTabsClass("openTabsMenu")}`} // [connected-tabs experiment]
+    <div ref={barRef} className={`flex min-w-0 items-center gap-1.5 overflow-hidden px-0.5 py-2 flex-shrink-0 ${connectedTabsClass("bar")} ${connectedTabsClass("chromeStates")} ${connectedTabsClass("polish")} ${OPEN_TABS_MENU_ON ? connectedTabsClass("openTabsMenu") : ""}`} // [connected-tabs experiment]
       data-density={CHROME_TAB_STATES_ACTIVE ? density : undefined}
-      data-open-tabs-menu={OPEN_TABS_MENU_ACTIVE ? "" : undefined}
+      data-open-tabs-menu={OPEN_TABS_MENU_ON ? "" : undefined}
       onScroll={onStripScroll}
       onPointerLeave={CHROME_TAB_STATES_ACTIVE ? () => setCloseHold(null) : undefined}
       style={{ borderBottom: `1px solid ${LX.border}` }} data-chat-tab-bar="">
-      {OPEN_TABS_MENU_ACTIVE ? ( // [connected-tabs experiment · open tabs menu]
+      {OPEN_TABS_MENU_ON ? ( // [connected-tabs experiment · open tabs menu]
         <OpenTabsMenu
           className="lx-ctabs-control"
           tabs={chats.map((chat) => {
@@ -534,6 +541,13 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
                   <DropdownMenuItem data-chat-tab-menu-item="close" onSelect={() => { menuReturnRef.current = null; onClose(target.id); setMenu(null); }}>
                     <X size={14} aria-hidden />Close tab
                   </DropdownMenuItem>
+                  {/* Without the Open tabs menu (Simplified Core UX), Close all tabs lives here; chats are kept. */}
+                  {!OPEN_TABS_MENU_ON && refined && onCloseAll ? (
+                    <DropdownMenuItem data-chat-tab-menu-item="close-all" data-chat-tabs-close-all="" disabled={!chats.some((chat) => !chat.pinned)}
+                      onSelect={() => { menuReturnRef.current = null; onCloseAll(); setMenu(null); }}>
+                      <X size={14} aria-hidden />Close all tabs
+                    </DropdownMenuItem>
+                  ) : null}
                 </>
               ) : null}
             </DropdownMenuContent>

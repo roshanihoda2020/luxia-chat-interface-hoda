@@ -450,7 +450,7 @@ function SectionTitle({ id, label, collapse, info, height }: { id: string; label
         <button
           type="button"
           aria-label={`About ${label}: ${info}`}
-          className={`relative z-[1] ml-0.5 inline-flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-[6px] ${FOCUS}`}
+          className={`relative z-[1] ml-0.5 inline-flex ${height >= 44 ? "h-11 w-11" : "h-6 w-6"} flex-shrink-0 items-center justify-center rounded-[6px] ${FOCUS}`}
           style={{ color: "rgba(255,255,255,0.45)" }}
           data-sidebar-section-info=""
         >
