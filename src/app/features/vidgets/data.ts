@@ -1,4 +1,5 @@
 import type { VidgetRecord, VidgetRoutingMode, VidgetSourceType } from "./types";
+import { presentSeed } from "@/app/features/demo/presentationDataset";
 
 export const DEFAULT_VIDGET_ROUTING_MODE: VidgetRoutingMode = "automatic";
 
@@ -299,7 +300,7 @@ function baseVidget(
   return record;
 }
 
-export const SEED_VIDGETS: VidgetRecord[] = [
+export const SEED_VIDGETS: VidgetRecord[] = presentSeed([
   baseVidget({
     id: "vidget-01",
     projectId: "project-01",
@@ -381,7 +382,7 @@ export const SEED_VIDGETS: VidgetRecord[] = [
     updatedAt: isoDaysAgo(2),
     avatarId: "avatar-06",
   }),
-];
+]);
 
 export const VIDGET_SOURCE_UNAVAILABLE_LABEL = "Source unavailable";
 

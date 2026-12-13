@@ -11,11 +11,12 @@ import type {
   AdminProject,
   AdminVariableDeclaration,
 } from "./types";
+import { presentSeed } from "@/app/features/demo/presentationDataset";
 
 const NOW = "2026-09-28T14:22:00.000Z";
 const EARLIER = "2026-09-12T09:10:00.000Z";
 
-export const ADMIN_ORGANIZATIONS: AdminOrganization[] = [
+export const ADMIN_ORGANIZATIONS: AdminOrganization[] = presentSeed([
   { id: "org-luxia", name: "Organization name 01" },
   { id: "org-northstar", name: "Organization name 02" },
   { id: "org-harbor", name: "Organization name 03" },
@@ -40,9 +41,9 @@ export const ADMIN_ORGANIZATIONS: AdminOrganization[] = [
   { id: "org-willow", name: "Organization name 18" },
   { id: "org-prism", name: "Organization name 19" },
   { id: "org-forge", name: "Organization name 20" },
-];
+]);
 
-export const ADMIN_PROJECTS: AdminProject[] = [
+export const ADMIN_PROJECTS: AdminProject[] = presentSeed([
   {
     id: "project-01",
     organizationId: "org-luxia",
@@ -95,9 +96,9 @@ export const ADMIN_PROJECTS: AdminProject[] = [
   { id: "proj-orbit-trips", organizationId: "org-orbit", name: "Project name 14", active: true },
   { id: "proj-willow-yield", organizationId: "org-willow", name: "Project name 15", active: true },
   { id: "proj-forge-oee", organizationId: "org-forge", name: "Project name 16", active: true },
-];
+]);
 
-export const ADMIN_AIRFLOW_DAGS: AdminAirflowDag[] = [
+export const ADMIN_AIRFLOW_DAGS: AdminAirflowDag[] = presentSeed([
   {
     dagId: "finance_daily_refresh",
     description: "Nightly finance mart refresh from ERP extracts.",
@@ -153,7 +154,7 @@ export const ADMIN_AIRFLOW_DAGS: AdminAirflowDag[] = [
     description: null,
     status: "active",
   },
-];
+]);
 
 export const ADMIN_AIRFLOW_VARIABLES: AdminAirflowVariable[] = [
   { key: "finance.refresh.window_days", description: "Lookback window for finance refresh." },
@@ -168,7 +169,7 @@ export const ADMIN_AIRFLOW_VARIABLES: AdminAirflowVariable[] = [
 ];
 
 export function createInitialDagMappings(): AdminDagMapping[] {
-  return [
+  return presentSeed([
     {
       id: "map-finance-p01",
       dagId: "finance_daily_refresh",
@@ -239,7 +240,7 @@ export function createInitialDagMappings(): AdminDagMapping[] {
       createdAt: EARLIER,
       updatedAt: NOW,
     },
-  ];
+  ]);
 }
 
 export function createInitialVariables(): AdminVariableDeclaration[] {

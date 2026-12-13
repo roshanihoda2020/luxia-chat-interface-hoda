@@ -527,6 +527,19 @@ Plan and design: the Phase 2 Expert Review package (owner-approved 11 Dec 2026).
   search APIs, server paging at scale, a virtualised Projects list); place memory, Recently opened and pins live in
   localStorage per user (production: per-user persistence).
 
+## 4h. Phase 5 · Review refinements M1–M6 — production-intended (M1–M5); preview/demo-only (M6)
+- **M1 `9d6d89e`:** `App.tsx` `onOpenProject` → `handleOpenProjectOverview(projectId, "overview")`; place memory,
+  `openProjectWhereLeft`, `projectPlace` removed; `LeftNav.tsx` / `UnifiedSidebar.tsx` captions show the role only.
+- **M2 `ea83e5f`:** `LeftNav.tsx` `unifiedProjectRows` (Recently opened excludes Pinned; one ✓).
+- **M3 `c2d7d57`:** `UnifiedSidebar.tsx` `useScopedChoice(key, "session")` for Organization.
+- **M4 `db2f5b2`:** `LeftNav.tsx` Find a chat rows sorted by last activity before grouping.
+- **M5 `297e5b9`:** `UnifiedSidebar.tsx` `FIND_SHORTCUT`, `aria-keyshortcuts`, rail collection names and descriptions.
+- **M6 (preview/demo only, never ships):** `src/app/features/demo/presentationDataset.ts` (selector, storage namespace,
+  names, `presentSeed`, `presentText`, `presentationAnswer`); `main.tsx` first import; seeds wrapped in
+  `permissions/data.ts`, `constellation/catalog.ts`, `project/data.ts`, `project-overview/data.ts`,
+  `projectDashboardStore.ts`, `vidgets/data.ts`, `pipelines/mockData.ts`, `admin-pipelines/mockData.ts`,
+  `home/data.ts`, `App.tsx` (`INITIAL_CHATS`), `chatDemoFixture.ts`. Production: replace with real data; remove the module.
+
 ## 7. Preview-only Demo Infrastructure — preview-only, never ships
 - **Objective:** design review and A/B comparison.
 - **UX:** preview banner (Show original; Variant b/c/d/e; Restart First-Time Demo; Return to original user); one

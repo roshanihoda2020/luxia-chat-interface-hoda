@@ -1101,8 +1101,32 @@ Owner approval of the read-only review `02_UX_Expert_Audits/2026-12-13_Luxia_Nav
   icons are named by their place ("Constellations") with `aria-current`, `aria-expanded` and a description of the panel
   action, instead of "Show Constellations panel". Test: `p4s5` §6 (macOS and Windows user agents).
   Withdrawn study finding: `/settings/personal` correctly opens the Settings dialog over Home (not a defect).
+- **M6 · Presentation dataset (approved).** A curated, fictional dataset for presentations and UX reviews, separate
+  from the default test dataset that the validation suite, scale checks and Original mode use.
+  - **Activation:** development builds only (`import.meta.env.DEV` or `VITE_DEMO_DATASET=presentation`), with
+    `?dataset=presentation` once per tab (kept in sessionStorage; `?dataset=test` turns it off), and only while the
+    preview is on at load. Original mode therefore always uses the test dataset (switching reloads the page).
+  - **Content** (`src/app/features/demo/presentationDataset.ts`): 8 purposeful Projects with the same IDs:
+    Supplier Risk Review — EMEA (flagship: 5 Constellations, 5 chats, Galaxy, 3 Dashboards, a Vidget, Pipelines),
+    Customer Support Insights (pinned), Policy Library Refresh, Market Research Q3 2026 / Q4 2026 (similar-name pair),
+    Field Service Knowledge Base (10 Constellations), Customer Feedback 2026 (awaiting knowledge), Vendor Onboarding
+    2027 (empty new). Realistic names for Constellations (with descriptions), chats (the questions), Galaxies, Data
+    Sources, outputs, Dashboards, Vidgets, Pipelines and the six users (Elena Novak = user-05, Priya Raman = user-06
+    first-time). Chats show the question and an answer per confidence state instead of "Placeholder response".
+  - **Mechanism:** `presentSeed()` maps the placeholder names in each seed export (identity when the dataset is off,
+    so the test dataset is byte-identical); the catalog has 8 Projects (`HOME_PROTOTYPE_PROJECT_TOTAL`); browser
+    storage is namespaced `luxia-pres:` (sign-in and demo identity shared), so the test dataset's saved layouts and
+    preferences are never touched. Loaded first in `main.tsx`. Seeds wrapped: users, Data Sources, Constellations,
+    Projects, chats and messages, outputs, activity, Dashboards, Vidgets, Pipelines (project and admin), Home recent work.
+  - **Rollback:** open without the parameter or with `?dataset=test`, or revert the commit. Nothing is deleted.
+  - **Tests:** new `p4p1` (flag-on smoke: 8 Projects, counts agree, no placeholder names on 10 pages, chats belong to
+    the 8 Projects, storage namespace, Original stays on test data, `?dataset=test` restores the test dataset and its
+    saved state). The full suite runs flag-off unchanged.
+  - **Open (owner):** the scale fixture stays in the isolated study copy; a test-only in-app scale switch was not added.
 
 ## 10. Test results (latest checkpoint)
+
+- **P5 review refinements M1–M6:** tsc and both builds pass. Full regression **1526 checks in 48 runs, 0 failures** (including `p3n6` rewritten for Overview-first, new `p4p1`, `p4o0` Original pixels and `p4o1` Original behaviour). Production build: `?dataset=presentation` has no effect (no presentation data, no storage namespace).
 
 - **P4 v3.1 Left Sidebar, milestone 1:** tsc and both builds pass. Full regression **1489 checks in 47 runs, 0 failures**. Original mode: `p4o0` 10/10 screens within noise, `p4o1` 26/26 behaviour checks. Production build with flags off: no preview UI (5/5).
 

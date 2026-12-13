@@ -3,6 +3,7 @@ import {
   getProjectConstellationCount,
 } from "@/app/features/constellation/catalog";
 import type { HomeProjectCard } from "./types";
+import { PRESENTATION_DATASET, PRESENTATION_PROJECT_DESCRIPTIONS, PRESENTATION_PROJECT_TOTAL, presentSeed } from "@/app/features/demo/presentationDataset";
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
@@ -57,7 +58,7 @@ export function uniqueSourceCountForProject(projectId: string): number {
  * Prototype catalog size so Show 3 / 6 / 9 / All are distinguishable on Home.
  * Access still requires an active membership for the current profile.
  */
-export const HOME_PROTOTYPE_PROJECT_TOTAL = 48;
+export const HOME_PROTOTYPE_PROJECT_TOTAL = PRESENTATION_DATASET ? PRESENTATION_PROJECT_TOTAL : 48;
 
 export function homeProjectIdAt(index: number): string {
   return `project-${String(index).padStart(2, "0")}`;
@@ -197,7 +198,8 @@ const HANDCRAFTED_HOME_PROJECTS: Record<string, HomeProjectSeed> = {
 };
 
 export const HOME_PROJECTS: HomeProjectCard[] = materializeHomeProjects(
-  buildHomeProjectSeeds(HOME_PROTOTYPE_PROJECT_TOTAL),
+  presentSeed(buildHomeProjectSeeds(HOME_PROTOTYPE_PROJECT_TOTAL)).map((project) =>
+    PRESENTATION_DATASET && PRESENTATION_PROJECT_DESCRIPTIONS[project.id] ? { ...project, description: PRESENTATION_PROJECT_DESCRIPTIONS[project.id] } : project),
 );
 
 export function isProjectActive(project: HomeProjectCard): boolean {

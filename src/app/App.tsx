@@ -453,6 +453,7 @@ import {
   UserBubble,
 } from "@/app/app-sections/ChatContentSection";
 import { ConstellationSidebar } from "@/app/app-sections/ConstellationSidebarSection";
+import { presentSeed } from "@/app/features/demo/presentationDataset";
 
 function getProjectConstellations(
   projectId: string,
@@ -550,7 +551,7 @@ type HomeProjectSession = {
   fresh?: boolean;
 };
 
-const INITIAL_CHATS: Chat[] = [
+const INITIAL_CHATS: Chat[] = presentSeed([
   { id: "chat-01", label: "Chat name 01", chatType: "constellation", projectId: "project-01", constellationId: "con1", pinned: true },
   { id: "chat-02", label: "Chat name 02", chatType: "constellation", projectId: "project-01", constellationId: "con2" },
   { id: "chat-03", label: "Chat name 03", chatType: "constellation", projectId: "project-01", constellationId: "con3" },
@@ -580,7 +581,7 @@ const INITIAL_CHATS: Chat[] = [
   { id: "galaxy-04", label: "Galaxy name 04", chatType: "galaxy", projectId: "project-04" },
   { id: "galaxy-05", label: "Galaxy name 05", chatType: "galaxy", projectId: "project-05" },
   { id: "galaxy-06", label: "Galaxy name 06", chatType: "galaxy", projectId: "project-06" },
-];
+]);
 
 function makePrototypeMessages(chatId: string, chatLabel: string): Message[] {
   return makeResponseConfidenceDemoMessages(chatId, chatLabel);

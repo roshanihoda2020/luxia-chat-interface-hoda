@@ -1,5 +1,6 @@
 import { getProjectNameById } from "@/app/features/project/data";
 import type { HomeHeroContent, HomeProjectCard, HomeRecentWorkItem } from "./types";
+import { presentSeed } from "@/app/features/demo/presentationDataset";
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
@@ -42,7 +43,7 @@ export function resolveHeroDescription(item: HomeRecentWorkItem): string | undef
 
 const NOW = Date.now();
 
-export const HOME_RECENT_WORK: HomeRecentWorkItem[] = [
+export const HOME_RECENT_WORK: HomeRecentWorkItem[] = presentSeed([
   {
     id: "work-chat-01",
     title: "Chat name 01",
@@ -169,7 +170,7 @@ export const HOME_RECENT_WORK: HomeRecentWorkItem[] = [
     isPinned: false,
     isPrototype: true,
   },
-];
+]);
 
 export function workItemToHeroContent(
   source: HomeRecentWorkItem,

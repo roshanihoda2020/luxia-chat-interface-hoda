@@ -13,6 +13,7 @@ import type {
   PipelineVariableRecord,
   ProjectPipelineRecord,
 } from "./types";
+import { presentSeed } from "@/app/features/demo/presentationDataset";
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 3_600_000;
@@ -108,7 +109,7 @@ type PipelineSeedTemplate = {
   topology: TopologyDef;
 };
 
-const PIPELINE_SEED_TEMPLATES: readonly PipelineSeedTemplate[] = [
+const PIPELINE_SEED_TEMPLATES: readonly PipelineSeedTemplate[] = presentSeed([
   {
     idSuffix: "sales-refresh",
     name: "Pipeline name 01",
@@ -173,7 +174,7 @@ const PIPELINE_SEED_TEMPLATES: readonly PipelineSeedTemplate[] = [
     enabledActions: ACTIONS_NO_RETRY,
     topology: TOPOLOGY_LINEAR,
   },
-];
+]);
 
 function pipelineIdFor(projectId: string, idSuffix: string): string {
   return `pipeline-${idSuffix}-${projectId}`;
