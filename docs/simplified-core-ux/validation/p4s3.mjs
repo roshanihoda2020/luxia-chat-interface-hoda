@@ -61,11 +61,11 @@ b.ok(!(await b.ev(`!!document.activeElement?.closest("[role=navigation][aria-lab
 const room = await b.ev(`(() => { const p = document.querySelector("[role=navigation][aria-label=Chats]"); const a = document.querySelector("aside"); return p && a ? { content: Math.round(innerWidth - p.getBoundingClientRect().right), rail: Math.round(a.getBoundingClientRect().width) } : null; })()`);
 b.ok(room && room.rail <= 88 && room.content >= 1440 - 88 - 280, "the conversation keeps all the width beside rail + panel (no extra sidebar width)", room);
 await shot("chat-auto-open");
-await b.click(`[aria-label="Close Chats navigation"]`, { scroll: false }); await sleep(500);
+await b.click(`[aria-label="Close Chats"]`, { scroll: false }); await sleep(500);
 b.ok((await panels()).length === 0, "the user can close the auto-opened Chats panel");
-await b.click(`${S} [data-sidebar-find-chat] button, ${S} [data-sidebar-find-chat]`, { scroll: false }); await sleep(600);
-await b.type(`[role=navigation][aria-label="Find a chat"] input[type=search]`, "Chat name 03 Project name 01"); await sleep(400);
-await b.click(`[role=navigation][aria-label="Find a chat"] [data-find-chat-row]`, { scroll: false }); await sleep(1500);
+await b.click(`${S} button[data-sidebar-search], ${S} [data-sidebar-search] > button`, { scroll: false }); await sleep(600);
+await b.type(`[role=navigation][aria-label="Search"] input[type=search]`, "Chat name 03 Project name 01"); await sleep(400);
+await b.click(`[role=navigation][aria-label="Search"] [data-find-chat-row]`, { scroll: false }); await sleep(1500);
 b.ok(/chat-03/.test(await path()) && (await panels()).length === 0, "the close holds when the user moves to another chat in the session", { path: await path(), panels: await panels() });
 
 // 4 · Narrow desktop (1100): no auto-open below 1200 px; a panel opens over the page (v3.1 §7) and an

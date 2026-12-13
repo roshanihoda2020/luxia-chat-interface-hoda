@@ -22,7 +22,8 @@ const weights = await b.ev(`(() => {
   const of = (el) => Number(getComputedStyle(el).fontWeight);
   const current = document.querySelector("${S} [aria-current=page] .luxia-type-nav-item");
   const project = document.querySelector("${S} [data-sidebar-switcher-name]");
-  const idle = rows.filter((el) => !el.closest("[data-selected]") && el.style.color !== "white" && !/0\.95/.test(el.style.color));
+  // New chat is an action, emphasised on purpose (contextual sidebar); it is not an idle destination row.
+  const idle = rows.filter((el) => !el.closest("[data-selected]") && !el.closest("[data-guide=sidebar-new-chat]") && el.style.color !== "white" && !/0\.95/.test(el.style.color));
   return { current: current ? of(current) : null, currentLabel: current?.innerText, project: project ? of(project) : null, idle: [...new Set(idle.map(of))] };
 })()`);
 b.ok(weights.current === 600 && weights.currentLabel === "Dashboards" && weights.project === 600, "current row and its Project: 600", weights);
@@ -60,21 +61,22 @@ b.ok(hi.length === 1, "rail: exactly one highlighted row on a chat page (rail an
 b.ok((await b.ev(`document.querySelectorAll("[data-unified-sidebar=rail] [data-rail-menu-caret]").length`)) >= 1, "rail: the menu icon carries a caret");
 
 // 5 · Tooltips on keyboard focus (design-system tooltip, not a native title).
-await b.ev(`document.querySelector("[data-unified-sidebar=rail] button[aria-label='Home']").focus()`);
+// Contextual sidebar: Home, New chat, Search, then the Project identity.
+await b.ev(`document.querySelector("[data-unified-sidebar=rail] [data-sidebar-search]").focus()`);
 await key("Tab", "Tab", 9); await sleep(700);
 const tip = await b.ev(`[...document.querySelectorAll("[data-slot=tooltip-content]")].map((t) => t.innerText.trim())`);
-b.ok(tip.some((t) => /Switch Project$/.test(t)), "rail: keyboard focus on the Project tile shows its tooltip (the Project name)", tip); // P3-N7: Home, then the Project tile
+b.ok(tip.some((t) => /Switch Project$/.test(t)), "rail: keyboard focus on the Project tile shows its tooltip (the Project name)", tip);
 b.ok(!(await b.ev(`!!document.querySelector("[data-unified-sidebar=rail] button[title]")`)), "rail: no native title tooltips");
 await shot("rail-tooltip");
 
-// 6 · Recent conversations from the rail: Find a chat lists them newest first, then All conversations;
-// choosing one opens it. (v3.1 retires the rail's Recent menu; Find a chat is the rail's conversation list.)
-await b.click("[data-unified-sidebar=rail] [data-sidebar-find-chat]"); await sleep(700);
-const recent = await b.ev(`[...document.querySelectorAll("[role=navigation][aria-label='Find a chat'] [data-find-chat-row], [role=navigation][aria-label='Find a chat'] [data-find-chat-all]")].map((i) => i.innerText.trim().split("\\n")[0])`);
-b.ok(recent.length >= 2 && recent[recent.length - 1] === "See all in All conversations", "rail Find a chat: recent conversations, then All conversations", recent.slice(-3));
-await shot("rail-find-chat");
-await b.ev(`[...document.querySelectorAll("[role=navigation][aria-label='Find a chat'] [data-find-chat-row]")].find((i) => /^Chat name 02\\n/.test(i.innerText))?.click()`); await sleep(1400);
-b.ok(/chat-02/.test(await b.ev("location.pathname")), "rail Find a chat: choosing a chat opens it", await b.ev("location.pathname"));
+// 6 · Recent conversations from the rail: Search lists them newest first, then the All chats page; choosing one
+// opens it. (Contextual sidebar: Search is the rail's conversation list.)
+await b.click("[data-unified-sidebar=rail] [data-sidebar-search]"); await sleep(700);
+const recent = await b.ev(`[...document.querySelectorAll("[role=navigation][aria-label='Search'] [data-find-chat-row], [role=navigation][aria-label='Search'] [data-find-chat-all]")].map((i) => i.innerText.trim().split("\\n")[0])`);
+b.ok(recent.length >= 2 && /^(See|View) all chats$/.test(recent[recent.length - 1]), "rail Search: recent conversations, then All chats", recent.slice(-3));
+await shot("rail-search");
+await b.ev(`[...document.querySelectorAll("[role=navigation][aria-label='Search'] [data-find-chat-row]")].find((i) => /^Chat name 02\\n/.test(i.innerText))?.click()`); await sleep(1400);
+b.ok(/chat-02/.test(await b.ev("location.pathname")), "rail Search: choosing a chat opens it", await b.ev("location.pathname"));
 
 // 7 · Organization menu.
 await b.click("[data-unified-sidebar=rail] [data-sidebar-rail-menu=Organization]"); await sleep(600);
@@ -82,9 +84,9 @@ const org = await b.ev(`[...document.querySelectorAll("[data-sidebar-rail-menu-c
 b.ok(org.includes("Users") && org.includes("Access Levels"), "Organization menu: Users and Access Levels", org);
 await key("Escape", "Escape", 27); await sleep(400);
 
-// 8 · The rail's Project tile opens the same quick switch as the PROJECT header.
+// 8 · The rail's Project tile opens the same Projects panel as the CURRENT PROJECT identity.
 await b.click("[data-unified-sidebar=rail] [data-sidebar-switcher]"); await sleep(700);
-b.ok(await b.ev(`!!document.querySelector("[data-quick-project-switch] [data-finder-item]")`), "rail: the Project tile opens the quick switch");
+b.ok(await b.ev(`!!document.querySelector("[role=navigation][aria-label='Projects'] [data-switcher-row]")`), "rail: the Project tile opens the Projects panel");
 await key("Escape", "Escape", 27); await sleep(400);
 
 // 9 · D21: back above 1280 the full sidebar returns (no choice stored); after a manual choice the window no longer decides.

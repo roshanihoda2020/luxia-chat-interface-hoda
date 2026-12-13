@@ -30,7 +30,7 @@ import {
   TooltipTrigger,
 } from "@/app/components/ui/tooltip";
 import { AccountMenu } from "@/app/features/navigation/AccountMenu";
-import type { SidebarWorkspace } from "@/app/features/navigation/UnifiedSidebar";
+import type { SidebarConversation, SidebarWorkspace } from "@/app/features/navigation/UnifiedSidebar";
 import { UnifiedSidebar, relativeTime } from "@/app/features/navigation/UnifiedSidebar";
 import { LX } from "@/app/features/active-data-tables/luxiaTokens";
 import type { ProjectNavSection } from "@/app/features/project-overview/types";
@@ -806,11 +806,17 @@ function PanelRow({
   href,
   onClick,
   lines = 2,
+  metaTrail,
+  actions,
   dataAttrs,
 }: {
   icon: NavIconComponent;
   label: string;
   meta?: string;
+  /** Right end of the second line (a time); never truncated. */
+  metaTrail?: string;
+  /** A ⋯ menu (Pin, Unpin, Delete). */
+  actions?: { label: string; items: { key: string; label: string; onSelect: () => void; destructive?: boolean; opensDialog?: boolean }[] };
   active?: boolean;
   current?: boolean;
   draft?: boolean;
@@ -819,6 +825,8 @@ function PanelRow({
   lines?: 1 | 2 | 3;
   dataAttrs?: Record<string, string>;
 }) {
+  // When an item opens a dialog, the closing menu must not pull focus back to its trigger.
+  const menuOpensDialog = useRef(false);
   const strong = active || current;
   const clamp = lines === 1 ? "truncate" : lines === 2 ? "line-clamp-2 break-words" : "line-clamp-3 break-words";
   const content = (
@@ -828,7 +836,12 @@ function PanelRow({
       </span>
       <span className="min-w-0 flex-1">
         <span className={`block ${clamp} luxia-type-nav-item ${strong ? "font-semibold" : ""}`} style={{ color: strong ? "white" : "rgba(255,255,255,0.8)" }}>{label}</span>
-        {meta ? <span className="block truncate luxia-type-caption" style={{ color: "rgba(255,255,255,0.5)" }}>{meta}</span> : null}
+        {meta || metaTrail ? (
+          <span className="flex min-w-0 items-baseline gap-2 luxia-type-caption" style={{ color: "rgba(255,255,255,0.5)" }}>
+            <span className="min-w-0 flex-1 truncate">{meta}</span>
+            {metaTrail ? <span className="flex-shrink-0 tabular-nums">{metaTrail}</span> : null}
+          </span>
+        ) : null}
       </span>
       {draft ? <span className="flex-shrink-0 luxia-type-caption font-semibold" style={{ color: "rgba(255,255,255,0.92)" }}>Draft</span> : null}
       {current ? (
@@ -839,9 +852,9 @@ function PanelRow({
       ) : null}
     </>
   );
-  const className = `luxia-sidebar-row flex w-full min-h-[36px] items-center gap-2.5 rounded-[8px] px-2.5 py-1.5 text-left no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#96dbfb]`;
-  const ariaLabel = [label, meta, draft ? "unsent draft" : undefined, current ? "current Project" : undefined].filter(Boolean).join(", ");
-  return href ? (
+  const className = `luxia-sidebar-row flex w-full min-h-[36px] items-center gap-2.5 rounded-[8px] px-2.5 py-1.5 text-left no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#96dbfb] ${actions ? "pr-10" : ""}`;
+  const ariaLabel = [label, meta, metaTrail, draft ? "unsent draft" : undefined, current ? "current Project" : undefined].filter(Boolean).join(", ");
+  const row = href ? (
     <a href={href} aria-label={ariaLabel} title={label} aria-current={active ? "page" : undefined} data-selected={active ? "" : undefined} className={className}
       onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return; event.preventDefault(); onClick?.(); }} {...dataAttrs}>
       {content}
@@ -850,6 +863,33 @@ function PanelRow({
     <button type="button" aria-label={ariaLabel} title={label} aria-current={active ? "page" : undefined} data-selected={active ? "" : undefined} className={className} onClick={onClick} {...dataAttrs}>
       {content}
     </button>
+  );
+  if (!actions) return row;
+  return (
+    <div className="group/prow relative">
+      {row}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label={actions.label}
+            className="absolute right-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-[8px] opacity-0 transition-opacity group-hover/prow:opacity-100 group-focus-within/prow:opacity-100 data-[state=open]:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:h-11 [@media(hover:none)]:w-11 [@media(hover:none)]:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#96dbfb]"
+            style={{ color: "rgba(255,255,255,0.85)" }}
+            data-panel-row-actions=""
+          >
+            <MoreHorizontal size={16} strokeWidth={1.9} aria-hidden />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent side="right" align="start" sideOffset={8} className="min-w-[168px]" data-panel-row-menu=""
+          onCloseAutoFocus={(event) => { if (menuOpensDialog.current) { event.preventDefault(); menuOpensDialog.current = false; } }}>
+          {actions.items.map((item) => (
+            <DropdownMenuItem key={item.key} variant={item.destructive ? "destructive" : undefined} onSelect={() => { menuOpensDialog.current = Boolean(item.opensDialog); item.onSelect(); }} data-panel-row-action={item.key}>
+              {item.label}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }
 
@@ -1040,11 +1080,12 @@ function SidebarSecondaryRail({
       id={id}
       role="navigation"
       aria-label={title}
+      tabIndex={-1}
       onKeyDown={listKeyboard ? onListKey : undefined}
       className={
         mode === "desktop"
-          ? "relative z-[1] flex h-full min-h-0 flex-shrink-0 flex-col overflow-hidden"
-          : "relative z-[2] flex h-full min-h-0 flex-1 flex-col overflow-hidden"
+          ? "relative z-[1] flex h-full min-h-0 flex-shrink-0 flex-col overflow-hidden focus:outline-none"
+          : "relative z-[2] flex h-full min-h-0 flex-1 flex-col overflow-hidden focus:outline-none"
       }
       style={
         mode === "desktop"
@@ -1268,12 +1309,13 @@ export function LeftNav({
   const [vidgetQuery, setVidgetQuery] = useState("");
   const [pipelineQuery, setPipelineQuery] = useState("");
   const [projectQuery, setProjectQuery] = useState("");
-  // Preview (v3.1): Find a chat panel (search + scope) and the panel it replaced (restored on close).
+  // The global Chats panel (every chat, with search) and the panel it replaced (restored on close). It opens either
+  // for Search (⌘K, the Search row: search field focused) or for browsing Chats.
   const [findQuery, setFindQuery] = useState("");
-  const [findScope, setFindScope] = useState<"all" | "project">("all");
+  const [findOpenedBy, setFindOpenedBy] = useState<"search" | "chats">("chats");
   const prevFlyoutRef = useRef<FlyoutKind | null>(null);
-  /** A query handed over by the quick switch ("See all N matches"), applied when the panel opens. */
-  const pendingQueryRef = useRef<string | null>(null);
+  /** The search field takes focus when the panel opens (Search, ⌘K), also on touch. */
+  const focusSearchRef = useRef(false);
 
   const navPadding = collapsed ? "px-2" : "px-3";
   const showProjectNav = Boolean(projectId && projectLabel && showProjectContext);
@@ -1605,25 +1647,29 @@ export function LeftNav({
     (getFlyoutTrigger(kind) ?? (unifiedTriggerRef.current?.isConnected ? unifiedTriggerRef.current : null))?.focus();
   }, [flyout, getFlyoutTrigger]);
 
-  // v3.1: the preview's panels sit beside the sidebar like the original and stay open while the user
-  // works (a press on the page never closes them); only the quick Project switch is a popover.
+  // The preview's panels sit beside the sidebar like the original and stay open while the user works (a press
+  // on the page never closes them).
   const shellRef = useRef<HTMLDivElement>(null);
 
   // Unified sidebar: a panel the user opened takes focus at its search field (never the Chats panel the
-  // workspace default opened: focus stays in the conversation).
+  // workspace default opened: focus stays in the conversation). On touch a browsing panel takes focus itself, so
+  // no keyboard pops up; Search always focuses its field.
   useEffect(() => {
     if (restoringPanelRef.current) {
-      // Find a chat closed and its previous panel came back: focus returns to the Find a chat trigger.
+      // The global Chats panel closed and its previous panel came back: focus returns to its trigger.
       restoringPanelRef.current = false;
       restoreFocusKindRef.current = null;
       const trigger = unifiedTriggerRef.current;
       const frame = window.requestAnimationFrame(() => { if (trigger?.isConnected) trigger.focus(); });
       return () => window.cancelAnimationFrame(frame);
     }
-    if (!workspace || !flyout || autoOpenedChatsRef.current) return;
-    if (pendingQueryRef.current && flyout === "projects") { setProjectQuery(pendingQueryRef.current); pendingQueryRef.current = null; }
+    if (!workspace || !flyout || (autoOpenedChatsRef.current && !focusSearchRef.current)) return;
+    const searchFocus = focusSearchRef.current;
+    focusSearchRef.current = false;
     const frame = window.requestAnimationFrame(() => {
-      document.querySelector<HTMLInputElement>(`[id="${CSS.escape(flyoutPanelIds[flyout])}"] input[type="search"]`)?.focus();
+      const panel = document.querySelector<HTMLElement>(`[id="${CSS.escape(flyoutPanelIds[flyout])}"]`);
+      if (!searchFocus && (isMobileDrawer || window.matchMedia("(pointer: coarse)").matches)) { panel?.focus(); return; }
+      panel?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
     });
     return () => window.cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when a panel opens
@@ -1663,24 +1709,27 @@ export function LeftNav({
     return () => document.removeEventListener("pointerdown", onDown, true);
   }, [workspace, flyout, isMobileDrawer, closeFlyout, panelOverlay]);
 
-  // v3.1: ⌘K / Ctrl+K opens Find a chat (the sidebar's conversation search).
+  // ⌘K / Ctrl+K always opens global chat search: the Chats panel over every chat, search field focused (also on
+  // a phone or tablet with a hardware keyboard while the drawer is open).
   useEffect(() => {
-    if (!workspace || isMobileDrawer) return;
+    if (!workspace || (isMobileDrawer && !mobileOpen)) return;
     const onKey = (event: KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey) || event.altKey || event.key.toLowerCase() !== "k") return;
       // Not while a dialog owns the keyboard, or when another control already handled the shortcut.
-      if (event.defaultPrevented || (document.activeElement && document.activeElement.closest('[role="dialog"]:not([data-sidebar-overlay-panel]), [role="alertdialog"]'))) return;
+      if (event.defaultPrevented || (document.activeElement && document.activeElement.closest('[role="dialog"]:not([data-sidebar-overlay-panel]):not([data-unified-drawer]), [role="alertdialog"]'))) return;
       event.preventDefault();
-      unifiedTriggerRef.current = document.querySelector<HTMLElement>("[data-sidebar-find-chat] > button") ?? document.querySelector<HTMLElement>("button[data-sidebar-find-chat]");
+      unifiedTriggerRef.current = document.querySelector<HTMLElement>("[data-sidebar-search] > button") ?? document.querySelector<HTMLElement>("button[data-sidebar-search]");
+      setFindOpenedBy("search");
       if (flyout === "findchat") {
         window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`[id="${CSS.escape(findChatPanelId)}"] input[type="search"]`)?.focus());
         return;
       }
+      focusSearchRef.current = true;
       toggleFlyout("findchat");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [workspace, isMobileDrawer, flyout, toggleFlyout, findChatPanelId]);
+  }, [workspace, isMobileDrawer, mobileOpen, flyout, toggleFlyout, findChatPanelId]);
 
   // Unified sidebar phone drawer: a modal dialog. Focus moves to its first row and stays inside.
   useEffect(() => {
@@ -1915,23 +1964,27 @@ export function LeftNav({
       </label>
     );
   }
-  // Preview (v3.1): Galaxy first, the existing tab pins, then Today / Previous 7 days / Older by activity.
+  // The Chats panel in Project scope: Galaxy first, the pins, then Today / Previous 7 days / Older by activity.
   const constellationLabelById = new Map(projectConstellations.map((item) => [item.id, item.label]));
   const chatHref = (item: LeftNavChatPreview) => (item.chatSource === "constellation" && projectId && item.constellationId
     ? getConstellationChatPath(projectId, item.constellationId, item.id)
     : getChatPath(item.id));
+  const pinActions = (title: string, pinned: boolean, onToggle: () => void) => ({
+    label: `Actions for ${title}`,
+    items: [{ key: pinned ? "unpin" : "pin", label: pinned ? "Unpin" : "Pin", onSelect: onToggle }],
+  });
   const unifiedChatRow = (item: LeftNavChatPreview) => (
     <PanelRow
       key={item.id}
       icon={item.chatSource === "galaxy" ? LuxiaGalaxyIcon : LuxiaChatIcon}
       label={item.chatSource === "galaxy" ? "Galaxy" : item.label}
-      meta={item.chatSource === "galaxy"
-        ? ["All Project knowledge", relativeTime(item.lastOpenedTimestamp)].filter(Boolean).join(" · ")
-        : [item.constellationId ? constellationLabelById.get(item.constellationId) : undefined, relativeTime(item.lastOpenedTimestamp)].filter(Boolean).join(" · ")}
+      meta={item.chatSource === "galaxy" ? "All Project knowledge" : item.constellationId ? constellationLabelById.get(item.constellationId) : undefined}
+      metaTrail={relativeTime(item.lastOpenedTimestamp) || undefined}
       active={activeChatId === item.id}
       draft={item.draft && activeChatId !== item.id}
       href={chatHref(item)}
       onClick={() => navigateChildEntity(() => onOpenChat?.(item.id))}
+      actions={workspace ? pinActions(item.chatSource === "galaxy" ? "Galaxy" : item.label, Boolean(item.pinned), () => workspace.onTogglePinChat({ id: item.id, kind: item.chatSource === "galaxy" ? "galaxy" : "constellation" })) : undefined}
       dataAttrs={{ "data-luxia-chat-row": item.id }}
     />
   );
@@ -2079,12 +2132,13 @@ export function LeftNav({
     );
   }
 
-  // Preview (v3.1): the original Projects panel with Pinned / Recently opened / All A–Z; a pick opens that Project's Overview.
-  // The current Project carries its ✓ (and "current") once: on its first row in the panel.
+  // The Projects panel (the one Project collection and switcher): Pinned / Recently opened / All A–Z; a pick
+  // opens that Project's Overview. The current Project carries its ✓ (and "current") once: on its first row.
   let currentProjectMarked = false;
   const unifiedProjectRow = (item: LeftNavProjectPreview) => {
     const isCurrent = projectId === item.id && !currentProjectMarked;
     if (isCurrent) currentProjectMarked = true;
+    const pinned = Boolean(workspace?.pinnedProjectIds?.includes(item.id));
     return (
       <PanelRow
         key={item.id}
@@ -2095,23 +2149,29 @@ export function LeftNav({
         lines={3}
         href={getProjectPath(item.id)}
         onClick={() => navigateAndCloseFlyout(() => { workspace?.onOpenProject(item.id); onMobileClose?.(); })}
+        actions={workspace ? pinActions(item.label, pinned, () => workspace.onTogglePinProject(item.id)) : undefined}
         dataAttrs={{ "data-switcher-row": "" }}
       />
     );
   };
+  const panelHint = (text: string) => <p className="px-2.5 pb-1 luxia-type-caption" style={{ color: "rgba(255,255,255,0.45)" }} data-panel-pin-hint="">{text}</p>;
   const unifiedProjectRows = (() => {
     if (!workspace) return null;
     if (projectQuery.trim()) return projectSearchRows.map(unifiedProjectRow);
     const byIdMap = new Map(switchableProjects.map((item) => [item.id, item]));
     const pinnedIds = (workspace.pinnedProjectIds ?? []).filter((id) => byIdMap.has(id));
-    // Each Project appears once in the short groups: Recently opened leaves out Pinned Projects (the quick
-    // switch's rule). All Projects A–Z stays complete.
-    const recentIds = [...new Set(workspace.recentProjectIds ?? [])].filter((id) => byIdMap.has(id) && !pinnedIds.includes(id)).slice(0, 5);
+    // Each Project appears once while browsing: Pinned, then Recently opened (not pinned), then every other
+    // Project A–Z. Search always covers every Project.
+    const recentIds = [...new Set(workspace.recentProjectIds ?? [])].filter((id) => byIdMap.has(id) && !pinnedIds.includes(id)).slice(0, 3);
+    const shown = new Set([...pinnedIds, ...recentIds]);
+    const others = projectsAZ.filter((item) => !shown.has(item.id));
     return (
       <>
-        {pinnedIds.length ? <PanelGroup label="Pinned">{pinnedIds.map((id) => unifiedProjectRow(byIdMap.get(id)!))}</PanelGroup> : null}
+        <PanelGroup label="Pinned">
+          {pinnedIds.length ? pinnedIds.map((id) => unifiedProjectRow(byIdMap.get(id)!)) : panelHint("Pin the Projects you use often to keep them at the top here.")}
+        </PanelGroup>
         {recentIds.length ? <PanelGroup label="Recently opened">{recentIds.map((id) => unifiedProjectRow(byIdMap.get(id)!))}</PanelGroup> : null}
-        <PanelGroup label="All Projects · A–Z">{projectsAZ.map(unifiedProjectRow)}</PanelGroup>
+        {others.length ? <PanelGroup label={shown.size ? "All other Projects · A–Z" : "All Projects · A–Z"}>{others.map(unifiedProjectRow)}</PanelGroup> : null}
         {workspace.canCreateProject ? (
           <button type="button" onClick={() => navigateAndCloseFlyout(() => { workspace.onNewProject(); onMobileClose?.(); })}
             className="luxia-sidebar-row mt-1 flex h-[36px] w-full items-center gap-2.5 rounded-[8px] px-2.5 text-left luxia-type-nav-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#96dbfb]"
@@ -2124,81 +2184,96 @@ export function LeftNav({
     );
   })();
 
-  // Preview (v3.1): Find a chat — every conversation the user can open, newest first, time-first captions.
-  const findConversations = (workspace?.conversations ?? []).filter((item) => findScope === "all" || !projectId || item.projectId === projectId);
+  // The global Chats panel: every chat this user can open (Ask Luxia and every Project), Pinned first, then
+  // newest first by time. Each row names its Project (or Ask Luxia) with the time at the right.
+  const findConversations = workspace?.conversations ?? [];
   const findQ = findQuery.trim().toLowerCase();
+  const conversationMatches = (query: string) => (item: SidebarConversation) => query.split(/\s+/).every((part) => [item.title, item.projectName ?? "", item.detail ?? "", item.kind === "ask" ? "Ask Luxia" : "", item.kind === "galaxy" ? "Galaxy" : ""].join(" ").toLowerCase().includes(part));
   // Titles equal to, starting with or containing the whole query come first (the approved finder rule), then
   // matches across title, Project and Constellation; each band keeps the newest-first order.
   const findRank = (title: string) => { const t = title.toLowerCase(); return t === findQ ? 0 : t.startsWith(findQ) ? 1 : t.includes(findQ) ? 2 : 3; };
   const findMatches = findQ
     ? findConversations
-      .filter((item) => findQ.split(/\s+/).every((part) => [item.title, item.projectName ?? "", item.detail ?? "", item.kind === "ask" ? "Ask Luxia" : "", item.kind === "galaxy" ? "Galaxy" : ""].join(" ").toLowerCase().includes(part)))
+      .filter(conversationMatches(findQ))
       .map((item, index) => ({ item, index, rank: findRank(item.title) }))
       .sort((a, b) => a.rank - b.rank || a.index - b.index)
       .map(({ item }) => item)
     : findConversations;
   const findOpenId = (item: { kind: string; id: string }) => (item.kind === "ask" ? item.id === workspace?.activeAskId : item.id === workspace?.activeChatId);
-  const findRow = (item: NonNullable<SidebarWorkspace["conversations"]>[number]) => (
+  const findRow = (item: SidebarConversation) => (
     <PanelRow
       key={item.key}
       icon={item.kind === "galaxy" ? LuxiaGalaxyIcon : item.kind === "ask" ? AskLuxiaPanelIcon : LuxiaChatIcon}
       label={item.title}
-      meta={[relativeTime(item.at), item.kind === "ask" ? "Ask Luxia" : item.projectName, item.kind === "galaxy" ? "Galaxy" : item.detail].filter(Boolean).join(" · ")}
+      meta={item.kind === "ask" ? "Ask Luxia" : item.kind === "galaxy" ? `${item.projectName} · Galaxy` : item.projectName}
+      metaTrail={relativeTime(item.at) || undefined}
       active={findOpenId(item)}
+      draft={item.draft && !findOpenId(item)}
       onClick={() => {
         prevFlyoutRef.current = null;
         clearSecondaryRail();
         if (item.kind === "ask") workspace?.onOpenAsk(item.id); else workspace?.onOpenChat(item.id);
         onMobileClose?.();
       }}
+      actions={workspace ? {
+        label: `Actions for ${item.title}`,
+        items: [
+          { key: item.pinned ? "unpin" : "pin", label: item.pinned ? "Unpin" : "Pin", onSelect: () => workspace.onTogglePinChat({ id: item.id, kind: item.kind }) },
+          ...(item.kind !== "galaxy" && workspace.canDeleteConversation({ id: item.id, kind: item.kind })
+            ? [{ key: "delete", label: item.kind === "ask" ? "Delete conversation…" : "Delete chat…", destructive: true, opensDialog: true, onSelect: () => window.setTimeout(() => workspace.onDeleteConversation({ id: item.id, kind: item.kind }), 0) }]
+            : []),
+        ],
+      } : undefined}
       dataAttrs={{ "data-find-chat-row": item.key }}
     />
   );
   const findRows = (() => {
     if (findQ) return findMatches.map(findRow);
     const now = Date.now();
-    // Review M4: newest first inside every group (untimed conversations keep their order, after the timed ones).
-    const byRecency = [...findMatches].map((item, index) => ({ item, index })).sort((x, y) => (y.item.at ?? -Infinity) - (x.item.at ?? -Infinity) || x.index - y.index).map(({ item }) => item);
+    const pinnedKeys = new Set((workspace?.pinnedChats ?? []).map((item) => item.key));
+    // Newest first inside every group (untimed conversations keep their order, after the timed ones).
+    const byRecency = [...findMatches].filter((item) => !pinnedKeys.has(item.key)).map((item, index) => ({ item, index })).sort((x, y) => (y.item.at ?? -Infinity) - (x.item.at ?? -Infinity) || x.index - y.index).map(({ item }) => item);
     const today = byRecency.filter((item) => item.at && now - item.at < 86_400_000);
     const week = byRecency.filter((item) => item.at && now - item.at >= 86_400_000 && now - item.at < 7 * 86_400_000);
     const older = byRecency.filter((item) => !item.at || now - item.at >= 7 * 86_400_000);
     return (
       <>
+        <PanelGroup label="Pinned">
+          {(workspace?.pinnedChats ?? []).length ? (workspace?.pinnedChats ?? []).map(findRow) : panelHint("Pin the chats you return to often to keep them at the top here.")}
+        </PanelGroup>
         {today.length ? <PanelGroup label="Today">{today.map(findRow)}</PanelGroup> : null}
         {week.length ? <PanelGroup label="Previous 7 days">{week.map(findRow)}</PanelGroup> : null}
         {older.length ? <PanelGroup label="Older">{older.map(findRow)}</PanelGroup> : null}
       </>
     );
   })();
-  const findScopeControl = workspace && projectId && projectLabel ? (
-    <div
-      role="radiogroup"
-      aria-label="Search in"
-      className="mt-2.5 flex gap-1"
-      onKeyDown={(event) => {
-        if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
-        event.preventDefault();
-        const group = event.currentTarget as HTMLElement;
-        const next = findScope === "all" ? "project" : "all";
-        setFindScope(next);
-        window.requestAnimationFrame(() => group.querySelector<HTMLElement>(`[data-find-scope="${next}"]`)?.focus());
-      }}
-      data-find-scopes=""
-    >
-      {([["all", "All Projects"], ["project", projectLabel]] as const).map(([value, label]) => {
-        const on = findScope === value;
-        return (
-          <button key={value} type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} onClick={() => setFindScope(value)}
-            className={`h-7 min-w-0 flex-1 truncate rounded-[6px] px-2 luxia-type-caption focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#96dbfb] ${on ? "font-bold" : ""}`}
-            style={on ? { background: "rgba(255,255,255,0.14)", color: "white" } : { color: "rgba(255,255,255,0.62)" }}
-            title={label} data-find-scope={value}>
-            {label}
-          </button>
-        );
-      })}
-    </div>
-  ) : null;
-  const findStatus = findQ ? `${findMatches.length} ${findMatches.length === 1 ? "conversation matches" : "conversations match"}` : `${findConversations.length} ${findConversations.length === 1 ? "conversation" : "conversations"}`;
+  // From this Project's chats to global search, keeping the query (one action).
+  const searchAllChats = () => {
+    autoOpenedChatsRef.current = false;
+    prevFlyoutRef.current = null;
+    focusSearchRef.current = true;
+    setFindOpenedBy("search");
+    setFindQuery(chatQuery);
+    setFlyout("findchat");
+  };
+  const findStatus = findQ ? `${findMatches.length} ${findMatches.length === 1 ? "chat matches" : "chats match"}` : `${findConversations.length} ${findConversations.length === 1 ? "chat" : "chats"}`;
+  // In this Project's scope, a search also offers the matches everywhere else (one action away).
+  const chatQ = chatQuery.trim().toLowerCase();
+  const elsewhereMatches = workspace && chatQ ? findConversations.filter((item) => item.projectId !== projectId && conversationMatches(chatQ)(item)).length : 0;
+  const panelFooterLink = (label: string, onClick: () => void, dataAttr: string) => (
+    <button type="button" onClick={onClick}
+      className="luxia-sidebar-row mt-1 flex h-[36px] w-full items-center gap-2.5 rounded-[8px] px-2.5 text-left luxia-type-nav-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#96dbfb]"
+      style={{ color: "rgba(255,255,255,0.8)" }} {...{ [dataAttr]: "" }}>
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <ChevronRight size={15} strokeWidth={2} aria-hidden style={{ color: "rgba(255,255,255,0.5)" }} />
+    </button>
+  );
+  const projectChatsFooter = workspace && projectLabel ? (chatQ
+    ? panelFooterLink(`Search all chats for “${chatQuery.trim()}” (${elsewhereMatches} more)`, searchAllChats, "data-chats-search-all")
+    : panelFooterLink(`See all chats in ${projectLabel}`, () => { clearSecondaryRail(); onProjectSectionClick?.("chats"); onMobileClose?.(); }, "data-chats-page")) : undefined;
+  const projectsPageFooter = workspace
+    ? panelFooterLink("Open Projects page", () => { clearSecondaryRail(); workspace.onAllProjects(); onMobileClose?.(); }, "data-projects-page")
+    : undefined;
 
   const originalProjectRows = projectQuery.trim()
     ? projectSearchRows.map(renderProjectRow)
@@ -2219,10 +2294,10 @@ export function LeftNav({
   const previewPanelProps = (kind: FlyoutKind): Partial<Parameters<typeof SidebarSecondaryRail>[0]> => {
     if (!workspace) return {};
     const common = {};
-    if (kind === "projects") return { ...common, title: "Projects", count: switchableProjects.length, subtitle: "Projects you're a member of" };
+    if (kind === "projects") return { ...common, title: "Projects", count: switchableProjects.length, subtitle: "Projects you're a member of", listFooter: projectsPageFooter };
     const scope = projectLabel ?? undefined;
     if (kind === "constellations") return { ...common, count: projectConstellations.length, subtitle: scope };
-    if (kind === "chats") return { ...common, count: projectChats.filter((item) => item.chatSource !== "galaxy").length, subtitle: scope, searchPlaceholder: "Search chats" };
+    if (kind === "chats") return { ...common, count: projectChats.filter((item) => item.chatSource !== "galaxy").length, subtitle: scope, searchPlaceholder: "Search chats", closeLabel: "Close Chats", listFooter: projectChatsFooter };
     if (kind === "dashboard") return { ...common, title: "Dashboards", closeLabel: "Close Dashboards navigation", count: projectDashboards.length, subtitle: scope };
     if (kind === "vidgets") return { ...common, count: projectVidgets.length, subtitle: scope };
     if (kind === "pipelines") return { ...common, count: projectPipelines.length, subtitle: scope };
@@ -2232,26 +2307,26 @@ export function LeftNav({
     <SidebarSecondaryRail
       id={findChatPanelId}
       mode={mode}
-      title="Find a chat"
-      searchPlaceholder="Search chats"
-      noMatchLabel="No matching conversations"
+      title={findOpenedBy === "search" ? "Search" : "Chats"}
+      count={findOpenedBy === "search" ? undefined : findConversations.length}
+      searchPlaceholder="Search all chats"
+      noMatchLabel="No matching chats"
       query={findQuery}
       onQueryChange={setFindQuery}
       rows={findRows}
       isEmptyList={findMatches.length === 0}
       onClose={closeSecondaryRail}
-      closeLabel="Close Find a chat"
-      toolbar={findScopeControl}
+      closeLabel={findOpenedBy === "search" ? "Close Search" : "Close Chats"}
       status={findStatus}
       listKeyboard
-      subtitle="Every conversation you can open"
-      emptyLabel="No conversations yet. Start one with New chat."
+      subtitle={findOpenedBy === "search" ? "All chats: Ask Luxia and every Project" : "All chats: Ask Luxia and every Project you can open"}
+      emptyLabel="No chats yet. Start one with New chat."
       listFooter={workspace ? (
         <button type="button"
           onClick={() => { prevFlyoutRef.current = null; clearSecondaryRail(); workspace.onAllChats(); onMobileClose?.(); }}
           className="luxia-sidebar-row mt-1 flex h-[36px] w-full items-center gap-2.5 rounded-[8px] px-2.5 text-left luxia-type-nav-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#96dbfb]"
           style={{ color: "rgba(255,255,255,0.8)" }} data-find-chat-all="">
-          <span className="min-w-0 flex-1 truncate">See all in All conversations</span>
+          <span className="min-w-0 flex-1 truncate">See all chats</span>
           <ChevronRight size={15} strokeWidth={2} aria-hidden style={{ color: "rgba(255,255,255,0.5)" }} />
         </button>
       ) : null}
@@ -2273,7 +2348,7 @@ export function LeftNav({
       <SidebarSecondaryRail
         id={projectsPanelId}
         mode="desktop"
-        title={workspace ? "Find a Project" : "Projects"}
+        title="Projects"
         searchPlaceholder="Search Projects"
         noMatchLabel="No matching Projects"
         query={projectQuery}
@@ -2428,7 +2503,7 @@ export function LeftNav({
               <SidebarSecondaryRail
                 id={projectsPanelId}
                 mode="mobile"
-                title={workspace ? "Find a Project" : "Projects"}
+                title="Projects"
                 searchPlaceholder="Search Projects"
                 noMatchLabel="No matching Projects"
                 query={projectQuery}
@@ -2600,23 +2675,34 @@ export function LeftNav({
                     showGalaxy,
                     galaxyReady: constellationsCount > 0,
                     showPipelines,
-                    counts: { constellations: constellationsCount, chats: chatsCount, dashboards: dashboardCount, vidgets: vidgetsCount, pipelines: pipelinesCount },
                     onSection: (section) => { closeFlyout(); onProjectSectionClick?.(section); },
                   } : null}
                   active={{ home: homeActive, dataSources: dataSourcesActive, tools: toolsActive, explore: exploreActive, users: organizationUsersActive, accessLevels: accessLevelsActive, adminPipelines: adminPipelinesActive }}
                   exploreUnread={exploreUnreadCount}
                   canAdministerPipelines={canAdministerPipelines}
                   openPanel={flyout}
+                  chatsPanelOpenedBy={flyout === "findchat" ? findOpenedBy : null}
                   openPanelShowsCurrent={openPanelShowsCurrent}
                   panelIds={flyoutPanelIds}
-                  onTogglePanel={(kind, trigger, query) => {
+                  onTogglePanel={(kind, trigger) => {
                     unifiedTriggerRef.current = trigger;
-                    if (query) {
-                      autoOpenedChatsRef.current = false;
-                      if (flyout === kind) { setProjectQuery(query); return; } // already open: apply the query now
-                      pendingQueryRef.current = query; setFlyout(kind); return;
+                    if (kind === "findchat") {
+                      // Chats and Search share the global panel: Chats switches an open Search to browsing.
+                      if (flyout === "findchat" && findOpenedBy === "search") { setFindOpenedBy("chats"); return; }
+                      setFindOpenedBy("chats");
                     }
                     toggleFlyout(kind);
+                  }}
+                  onSearch={(trigger) => {
+                    unifiedTriggerRef.current = trigger;
+                    if (flyout === "findchat" && findOpenedBy === "search") { closeFlyout({ restoreFocus: true }); return; }
+                    setFindOpenedBy("search");
+                    focusSearchRef.current = true;
+                    if (flyout === "findchat") {
+                      window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`[id="${CSS.escape(findChatPanelId)}"] input[type="search"]`)?.focus());
+                      return;
+                    }
+                    toggleFlyout("findchat");
                   }}
                   onHome={() => { closeFlyout(); onHomeClick?.(); }}
                   onDataSources={() => { closeFlyout(); onDataSourcesClick?.(); }}
@@ -3140,7 +3226,7 @@ export function LeftNav({
         <div
           className="fixed inset-y-0 left-0 z-[50] h-dvh"
           ref={drawerRef}
-          {...(workspace ? { role: "dialog", "aria-modal": mobileOpen ? true : undefined, "aria-label": "Navigation" } : {})}
+          {...(workspace ? { role: "dialog", "aria-modal": mobileOpen ? true : undefined, "aria-label": "Navigation", "data-unified-drawer": "" } : {})}
           style={{
             transform: mobileOpen ? "translateX(0)" : "translateX(-105%)",
             transition: "transform 200ms ease",

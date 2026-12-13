@@ -24,9 +24,9 @@ const base = kept(t).length;
 await b.ev(`[...document.querySelectorAll("[data-chat-tab]")].find((x)=>/Chat name 01/.test(x.querySelector("[data-chat-tab-name]")?.getAttribute("data-chat-tab-name")||""))?.click()`); await sleep(1200);
 t = await tabs();
 b.ok(t.some((x) => /Chat name 02/.test(x)), "e: the chat opened from the link keeps its tab after switching", t);
-// v3.1: Find a chat is a Secondary Sidebar panel (was a popover finder); same job.
-const FIND = '[role=navigation][aria-label="Find a chat"]';
-const openViaFindChat = async (name) => { await b.click('[data-unified-sidebar] [data-sidebar-find-chat]'); await sleep(600); await b.ev(`(() => { const i = document.querySelector('${FIND} input[type=search]'); if (!i) return; i.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, ""); i.dispatchEvent(new Event("input", { bubbles: true })); })()`); await b.send("Input.insertText", { text: name }); await sleep(450); await b.ev(`document.querySelector('${FIND} [data-find-chat-row]')?.click()`); await sleep(1400); };
+// Contextual sidebar: Search (the Secondary Sidebar panel the Search row opens) retrieves any chat; same job.
+const FIND = '[role=navigation][aria-label="Search"]';
+const openViaFindChat = async (name) => { await b.ev(`(document.querySelector('[data-unified-sidebar] [data-sidebar-search] > button') || document.querySelector('[data-unified-sidebar] [data-sidebar-search]'))?.click()`); await sleep(600); await b.ev(`(() => { const i = document.querySelector('${FIND} input[type=search]'); if (!i) return; i.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, ""); i.dispatchEvent(new Event("input", { bubbles: true })); })()`); await b.send("Input.insertText", { text: name }); await sleep(450); await b.ev(`document.querySelector('${FIND} [data-find-chat-row]')?.click()`); await sleep(1400); };
 await openViaFindChat("Chat name 03 Project name 01"); // P3-N3: Find a chat replaces the Chats search panel
 t = await tabs();
 const opened3 = t.some((x) => /Chat name 03/.test(x));

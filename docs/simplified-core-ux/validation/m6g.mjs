@@ -63,10 +63,13 @@ b.ok(await b.ev(`[...document.querySelectorAll("[data-home-ask-composer] button"
 await dismiss();
 
 // 4 · Overview: no ask action is offered
-// v3.1: Home shows the Your Projects shortlist (no Project pages); open the Project, then its Overview row
-// (expanded sidebar: > button; rail: the row is the button).
-if (await has(`[data-sidebar-shortlist-project="${projectId}"]`)) { await b.click(`[data-sidebar-shortlist-project="${projectId}"] > button`); await sleep(1500); }
-await b.click(`[data-unified-sidebar] [data-sidebar-project-pages="${projectId}"] [data-sidebar-section=overview] > button, [data-unified-sidebar] [data-sidebar-project-pages="${projectId}"] button[data-sidebar-section=overview]`); await sleep(1500); // P3-N5: the switcher's pages
+// Contextual sidebar: Home shows the Projects collection (no Project pages); open the Project from the Projects
+// panel, then its Overview row (expanded sidebar: > button; rail: the row is the button).
+if (!(await has(`[data-unified-sidebar] [data-sidebar-project-pages="${projectId}"]`))) {
+  await b.ev(`(document.querySelector("[data-unified-sidebar] [data-sidebar-projects] > button") || document.querySelector("[data-unified-sidebar] [data-sidebar-projects]"))?.click()`); await sleep(800);
+  await b.ev(`document.querySelector('[role=navigation][aria-label=Projects] a[href="/projects/${projectId}"]')?.click()`); await sleep(1500);
+}
+await b.click(`[data-unified-sidebar] [data-sidebar-project-pages="${projectId}"] [data-sidebar-section=overview] > button, [data-unified-sidebar] [data-sidebar-project-pages="${projectId}"] button[data-sidebar-section=overview]`); await sleep(1500);
 b.ok(!(await has("[data-core-ux-start-chat]")) && !(await has('[aria-label="Ask Navigator"]')) && !(await b.ev(`[...document.querySelectorAll("[data-project-overview-tiles] button")].some((x)=>/^(Open Galaxy|New Chat)$/i.test(x.innerText.trim()))`)), "Overview: no Galaxy, Navigator or New Chat action before knowledge");
 b.ok(await has("[data-home-empty-primary][data-core-ux-add-constellation]"), "Overview: the one next step is adding documents or data");
 await shot("overview-not-ready");
@@ -95,5 +98,5 @@ if (await has("[data-home-ask-picker-back]")) { await b.click("[data-home-ask-pi
 await b.click('[data-home-ask-context-option="general"]'); await sleep(600);
 await b.type("[data-home-ask-composer] textarea", "What can Luxia do?");
 await b.enter("[data-home-ask-composer] textarea"); await sleep(2600);
-b.ok(await b.ev(`/What can Luxia do/.test(document.querySelector("[data-home-start-panel]")?.innerText ?? "")&&[...document.querySelectorAll('[data-guide="sidebar-chats"] button[aria-label]')].some((x)=>/, Ask Luxia$/.test(x.getAttribute("aria-label")))`), "personal Ask Luxia still answers and is listed");
+b.ok(await b.ev(`/What can Luxia do/.test(document.querySelector("[data-home-start-panel]")?.innerText ?? "")&&[...document.querySelectorAll('[data-unified-sidebar] [data-sidebar-activity] > button')].some((x)=>/, chat, Ask Luxia$/.test(x.getAttribute("aria-label")))`), "personal Ask Luxia still answers and is listed (Recent Activity)");
 process.exit(b.done() ? 1 : 0);

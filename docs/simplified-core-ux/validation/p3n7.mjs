@@ -1,7 +1,7 @@
-// P3-N7 · Rail and phone parity (preview variant e), updated for v3.1: the collapsed rail (< 1280 px) and
-// the phone drawer show the same places in the same order as the full sidebar (New chat, Find a chat, Home,
-// the Project, its eight pages, then Data Sources, Tools, Explore Luxia, Organization). The rail's Project
-// tile names the Project (tooltip, accessible name) and opens the same quick switch; switching moves nothing.
+// P3-N7 · Rail and phone parity (preview variant e), updated for the contextual sidebar: the collapsed rail
+// (< 1280 px) and the phone drawer show the same places in the same order as the full sidebar (Home, New chat,
+// Search, the Project, its eight pages, then Data Sources, Tools, Explore Luxia, Organization). The rail's Project
+// tile names the Project (tooltip, accessible name) and opens the same Projects panel; switching moves nothing.
 // Usage: node p3n7.mjs <outDir>
 import { openBrowser, sleep } from "./lib.mjs";
 const out = process.argv[2];
@@ -17,17 +17,17 @@ const order = () => b.ev(`(() => { const out = []; for (const e of document.quer
   const k = (e.getAttribute("aria-label") || e.innerText).replace(/ (of|in) Project name \\d+/, "").replace(/^(Current|Last) Project: .*/, "SWITCHER").replace(/^New chat .*/, "New chat").replace(/^(Show|Hide) (.*) panel$/, "$2").split(",")[0].trim();
   if (out[out.length - 1] !== k) out.push(k); } return out; })()`);
 const tops = () => b.ev(`[...document.querySelectorAll("${S} button")].filter((e) => e.offsetParent !== null).map((e) => Math.round(e.getBoundingClientRect().top))`);
-const EXPECTED = ["New chat", "Find a chat", "Home", "SWITCHER", "Overview", "Galaxy", "Constellations", "Chats", "Dashboards", "Vidgets", "Pipelines", "Members & Roles", "Data Sources", "Tools", "Explore Luxia", "Organization"];
+const EXPECTED = ["Home", "New chat", "Search all chats", "SWITCHER", "Overview", "Galaxy", "Constellations", "Chats", "Dashboards", "Vidgets", "Pipelines", "Members & Roles", "Data Sources", "Tools", "Explore Luxia", "Organization"];
 
 // 1 · Rail at 1024: same places, same order; one current row.
 await b.go("/projects/project-01" + E, 2600);
 b.ok(await b.ev(`document.querySelector("${S}")?.getAttribute("data-unified-sidebar") === "rail"`), "1024: the rail is shown");
 const railOrder = await order();
-b.ok(JSON.stringify(railOrder) === JSON.stringify(EXPECTED), "rail: New chat, Find a chat, Home, Project tile, the eight pages, then the library and Organization last", railOrder);
+b.ok(JSON.stringify(railOrder) === JSON.stringify(EXPECTED), "rail: Home, New chat, Search, Project tile, the eight pages, then the library and Organization last", railOrder);
 const tile = await b.ev(`document.querySelector("${S} [data-sidebar-switcher]")?.getAttribute("aria-label")`);
 b.ok(/^Current Project: Project name 01, Analyst\. Switch Project$/.test(tile ?? ""), "rail: the Project tile names the Project and role and says it switches", tile);
 const railCur = await b.ev(`[...document.querySelectorAll("${S} [aria-current=page]")].map((e) => e.getAttribute("aria-label"))`);
-b.ok(railCur.length === 1 && /^Overview, Project name 01$/.test(railCur[0]), "rail: Overview (named with its Project) is the one current row", railCur);
+b.ok(railCur.length === 1 && /^Overview of Project name 01$/.test(railCur[0]), "rail: Overview (named with its Project) is the one current row", railCur);
 const deco = await b.ev(`getComputedStyle(document.querySelector("${S} [data-selected]")).boxShadow`);
 b.ok(deco === "none", "rail: the selected row has no edge accent", deco);
 // Tooltip names the Project.
@@ -36,21 +36,20 @@ await b.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: t.x, y: t.y })
 b.ok(/Project name 01/.test(await b.ev(`document.querySelector("[data-sidebar-tooltip]")?.innerText ?? ""`)), "rail: hovering the tile shows the Project's name");
 await shot("rail-project01");
 
-// 2 · The tile opens Find a Project beside the rail; switching moves nothing.
+// 2 · The tile opens the Projects panel beside the rail; switching moves nothing.
 const before = await tops();
 await b.click(`${S} [data-sidebar-switcher]`, { scroll: false }); await sleep(700);
-const pop = await b.ev(`(() => { const p = document.querySelector("[data-quick-project-switch]"); return p ? { left: Math.round(p.getBoundingClientRect().left), focus: document.activeElement?.hasAttribute("data-finder-input") } : null; })()`);
-b.ok(pop && pop.left >= 76 && pop.focus, "rail: the quick switch opens beside the rail with focus in search", pop);
-await shot("rail-find-project");
-await b.send("Input.insertText", { text: "Project name 04" }); await sleep(400); await key("Enter", "Enter", 13); await sleep(1500);
+const pop = await b.ev(`(() => { const p = document.querySelector("[role=navigation][aria-label='Projects']"); return p ? { left: Math.round(p.getBoundingClientRect().left), focus: document.activeElement === p.querySelector("input[type=search]") } : null; })()`);
+b.ok(pop && pop.left >= 60 && pop.focus, "rail: the Projects panel opens beside the rail with focus in search", pop);
+await shot("rail-projects-panel");
+await b.send("Input.insertText", { text: "Project name 04" }); await sleep(400); await key("ArrowDown", "ArrowDown", 40); await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" }); await b.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }); await sleep(1500);
 b.ok(/^\/projects\/project-04/.test(await b.ev("location.pathname")) && JSON.stringify(await tops()) === JSON.stringify(before), "rail: switching to Project 04 moves no control", { before, after: await tops() });
 
-// 3 · Find a chat from the rail: the same panel, recent conversations first, ending in All conversations.
-// (v3.1 retires the rail's Recent menu; Find a chat is the rail's conversation list.)
-await b.click(`${S} [data-sidebar-find-chat]`, { scroll: false }); await sleep(700);
-const fc = await b.ev(`(() => { const p = document.querySelector("[role=navigation][aria-label='Find a chat']"); if (!p) return null; const rows = [...p.querySelectorAll("[data-find-chat-row], [data-find-chat-all]")].map((e) => e.innerText.split("\\n")[0]); return { rows: rows.length, last: rows[rows.length - 1], left: Math.round(p.getBoundingClientRect().left) }; })()`);
-b.ok(fc && fc.rows >= 3 && fc.last === "See all in All conversations" && fc.left >= 60, "rail: Find a chat opens the same panel beside the rail, ending in All conversations", fc);
-await shot("rail-find-chat");
+// 3 · Search from the rail: the same panel, recent conversations first, ending in All chats.
+await b.click(`${S} [data-sidebar-search]`, { scroll: false }); await sleep(700);
+const fc = await b.ev(`(() => { const p = document.querySelector("[role=navigation][aria-label='Search']"); if (!p) return null; const rows = [...p.querySelectorAll("[data-find-chat-row], [data-find-chat-all]")].map((e) => e.innerText.split("\\n")[0]); return { rows: rows.length, last: rows[rows.length - 1], left: Math.round(p.getBoundingClientRect().left) }; })()`);
+b.ok(fc && fc.rows >= 3 && /^(See|View) all chats$/.test(fc.last) && fc.left >= 60, "rail: Search opens the same panel beside the rail, ending in All chats", fc);
+await shot("rail-search");
 await key("Escape", "Escape", 27);
 
 // 4 · In a chat on the rail: Chats is the one current row.

@@ -37,23 +37,23 @@ await b.go("/?core-ux=preview&ux=e", 3000);
 w = await widths();
 b.ok(Object.keys(w).join() === "tools-collection", "saved layout: only the user's own tile is shown", w);
 // New work: open a chat the sidebar lists, then come back Home (no reload).
-// v3.1: Find a chat is a Secondary Sidebar panel (was a popover finder); same job.
-const FIND = '[role=navigation][aria-label="Find a chat"]';
-const openViaFindChat = async (name) => { await b.click('[data-unified-sidebar] [data-sidebar-find-chat]'); await sleep(600); await b.ev(`(() => { const i = document.querySelector('${FIND} input[type=search]'); if (!i) return; i.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, ""); i.dispatchEvent(new Event("input", { bubbles: true })); })()`); await b.send("Input.insertText", { text: name }); await sleep(450); await b.ev(`document.querySelector('${FIND} [data-find-chat-row]')?.click()`); await sleep(1400); };
+// Contextual sidebar: Search (the Secondary Sidebar panel the Search row opens) retrieves any chat; same job.
+const FIND = '[role=navigation][aria-label="Search"]';
+const openViaFindChat = async (name) => { await b.ev(`(document.querySelector('[data-unified-sidebar] [data-sidebar-search] > button') || document.querySelector('[data-unified-sidebar] [data-sidebar-search]'))?.click()`); await sleep(600); await b.ev(`(() => { const i = document.querySelector('${FIND} input[type=search]'); if (!i) return; i.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, ""); i.dispatchEvent(new Event("input", { bubbles: true })); })()`); await b.send("Input.insertText", { text: name }); await sleep(450); await b.ev(`document.querySelector('${FIND} [data-find-chat-row]')?.click()`); await sleep(1400); };
 await openViaFindChat("Chat name 04");
 await b.click('[data-unified-sidebar] button[aria-label="Home"]'); await sleep(800);
 // Rows never move under the pointer or focus: the new recency order applies once both leave the sidebar.
 await b.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 900, y: 450 }); await b.ev("document.activeElement?.blur()"); await sleep(800);
 const recent = await b.ev(`[...document.querySelectorAll('[data-unified-sidebar] button[aria-label*=", in Project"]')].map((x)=>x.getAttribute("aria-label"))`);
-b.ok(/^Chat name 04/.test(recent[0] ?? ""), "saved layout: the chat just used is first in the sidebar Recent", recent.slice(0, 3));
-// v3.1 on Home: Your Projects shortlist, and All Projects › opens the Projects panel with every Project.
-await b.click('[data-unified-sidebar] [data-sidebar-all-projects] [data-sidebar-panel-toggle]', { scroll: false }); await sleep(600);
-b.ok((await b.ev(`document.querySelectorAll("[data-unified-sidebar] [data-sidebar-shortlist-project]").length`)) >= 1 && (await b.ev(`document.querySelectorAll('[role=navigation][aria-label="Projects"] [data-switcher-row]').length`)) >= 3, "saved layout: Projects stay reachable from the sidebar (shortlist and Projects panel)");
+b.ok(/^Chat name 04/.test(recent[0] ?? ""), "saved layout: the chat just used is first in the sidebar's Recent Activity", recent.slice(0, 3));
+// Contextual sidebar on Home: the Projects row opens the Projects panel with every Project.
+await b.click('[data-unified-sidebar] [data-sidebar-projects] > button', { scroll: false }); await sleep(600);
+b.ok((await b.ev(`document.querySelectorAll('[role=navigation][aria-label="Projects"] [data-switcher-row]').length`)) >= 3, "saved layout: Projects stay reachable from the sidebar (Projects panel)");
 await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(400);
 b.ok(await b.ev(`localStorage.getItem(${JSON.stringify(KEY)}) === ${JSON.stringify(saved)}`), "saved layout: stored layout byte-identical after use");
 // New work: a Project created now appears in the sidebar; the saved layout stays as saved.
-// v3.1: New Project is at the end of the Projects panel (and in the quick switch).
-await b.click('[data-unified-sidebar] [data-sidebar-all-projects] [data-sidebar-panel-toggle]', { scroll: false }); await sleep(600);
+// New Project is in the Projects panel; the new Project then appears in Recent Activity.
+if (!(await b.ev(`!!document.querySelector('[role=navigation][aria-label="Projects"]')`))) { await b.click('[data-unified-sidebar] [data-sidebar-projects] > button', { scroll: false }); await sleep(600); }
 await b.click('[role=navigation][aria-label="Projects"] [data-panel-new-project]'); await sleep(900);
 await b.type('[role=dialog] input', "M7 new work"); await sleep(300);
 await b.clickText('[role=dialog] button', "Create Project"); await sleep(1800);

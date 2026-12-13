@@ -26,6 +26,7 @@ import { LUXIA_TOOLS } from "@/app/features/tools/data";
 import { LuxiaToolIcon } from "@/app/features/tools/ToolIcon";
 import { LuxiaAiIcon } from "@/assets/icons";
 import { FileText } from "lucide-react";
+import { isWorkspaceSidebar } from "@/app/features/core-ux/previewMode";
 // Same Chat Tool pieces as Project Chat: the "@" Tools menu and the answer's Writing Assistant action.
 import { useComposerToolMenu, type ComposerTool } from "@/app/app-sections/ChatComposerSection";
 import { ResponseActionButton } from "@/app/features/chat/ResponseActionsFooter";
@@ -498,7 +499,7 @@ export function LuxiaAiWorkspacePage({
         guideIcon={false}
         actions={(
           <Button type="button" variant="outline" size="compact" onClick={onOpenAllConversations} data-luxia-ai-all-conversations="">
-            All conversations
+            {isWorkspaceSidebar() ? "All chats" : "All conversations"}
           </Button>
         )}
       />

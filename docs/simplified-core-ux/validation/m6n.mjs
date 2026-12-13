@@ -35,8 +35,10 @@ b.ok((await b.ev(`document.querySelectorAll('[data-unified-sidebar] [data-sideba
 b.ok(await b.ev(`[...document.querySelectorAll('[data-unified-sidebar] [data-sidebar-panel-toggle]')].every((t)=>{const r=t.closest('[data-sidebar-row]').getBoundingClientRect();return t.getBoundingClientRect().left>r.left+r.width/2})`), "the › chevrons sit on the right");
 const heights = await b.ev(`[...new Set([...document.querySelectorAll('[data-unified-sidebar] [data-sidebar-row]')].map((x)=>Math.round(x.getBoundingClientRect().height)).filter((h)=>h>0))]`);
 b.ok(JSON.stringify(heights) === "[36]", "every row is 36 px", heights);
-const recentInView = () => b.ev(`(()=>{const m=document.querySelector('[data-sidebar-middle]').getBoundingClientRect();const r=document.querySelector('[data-sidebar-recent] [data-sidebar-row], [data-sidebar-recent-collapsed] [data-sidebar-row]');if(!r)return false;const x=r.getBoundingClientRect();return x.top>=m.top-0.5&&x.bottom<=m.bottom+0.5})()`);
-b.ok(await recentInView(), "Recent starts above the fold at 1440×900 (its first row is fully visible)");
+// Contextual sidebar: inside a Project the global Recent Activity gives way to the Project; Search and the
+// Project's Chats row are in view at 1440×900.
+const inView = (sel) => b.ev(`(()=>{const r=document.querySelector(${JSON.stringify(sel)});if(!r)return false;const x=r.getBoundingClientRect();return x.top>=0&&x.bottom<=innerHeight})()`);
+b.ok(!(await has("[data-sidebar-recent-activity]")) && (await inView("[data-sidebar-search]")) && (await inView('[data-sidebar-section="chats"]')), "inside a Project: no global Recent Activity; Search and the Project's Chats are in view");
 await shot("project-05");
 
 // 3 · Page rows only navigate; a › opens its panel by keyboard without navigating
@@ -57,36 +59,38 @@ await b.go(P("/projects/project-05"), 2500);
 b.ok(JSON.stringify(await b.ev(`[...document.querySelectorAll('[data-sidebar-section]')].map((e)=>e.getAttribute('data-sidebar-section'))`)) === JSON.stringify(["overview","galaxy","constellations","chats","dashboard","vidgets","pipelines","members"]) && !(await has("[data-sidebar-more]")), "Vidgets, Pipelines and Members are visible pages (no More group in v3.1)");
 await b.click('[data-sidebar-section="vidgets"] button'); await sleep(1500);
 b.ok(JSON.stringify(await current()) === JSON.stringify(["Vidgets"]), "the Vidgets page is the one current row", await current());
-// Recent use lives in the quick switch (Recently opened), never as a moving list in the sidebar.
+// Recent use lives in the Projects panel (Recently opened), never as a moving list among the Project's pages.
 await b.go(P("/projects/project-07"), 2200); await b.go(P("/projects/project-05"), 2400);
 await b.click("[data-sidebar-switcher]", { scroll: false }); await sleep(600);
-const recentGroup = await b.ev(`(()=>{const g=[...document.querySelectorAll("[data-quick-project-switch] [cmdk-group]")].find((x)=>/Recently opened/.test(x.querySelector("[cmdk-group-heading]")?.textContent||""));return g?[...g.querySelectorAll("[data-finder-item]")].map((e)=>e.innerText.split("\\n")[0]):null})()`);
-b.ok(Array.isArray(recentGroup) && recentGroup[0] === "Project name 05" && recentGroup[1] === "Project name 07", "Projects follow recent use (quick switch: Recently opened, current first with ✓)", recentGroup);
+const recentGroup = await b.ev(`(()=>{const g=[...document.querySelectorAll("[role=navigation][aria-label=Projects] [role=group]")].find((x)=>x.getAttribute("aria-label")==="Recently opened");return g?[...g.querySelectorAll("[data-switcher-row]")].map((e)=>e.getAttribute("aria-label")):null})()`);
+b.ok(Array.isArray(recentGroup) && /^Project name 05, .*current Project$/.test(recentGroup[0]) && /^Project name 07,/.test(recentGroup[1]), "Projects follow recent use (Projects panel: Recently opened, current first with ✓)", recentGroup);
 await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(400);
-await b.click("[data-sidebar-all-chats]"); await sleep(1500);
-b.ok(JSON.stringify(await current()) === JSON.stringify(["View all conversations"]) && (await path()) === "/conversations", "All conversations is the current row", await current());
+await b.go(P("/"), 2400);
+await b.click("[data-sidebar-chats] > button", { scroll: false }); await sleep(700);
+await b.click("[data-find-chat-all]"); await sleep(1500);
+b.ok(JSON.stringify(await current()) === JSON.stringify(["Chats"]) && (await path()) === "/conversations", "All chats: Chats is the current row", await current());
 
-// 4 · 1280×720 inside a Project (v3.1, approved): the header and all eight pages fit; Recent is one scroll
-// away, marked by the scroll cue, and never shown half-clipped.
+// 4 · 1280×720 inside a Project: the CURRENT PROJECT identity and all eight pages fit; anything more is marked by
+// the scroll cue.
 await vp(1280, 720); await b.go(P("/projects/project-05"), 2500);
 if (await has('[data-unified-sidebar="rail"]')) { await b.click('[aria-label="Expand sidebar"]'); await sleep(600); }
-const at720 = await b.ev(`(()=>{const m=document.querySelector('[data-sidebar-middle]');const mr=m.getBoundingClientRect();const fits=[...document.querySelectorAll('[data-sidebar-switcher], [data-sidebar-section]')].every((e)=>{const r=e.getBoundingClientRect();return r.top>=mr.top-0.5&&r.bottom<=mr.bottom+0.5});const recent=!!document.querySelector('[data-sidebar-recent], [data-sidebar-recent-collapsed]');const overflow=m.scrollHeight>m.clientHeight+1;return {fits,recent,overflow,cue:!!document.querySelector('[data-sidebar-scroll-cue]')}})()`);
-b.ok(at720.fits && at720.recent && (!at720.overflow || at720.cue), "1280×720: the Project fits; Recent is reachable with a scroll cue", at720);
+const at720 = await b.ev(`(()=>{const m=document.querySelector('[data-sidebar-middle]');const mr=m.getBoundingClientRect();const fits=[...document.querySelectorAll('[data-sidebar-switcher], [data-sidebar-section]')].every((e)=>{const r=e.getBoundingClientRect();return r.top>=mr.top-0.5&&r.bottom<=mr.bottom+0.5});const overflow=m.scrollHeight>m.clientHeight+1;return {fits,overflow,cue:!!document.querySelector('[data-sidebar-scroll-cue]')}})()`);
+b.ok(at720.fits && (!at720.overflow || at720.cue), "1280×720: the Project's identity and all eight pages fit", at720);
 await shot("project-05-1280");
 await vp(1440, 900);
 
-// 5 · The quick switch (48 Projects), opened from the PROJECT header
+// 5 · Switching (48 Projects): the CURRENT PROJECT identity opens the Projects panel with search.
 await b.go(P("/projects/project-05"), 2500);
-b.ok((await b.ev(`document.querySelector("[data-sidebar-switcher]").getAttribute("aria-expanded")`)) === "false", "the PROJECT header announces a closed quick switch");
+b.ok((await b.ev(`document.querySelector("[data-sidebar-switcher]").getAttribute("aria-expanded")`)) === "false", "the Project identity announces a closed Projects panel");
 await b.click("[data-sidebar-switcher]"); await sleep(600);
-b.ok(await has('[data-quick-project-switch] input[aria-label="Switch Project"]'), "the header opens the quick switch with search");
-b.ok((await b.ev(`document.activeElement?.getAttribute("aria-label")`)) === "Switch Project", "focus moves to the quick switch search");
-b.ok((await b.ev(`document.querySelector("[data-sidebar-switcher]").getAttribute("aria-expanded")`)) === "true", "the header announces the open quick switch");
-await b.ev(`document.querySelector("[data-quick-project-switch] [data-finder-input]")?.focus()`); await b.send("Input.insertText", { text: "name 07" }); await sleep(450);
-const results = await b.ev(`[...document.querySelectorAll("[data-quick-project-switch] [data-finder-item]")].map((x) => x.innerText.split("\\n")[0])`);
+b.ok(await has('[role=navigation][aria-label=Projects] input[type=search]'), "the identity opens the Projects panel with search");
+b.ok((await b.ev(`document.activeElement?.getAttribute("placeholder")`)) === "Search Projects", "focus moves to the panel's search");
+b.ok((await b.ev(`document.querySelector("[data-sidebar-switcher]").getAttribute("aria-expanded")`)) === "true", "the identity announces the open panel");
+await b.send("Input.insertText", { text: "name 07" }); await sleep(450);
+const results = await b.ev(`[...document.querySelectorAll("[role=navigation][aria-label=Projects] [data-switcher-row]")].map((x) => x.getAttribute("aria-label").split(",")[0])`);
 b.ok(results.length >= 1 && results.every((r) => /07/.test(r)), "search filters the Projects", results);
-await b.ev(`document.querySelector("[data-quick-project-switch] [data-finder-item]").click()`); await sleep(1800);
-b.ok((await path()).startsWith("/projects/project-07"), "picking a result opens that Project (where the user left off)", await path());
+await b.ev(`document.querySelector("[role=navigation][aria-label=Projects] [data-switcher-row]").click()`); await sleep(1800);
+b.ok((await path()) === "/projects/project-07", "picking a result opens that Project's Overview (M1)", await path());
 b.ok(await b.ev(`!!document.querySelector('[data-sidebar-active-project]')&&document.querySelector('[data-sidebar-active-project]').innerText.includes("07")`), "the picked Project becomes the open Project in the sidebar");
 
 // 6 · P3-N5: the Chats page keeps search and bulk delete (the sidebar Chats panel is retired)

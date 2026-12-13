@@ -39,19 +39,15 @@ await key("ArrowRight", "ArrowRight", 39);
 b.ok((await panels())[0] === "Constellations" && (await b.ev("location.pathname")) === pathBefore, "→ opens the row's panel without navigating", await panels());
 await key("Escape", "Escape", 27);
 b.ok((await panels()).length === 0, "Esc closes it");
-// Shift+F10 on a Recent chat row opens its ⋯ menu.
-const recentBtn = await b.ev(`!!document.querySelector("${S} [data-sidebar-conversation] > button")`);
-if (recentBtn) {
-  await b.ev(`document.querySelector("${S} [data-sidebar-conversation] > button").focus()`);
-  await key("F10", "F10", 121, 8);
-  b.ok(await b.ev(`!!document.querySelector("[data-sidebar-row-menu]")`), "Shift+F10 opens a Recent chat's ⋯ menu");
-  await key("Escape", "Escape", 27);
-} else b.ok(await b.ev(`!!document.querySelector("${S} [data-sidebar-recent-collapsed]")`), "Recent chats collapsed to one row at this height");
+// Contextual sidebar: conversation management lives in the Chats panels (their rows carry the ⋯ menu); the
+// Primary Sidebar's rows are navigation only.
+b.ok((await b.ev(`document.querySelectorAll("${S} [data-sidebar-row-actions]").length`)) === 0, "Primary Sidebar rows carry no ⋯ menus (management lives in the panels)");
 
 // 3 · Rail at 1100 (returning user): tooltips on hover and focus; one rail state rule.
 await b.viewport(1100, 800); await b.go("/projects/project-01" + E, 2600);
 b.ok(await b.ev(`document.querySelector("${S}")?.getAttribute("data-unified-sidebar") === "rail"`), "1100: a returning user gets the rail");
-await b.ev(`document.querySelector("${S} button[aria-label='Home']").focus()`);
+// Contextual order: Home, New chat, Search, then the Project tile.
+await b.ev(`document.querySelector("${S} [data-sidebar-search]").focus()`);
 await key("Tab", "Tab", 9); await sleep(500);
 b.ok(/Project name 01 · Analyst — Switch Project/.test(await b.ev(`document.querySelector("[data-sidebar-tooltip]")?.innerText ?? ""`)), "rail: keyboard focus on the Project tile shows name, role and Switch Project");
 b.ok(await b.ev(`[...document.querySelectorAll("${S} button")].every((e) => e.getAttribute("aria-label"))`), "rail: every icon has an accessible name");
@@ -82,18 +78,18 @@ await b.click(`${S} [data-sidebar-panel-toggle="Chats"]`); await sleep(700);
 const cover = await b.ev(`(() => { const p = document.querySelector("[role=navigation][aria-label=Chats]"); const d = document.querySelector("[role=dialog][aria-label=Navigation]"); const nav = document.querySelector("${S}"); if (!p || !d || !nav) return null; const r = p.getBoundingClientRect(), q = d.getBoundingClientRect(), v = nav.getBoundingClientRect(); return { covers: Math.abs(r.left - q.left) < 2 && Math.abs(r.width - q.width) < 2 && r.top <= v.top + 1 && r.bottom >= v.bottom - 1 }; })()`);
 b.ok(cover && cover.covers, "phone: the Chats panel covers the drawer's navigation", cover);
 await shot("phone-chats-panel");
-await b.click(`[aria-label="Close Chats navigation"]`); await sleep(600);
+await b.click(`[aria-label="Close Chats"]`); await sleep(600);
 b.ok((await panels()).length === 0 && (await b.ev(`!!document.querySelector("[role=dialog][aria-label=Navigation] ${S}")`)), "phone: closing the panel returns to the drawer");
 
 // 6 · Review M5: on the rail a selected collection is named by its place (with aria-current and its panel state);
-// the Find a chat hint names the platform's shortcut and the row exposes aria-keyshortcuts.
+// the Search hint names the platform's shortcut and the row exposes aria-keyshortcuts.
 await b.viewport(1100, 800); await b.go("/projects/project-01/constellations" + E, 2600);
 const railSel = await b.ev(`(() => { const e = document.querySelector("${S}[data-unified-sidebar=rail] [data-sidebar-section=constellations]"); return e ? { name: e.getAttribute("aria-label"), current: e.getAttribute("aria-current"), expanded: e.getAttribute("aria-expanded") } : null; })()`);
 b.ok(railSel && railSel.name === "Constellations" && railSel.current === "page" && railSel.expanded === "false", "rail: the selected collection is named by its place and announced as the current page", railSel);
 await b.viewport(1440, 900); await b.go("/" + E, 2600);
-const mac = await b.ev(`({ hint: document.querySelector("${S} [data-sidebar-find-chat]")?.innerText.replace(/\\s+/g, " ").trim(), keys: document.querySelector("${S} [data-sidebar-find-chat] > button")?.getAttribute("aria-keyshortcuts") })`);
-b.ok(/⌘K$/.test(mac.hint) && mac.keys === "Meta+K Control+K", "Find a chat: ⌘K on macOS, aria-keyshortcuts set", mac);
+const mac = await b.ev(`({ hint: document.querySelector("${S} [data-sidebar-search]")?.innerText.replace(/\\s+/g, " ").trim(), keys: document.querySelector("${S} [data-sidebar-search] > button")?.getAttribute("aria-keyshortcuts") })`);
+b.ok(/⌘K$/.test(mac.hint) && mac.keys === "Meta+K Control+K", "Search: ⌘K on macOS, aria-keyshortcuts set", mac);
 await b.send("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36", platform: "Win32" });
 await b.go("/" + E, 2600);
-b.ok(/Ctrl K$/.test(await b.ev(`document.querySelector("${S} [data-sidebar-find-chat]")?.innerText.replace(/\\s+/g, " ").trim()`)), "Find a chat: Ctrl K on Windows");
+b.ok(/Ctrl K$/.test(await b.ev(`document.querySelector("${S} [data-sidebar-search]")?.innerText.replace(/\\s+/g, " ").trim()`)), "Search: Ctrl K on Windows");
 process.exit(b.done() ? 1 : 0);

@@ -161,7 +161,7 @@ import {
 import { Toaster, toast } from "sonner";
 import { CoreUxPreviewBanner } from "./features/core-ux/CoreUxPreviewBanner";
 import { CORE_UX_DEMO_USER_PREFIX, isCoreUxPreview, isExpertLayout, isWorkspaceSidebar, useCoreUxPreview, useWorkspaceSidebar } from "./features/core-ux/previewMode";
-import type { SidebarWorkspace } from "./features/navigation/UnifiedSidebar";
+import type { SidebarActivity, SidebarConversation, SidebarWorkspace } from "./features/navigation/UnifiedSidebar";
 
 function readStoredIdList(key: string): string[] {
   try {
@@ -6413,7 +6413,7 @@ export default function App() {
       window.setTimeout(() => {
         if (document.activeElement && document.activeElement !== document.body && document.contains(document.activeElement)) return;
         const target = document.querySelector<HTMLElement>("[data-chat-tab][data-active] button")
-          ?? document.querySelector<HTMLElement>("[data-sidebar-all-chats] button")
+          ?? document.querySelector<HTMLElement>("[data-sidebar-chats] button")
           ?? document.querySelector<HTMLElement>("h1");
         if (!target) return;
         if (target.tagName === "H1") {
@@ -7893,11 +7893,25 @@ export default function App() {
   );
   const coreUxPreview = useCoreUxPreview();
   // Simplified Core UX · workspace sidebar (preview variants c and e): every accessible Project with
-  // its conversations, and one recent list across Ask Luxia, Galaxy and Constellation chats. Built
-  // from the existing stores; opening uses the existing handlers, so Chat Tabs stay in sync.
+  // its conversations across Ask Luxia, Galaxy and Constellation chats. Built from the existing stores; opening
+  // uses the existing handlers, so Chat Tabs stay in sync.
   const workspaceSidebarOn = useWorkspaceSidebar();
   const [pendingAskDeleteId, setPendingAskDeleteId] = useState<string | null>(null);
-  // Project visit order, remembered per user (sidebar order and Find a Project: Recently opened).
+  // Pinned chats in the Primary Sidebar: the user's order (per user; prototype storage only). Project chats keep
+  // their existing pin flag; Ask Luxia conversations are pinned through this list alone.
+  const chatPinOrderKey = `luxia-sidebar-unified:v1:${prototypeUserId}:pinned-chat-order`;
+  const [chatPinOrder, setChatPinOrder] = useState<string[]>(() => readStoredIdList(chatPinOrderKey));
+  const chatPinOrderKeyRef = useRef(chatPinOrderKey);
+  useEffect(() => {
+    if (chatPinOrderKeyRef.current === chatPinOrderKey) return;
+    chatPinOrderKeyRef.current = chatPinOrderKey;
+    setChatPinOrder(readStoredIdList(chatPinOrderKey));
+  }, [chatPinOrderKey]);
+  const writeChatPinOrder = (next: string[]) => {
+    setChatPinOrder(next);
+    try { window.localStorage.setItem(chatPinOrderKey, JSON.stringify(next)); } catch { /* prototype only */ }
+  };
+  // Project visit order, remembered per user (the Projects panel's Recently opened group).
   const projectVisitsKey = `luxia-sidebar-unified:v1:${prototypeUserId}:project-visits`;
   const [projectVisits, setProjectVisits] = useState<string[]>(() => readStoredIdList(projectVisitsKey));
   const projectVisitsKeyRef = useRef(projectVisitsKey);
@@ -7907,6 +7921,18 @@ export default function App() {
     const stored = readStoredIdList(projectVisitsKey);
     setProjectVisits(stored);
   }, [projectVisitsKey]);
+  // When each Project was last opened (per user; prototype storage only): orders Recent Activity with chats.
+  const projectVisitTimesKey = `luxia-sidebar-unified:v1:${prototypeUserId}:project-visit-times`;
+  const readVisitTimes = (key: string): Record<string, number> => {
+    try { const parsed = JSON.parse(window.localStorage.getItem(key) ?? "{}"); return parsed && typeof parsed === "object" ? parsed : {}; } catch { return {}; }
+  };
+  const [projectVisitTimes, setProjectVisitTimes] = useState<Record<string, number>>(() => readVisitTimes(projectVisitTimesKey));
+  const projectVisitTimesKeyRef = useRef(projectVisitTimesKey);
+  useEffect(() => {
+    if (projectVisitTimesKeyRef.current === projectVisitTimesKey) return;
+    projectVisitTimesKeyRef.current = projectVisitTimesKey;
+    setProjectVisitTimes(readVisitTimes(projectVisitTimesKey));
+  }, [projectVisitTimesKey]);
   useEffect(() => {
     if (!workspaceSidebarOn || !contextProjectId) return;
     setProjectVisits((prev) => {
@@ -7916,6 +7942,34 @@ export default function App() {
       return next;
     });
   }, [contextProjectId, workspaceSidebarOn, projectVisitsKey]);
+  // A Project counts as opened on its own pages; opening one of its chats counts as opening that chat.
+  const onProjectPage = Boolean(contextProjectId) && appView !== "chat";
+  useEffect(() => {
+    if (!workspaceSidebarOn || !onProjectPage || !contextProjectId) return;
+    setProjectVisitTimes((prev) => {
+      const next = { ...prev, [contextProjectId]: Date.now() };
+      try { window.localStorage.setItem(projectVisitTimesKey, JSON.stringify(next)); } catch { /* prototype only */ }
+      return next;
+    });
+  }, [contextProjectId, onProjectPage, workspaceSidebarOn, projectVisitTimesKey]);
+  // When each chat was last opened by this user, however it was opened (sidebar, tab, link, reload); prototype
+  // storage only. Feeds Recent Activity; Home's own recency is unchanged.
+  const chatOpenTimesKey = `luxia-sidebar-unified:v1:${prototypeUserId}:chat-open-times`;
+  const [chatOpenTimes, setChatOpenTimes] = useState<Record<string, number>>(() => readVisitTimes(chatOpenTimesKey));
+  const chatOpenTimesKeyRef = useRef(chatOpenTimesKey);
+  useEffect(() => {
+    if (chatOpenTimesKeyRef.current === chatOpenTimesKey) return;
+    chatOpenTimesKeyRef.current = chatOpenTimesKey;
+    setChatOpenTimes(readVisitTimes(chatOpenTimesKey));
+  }, [chatOpenTimesKey]);
+  useEffect(() => {
+    if (!workspaceSidebarOn || appView !== "chat" || !activeChat) return;
+    setChatOpenTimes((prev) => {
+      const next = { ...prev, [activeChat]: Date.now() };
+      try { window.localStorage.setItem(chatOpenTimesKey, JSON.stringify(next)); } catch { /* prototype only */ }
+      return next;
+    });
+  }, [activeChat, appView, workspaceSidebarOn, chatOpenTimesKey]);
   const sidebarAskLuxia = useLuxiaAiConversations(prototypeUserId);
   // Owner decision (13 Dec 2026): selecting a Project as a destination always opens its Overview, from every
   // entry point. Work is resumed only from an explicit chat or resource (Recent chats, Find a chat, Chats panel,
@@ -7961,6 +8015,7 @@ export default function App() {
         at: chatActivityAt[chat.id] ?? 0,
         order: seededOrder.get(chat.id) ?? Number.MAX_SAFE_INTEGER,
       }));
+    const askPins = new Set(chatPinOrder.filter((key) => key.startsWith("ask:")));
     const asks = sidebarAskLuxia.conversations.map((conversation) => ({
       key: `ask:${conversation.id}`,
       id: conversation.id,
@@ -7970,20 +8025,18 @@ export default function App() {
       projectName: undefined,
       at: conversation.updatedAt,
       order: Number.MAX_SAFE_INTEGER,
-      pinned: false,
+      pinned: askPins.has(`ask:${conversation.id}`),
     }));
     // Activity with a real time first (newest first), then seeded demo Chats in their existing order.
-    const recent = [...projectChats, ...asks]
+    const activityRank = new Map([...projectChats, ...asks]
       .sort((a, b) => (b.at - a.at) || (a.order - b.order))
-      .map(({ key, id, title, kind, projectId, projectName: name, pinned }) => ({ key, id, title, kind, projectId, projectName: name, pinned, draft: kind !== "ask" && Boolean((draftsByChatId[id] ?? "").trim()) }));
+      .map((item, index) => [item.key, index]));
     const activityAt = new Map([...projectChats, ...asks].map((item) => [item.key, item.at]));
     const lastOpenedAt = new Map(overviewChats.map((chat) => [chat.id, chat.lastOpenedTimestamp]));
-    // Model C: no Project list in the sidebar; Find a Project lists them A–Z (and Recently opened).
     const orderedProjects = projects.slice().sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
-    // Find a chat: every conversation this user can open (not only the started ones in Recent).
+    // The Chats collection: every conversation this user can open, most recent activity first.
     const constellationName = new Map(allConstellations.map((entry) => [entry.id, entry.label]));
-    const recentRank = new Map(recent.map((item, index) => [item.key, index]));
-    const conversations = [
+    const conversations: SidebarConversation[] = [
       ...saved.filter((chat) => projectName.has(chat.projectId)).map((chat) => ({
         key: `chat:${chat.id}`,
         id: chat.id,
@@ -7993,16 +8046,35 @@ export default function App() {
         projectName: projectName.get(chat.projectId),
         detail: chat.chatType === "galaxy" ? undefined : (chat.constellationId ? constellationName.get(chat.constellationId) : undefined),
         at: activityAt.get(`chat:${chat.id}`) || lastOpenedAt.get(chat.id) || undefined,
+        pinned: Boolean(chat.pinned),
+        draft: Boolean((draftsByChatId[chat.id] ?? "").trim()),
       })),
-      ...asks.map(({ key, id, title, kind, at }) => ({ key, id, title, kind, projectId: undefined, projectName: undefined, detail: undefined, at: at || undefined })),
-    ].sort((a, b) => (recentRank.get(a.key) ?? Number.MAX_SAFE_INTEGER) - (recentRank.get(b.key) ?? Number.MAX_SAFE_INTEGER) || a.title.localeCompare(b.title, undefined, { numeric: true }));
+      ...asks.map(({ key, id, title, kind, at, pinned }) => ({ key, id, title, kind, at: at || undefined, pinned })),
+    ].sort((a, b) => (activityRank.get(a.key) ?? Number.MAX_SAFE_INTEGER) - (activityRank.get(b.key) ?? Number.MAX_SAFE_INTEGER) || a.title.localeCompare(b.title, undefined, { numeric: true }));
+    // Pinned chats in the user's order; a chat pinned elsewhere (a Chat Tab, Home) joins at the end.
+    const pinnedConversations = conversations.filter((item) => item.pinned);
+    // Never by activity: chats pinned elsewhere follow the existing pin order (when each was pinned).
+    const pinRank = new Map(chatPinOrder.map((key, index) => [key, index]));
+    const entityRank = new Map(pinnedEntityOrder.map((key, index) => [key.replace(/^galaxy:/, "chat:"), index]));
+    const pinnedChats = pinnedConversations
+      .slice()
+      .sort((a, b) => (pinRank.get(a.key) ?? Number.MAX_SAFE_INTEGER) - (pinRank.get(b.key) ?? Number.MAX_SAFE_INTEGER)
+        || (entityRank.get(a.key) ?? Number.MAX_SAFE_INTEGER) - (entityRank.get(b.key) ?? Number.MAX_SAFE_INTEGER)
+        || a.title.localeCompare(b.title, undefined, { numeric: true }));
+    // Recent Activity: Projects (when this user last opened each) and chats (last opened or used), newest first.
+    // Built only from accessible, non-deleted items, so a removed or unauthorized resource never appears.
+    const recentActivity: SidebarActivity[] = [
+      ...orderedProjects.filter((project) => projectVisitTimes[project.id]).map((project) => ({ key: `project:${project.id}`, type: "project" as const, id: project.id, title: project.name, at: projectVisitTimes[project.id] })),
+      ...conversations.map((item) => ({ key: item.key, type: "chat" as const, id: item.id, title: item.title, chatKind: item.kind, projectName: item.projectName, at: Math.max(item.at ?? 0, item.kind === "ask" ? 0 : chatOpenTimes[item.id] ?? 0) })).filter((item) => item.at > 0),
+    ].sort((a, b) => b.at - a.at).slice(0, 6).map(({ at: _at, ...item }) => item);
     return {
       projects: orderedProjects.map((project) => ({ id: project.id, name: project.name, role: project.viewerProjectRole ?? undefined })),
       conversations,
+      pinnedChats,
+      recentActivity,
       recentProjectIds: projectVisits,
       pinnedProjectIds,
       storageScope: prototypeUserId,
-      recent,
       activeChatId: appView === "chat" ? activeChat : null,
       activeAskId: appView === "home" || appView === "luxia-ai" ? sidebarAskLuxia.homeConversationId : null,
       allChatsActive: appView === "home" && homeBrowseMode === "your-work",
@@ -8024,11 +8096,15 @@ export default function App() {
         window.setTimeout(() => document.querySelector<HTMLTextAreaElement>("[data-home-ask-composer] textarea")?.focus(), 120);
       })),
       onAllChats: () => whenUnsavedNavigationAllows(() => navigateHomeView("your-work")),
-      onRenameConversation: (item, title) => {
-        if (item.kind === "ask") { renameLuxiaAiConversation(prototypeUserId, item.id, title); return null; }
-        return renameChat(item.id, title);
+      onTogglePinProject: (projectId) => handleToggleProjectPin(projectId),
+      onTogglePinChat: (item) => {
+        const key = `${item.kind === "ask" ? "ask" : "chat"}:${item.id}`;
+        const wasPinned = item.kind === "ask"
+          ? chatPinOrder.includes(key)
+          : Boolean(workingAccessibleChats.find((chat) => chat.id === item.id)?.pinned);
+        if (item.kind !== "ask") handleChatPin(item.id);
+        writeChatPinOrder(wasPinned ? chatPinOrder.filter((entry) => entry !== key) : [...chatPinOrder.filter((entry) => entry !== key), key]);
       },
-      onTogglePinConversation: (item) => { if (item.kind !== "ask") handleChatPin(item.id); },
       canDeleteConversation: (item) => (item.kind === "ask"
         ? true
         : canDeleteChat(item.id) && workingAccessibleChats.some((chat) => chat.id !== item.id)),
