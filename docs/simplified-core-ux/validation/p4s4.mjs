@@ -35,6 +35,10 @@ b.ok(i && /^(Just now|\d+ (min|h|d|mo|y)|Yesterday|\d|[A-Z][a-z]{2} \d)/.test(i.
 b.ok(i && /^\d+ conversations?$/.test(i.status ?? ""), "the panel states its count", i?.status);
 b.ok(await b.ev(`document.querySelector("${F} [data-find-scope=all]")?.getAttribute("aria-checked") === "true" && document.querySelector("${F} [data-find-scope=project]")?.innerText === "Project name 01"`), "scope radiogroup: All Projects by default, the current Project offered");
 await shot("find-chat");
+// Review M4: newest first inside the Today group (captions "now", "Nm", "Nh" never decrease in age).
+const todayAges = await b.ev(`(() => { const g = [...document.querySelectorAll("${F} [role=group]")].find((x) => /today/i.test(x.getAttribute("aria-label") || "")); if (!g) return null;
+  return [...g.querySelectorAll("[data-find-chat-row]")].map((r) => { const t = (r.innerText.split("\\n")[1] || "").split(" · ")[0].trim(); const m = t.match(/^(\\d+)(m|h)$/); return t === "now" ? 0 : m ? +m[1] * (m[2] === "h" ? 60 : 1) : null; }); })()`);
+b.ok(Array.isArray(todayAges) && todayAges.length >= 2 && todayAges.every((v, i) => v !== null && (i === 0 || v >= todayAges[i - 1])), "Find a chat lists newest first within Today", todayAges);
 
 // 2 · Never-opened chats in other Projects are found and open at their own route.
 await typeIn(`${F} input[type=search]`, "Chat name 11");

@@ -1093,6 +1093,9 @@ Owner approval of the read-only review `02_UX_Expert_Audits/2026-12-13_Luxia_Nav
   manual open choice in sessionStorage; a new session starts closed, so the group no longer keeps lifting the bottom
   zone (+112 px) and pushing Recent chats and the lower Project pages out on later visits. It still opens by itself
   on Organization pages; place, items and permissions unchanged. Test: `p4s1` §4.
+- **M4 · Find a chat lists newest first inside each time group (recommended).** Rows were in source order (2h, 10h,
+  2h). `LeftNav.tsx` sorts by last activity before grouping; untimed conversations keep their order after the timed
+  ones. Search ranking (whole-name matches first) unchanged. Test: `p4s4` (Today ages never decrease).
 
 ## 10. Test results (latest checkpoint)
 

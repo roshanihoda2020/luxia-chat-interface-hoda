@@ -2157,9 +2157,11 @@ export function LeftNav({
   const findRows = (() => {
     if (findQ) return findMatches.map(findRow);
     const now = Date.now();
-    const today = findMatches.filter((item) => item.at && now - item.at < 86_400_000);
-    const week = findMatches.filter((item) => item.at && now - item.at >= 86_400_000 && now - item.at < 7 * 86_400_000);
-    const older = findMatches.filter((item) => !item.at || now - item.at >= 7 * 86_400_000);
+    // Review M4: newest first inside every group (untimed conversations keep their order, after the timed ones).
+    const byRecency = [...findMatches].map((item, index) => ({ item, index })).sort((x, y) => (y.item.at ?? -Infinity) - (x.item.at ?? -Infinity) || x.index - y.index).map(({ item }) => item);
+    const today = byRecency.filter((item) => item.at && now - item.at < 86_400_000);
+    const week = byRecency.filter((item) => item.at && now - item.at >= 86_400_000 && now - item.at < 7 * 86_400_000);
+    const older = byRecency.filter((item) => !item.at || now - item.at >= 7 * 86_400_000);
     return (
       <>
         {today.length ? <PanelGroup label="Today">{today.map(findRow)}</PanelGroup> : null}
