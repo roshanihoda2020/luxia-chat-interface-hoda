@@ -32,7 +32,6 @@ export interface SidebarWorkspace {
   /** Projects this user pinned (the existing Home pin preference). */
   pinnedProjectIds?: string[];
   /** Where switching to a Project resumes ("Chat name 01", "Constellations"); undefined = Overview. */
-  projectPlace?: (projectId: string) => string | undefined;
   /** Per-user key prefix for remembered state. */
   storageScope?: string;
   /** Recent conversations of every kind, most recent first. */
@@ -589,11 +588,10 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
   const byId = new Map(workspace.projects.map((entry) => [entry.id, entry]));
   const roleOf = (projectId: string) => byId.get(projectId)?.role;
   const projectItem = (entry: { id: string; name: string; role?: string }): FinderItem => {
-    const place = workspace.projectPlace?.(entry.id);
     return {
       id: entry.id,
       label: entry.name,
-      detail: [entry.role, project?.id === entry.id ? undefined : place].filter(Boolean).join(" · ") || undefined,
+      detail: entry.role || undefined,
       current: project?.id === entry.id,
       currentLabel: "",
       icon: <LuxiaProjectsIcon size={16} color="currentColor" />,

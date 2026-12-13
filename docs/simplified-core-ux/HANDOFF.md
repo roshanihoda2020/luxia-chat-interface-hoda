@@ -1068,6 +1068,24 @@ No leak into Original mode found; routes preview-only; lists use already-filtere
 - **N-34:** the Capsule guard can fire without edits at 1280×720.
 
 
+## Phase 5 · Review refinements M1–M6 (owner-approved, 13 Dec 2026)
+
+Owner approval of the read-only review `02_UX_Expert_Audits/2026-12-13_Luxia_NavigationIA_DemoContent_Review_V1`
+(baseline `f9a4038`): implement M1–M6 and fix the confirmed issues. The owner states the design is not frozen. No
+`main` change, merge, deployment, release cleanup or history rewrite; the owner authorises the final merge personally.
+
+### Phase 5 progress
+- **M1 · Overview-first Project selection (mandatory).** Owner decision of 13 Dec 2026, which supersedes N6 "return to
+  the last place". Every sidebar Project pick (Your Projects, Projects panel, quick switch) now calls
+  `handleOpenProjectOverview(projectId, "overview")`, the path Home tiles and Home search already used. The per-Project
+  place memory (`luxia-sidebar-unified:v1:<user>:project-places`) is no longer read or written; `projectPlace`, the
+  "resumes in …" captions and `openProjectWhereLeft` are removed. Work resumes only from an explicit chat or resource
+  (Recent chats, Find a chat, Chats panel, Home Continue, chat tabs, direct links).
+  Tests: `p3n6` rewritten openly as the M1 acceptance test (owner case Home › Your Projects › Project name 02 → Overview;
+  Projects 02–05 left at a chat, Galaxy, Dashboards and Constellations, each opened from all three sidebar entries;
+  current Project; no captions; Find a chat resumes the exact chat with its tab and draft; direct links; Back/Forward;
+  guard), 25/25. `p4s2` §3 updated (Overview instead of the last place).
+
 ## 10. Test results (latest checkpoint)
 
 - **P4 v3.1 Left Sidebar, milestone 1:** tsc and both builds pass. Full regression **1489 checks in 47 runs, 0 failures**. Original mode: `p4o0` 10/10 screens within noise, `p4o1` 26/26 behaviour checks. Production build with flags off: no preview UI (5/5).

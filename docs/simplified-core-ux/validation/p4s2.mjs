@@ -2,7 +2,7 @@
 // the existing Projects page at /projects, › opens the original Projects panel inline), the dark quick switch
 // under the PROJECT header (searches every Project, top matches, "See all N matches" hands the query to the
 // panel, Browse all Projects, ✓ on the current Project, Esc returns focus, an outside press is consumed), and
-// a pick from the panel resumes where the user left off.
+// a pick from the panel opens the Project's Overview.
 // Usage: node p4s2.mjs <outDir>
 import { openBrowser, sleep } from "./lib.mjs";
 const out = process.argv[2];
@@ -53,7 +53,7 @@ b.ok(/No matching Projects/.test(await b.ev(`document.querySelector("${PANEL}")?
 await key("Escape", "Escape", 27);
 b.ok(!(await panel()) && (await b.ev(`!!document.activeElement?.closest("[data-sidebar-all-projects]")`)), "Esc closes the panel and returns focus to its trigger");
 
-// 3 · A pick from the Projects panel resumes where the user left off.
+// 3 · A pick from the Projects panel opens that Project's Overview (owner decision 13 Dec: never the last place).
 await b.go("/projects/project-03" + E, 2600);
 await b.click(`${S} [data-sidebar-section=dashboard] > button, ${S} [data-sidebar-section=dashboard]`, { scroll: false }); await sleep(900);
 const left = await path();
@@ -61,7 +61,7 @@ await b.go("/" + E, 2600);
 await b.click(`${S} [data-sidebar-all-projects] [data-sidebar-panel-toggle]`, { scroll: false }); await sleep(700);
 await typeIn(`${PANEL} input[type=search]`, "Project name 03");
 await b.click(`${PANEL} [data-switcher-row]`, { scroll: false }); await sleep(1200);
-b.ok(/dashboard/.test(left) && (await path()) === left && !(await panel()), "a Projects panel pick resumes the last place and closes the panel", { left, now: await path() });
+b.ok(/dashboard/.test(left) && (await path()) === "/projects/project-03" && !(await panel()), "a Projects panel pick opens the Overview (not the last place) and closes the panel", { left, now: await path() });
 
 // 4 · Quick switch under the PROJECT header.
 await b.go("/projects/project-01" + E, 2600);

@@ -2079,15 +2079,14 @@ export function LeftNav({
     );
   }
 
-  // Preview (v3.1): the original Projects panel with Pinned / Recently opened / All A–Z; a pick resumes.
+  // Preview (v3.1): the original Projects panel with Pinned / Recently opened / All A–Z; a pick opens that Project's Overview.
   const unifiedProjectRow = (item: LeftNavProjectPreview) => {
-    const place = projectId === item.id ? undefined : workspace?.projectPlace?.(item.id);
     return (
       <PanelRow
         key={item.id}
         icon={LuxiaProjectsIcon}
         label={item.label}
-        meta={[item.projectRole ?? NO_PROJECT_ROLE_LABEL, place ? `resumes in ${place}` : undefined].filter(Boolean).join(" · ")}
+        meta={item.projectRole ?? NO_PROJECT_ROLE_LABEL}
         current={projectId === item.id}
         lines={3}
         href={getProjectPath(item.id)}
