@@ -1124,6 +1124,117 @@ Owner approval of the read-only review `02_UX_Expert_Audits/2026-12-13_Luxia_Nav
     saved state). The full suite runs flag-off unchanged.
   - **Open (owner):** the scale fixture stays in the isolated study copy; a test-only in-app scale switch was not added.
 
+## Phase 6 · Approved Contextual Sidebar Architecture (owner-approved, 13 Dec 2026)
+
+Supersedes the V2 "Two collections" plan (N1–N9). Owner decisions kept: D1 (the dark quick switch is retired; the
+Project identity opens the Projects panel), D2 ("All chats" replaces "All conversations" in the preview). D3 is
+superseded: the Project context lists Chats again. N10 (targeted code cleanup) is authorised and still pending.
+Preview only; Original mode unchanged.
+
+### Milestone 1 · Contextual Primary Sidebar (built)
+- **Global context:** Home · New chat (an action, never selected) · Search ⌘K │ Projects › · Chats › │ RECENT
+  ACTIVITY (at most 3 mixed Projects and chats; icon, name and a type line "Project" / "Chat · ‹Project›" /
+  "Chat · Ask Luxia"; stable while the pointer or focus is inside; collapsible; hidden when empty) │ Data Sources,
+  Tools, Explore Luxia, Organization ⌄ │ Account. Your Projects, All Projects, Recent chats, View all, Find a chat
+  and pinned shortcuts are removed from the Primary Sidebar.
+- **Project context:** Home · New chat · Search │ CURRENT PROJECT identity (name, real role, ⇅ opens the Projects
+  panel) │ Overview, Galaxy, Constellations ›, Chats ›, Dashboards ›, Vidgets ›, Pipelines › (when permitted),
+  Members & Roles. No global Projects/Chats rows, no Recent Activity; the Project name appears once.
+- **Secondary panels:** Projects (search, Pinned, Recently opened, A–Z, New Project, "Open Projects page" footer;
+  Overview-first per M1); global Chats (search, Pinned, Today, Previous 7 days, Older; two-line rows with the Project
+  or Ask Luxia; drafts; ⋯ Pin/Unpin and Delete; "See all chats"); Project Chats (scoped, Galaxy, pins, groups,
+  footer).
+- **Search:** one global search reachable from every context; ⌘K / Ctrl K always opens it with focus in the field.
+- **Grammar and state:** › opens a panel, ⌄/⌃ expands in place, ⇅ switches; at most one filled row (a row whose
+  panel is open shows bright without fill). Tiles stay independent of pins; activity is keyed by stable IDs, so a
+  Project and a chat with the same name are told apart by their type line.
+- **Recent Activity sources (App.tsx):** Project visits are recorded only on Project pages (`project-visit-times`),
+  chat opens on chat pages (`chat-open-times`), both per user and dataset namespace.
+- **Rename to "All chats" (D2):** `ContinueWorkingBrowser.tsx`, `LuxiaAiWorkspacePage.tsx`, `luxiaAssistant.ts`
+  (preview only; Original keeps "All conversations").
+
+### Real defects found and fixed during verification
+- At 1280×720 the Project block overflowed by 27 px → compact spacing; all Project pages now fit.
+- ⌘K inside a chat produced two filled rows → the page row shows as an ancestor while Search or Chats is open.
+- Recent Activity counted a Project visit when entering one of its chats and missed chats opened by URL → visits
+  only on Project pages, plus chat-open times.
+- The panel ⋯ menu returned focus to its trigger after "Delete chat…", leaving focus behind the confirmation
+  (regression against the old sidebar menu) → items that open a dialog no longer restore focus on close.
+
+### Rewritten tests (guarantees kept; each change listed)
+Selectors for retired rows (Your Projects, All Projects, Recent chats, Find a chat, the quick switch) were replaced
+by the new rows and panels; no assertion was removed without an equivalent:
+- `p2m1`, `p4s3`: rail Search uses `button[data-sidebar-search]`; same names, order and targets.
+- `p2m2`: the Projects panel is a resource panel and stays open on an outside press; only Search is a temporary
+  surface (closes on outside press, Escape returns focus).
+- `p2m3`, `m6n`, `m6g`, `m6c`, `m7h`, `m1`: entry points moved from Your Projects / Recent chats to the Projects and
+  Chats panels; destinations unchanged.
+- `p2m4`: chat management moved from sidebar row menus to the Chats panel ⋯ menu (Pin/Unpin · Delete chat…);
+  rename stays in the chat header, so its checks run on the chat page and continue with in-app navigation (prototype
+  renames live in the session and a reload discards them).
+- `p3n1`, `p3n3`–`p3n7`: Find a chat → Search / Chats panels; the quick switch → the Project identity (D1).
+- `p3n5`: an invalid selector (`[aria-label!=…]`) replaced by `:not(...)`.
+- `p4p1`, `p4s1`, `p4s2`, `p4s4`–`p4s6`: Projects panel groups, Organization, Find a chat ordering and shortcut
+  checks pointed at the new panels.
+- New `p5c1` (54 checks): global and Project hierarchy, Recent Activity (cap, types, no duplicates, hidden when
+  empty, held order), panels, identity switching, Search and ⌘K from every context, pins vs tiles, identical names
+  and rename propagation, first-time user (user-06), 1280×720 fit, rail, phone, keyboard and storage isolation.
+
+### Immediate corrections (owner, 13 Dec 2026)
+**1 · Generic presentation dataset** (`?dataset=presentation`; preview/demo only; the test dataset is unchanged).
+- Names: `<Type> Name NN`: Project Name 01, Chat Name 01, Constellation Name 01, Galaxy Name 01, Dashboard Name
+  01, Vidget Name 01, Pipeline Name 01, Data Source Name 01, Output Name 01, Tool Name 01, Document Name 01, User
+  Name 01, Organization Name 01. The same resource has the same name everywhere (one mapping, `presentText`).
+- Content: descriptions "Lorem ipsum dolor sit amet, consectetur adipiscing elit."; chat turns "Sample user message
+  01." / "Sample assistant response 01."; sources Document Name 01/02. Functional copy (instructions, warnings,
+  onboarding guidance, permissions, labels) and product terms (Galaxy, Ask Luxia, Writing Assistant, VerifAI) stay.
+- Fewer examples: 4 Projects. Project Name 01 complete (Galaxy, Constellations 01–03, chats, Dashboards, Vidget,
+  Pipelines) · 02 pinned (Constellations 06–07) · 03 small (09–10) · 04 new and empty. Seed records of other Projects
+  and Constellations are filtered in `presentSeed`; memberships and permissions are not seeds and are unchanged.
+- Storage: namespace `luxia-pres:v2:`. On first use it takes over `luxia-pres:` with every value validated:
+  references to removed sample resources (pins, Recent Activity, visit and open times, tabs, layouts, records with
+  such an ID) are dropped; seeded Dashboards cached with earlier names get their generic names; user-created content
+  is kept. The earlier namespace is not modified or deleted.
+
+**2 · Constellation selector below the Typing bar** (preview, `UnifiedContextControl` + `HomeAskContextPicker`).
+- Closed: a permanent label like "Assistant:": `Constellation: Constellation Name 01 · DB ⌄`; in a Galaxy chat
+  `Constellation: ✦ Galaxy ⌄` (the same control; Galaxy keeps its own icon).
+- Open: title "Change Constellation" → search → options. No Project line, no explanatory paragraphs.
+- Guidance: one short sentence only when needed, following the existing switching rules (logic unchanged): chat
+  with messages → "Starts a new chat. History is kept." (+ " Your draft moves with you." only when there is unsent
+  text); empty chat (changes in place) → nothing. The Galaxy option explains itself on its own second line
+  ("All your knowledge · opens the Galaxy chat").
+- Other presentation content: Galaxy sample questions "Sample question 01–03."; every seeded `description`
+  becomes the Lorem ipsum line; "Project 01" literals become "Project Name 01".
+
+**3 · Recent Activity: definition and behaviour** (Global Primary Sidebar only; never in the Project context).
+- Purpose: quick access to the user's recently opened Projects and Chats. An ⓘ beside the heading shows
+  "Quick access to your recently opened Projects and Chats." as a tooltip (no permanent text).
+- Resource types: Projects, Project (Constellation) chats, Galaxy chats, Ask Luxia chats. Not included:
+  Constellations, Dashboards, Vidgets, Pipelines, Data Sources, Tools.
+- Inclusion and ordering: only resources this user opened, newest access first, at most 3. A Project counts as
+  opened on its own pages (`project-visit-times`); a Project or Galaxy chat when it is the open chat
+  (`chat-open-times`); an Ask Luxia chat on the Luxia AI page, or on Home when the user opens or starts it there
+  (`chat-open-times`, key `ask:<id>`). Creation and modification dates are never used; other users' activity is
+  never included. Reopening moves an entry to the top.
+- Identity: stable keys (`project:<id>`, `chat:<id>`, `ask:<id>`), so duplicates are impossible and identical
+  names stay distinct. Second line: "Project" · "Chat · <Project>" · "Chat · Ask Luxia" (Galaxy chats show their
+  Project); type icons differ.
+- Removal: the list is built from the user's accessible, non-deleted, non-archived resources, so deleted or
+  inaccessible items disappear at once (their stored times are ignored).
+- Stability: the order is held while the pointer or keyboard focus is in the sidebar. Collapsible (⌄/⌃); hidden
+  when empty. Pins are independent and unchanged.
+- Navigation: a Project opens its Overview (M1); a chat opens that exact conversation.
+- Persistence: per user and per dataset namespace in browser storage, keys
+  `luxia-sidebar-unified:v1:<user>:project-visit-times` / `…:chat-open-times`.
+- **Prototype limitation:** access history is local to one browser (no server, no cross-device history), and only
+  opens made after this change are known; production should record access server-side per user.
+
+### Still open
+- Four-reviewer AI implementation review of this milestone and its review package (AI assessment, not user testing).
+- Queued, in the owner's order: Secondary Sidebar simplification · Constellation selector and settings labels ·
+  neutral presentation data · Onboarding Final Acceptance. N10 cleanup. N-10 and N-34 remain open.
+
 ## 10. Test results (latest checkpoint)
 
 - **P5 review refinements M1–M6:** tsc and both builds pass. Full regression **1526 checks in 48 runs, 0 failures** (including `p3n6` rewritten for Overview-first, new `p4p1`, `p4o0` Original pixels and `p4o1` Original behaviour). Production build: `?dataset=presentation` has no effect (no presentation data, no storage namespace).

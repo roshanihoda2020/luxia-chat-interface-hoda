@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, Compass, LayoutGrid, Plus, Search, SquarePen, Users, WandSparkles } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, Compass, Info, LayoutGrid, Plus, Search, SquarePen, Users, WandSparkles } from "lucide-react";
 import { LuxiaPipelineIcon, LuxiaSidebarIcons, type LuxiaIconProps } from "@/assets/icons";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/components/ui/tooltip";
 import {
@@ -437,27 +437,49 @@ function GroupToggle({ icon: GroupIcon, label, open, controls, onToggle, height,
   );
 }
 
-/** A section title (CURRENT PROJECT, RECENT ACTIVITY). An optional ⌄/⌃ makes the section collapsible. */
-function SectionTitle({ id, label, collapse, height }: { id: string; label: string; collapse?: { open: boolean; controls: string; onToggle: () => void }; height: number }) {
-  const text = <span id={id} className="min-w-0 flex-1 truncate text-left text-[11px] font-bold uppercase leading-4 tracking-[0.12em]" style={{ color: OVERLINE }} data-sidebar-overline="">{label}</span>;
+/**
+ * A section title (CURRENT PROJECT, RECENT ACTIVITY). An optional ⌄/⌃ makes the section collapsible; an optional
+ * ⓘ explains the section in a tooltip (never as permanent text). The collapse button spans the row underneath, so
+ * the ⓘ can sit beside the label as its own control.
+ */
+function SectionTitle({ id, label, collapse, info, height }: { id: string; label: string; collapse?: { open: boolean; controls: string; onToggle: () => void }; info?: string; height: number }) {
+  const text = <span id={id} className={`min-w-0 ${info ? "" : "flex-1"} truncate text-left text-[11px] font-bold uppercase leading-4 tracking-[0.12em]`} style={{ color: OVERLINE }} data-sidebar-overline="">{label}</span>;
+  const infoButton = info ? (
+    <Tooltip delayDuration={250}>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={`About ${label}: ${info}`}
+          className={`relative z-[1] ml-0.5 inline-flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-[6px] ${FOCUS}`}
+          style={{ color: "rgba(255,255,255,0.45)" }}
+          data-sidebar-section-info=""
+        >
+          <Info size={12} strokeWidth={2} aria-hidden />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="right" sideOffset={8} className="max-w-[240px]" data-sidebar-tooltip="">{info}</TooltipContent>
+    </Tooltip>
+  ) : null;
   // Compact (below 800 px height): a tighter title, so the Project identity and all eight pages fit at 1280×720.
-  if (!collapse) return <div className={`flex items-center pl-2.5 pr-1 ${height <= 32 ? "min-h-[18px]" : "min-h-6 pt-1"}`}>{text}</div>;
+  if (!collapse) return <div className={`flex items-center pl-2.5 pr-1 ${height <= 32 ? "min-h-[18px]" : "min-h-6 pt-1"}`}>{text}{infoButton}</div>;
   return (
-    <button
-      type="button"
-      onClick={collapse.onToggle}
-      aria-expanded={collapse.open}
-      aria-controls={collapse.controls}
-      aria-label={`${label}, ${collapse.open ? "hide" : "show"}`}
-      className={`flex w-full items-center rounded-[6px] pl-2.5 pr-0 pt-1 ${FOCUS}`}
-      style={{ minHeight: height >= 44 ? 44 : 26 }}
-      data-sidebar-section-toggle=""
-    >
-      {text}
-      <span className={`inline-flex ${height >= 44 ? "w-[44px]" : "w-[28px]"} flex-shrink-0 items-center justify-center`} style={{ color: "rgba(255,255,255,0.45)" }} aria-hidden>
+    <div className="relative flex w-full items-center pl-2.5 pr-0 pt-1" style={{ minHeight: height >= 44 ? 44 : 26 }}>
+      <button
+        type="button"
+        onClick={collapse.onToggle}
+        aria-expanded={collapse.open}
+        aria-controls={collapse.controls}
+        aria-label={`${label}, ${collapse.open ? "hide" : "show"}`}
+        className={`absolute inset-0 rounded-[6px] ${FOCUS}`}
+        data-sidebar-section-toggle=""
+      />
+      <span className="pointer-events-none flex min-w-0 items-center">{text}</span>
+      {infoButton}
+      <span className="pointer-events-none flex-1" aria-hidden />
+      <span className={`pointer-events-none inline-flex ${height >= 44 ? "w-[44px]" : "w-[28px]"} flex-shrink-0 items-center justify-center`} style={{ color: "rgba(255,255,255,0.45)" }} aria-hidden>
         <DisclosureChevron open={collapse.open} size={14} />
       </span>
-    </button>
+    </div>
   );
 }
 
@@ -786,7 +808,7 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
               </div>
               {recentActivity.length > 0 ? (
                 <div className="mt-3" role="group" aria-labelledby={recentTitleId} data-sidebar-recent-activity="">
-                  <SectionTitle id={recentTitleId} label="Recent activity" height={rowH} collapse={{ open: recentOpen, controls: recentId, onToggle: () => setRecentOpen(!recentOpen) }} />
+                  <SectionTitle id={recentTitleId} label="Recent activity" info="Quick access to your recently opened Projects and Chats." height={rowH} collapse={{ open: recentOpen, controls: recentId, onToggle: () => setRecentOpen(!recentOpen) }} />
                   <div id={recentId} hidden={!recentOpen} className="mt-0.5 space-y-0.5">
                     {recentActivity.map(activityRow)}
                   </div>

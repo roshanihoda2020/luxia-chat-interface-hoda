@@ -188,9 +188,7 @@ export function HomeAskContextPicker({
         ) : (
           <div data-home-ask-picker-knowledge="">
             {knowledgeOnly ? (
-              <p className="truncate px-2.5 pb-1 pt-1.5 luxia-type-overline-form" style={{ color: "var(--luxia-text-secondary)" }} data-home-ask-picker-title="">
-                Knowledge in {chosen.name}
-              </p>
+              <p className="truncate px-2.5 pb-1 pt-1.5 luxia-type-body-dense-strong" style={{ color: INK }} data-home-ask-picker-title="">Change Constellation</p>
             ) : (
             <div className="flex min-w-0 items-center gap-1 px-1 pb-1 pt-0.5">
               <button

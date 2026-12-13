@@ -16,7 +16,7 @@ const visibleCount = (text) => b.ev(`(() => { const w = document.createTreeWalke
 // 1 · Composer: knowledge only.
 await b.go("/projects/project-01/constellations/con1/chats/chat-01" + E, 2800);
 const ctx = await b.ev(`(() => { const t = document.querySelector("[data-core-ux-context-trigger]"); return t ? { text: t.innerText.replace(/\\s+/g, " ").trim(), label: t.getAttribute("aria-label") } : null; })()`);
-b.ok(ctx && !/Project name 01/.test(ctx.text) && /^Knowledge: Constellation name 01/.test(ctx.label), "composer: the knowledge control names only the knowledge", ctx);
+b.ok(ctx && !/Project name 01/.test(ctx.text) && /^Constellation: Constellation name 01/.test(ctx.label), "composer: the knowledge control names only the knowledge", ctx);
 const projectMentions = await visibleCount("Project name 01");
 b.ok(projectMentions <= 4, "the Project's name appears at most 4 times in a chat view (was 6)", projectMentions);
 await shot("chat01-composer");
@@ -24,15 +24,15 @@ await shot("chat01-composer");
 // 2 · Knowledge picker with messages: exact effect, no extra paragraph; Galaxy caption about accessible knowledge.
 await b.click("[data-core-ux-context-trigger]"); await sleep(800);
 const picker = await b.ev(`document.querySelector("[data-core-ux-context-guidance]")?.closest("[role=dialog]")?.innerText ?? document.querySelector("[data-core-ux-context-guidance]")?.innerText ?? ""`);
-b.ok(/Switching starts a new chat\. "Chat name 01" keeps its messages; your unsent text goes with you\./.test(picker), "picker (chat with messages): one sentence about the new chat", picker.slice(0, 200));
-b.ok(!/A Constellation answers only from its own data/.test(picker) && /All knowledge you can access in this Project/.test(picker), "picker: no second paragraph; the Galaxy option says it uses the knowledge you can access", picker.slice(0, 400));
+b.ok(/Starts a new chat\. History is kept\./.test(picker) && !/Chat name 01/.test(picker.split("\n").slice(0, 3).join(" ")), "picker (chat with messages): one short sentence, without repeating the chat name", picker.slice(0, 200));
+b.ok(!/A Constellation answers only from its own data/.test(picker) && /All your knowledge · opens the Galaxy chat|All knowledge you can access in this Project/.test(picker), "picker: no second paragraph; the Galaxy option explains itself", picker.slice(0, 400));
 await shot("picker-with-messages");
 
 // 3 · Empty chat (a draft from another knowledge): the knowledge changes in place.
 await b.ev(`(() => { const x = [...document.querySelectorAll("[role=dialog] button, [role=dialog] [role=option], [cmdk-item]")].find((e) => /Constellation name 02/.test(e.innerText)); x?.click(); return !!x; })()`); await sleep(1500);
 await b.click("[data-core-ux-context-trigger]"); await sleep(800);
 const pickerEmpty = await b.ev(`document.querySelector("[data-core-ux-context-guidance]")?.innerText ?? ""`);
-b.ok(/no messages yet, so its knowledge changes in place/.test(pickerEmpty), "picker (empty chat): its knowledge changes in place", pickerEmpty);
+b.ok(pickerEmpty === "" && !/new chat/i.test(await b.ev(`document.querySelector("[data-home-ask-context-menu]")?.innerText ?? ""`)), "picker (empty chat): changes in place, so no warning is shown", pickerEmpty);
 await key("Escape", "Escape", 27);
 
 // 4 · Active tab: a visible ⋯ opens the tab menu; no Delete in it; Escape returns focus.

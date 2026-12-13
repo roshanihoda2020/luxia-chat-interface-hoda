@@ -3,7 +3,7 @@ import {
   getProjectConstellationCount,
 } from "@/app/features/constellation/catalog";
 import type { HomeProjectCard } from "./types";
-import { PRESENTATION_DATASET, PRESENTATION_PROJECT_DESCRIPTIONS, PRESENTATION_PROJECT_TOTAL, presentSeed } from "@/app/features/demo/presentationDataset";
+import { PRESENTATION_DATASET, PRESENTATION_DESCRIPTION, PRESENTATION_EMPTY_PROJECTS, PRESENTATION_PROJECT_TOTAL, presentSeed } from "@/app/features/demo/presentationDataset";
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
@@ -199,7 +199,9 @@ const HANDCRAFTED_HOME_PROJECTS: Record<string, HomeProjectSeed> = {
 
 export const HOME_PROJECTS: HomeProjectCard[] = materializeHomeProjects(
   presentSeed(buildHomeProjectSeeds(HOME_PROTOTYPE_PROJECT_TOTAL)).map((project) =>
-    PRESENTATION_DATASET && PRESENTATION_PROJECT_DESCRIPTIONS[project.id] ? { ...project, description: PRESENTATION_PROJECT_DESCRIPTIONS[project.id] } : project),
+    PRESENTATION_DATASET
+      ? { ...project, description: PRESENTATION_DESCRIPTION, recentPreview: undefined, ...(PRESENTATION_EMPTY_PROJECTS.has(project.id) ? { isEmpty: true } : {}) }
+      : project),
 );
 
 export function isProjectActive(project: HomeProjectCard): boolean {

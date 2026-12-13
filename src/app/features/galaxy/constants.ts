@@ -1,3 +1,4 @@
+import { PRESENTATION_DATASET, PRESENTATION_SAMPLE_QUESTIONS } from "@/app/features/demo/presentationDataset";
 export type GalaxyActivityStatus = "ready" | "searching" | "matching" | "answering" | "complete";
 
 export const GALAXY_PANEL_OUTER_GAP = 14;
@@ -62,11 +63,11 @@ export const GALAXY_DEFAULT_INSTRUCTION =
 export const GALAXY_DEFAULT_DESCRIPTION =
   "Routes questions across this project's knowledge to find the most relevant constellation and verified sources.";
 
-export const GALAXY_EMPTY_PROMPTS = [
+export const GALAXY_EMPTY_PROMPTS: readonly string[] = PRESENTATION_DATASET ? PRESENTATION_SAMPLE_QUESTIONS : [
   "Which constellation contains our latest financial policy?",
   "Summarise the customer onboarding requirements.",
   "Where can I find information about supplier risk?",
-] as const;
+];
 
 export const GALAXY_ROUTE_RESULT_LIMIT = 50;
 export const GALAXY_MOCK_ROUTE_OPTION_COUNT = 1000;

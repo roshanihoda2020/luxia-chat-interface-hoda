@@ -1,18 +1,21 @@
 import { CORE_UX_PREVIEW_BUILD, isCoreUxPreview } from "@/app/features/core-ux/previewMode";
 
 /**
- * Presentation dataset (review M6). A curated, fictional demo dataset for presentations and UX reviews, kept
- * separate from the default test dataset (48 Projects, placeholder names) that the validation suite, scale checks
- * and Original mode rely on.
+ * Presentation dataset. A small, neutral dataset for presenting the design to developers, kept separate from the
+ * default test dataset (48 Projects, placeholder names) that the validation suite, scale checks and Original mode use.
+ *
+ * Names are generic and numbered by resource type ("Project Name 01", "Chat Name 01", "Constellation Name 01",
+ * "Dashboard Name 01", …) so every UI element shows which resource it represents. Sample content is short standard
+ * placeholder text (Lorem ipsum descriptions, "Sample user message 01.", "Sample assistant response 01."). Functional
+ * copy (instructions, warnings, onboarding guidance, permissions, labels) is never replaced.
  *
  * Activation (development builds only, never customer builds): `?dataset=presentation` once per tab (kept in
  * sessionStorage; `?dataset=test` turns it off), and only while the Simplified Core UX preview is on when the page
  * loads. Original mode therefore always uses the test dataset.
  *
- * The presentation dataset keeps every ID (`project-NN`, `conN`, `chat-NN`, `user-0N`, …) so routes, permissions and
- * relationships are unchanged; it replaces names, descriptions and chat content, limits the catalog to 8 purposeful
- * Projects and keeps its browser storage in its own namespace (`luxia-pres:`), so it never touches the saved state
- * of the test dataset.
+ * Every ID (`project-NN`, `conN`, `chat-NN`, `user-0N`, …) is kept, so routes, permissions and relationships are
+ * unchanged. The catalog is limited to four Projects with distinct states, each with only a few resources, and the
+ * browser storage uses its own namespace (`luxia-pres:v2:`), so the test dataset's saved state is never touched.
  */
 const SESSION_KEY = "luxia-demo-dataset";
 const AVAILABLE = import.meta.env.DEV || import.meta.env.VITE_DEMO_DATASET === "presentation";
@@ -31,11 +34,104 @@ function readActive(): boolean {
 
 export const PRESENTATION_DATASET = readActive();
 
-/** The presentation dataset's storage namespace (everything except sign-in and demo identity). */
-const STORAGE_PREFIX = "luxia-pres:";
+/**
+ * The presentation dataset's storage namespace (everything except sign-in and demo identity). v2 holds the generic
+ * names. On first use it takes over the earlier namespace (`luxia-pres:`), validating every value on the way:
+ * references to sample resources that are no longer in the catalog (pins, Recent Activity, visits, tabs, layouts) are
+ * dropped, seeded Dashboards get their generic names back, and user-created content is kept as it is. The earlier
+ * namespace is left untouched (nothing is deleted).
+ */
+const STORAGE_PREFIX = "luxia-pres:v2:";
+const PREVIOUS_PREFIX = "luxia-pres:";
+const MIGRATED_MARK = "luxia-pres:v2:migrated";
 const SHARED_KEYS = /^luxia\.prototype-/;
+
+/**
+ * Four Projects, each showing one state:
+ * Project Name 01 complete (Galaxy, 3 Constellations, chats, Dashboards, Vidget, Pipelines) · Project Name 02 pinned,
+ * 2 Constellations · Project Name 03 small, 2 Constellations · Project Name 04 new and empty (no knowledge yet).
+ */
+export const PRESENTATION_PROJECT_TOTAL = 4;
+/** Projects that keep their resources; Project Name 04 is listed but starts empty. */
+const PROJECTS_WITH_CONTENT = new Set(["project-01", "project-02", "project-03"]);
+export const PRESENTATION_EMPTY_PROJECTS = new Set(["project-04"]);
+/** Constellations kept: three in Project Name 01, two each in Project Name 02 and 03. */
+const KEPT_CONSTELLATIONS = new Set(["con1", "con2", "con3", "con6", "con7", "con9", "con10"]);
+/** Seeded chats kept (those of the kept Constellations) and the Galaxy chats of Projects 01–03. */
+const KEPT_CHATS = new Set(["chat-01", "chat-02", "chat-03", "chat-06", "chat-07", "chat-09", "chat-10", "galaxy-01", "galaxy-02", "galaxy-03"]);
+
+/** True for an ID (optionally prefixed "project:", "chat:", "galaxy:") of a seeded resource outside the catalog. */
+function isRemovedSampleId(value: string): boolean {
+  const id = value.replace(/^(project|chat|galaxy|constellation):/, "");
+  const project = /^project-(\d+)$/.exec(id);
+  if (project) return Number(project[1]) > PRESENTATION_PROJECT_TOTAL;
+  if (/^con\d+$/.test(id)) return !KEPT_CONSTELLATIONS.has(id);
+  if (/^(chat-\d{2}|galaxy-\d{2})$/.test(id)) return !KEPT_CHATS.has(id);
+  return false;
+}
+
+const REFERENCE_FIELDS = ["id", "projectId", "constellationId", "chatId", "conversationId", "entityId", "galaxyId"];
+const DROP = Symbol("drop");
+
+/** Removes every reference to a removed sample resource from a stored value (lists, records and keyed maps). */
+function withoutRemovedReferences(value: unknown): unknown {
+  if (typeof value === "string") return isRemovedSampleId(value) ? DROP : value;
+  if (Array.isArray(value)) return value.map(withoutRemovedReferences).filter((item) => item !== DROP);
+  if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    if (REFERENCE_FIELDS.some((field) => typeof record[field] === "string" && isRemovedSampleId(record[field] as string))) return DROP;
+    const next: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(record)) {
+      if (isRemovedSampleId(key)) continue;
+      const cleaned = withoutRemovedReferences(item);
+      if (cleaned !== DROP) next[key] = cleaned;
+    }
+    return next;
+  }
+  return value;
+}
+
+/** Seeded Dashboards were cached with the earlier names; they get their generic names back (user ones are kept). */
+const EARLIER_DASHBOARD_NAMES = new Set(["Overview", "Weekly review", "Leadership summary"]);
+function withGenericDashboardNames(value: unknown): unknown {
+  const snapshot = value as { dashboards?: { id?: string; name?: string }[] };
+  if (!snapshot || !Array.isArray(snapshot.dashboards)) return value;
+  return {
+    ...snapshot,
+    dashboards: snapshot.dashboards.map((dashboard) => {
+      const seeded = /^project-\d+-dashboard-(\d{2})$/.exec(dashboard.id ?? "");
+      return seeded && EARLIER_DASHBOARD_NAMES.has(dashboard.name ?? "") ? { ...dashboard, name: `Dashboard Name ${seeded[1]}` } : dashboard;
+    }),
+  };
+}
+
+function migratedValue(key: string, raw: string): string | null {
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { return isRemovedSampleId(raw) ? null : raw; }
+  let cleaned = withoutRemovedReferences(parsed);
+  if (cleaned === DROP) return null;
+  if (key.startsWith("luxia.project-dashboards.")) cleaned = withGenericDashboardNames(cleaned);
+  return JSON.stringify(cleaned);
+}
+
 if (PRESENTATION_DATASET && typeof window !== "undefined") {
   const local = window.localStorage;
+  try {
+    if (local.getItem(MIGRATED_MARK) === null) {
+      const previous = Array.from({ length: local.length }, (_, i) => local.key(i));
+      for (const key of previous) {
+        if (!key || !key.startsWith(PREVIOUS_PREFIX) || key.startsWith(STORAGE_PREFIX)) continue;
+        const base = key.slice(PREVIOUS_PREFIX.length);
+        const raw = local.getItem(key);
+        if (raw === null || local.getItem(STORAGE_PREFIX + base) !== null) continue;
+        const value = migratedValue(base, raw);
+        if (value !== null) local.setItem(STORAGE_PREFIX + base, value);
+      }
+      local.setItem(MIGRATED_MARK, "1");
+    }
+  } catch {
+    // Storage unavailable: the presentation still runs on its seeds.
+  }
   const scoped = (key: string) => (key.startsWith("luxia") && !SHARED_KEYS.test(key) ? STORAGE_PREFIX + key : key);
   const proto = Storage.prototype;
   const getItem = proto.getItem, setItem = proto.setItem, removeItem = proto.removeItem;
@@ -44,124 +140,65 @@ if (PRESENTATION_DATASET && typeof window !== "undefined") {
   proto.removeItem = function (this: Storage, key: string) { return removeItem.call(this, this === local ? scoped(key) : key); };
 }
 
-/** Number of Projects in the presentation catalog (the test dataset has 48). */
-export const PRESENTATION_PROJECT_TOTAL = 8;
+/** The standard placeholder description. */
+export const PRESENTATION_DESCRIPTION = "Lorem ipsum dolor sit amet, consectetur adipiscing elit.";
 
-const NAMES: Record<string, Record<string, string>> = {
-  Project: {
-    "01": "Supplier Risk Review — EMEA", "02": "Customer Support Insights", "03": "Policy Library Refresh",
-    "04": "Market Research Q3 2026", "05": "Market Research Q4 2026", "06": "Field Service Knowledge Base",
-    "07": "Customer Feedback 2026", "08": "Vendor Onboarding 2027",
-  },
-  Constellation: {
-    "01": "Supplier Master Data", "02": "Supplier Contracts", "03": "Delivery Performance", "04": "Audit Findings",
-    "05": "Supplier Risk Policies", "06": "Support Tickets", "07": "Satisfaction Surveys", "08": "Help Center Articles",
-    "09": "Policy Register", "10": "Regulatory Updates", "11": "Q3 Market Survey", "12": "Q3 Sales Pipeline",
-    "13": "Q3 Competitor Pricing", "14": "Q3 Analyst Reports", "15": "Q4 Competitor Pricing", "16": "Q4 Analyst Reports",
-    "17": "Equipment Register", "18": "Repair Logs", "19": "Service Manuals", "20": "Spare Parts Inventory",
-    "21": "Warranty Claims", "22": "Safety Procedures", "23": "Customer Sites", "24": "Technician Notes",
-    "25": "Training Material", "26": "Maintenance Schedules",
-  },
-  Chat: {
-    "01": "Which suppliers are rated high risk?", "02": "Summarise renewal risks in our supplier contracts",
-    "03": "Compare on-time delivery by region", "04": "Open audit findings by supplier",
-    "05": "What do our policies require for critical suppliers?", "06": "Top reasons for support escalations last month",
-    "07": "How has customer satisfaction changed since June?", "08": "Which help articles resolve the most tickets?",
-    "09": "Which policies are due for review this year?", "10": "Summarise the new data-retention rules",
-    "11": "Key findings from the Q3 market survey", "12": "What do analysts expect for Q3 demand?",
-    "13": "How did competitor prices move in Q4?", "14": "Which equipment is past its service interval?",
-    "15": "Most frequent repairs in the last 90 days", "16": "How do I reset the pump controller after an error?",
-    "17": "Which spare parts are low in stock?", "18": "Summarise open warranty claims",
-    "19": "Safety steps before a boiler inspection", "20": "Which customer sites have overdue maintenance?",
-    "21": "Common issues reported for model X200", "22": "Training topics for new technicians",
-    "23": "Next month's maintenance schedule",
-  },
-  Galaxy: {
-    "01": "Supplier Risk Galaxy", "02": "Customer Support Galaxy", "03": "Policy Library Galaxy",
-    "04": "Market Research Q3 Galaxy", "05": "Market Research Q4 Galaxy", "06": "Field Service Galaxy",
-  },
-  "Data source": {
-    "01": "Supplier master database", "02": "Supplier contracts 2026", "03": "Delivery performance export",
-    "04": "Audit findings register", "05": "Supplier risk policy", "06": "Customer satisfaction survey",
-    "07": "Support ticket system", "08": "Policy register", "09": "Market survey responses", "10": "Equipment register",
-    "11": "Service manuals", "12": "Repair logs export", "13": "Warranty claims export",
-  },
-  Output: {
-    "01": "Key findings summary", "02": "Trend by month", "03": "Top issues by volume", "04": "Regional comparison",
-    "05": "Open actions list", "06": "Status breakdown", "07": "Exceptions to review", "08": "Owner follow-ups",
-  },
-  Dashboard: { "01": "Overview", "02": "Weekly review", "03": "Leadership summary" },
-  Vidget: {
-    "01": "Supplier Helpdesk", "02": "Market Insights Assistant", "03": "Field Service Assistant",
-    "04": "Customer Answers Assistant", "05": "Policy Q&A Assistant",
-  },
-  Pipeline: {
-    "01": "Nightly document refresh", "02": "Weekly data import", "03": "Survey results ingestion",
-    "04": "Monthly report export", "05": "Source quality check", "06": "Organization backup",
-    "07": "User directory sync", "08": "Usage report export", "09": "Search index maintenance",
-    "10": "Archive old conversations",
-  },
-  User: {
-    "01": "Maya Lindqvist", "02": "Daniel Okafor", "03": "Sofia Marchetti", "04": "Tomás Rivera", "05": "Elena Novak",
-    "06": "Priya Raman",
-  },
-};
+const KIND_LABEL: Record<string, string> = { "Data source": "Data Source" };
 
-export const PRESENTATION_PROJECT_DESCRIPTIONS: Record<string, string> = {
-  "project-01": "Supplier performance, contracts and audit findings across Europe, the Middle East and Africa.",
-  "project-02": "Support tickets, satisfaction surveys and help articles, turned into answers about customer experience.",
-  "project-03": "Keeps internal policies current with new regulations.",
-  "project-04": "Survey results, pricing and analyst views for the third quarter.",
-  "project-05": "Pricing and analyst views for the fourth quarter.",
-  "project-06": "Manuals, repair history, parts and schedules for field technicians.",
-  "project-07": "Feedback from customer interviews. Add the interview notes to start asking questions.",
-  "project-08": "New Project for next year's vendor onboarding. Nothing has been added yet.",
-};
+/** Generic name for a resource type and number: "Project Name 01". */
+export function presentationName(kind: string, n: number | string): string {
+  return `${kind} Name ${String(n).padStart(2, "0")}`;
+}
 
-export const PRESENTATION_CONSTELLATION_DESCRIPTIONS: Record<string, string> = {
-  con1: "Supplier records with ratings, regions and owners.", con2: "Signed supplier contracts and renewal terms.",
-  con3: "Monthly on-time delivery figures per supplier and region.", con4: "Findings from supplier audits and their status.",
-  con5: "Internal rules for selecting and monitoring critical suppliers.", con6: "Support tickets with category, priority and resolution.",
-  con7: "Monthly customer satisfaction survey results.", con8: "Published help center articles.",
-  con9: "All internal policies with owners and review dates.", con10: "Summaries of new and changed regulations.",
-  con11: "Responses to the Q3 customer market survey.", con12: "Open opportunities and forecast for Q3.",
-  con13: "Competitor list prices collected in Q3.", con14: "External analyst reports for Q3.",
-  con15: "Competitor list prices collected in Q4.", con16: "External analyst reports for Q4.",
-  con17: "Installed equipment with models and service intervals.", con18: "Repair history logged by technicians.",
-  con19: "Manufacturer service manuals.", con20: "Spare parts stock per warehouse.", con21: "Open and closed warranty claims.",
-  con22: "Safety procedures for site work.", con23: "Customer sites with contacts and equipment.",
-  con24: "Field notes written by technicians.", con25: "Training material for new technicians.",
-  con26: "Planned maintenance visits per site.",
-};
-
-/** Replaces the placeholder names ("Project name 01", "Chat name 06", "User name 05", …) with presentation names. */
+/** Replaces the test dataset's names ("Project name 01", "Data source name 03", …) with "Project Name 01", "Data Source Name 03", … */
 export function presentText(text: string): string {
   if (!PRESENTATION_DATASET) return text;
   return text
-    .replace(/\b(Project|Constellation|Chat|Galaxy|Data source|Output|Dashboard|Vidget|Pipeline|User) name (\d{2})\b/g,
-      (match, kind: string, n: string) => NAMES[kind]?.[n] ?? match)
+    .replace(/\b(Project|Constellation|Chat|Galaxy|Data source|Output|Dashboard|Vidget|Pipeline|User|Tool|Document|Organization) name (\d{2})\b/g,
+      (_match, kind: string, n: string) => presentationName(KIND_LABEL[kind] ?? kind, n))
     .replace(/\bUser name was\b/g, "A new member was")
-    .replace(/\bProject (0[1-8])\b/g, (match, n: string) => NAMES.Project[n] ?? match);
+    .replace(/\bProject (\d{2})\b/g, (_match, n: string) => presentationName("Project", n));
 }
 
-/** Returns the seed with every placeholder name replaced (identity when the presentation dataset is off). */
+/** False for a seed record that belongs to a Project or Constellation outside the presentation catalog. */
+function keepsRecord(value: Record<string, unknown>): boolean {
+  const id = typeof value.id === "string" ? value.id : "";
+  const projectMatch = /^project-(\d+)$/.exec(id);
+  if (projectMatch && Number(projectMatch[1]) > PRESENTATION_PROJECT_TOTAL) return false;
+  if (/^con\d+$/.test(id) && !KEPT_CONSTELLATIONS.has(id)) return false;
+  if (typeof value.projectId === "string" && /^project-\d+$/.test(value.projectId) && !PROJECTS_WITH_CONTENT.has(value.projectId)) return false;
+  if (typeof value.constellationId === "string" && /^con\d+$/.test(value.constellationId) && !KEPT_CONSTELLATIONS.has(value.constellationId)) return false;
+  return true;
+}
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype;
+
+/**
+ * Returns the seed with every placeholder name replaced and, in lists, only the records of the presentation catalog
+ * (identity when the presentation dataset is off, so the test dataset is unchanged).
+ */
 export function presentSeed<T>(seed: T): T {
   if (!PRESENTATION_DATASET) return seed;
   const visit = (value: unknown): unknown => {
     if (typeof value === "string") return presentText(value);
-    if (Array.isArray(value)) return value.map(visit);
-    if (value && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
-      return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, visit(v)]));
+    if (Array.isArray(value)) return value.filter((item) => !isPlainObject(item) || keepsRecord(item)).map(visit);
+    if (isPlainObject(value)) {
+      // Sample descriptions are standard placeholder text.
+      return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, k === "description" && typeof v === "string" && v ? PRESENTATION_DESCRIPTION : visit(v)]));
     }
     return value;
   };
   return visit(seed) as T;
 }
 
-/** A realistic answer for a seeded chat (presentation dataset), by its question and response state. */
-export function presentationAnswer(chatLabel: string, state: "normal" | "warning" | "error" | "block"): string {
-  if (state === "warning") return "Two of the connected sources give different dates for this. The answer below uses the most recent one; please check the source before sharing it.";
-  if (state === "error") return "I found only part of the information you asked for. The connected sources cover the last two months; older records are not available here.";
-  if (state === "block") return "The connected sources don't contain this information, so I can't answer it reliably. Adding the relevant documents to this Constellation would help.";
-  return `Here is what the connected sources say about "${chatLabel.replace(/\?$/, "")}". The main points are summarised below, with the documents they come from.`;
+/** Standard sample questions (suggested prompts). */
+export const PRESENTATION_SAMPLE_QUESTIONS = ["Sample question 01.", "Sample question 02.", "Sample question 03."] as const;
+
+/** Standard sample messages for a seeded chat: "Sample user message 01." / "Sample assistant response 01." */
+export function presentationUserMessage(turn: number): string {
+  return `Sample user message ${String(turn).padStart(2, "0")}.`;
+}
+export function presentationAnswer(turn: number): string {
+  return `Sample assistant response ${String(turn).padStart(2, "0")}.`;
 }

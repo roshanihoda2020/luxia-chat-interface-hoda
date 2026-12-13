@@ -16,9 +16,9 @@ const key = async (k, code, vk) => { await b.send("Input.dispatchKeyEvent", { ty
 await b.go("/chats/chat-01" + E, 2500);
 await b.click("[data-core-ux-context-trigger]"); await sleep(700);
 const picker = await b.ev(`(() => { const m = document.querySelector("[data-home-ask-context-menu]"); return m ? { back: !!m.querySelector("[data-home-ask-picker-back]"), title: m.querySelector("[data-home-ask-picker-title]")?.innerText.trim() ?? null, galaxyFirst: m.querySelector("[data-luxia-ctx-knowledge-option]")?.getAttribute("data-luxia-ctx-knowledge-option")?.startsWith("galaxy") ?? false } : null; })()`);
-b.ok(picker && !picker.back && /^Knowledge in Project name 01$/i.test(picker.title ?? ""), "chat picker: knowledge only (no Change Project step)", picker);
+b.ok(picker && !picker.back && /^Change Constellation$/.test(picker.title ?? ""), "chat picker: knowledge only (no Change Project step), titled \"Change Constellation\"", picker);
 b.ok(picker?.galaxyFirst, "chat picker: the Galaxy comes first");
-b.ok(/Change knowledge/.test(await b.ev(`document.querySelector("[data-core-ux-context-trigger]").getAttribute("aria-label")`)), "chat picker trigger names what it changes");
+b.ok(/Change Constellation/.test(await b.ev(`document.querySelector("[data-core-ux-context-trigger]").getAttribute("aria-label")`)), "chat picker trigger names what it changes");
 await shot("chat-picker");
 await key("Escape", "Escape", 27); await sleep(400);
 

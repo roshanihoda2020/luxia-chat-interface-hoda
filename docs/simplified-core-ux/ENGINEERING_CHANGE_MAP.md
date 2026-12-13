@@ -540,6 +540,28 @@ Plan and design: the Phase 2 Expert Review package (owner-approved 11 Dec 2026).
   `projectDashboardStore.ts`, `vidgets/data.ts`, `pipelines/mockData.ts`, `admin-pipelines/mockData.ts`,
   `home/data.ts`, `App.tsx` (`INITIAL_CHATS`), `chatDemoFixture.ts`. Production: replace with real data; remove the module.
 
+## 4i. Phase 6 · Contextual Sidebar Architecture — production-intended (preview variants c, e)
+- **Primary Sidebar:** `UnifiedSidebar.tsx` rewritten. Global context: Home, New chat, Search; Projects ›, Chats ›;
+  Recent Activity (`RECENT_MAX = 3`, held order, `SidebarActivity` keyed `project:<id>` / `chat:<id>`); resources;
+  Account. Project context: `ProjectIdentity` (role, ⇅ → Projects panel) and the Project pages. New exported types
+  `SidebarConversation`, `SidebarActivity`, `SidebarWorkspace`; `chatsPanelOpenedBy` and `onSearch` props.
+- **Panels:** `LeftNav.tsx` `PanelRow` gains `metaTrail` and a ⋯ `actions` menu (items that open a dialog keep focus
+  in it); Projects panel (Pinned, Recently opened, A–Z, footer); one Search/Chats panel (`findOpenedBy`), pinned group,
+  time groups, Pin/Unpin and Delete; Project Chats footer with "Search all chats". ⌘K handled on the Search trigger.
+- **State sources:** `App.tsx` `chatPinOrder` (Ask Luxia and chat pin order), `project-visit-times`,
+  `chat-open-times`, `recentActivity`; rename/move sidebar handlers removed (rename stays in the chat header).
+- **Copy (D2):** "All chats" in `ContinueWorkingBrowser.tsx`, `LuxiaAiWorkspacePage.tsx`, `luxiaAssistant.ts`.
+- **Retired (D1):** the dark Project quick switch. Production: keep; activity and pin storage move server-side.
+- **Tests:** new `p5c1`; 22 scripts rewritten (listed in HANDOFF, Phase 6).
+- **Recent Activity (production-intended):** `App.tsx` `recentActivity` orders by access only (`projectVisitTimes`,
+  `chatOpenTimes`, Ask Luxia opens keyed `ask:<id>`); `UnifiedSidebar.tsx` `SectionTitle` `info` tooltip. Production:
+  record access server-side per user; keep the inclusion, ordering, removal and navigation rules (HANDOFF, Phase 6).
+- **Constellation selector (production-intended):** `UnifiedContextControl.tsx` visible `Constellation:` / `Galaxy:`
+  label, `contextGuidance()`, `hasDraft`; `HomeAskContextPicker.tsx` title "Change Constellation" + Project line.
+- **Presentation dataset (preview/demo only, never ships):** `presentationDataset.ts` generic `<Type> Name NN` names,
+  Lorem ipsum descriptions, sample messages, 4-Project catalog (`presentSeed` filter), `luxia-pres:v2:` namespace with
+  validated migration. Production: remove the module.
+
 ## 7. Preview-only Demo Infrastructure — preview-only, never ships
 - **Objective:** design review and A/B comparison.
 - **UX:** preview banner (Show original; Variant b/c/d/e; Restart First-Time Demo; Return to original user); one

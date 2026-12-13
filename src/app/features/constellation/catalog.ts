@@ -4,7 +4,7 @@
  */
 
 import type { CapsuleConstellationType } from "./capsuleCapabilities";
-import { PRESENTATION_CONSTELLATION_DESCRIPTIONS, PRESENTATION_DATASET, presentSeed } from "@/app/features/demo/presentationDataset";
+import { PRESENTATION_DATASET, PRESENTATION_DESCRIPTION, presentSeed } from "@/app/features/demo/presentationDataset";
 
 export type ConstellationLifecycleStatus = "active" | "archived";
 
@@ -361,7 +361,7 @@ export const CANONICAL_CONSTELLATIONS: CanonicalConstellationRecord[] = presentS
     createdAt: "16 Feb 2026",
     updatedAt: "12h ago",
   },
-]).map((record) => (PRESENTATION_DATASET && PRESENTATION_CONSTELLATION_DESCRIPTIONS[record.id] ? { ...record, description: PRESENTATION_CONSTELLATION_DESCRIPTIONS[record.id] } : record));
+]).map((record) => (PRESENTATION_DATASET ? { ...record, description: PRESENTATION_DESCRIPTION } : record));
 
 export function getCanonicalConstellationById(
   constellationId: string,

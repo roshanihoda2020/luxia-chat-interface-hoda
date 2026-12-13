@@ -7971,6 +7971,21 @@ export default function App() {
     });
   }, [activeChat, appView, workspaceSidebarOn, chatOpenTimesKey]);
   const sidebarAskLuxia = useLuxiaAiConversations(prototypeUserId);
+  // Ask Luxia conversations count as opened on the Luxia AI page, and on Home when the user opens or starts one
+  // there (not on every Home visit that merely shows the last conversation). Same store as the chats above.
+  const askOpenedRef = useRef<string | null>(sidebarAskLuxia.homeConversationId);
+  useEffect(() => {
+    const askId = sidebarAskLuxia.homeConversationId;
+    if (!workspaceSidebarOn || !askId) { askOpenedRef.current = askId; return; }
+    const opened = appView === "luxia-ai" || (appView === "home" && askOpenedRef.current !== askId);
+    askOpenedRef.current = askId;
+    if (!opened) return;
+    setChatOpenTimes((prev) => {
+      const next = { ...prev, [`ask:${askId}`]: Date.now() };
+      try { window.localStorage.setItem(chatOpenTimesKey, JSON.stringify(next)); } catch { /* prototype only */ }
+      return next;
+    });
+  }, [appView, sidebarAskLuxia.homeConversationId, workspaceSidebarOn, chatOpenTimesKey]);
   // Owner decision (13 Dec 2026): selecting a Project as a destination always opens its Overview, from every
   // entry point. Work is resumed only from an explicit chat or resource (Recent chats, Find a chat, Chats panel,
   // Home Continue, chat tabs, direct links). The former "last place" memory is no longer read or written.
@@ -8061,11 +8076,13 @@ export default function App() {
       .sort((a, b) => (pinRank.get(a.key) ?? Number.MAX_SAFE_INTEGER) - (pinRank.get(b.key) ?? Number.MAX_SAFE_INTEGER)
         || (entityRank.get(a.key) ?? Number.MAX_SAFE_INTEGER) - (entityRank.get(b.key) ?? Number.MAX_SAFE_INTEGER)
         || a.title.localeCompare(b.title, undefined, { numeric: true }));
-    // Recent Activity: Projects (when this user last opened each) and chats (last opened or used), newest first.
-    // Built only from accessible, non-deleted items, so a removed or unauthorized resource never appears.
+    // Recent Activity: Projects and chats (Project, Galaxy and Ask Luxia) ordered only by when THIS user last opened
+    // them (per-user access history in prototype storage; never creation or modification dates, never other users'
+    // activity). Built only from accessible, non-deleted items, so a removed or unauthorized resource never appears.
+    // Constellations, Dashboards, Vidgets, Pipelines, Data Sources and Tools are not included.
     const recentActivity: SidebarActivity[] = [
       ...orderedProjects.filter((project) => projectVisitTimes[project.id]).map((project) => ({ key: `project:${project.id}`, type: "project" as const, id: project.id, title: project.name, at: projectVisitTimes[project.id] })),
-      ...conversations.map((item) => ({ key: item.key, type: "chat" as const, id: item.id, title: item.title, chatKind: item.kind, projectName: item.projectName, at: Math.max(item.at ?? 0, item.kind === "ask" ? 0 : chatOpenTimes[item.id] ?? 0) })).filter((item) => item.at > 0),
+      ...conversations.map((item) => ({ key: item.key, type: "chat" as const, id: item.id, title: item.title, chatKind: item.kind, projectName: item.projectName, at: chatOpenTimes[item.kind === "ask" ? `ask:${item.id}` : item.id] ?? 0 })).filter((item) => item.at > 0),
     ].sort((a, b) => b.at - a.at).slice(0, 6).map(({ at: _at, ...item }) => item);
     return {
       projects: orderedProjects.map((project) => ({ id: project.id, name: project.name, role: project.viewerProjectRole ?? undefined })),
@@ -8438,7 +8455,7 @@ export default function App() {
     // Refined R: the Galaxy is offered as a context only once it can answer (see galaxyNotReady).
     if (galaxyChat && galaxyChat.projectId === projectId && !deletedChatIds.has(galaxyChat.id) && isChatWorkingAccessible(galaxyChat) && !galaxyNotReady(projectId)) {
       // Refined R: Galaxy keeps its name; the description says what it means in everyday words.
-      options.push({ kind: "galaxy", id: galaxyChat.id, label: "Galaxy", description: isExpertLayout() ? "All knowledge you can access in this Project" : undefined });
+      options.push({ kind: "galaxy", id: galaxyChat.id, label: "Galaxy", description: isWorkspaceSidebar() ? "All your knowledge · opens the Galaxy chat" : isExpertLayout() ? "All knowledge you can access in this Project" : undefined });
     }
     for (const item of workingAccessibleOverviewConstellations) {
       if (item.projectId !== projectId) continue;
@@ -10405,6 +10422,7 @@ export default function App() {
                   knowledge={composerKnowledgeOptions.find((o) => o.id === (activeData.chatType === "galaxy" ? activeData.id : activeData.constellationId)) ?? null}
                   knowledgeOptionsFor={knowledgeOptionsFor}
                   hasMessages={messages.length > 0}
+                  hasDraft={Boolean((draftsByChatId[activeChat] ?? "").trim())}
                   chatLabel={activeData.chatType === "galaxy" ? "Galaxy" : activeData.label}
                   canAddKnowledge={(projectId) => canCreateConstellation(composerPickerProjects.find((p) => p.id === projectId)?.viewerProjectRole)}
                   onAddKnowledge={(projectId) => whenUnsavedNavigationAllows(() => handleOpenConstellationsList(projectId))}
