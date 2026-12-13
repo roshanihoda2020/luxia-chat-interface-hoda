@@ -1383,6 +1383,19 @@ the Constellations deleted in the session (`deletedConstellationIds`); Original 
   Rewritten expectations: `p2m4` section 8, `p2m1` and `p3n8` menu lists.
 - Left for the approved cleanup: the now-unused `onCloseAll` wiring to `OpenTabsMenu` in the preview.
 
+### Recent Activity behavioural verification (13 Dec 2026)
+- `p5r1` (16 checks, user-05 / user-01 / user-06): order by this user's opens only (Projects, Project chats, Galaxy,
+  Ask Luxia); at most 3; re-opening moves an item to the top without duplicates; ⓘ text; stable while the pointer is in
+  the sidebar (Pin does not reorder); a deleted Ask Luxia conversation leaves it; bulk-deleted chats leave Recent
+  Activity, the Pinned group and every list; another user sees none of it; a first-time user has no section.
+- **Two real defects found and fixed** (`UnifiedSidebar.tsx`): the "hold order while in the sidebar" rule could stay on
+  after leaving the sidebar, so Recent Activity stopped updating:
+  1. focus: a focused sidebar row that unmounts on navigation sends no blur → focus now counts only while
+     `document.activeElement` is really in the sidebar;
+  2. pointer: an open ⋯ menu disables page pointer events, so the sidebar may never get `pointerleave` → a window
+     `pointermove` outside the sidebar and its menus releases the hold.
+- Also removed two keyboard selectors for elements that no longer exist (Organization group toggle, rail menu).
+
 ### Still open
 - Four-reviewer AI implementation review of this milestone and its review package (AI assessment, not user testing).
 - Queued, in the owner's order: Secondary Sidebar simplification · Constellation selector and settings labels ·

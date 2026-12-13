@@ -500,7 +500,20 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
   // Recent Activity never moves while the user is in the sidebar (pointer or keyboard focus).
   const [pointerInside, setPointerInside] = useState(false);
   const [focusInside, setFocusInside] = useState(false);
-  const holdOrder = pointerInside || focusInside;
+  // The pointer counts only while it is really over the sidebar or one of its row menus: an open menu disables pointer
+  // events on the page, so the sidebar may never receive its pointerleave.
+  useEffect(() => {
+    if (!pointerInside) return;
+    const onMove = (event: PointerEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target?.closest("[data-unified-sidebar], [data-panel-row-menu], [role=menu]")) setPointerInside(false);
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => window.removeEventListener("pointermove", onMove);
+  }, [pointerInside]);
+  // Focus counts only while it is really in the sidebar: a focused row that unmounts (navigation) sends no blur.
+  const focusStillInside = focusInside && typeof document !== "undefined" && Boolean(document.activeElement?.closest("[data-unified-sidebar]"));
+  const holdOrder = pointerInside || focusStillInside;
   const heldActivity = useRef<string[] | null>(null);
   const recentActivity = (() => {
     const items = workspace.recentActivity.slice(0, RECENT_MAX);
@@ -522,7 +535,7 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
       const nav = event.currentTarget;
       const row = target.closest<HTMLElement>("[data-sidebar-row]");
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        const items = [...nav.querySelectorAll<HTMLElement>("[data-sidebar-row] > button:first-of-type, button[data-sidebar-row], [data-sidebar-switcher], [data-sidebar-group-toggle], [data-sidebar-section-toggle], [data-sidebar-rail-menu]")]
+        const items = [...nav.querySelectorAll<HTMLElement>("[data-sidebar-row] > button:first-of-type, button[data-sidebar-row], [data-sidebar-switcher], [data-sidebar-section-toggle]")]
           .filter((item, index, all) => item.getClientRects().length > 0 && all.indexOf(item) === index);
         const current = items.findIndex((item) => item === target || item.contains(target) || (row !== null && row.contains(item) && row.contains(target)));
         const next = items[event.key === "ArrowDown" ? Math.min(items.length - 1, current + 1) : Math.max(0, current - 1)];
