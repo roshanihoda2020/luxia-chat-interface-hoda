@@ -576,10 +576,10 @@ Plan and design: the Phase 2 Expert Review package (owner-approved 11 Dec 2026).
   `SidebarWorkspace` adds `constellations`, `onOpenConstellation`; `home/GlobalSearch.tsx` optional `unified`
   source (+ "See all results"); `home/types.ts` / `HomePage.tsx` pass `unifiedSearch`; `App.tsx` supplies both.
   Production: the same lists come from the server already filtered by membership and Data Source access.
-- **Organization Secondary Sidebar (production-intended):** `UnifiedSidebar.tsx` (`UnifiedPanelKind` adds
-  `organization`; one row/rail icon; `RailMenu`, `GroupToggle` and the Organization props removed); `LeftNav.tsx`
-  (`organization` panel, `onOrganizationSettingsClick`, `canViewOrganizationAnalytics`, optional search in
-  `SidebarSecondaryRail`, 44 px `PanelRow` on touch); `settings/LuxiaSettingsDialog.tsx` (`scope`); `App.tsx` wiring.
+- **Organization inline group (14 Dec 2026, replaces the Organization Secondary Sidebar):** `UnifiedSidebar.tsx`
+  (`GroupToggle` with Users, Access Levels and Pipeline Admin by `canAdministerPipelines`; rail `RailMenu`; open state
+  per session); `LeftNav.tsx` passes `canAdministerPipelines`, `onUsers`, `onAccessLevels`, `onAdminPipelines`;
+  `settings/LuxiaSettingsDialog.tsx` identical to main (Personal and Organization sections). Touch: 44 px `PanelRow`.
 - **N-10 (both modes):** `App.tsx` `answerSourceLabel()`; production: same rule in the answer service.
 
 ## 7. Preview-only Demo Infrastructure — preview-only, never ships

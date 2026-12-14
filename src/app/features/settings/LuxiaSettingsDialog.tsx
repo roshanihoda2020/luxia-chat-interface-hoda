@@ -49,8 +49,6 @@ interface LuxiaSettingsDialogProps extends Omit<
   onSectionChange: (section: AccountSettingsSectionId) => void;
   user: OrganizationUser;
   canViewOrganizationAnalytics?: boolean;
-  /** Which groups the dialog shows: both (default), or only Personal / only Organization. */
-  scope?: "all" | "personal" | "organization";
 }
 
 export function LuxiaSettingsDialog({
@@ -60,16 +58,14 @@ export function LuxiaSettingsDialog({
   activeSection,
   onSectionChange,
   canViewOrganizationAnalytics = false,
-  scope = "all",
   ...contentProps
 }: LuxiaSettingsDialogProps) {
   const identityLine = `${user.name} · ${user.email}`;
   const contentViewportRef = useRef<HTMLDivElement>(null);
   const [analyticsSession, setAnalyticsSession] = useState(createAnalyticsSession);
   const navGroups = useMemo(
-    () => getAccountSettingsNavGroups({ canViewOrganizationAnalytics })
-      .filter((group) => scope === "all" || group.label === (scope === "personal" ? "Personal" : "Organization")),
-    [canViewOrganizationAnalytics, scope],
+    () => getAccountSettingsNavGroups({ canViewOrganizationAnalytics }),
+    [canViewOrganizationAnalytics],
   );
 
   useEffect(() => {
@@ -110,7 +106,7 @@ export function LuxiaSettingsDialog({
                 className="luxia-type-title-modal text-left"
                 style={{ color: "var(--luxia-text-inverse)" }}
               >
-                {scope === "organization" ? "Organization settings" : "Settings"}
+                Settings
               </DialogTitle>
               <DialogDescription
                 className="mt-1 luxia-type-body-dense text-left"
@@ -126,8 +122,6 @@ export function LuxiaSettingsDialog({
           </div>
 
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden md:flex-row md:items-stretch">
-            {/* Organization settings open on one section from the Organization panel, which is their only menu. */}
-            {scope === "organization" ? null : (
             <nav
               className="luxia-scrollbar luxia-scrollbar-dark luxia-scrollbar-vertical w-full shrink-0 overflow-x-auto overflow-y-hidden md:flex md:h-full md:w-[var(--luxia-account-settings-nav-width)] md:min-w-[var(--luxia-account-settings-nav-width)] md:max-w-[var(--luxia-account-settings-nav-width)] md:flex-col md:self-stretch md:overflow-x-hidden md:overflow-y-auto"
               aria-label="Settings sections"
@@ -191,7 +185,6 @@ export function LuxiaSettingsDialog({
               ))}
             </div>
           </nav>
-            )}
 
           <div
             ref={contentViewportRef}

@@ -13,7 +13,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { Activity, BarChart3, Building2, Check, ChevronDown, ChevronRight, Compass, ListChecks, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Plus, Shield, Trash2, Users, WandSparkles, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Compass, ListChecks, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Plus, Trash2, Users, WandSparkles, X } from "lucide-react";
 import { ENABLE_CHATS_BULK_DELETE } from "@/app/features/navigation/chatsBulkDelete"; // [chats bulk delete]
 import { BulkSelectButton, BulkSelectionToolbar, SelectableRow, useBulkSelection, type BulkAction } from "@/app/features/navigation/BulkSelection";
 import { isWorkspaceSidebar } from "@/app/features/core-ux/previewMode";
@@ -107,15 +107,6 @@ const PROJECT_SWITCHER_LIST_LIMIT = 50;
 const SIDEBAR_PROFILE_NAME = "User name";
 
 type NavIconComponent = (props: LuxiaIconProps) => ReactElement;
-/** Organization panel icons (the same icons as the Settings dialog's Organization sections). */
-const lucideNavIcon = (Icon: typeof Building2): NavIconComponent => function OrgPanelIcon({ size = 16, color }) {
-  return <Icon size={size} color={color ?? "currentColor"} strokeWidth={1.9} aria-hidden />;
-};
-const OrgGeneralIcon = lucideNavIcon(Building2);
-const OrgUsersIcon = lucideNavIcon(Users);
-const OrgAccessIcon = lucideNavIcon(Shield);
-const OrgUsageIcon = lucideNavIcon(BarChart3);
-const OrgAnalyticsIcon = lucideNavIcon(Activity);
 /** Preview (v3.1) Find a chat: Ask Luxia conversations. */
 const AskLuxiaPanelIcon: NavIconComponent = ({ size = 16, color }) => <WandSparkles size={size} color={color ?? "currentColor"} strokeWidth={1.9} aria-hidden />;
 
@@ -145,9 +136,7 @@ type FlyoutKind =
   | "pipelines"
   | "projects"
   /** Preview (v3.1) only: Find a chat as a Secondary Sidebar panel. */
-  | "findchat"
-  /** Preview only: the Organization panel (settings, Users, Access Levels, Pipeline Admin). */
-  | "organization";
+  | "findchat";
 
 export type LeftNavDashboardPreview = {
   id: string;
@@ -252,10 +241,6 @@ export type LeftNavProps = {
   onAccessLevelsClick?: () => void;
   onDataSourcesClick?: () => void;
   onAdminPipelinesClick?: () => void;
-  /** Preview: Organization settings (the Settings dialog's Organization sections). */
-  onOrganizationSettingsClick?: (section: "general" | "usage" | "analytics") => void;
-  /** Organization Analytics is shown to Org Admins only (existing rule). */
-  canViewOrganizationAnalytics?: boolean;
   onToolsClick?: () => void;
   onExploreClick?: () => void;
   onProjectSectionClick?: (section: ProjectNavSection, projectId?: string) => void;
@@ -1058,8 +1043,7 @@ function SidebarSecondaryRail({
   id: string;
   title: string;
   mode: "desktop" | "mobile";
-  /** Omitted for a short fixed list (Organization): no search field. */
-  searchPlaceholder?: string;
+  searchPlaceholder: string;
   noMatchLabel: string;
   query: string;
   onQueryChange: (value: string) => void;
@@ -1153,7 +1137,6 @@ function SidebarSecondaryRail({
           </button>
         </div>
         {subtitle ? <p className="-mt-0.5 truncate luxia-type-caption" style={{ color: "rgba(255,255,255,0.56)" }} data-panel-scope="">{subtitle}</p> : null}
-        {searchPlaceholder ? (
         <div className="mt-2.5 flex min-w-0 items-center gap-1.5">
         <label className="block min-w-0 flex-1">
           <span className="sr-only">{searchPlaceholder}</span>
@@ -1172,7 +1155,6 @@ function SidebarSecondaryRail({
         </label>
         {searchAction}
         </div>
-        ) : null}
         {toolbar}
         {status !== undefined ? (
           <p role="status" aria-live="polite" className="mt-2 min-h-[16px] px-0.5 luxia-type-caption" style={{ color: "rgba(255,255,255,0.64)" }} data-secondary-status="">
@@ -1236,8 +1218,6 @@ export function LeftNav({
   onAccessLevelsClick,
   onDataSourcesClick,
   onAdminPipelinesClick,
-  onOrganizationSettingsClick,
-  canViewOrganizationAnalytics = false,
   onToolsClick,
   onExploreClick,
   onProjectSectionClick,
@@ -1271,9 +1251,7 @@ export function LeftNav({
   const pipelinesPanelId = `${reactId}-pipelines-rail`;
   const projectsPanelId = `${reactId}-projects-rail`;
   const findChatPanelId = `${reactId}-findchat-rail`;
-  const organizationPanelId = `${reactId}-organization-rail`;
   const flyoutPanelIds: Record<FlyoutKind, string> = {
-    organization: organizationPanelId,
     projects: projectsPanelId,
     findchat: findChatPanelId,
     constellations: constellationsPanelId,
@@ -1708,8 +1686,7 @@ export function LeftNav({
     const frame = window.requestAnimationFrame(() => {
       const panel = document.querySelector<HTMLElement>(`[id="${CSS.escape(flyoutPanelIds[flyout])}"]`);
       if (!searchFocus && (isMobileDrawer || window.matchMedia("(pointer: coarse)").matches)) { panel?.focus(); return; }
-      // A panel without a search field (Organization) puts focus on its first row.
-      (panel?.querySelector<HTMLElement>('input[type="search"]') ?? panel?.querySelector<HTMLElement>("[data-organization-row]"))?.focus();
+      panel?.querySelector<HTMLElement>('input[type="search"]')?.focus();
     });
     return () => window.cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when a panel opens
@@ -2486,41 +2463,6 @@ export function LeftNav({
       ) : null}
     />
   );
-  // The Organization panel: the existing Organization destinations in one list (no nested menus). Visibility follows
-  // the existing rules: Users, Access Levels and Organization settings for every member (read-only for Members),
-  // Analytics and Pipeline Admin for Org Admins only.
-  const organizationRows = (() => {
-    const go = (action?: () => void) => () => { prevFlyoutRef.current = null; clearSecondaryRail(); action?.(); onMobileClose?.(); };
-    const row = (key: string, icon: NavIconComponent, label: string, onClick: () => void, current = false) => (
-      <PanelRow key={key} icon={icon} label={label} lines={1} active={current} onClick={onClick} dataAttrs={{ "data-organization-row": key }} />
-    );
-    return (
-      <>
-        {row("general", OrgGeneralIcon, "General settings", go(() => onOrganizationSettingsClick?.("general")))}
-        {row("users", OrgUsersIcon, "Users", go(onOrganizationUsersClick), Boolean(organizationUsersActive))}
-        {row("access-levels", OrgAccessIcon, "Access Levels", go(onAccessLevelsClick), Boolean(accessLevelsActive))}
-        {row("usage", OrgUsageIcon, "Usage", go(() => onOrganizationSettingsClick?.("usage")))}
-        {canViewOrganizationAnalytics ? row("analytics", OrgAnalyticsIcon, "Analytics", go(() => onOrganizationSettingsClick?.("analytics"))) : null}
-        {canAdministerPipelines ? row("pipeline-admin", LuxiaPipelineIcon, "Pipeline Admin", go(onAdminPipelinesClick), Boolean(adminPipelinesActive)) : null}
-      </>
-    );
-  })();
-  const organizationPanel = (mode: "desktop" | "mobile") => (
-    <SidebarSecondaryRail
-      id={organizationPanelId}
-      mode={mode}
-      title="Organization"
-      noMatchLabel=""
-      query=""
-      onQueryChange={() => undefined}
-      rows={organizationRows}
-      isEmptyList={false}
-      onClose={closeSecondaryRail}
-      closeLabel="Close Organization"
-      listKeyboard
-    />
-  );
-
   // The open panel lists the item the user is on (it then carries the one filled row).
   const openPanelShowsCurrent = flyout === "chats" ? Boolean(activeChatId && projectChats.some((item) => item.id === activeChatId))
     : flyout === "constellations" ? Boolean(activeConstellationId)
@@ -2528,7 +2470,6 @@ export function LeftNav({
         : flyout === "vidgets" ? Boolean(activeVidgetId)
           : flyout === "pipelines" ? Boolean(activePipelineId)
             : flyout === "findchat" ? Boolean(workspace && findMatches.some((item) => findOpenId(item)))
-              : flyout === "organization" ? Boolean(organizationUsersActive || accessLevelsActive || adminPipelinesActive)
               : false;
 
   const mobileFlyoutActive = isMobileDrawer && Boolean(flyout);
@@ -2554,8 +2495,6 @@ export function LeftNav({
       />
     ) : !isMobileDrawer && workspace && flyout === "findchat" ? (
       findChatPanel("desktop")
-    ) : !isMobileDrawer && workspace && flyout === "organization" ? (
-      organizationPanel("desktop")
     ) : !isMobileDrawer && flyout === "constellations" ? (
       <SidebarSecondaryRail
         id={constellationsPanelId}
@@ -2716,11 +2655,6 @@ export function LeftNav({
               {findChatPanel("mobile")}
             </div>
           ) : null}
-          {isMobileDrawer && mobileFlyoutActive && workspace && flyout === "organization" ? (
-            <div className="absolute inset-0 z-[4] flex flex-col overflow-hidden" style={{ background: LX.gradient.nav }}>
-              {organizationPanel("mobile")}
-            </div>
-          ) : null}
           {isMobileDrawer && mobileFlyoutActive && flyout === "constellations" ? (
             <div
               className="absolute inset-0 z-[4] flex flex-col overflow-hidden"
@@ -2876,6 +2810,7 @@ export function LeftNav({
                   } : null}
                   active={{ home: homeActive, dataSources: dataSourcesActive, tools: toolsActive, explore: exploreActive, users: organizationUsersActive, accessLevels: accessLevelsActive, adminPipelines: adminPipelinesActive }}
                   exploreUnread={exploreUnreadCount}
+                  canAdministerPipelines={canAdministerPipelines}
                   openPanel={flyout}
                   chatsPanelOpenedBy={flyout === "findchat" ? findOpenedBy : null}
                   openPanelShowsCurrent={openPanelShowsCurrent}
@@ -2904,6 +2839,9 @@ export function LeftNav({
                   onDataSources={() => { closeFlyout(); onDataSourcesClick?.(); }}
                   onTools={() => { closeFlyout(); onToolsClick?.(); }}
                   onExplore={() => { closeFlyout(); onExploreClick?.(); }}
+                  onUsers={() => { closeFlyout(); onOrganizationUsersClick?.(); }}
+                  onAccessLevels={() => { closeFlyout(); onAccessLevelsClick?.(); }}
+                  onAdminPipelines={() => { closeFlyout(); onAdminPipelinesClick?.(); }}
                   onNavigated={() => { closeFlyout(); onMobileClose?.(); }}
                 />
               ) : null}

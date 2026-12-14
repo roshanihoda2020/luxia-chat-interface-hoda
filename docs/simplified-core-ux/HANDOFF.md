@@ -1365,6 +1365,21 @@ the Constellations deleted in the session (`deletedConstellationIds`); Original 
 - **New test `p5o1`** (26 checks): Org Admin and Member destination sets, no layout shift, Settings split, current
   page, 1280×720 Project fit with Organization open, phone sheet with 44 px rows.
 
+### Organization back to the inline group (owner, 14 Dec 2026; supersedes W2 above)
+- **Owner decision:** remove the Organization Secondary Sidebar and restore the original inline expandable group
+  (⌄/⌃) in the Primary Sidebar, with the original `GroupToggle`, spacing and behaviour (open state kept for the
+  session; opens by itself on its own pages). Rail: the original Organization menu (`RailMenu`).
+- **Entries (existing rules, no permission change):** Users and Access Levels for every member; Pipeline Admin for
+  users with `canAdministerPipelines`. General, Usage and Analytics are not in the sidebar: they stay in Settings.
+- **Settings:** `LuxiaSettingsDialog` is back to main (Personal and Organization sections in one dialog; Analytics
+  for Org Admins only). The `scope` prop and the "Organization settings" title are removed.
+- **Icons** (as on the owner's reference screenshot): Organization Building2, Users, Access Levels Shield.
+- **Kept from W2:** 44 px `PanelRow` on touch for every phone panel.
+- **Tests:** `p4s1`, `p2m3`, `m6n` restored to their pre-panel Organization expectations (`e1a5da4`); `p5o1`
+  rewritten (28 checks): Member and Org Admin entries, nothing from Settings duplicated, footer fixed at 1440×900 and
+  1280×720, Settings keeps both groups, Users selected on its page, keyboard toggle, rail menu, phone 44 px rows.
+- The two permission questions listed under W2 remain open and unchanged.
+
 ### N-34 resolved, Constellation lifecycle verified, tab menu simplified (13 Dec 2026)
 - **N-34 (Capsule discard warning without edits):** the guard's saved state was captured once, 150 ms after mount.
   The Capsule's Instructions section reports its value only when it mounts (when the Capsule is expanded, e.g. at

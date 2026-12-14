@@ -8873,8 +8873,6 @@ export default function App() {
         onAccessLevelsClick={() => whenUnsavedNavigationAllows(handleOpenAccessLevels)}
         onDataSourcesClick={() => whenUnsavedNavigationAllows(handleOpenDataSources)}
         onAdminPipelinesClick={() => whenUnsavedNavigationAllows(handleOpenAdminPipelines)}
-        onOrganizationSettingsClick={(section) => whenUnsavedNavigationAllows(() => handleOpenAccountSettings(section))}
-        canViewOrganizationAnalytics={canViewOrganizationAnalytics(prototypeUserId)}
         onToolsClick={() => whenUnsavedNavigationAllows(handleOpenTools)}
         exploreActive={appView === "explore"}
         exploreUnreadCount={exploreFeed.state.hideIndicator ? 0 : exploreFeed.important.length}
@@ -11236,9 +11234,6 @@ export default function App() {
           activeSection={accountSettingsSection}
           onSectionChange={handleAccountSettingsSectionChange}
           canViewOrganizationAnalytics={canViewOrganizationAnalytics(prototypeUserId)}
-          // With the workspace sidebar, Account › Settings holds personal settings only; Organization settings open
-          // from the Organization panel.
-          scope={workspaceSidebarOn ? (accountSettingsSection === "profile" || accountSettingsSection === "my-data" ? "personal" : "organization") : "all"}
           privateDataSourceCount={privateDataSourceCountForUser}
           memberSummary={organizationMemberSummary}
           accessLevelCount={accessLevelsState.length}

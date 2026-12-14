@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from "react";
-import { Building2, ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, Compass, Info, LayoutGrid, Plus, Search, SquarePen, Users, WandSparkles } from "lucide-react";
+import { Building2, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, Compass, Info, LayoutGrid, Plus, Search, Shield, SquarePen, Users, WandSparkles } from "lucide-react";
 import { LuxiaPipelineIcon, LuxiaSidebarIcons, type LuxiaIconProps } from "@/assets/icons";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/components/ui/tooltip";
 import { conversationActions, projectRowActions, RowActionsMenu, RowTouchContext } from "@/app/features/navigation/RowActionsMenu";
@@ -112,7 +112,7 @@ export interface SidebarWorkspace {
 }
 
 type Icon = (props: LuxiaIconProps) => ReactElement;
-export type UnifiedPanelKind = "projects" | "findchat" | "constellations" | "chats" | "dashboard" | "vidgets" | "pipelines" | "organization";
+export type UnifiedPanelKind = "projects" | "findchat" | "constellations" | "chats" | "dashboard" | "vidgets" | "pipelines";
 
 export interface UnifiedSidebarProject {
   id: string;
@@ -132,6 +132,7 @@ export interface UnifiedSidebarProps {
   mode: "full" | "rail" | "drawer";
   active: { home?: boolean; dataSources?: boolean; tools?: boolean; explore?: boolean; users?: boolean; accessLevels?: boolean; adminPipelines?: boolean };
   exploreUnread: number;
+  canAdministerPipelines: boolean;
   /** The open Secondary Sidebar panel; the global Chats panel opens either for Search or for browsing Chats. */
   openPanel: UnifiedPanelKind | null;
   chatsPanelOpenedBy: "search" | "chats" | null;
@@ -147,6 +148,9 @@ export interface UnifiedSidebarProps {
   onDataSources: () => void;
   onTools: () => void;
   onExplore: () => void;
+  onUsers: () => void;
+  onAccessLevels: () => void;
+  onAdminPipelines: () => void;
   /** Runs after any navigation (closes panels and the phone drawer). */
   onNavigated: () => void;
 }
@@ -208,6 +212,8 @@ const LuxiaUserPermissionsIcon: Icon = LuxiaSidebarIcons.userPermission;
 const LuxiaVirtualAssistantIcon: Icon = LuxiaSidebarIcons.vidgets;
 const ExploreIcon: Icon = ({ size = 16, color }) => <Compass size={size} color={color ?? "currentColor"} strokeWidth={STROKE} aria-hidden />;
 const OrgIcon: Icon = ({ size = 16, color }) => <Building2 size={size} color={color ?? "currentColor"} strokeWidth={STROKE} aria-hidden />;
+const OrgUsersIcon: Icon = ({ size = 16, color }) => <Users size={size} color={color ?? "currentColor"} strokeWidth={STROKE} aria-hidden />;
+const OrgAccessIcon: Icon = ({ size = 16, color }) => <Shield size={size} color={color ?? "currentColor"} strokeWidth={STROKE} aria-hidden />;
 const NewChatIcon: Icon = ({ size = 16, color }) => <SquarePen size={size} color={color ?? "currentColor"} strokeWidth={STROKE} aria-hidden />;
 const SearchIcon: Icon = ({ size = 16, color }) => <Search size={size} color={color ?? "currentColor"} strokeWidth={STROKE} aria-hidden />;
 const NewProjectIcon: Icon = ({ size = 16, color }) => <Plus size={size} color={color ?? "currentColor"} strokeWidth={STROKE} aria-hidden />;
@@ -397,6 +403,68 @@ function PanelMark({ open, height }: { open: boolean; height: number }) {
   );
 }
 
+type RailMenuItem = { key: string; label: string; meta?: string; icon: Icon; current?: boolean; onSelect: () => void };
+
+/** Rail: one icon that opens a short menu (Organization). */
+function RailMenu({ icon: MenuIcon, label, title, items, active, height }: { icon: Icon; label: string; title: string; items: RailMenuItem[]; active: boolean; height: number }) {
+  return (
+    <DropdownMenu>
+      <Tooltip delayDuration={250}>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label={label}
+              data-sidebar-row=""
+              data-selected={active ? "" : undefined}
+              data-sidebar-rail-menu={title}
+              className={`luxia-sidebar-row flex w-full items-center justify-center rounded-[8px] ${FOCUS}`}
+              style={{ height }}
+            >
+              <span className="relative" aria-hidden>
+                <MenuIcon size={18} color={active ? "white" : "rgba(255,255,255,0.6)"} />
+                <ChevronRight size={9} strokeWidth={2.5} className="absolute -right-2.5 top-1/2 -translate-y-1/2" style={{ color: "rgba(255,255,255,0.5)" }} data-rail-menu-caret="" />
+              </span>
+            </button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent side="right" sideOffset={10}>{title}</TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent side="right" align="end" sideOffset={10} className="w-[min(280px,calc(100vw-96px))]" data-sidebar-rail-menu-content={title}>
+        <DropdownMenuLabel className="luxia-type-overline-form" style={{ color: "var(--luxia-text-secondary)" }}>{title}</DropdownMenuLabel>
+        {items.map((item) => (
+          <DropdownMenuItem key={item.key} onSelect={item.onSelect} aria-current={item.current ? "page" : undefined} data-rail-menu-item={item.key}>
+            <item.icon size={16} color="var(--luxia-brand-primary)" />
+            <span className={`min-w-0 flex-1 truncate ${item.current ? "font-bold" : ""}`}>{item.label}</span>
+            {item.current ? <Check size={14} aria-hidden /> : null}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** A group without a page of its own (Organization): the whole row expands it in place (⌄/⌃). */
+function GroupToggle({ icon: GroupIcon, label, open, controls, onToggle, height, emphasis }: { icon: Icon; label: string; open: boolean; controls: string; onToggle: () => void; height: number; emphasis: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      aria-controls={controls}
+      className={`luxia-sidebar-row flex w-full min-w-0 items-center gap-2.5 rounded-[8px] pl-2.5 pr-0 text-left ${FOCUS}`}
+      style={{ height }}
+      data-sidebar-group-toggle=""
+    >
+      <GroupIcon size={18} color={emphasis ? "white" : "rgba(255,255,255,0.6)"} />
+      <span className={`min-w-0 flex-1 truncate luxia-type-nav-item ${emphasis ? "font-semibold" : ""}`} style={{ color: emphasis ? "rgba(255,255,255,0.95)" : TEXT }}>{label}</span>
+      <span className={`inline-flex h-full ${height >= 44 ? "w-[44px]" : "w-[28px]"} flex-shrink-0 items-center justify-center`} style={{ color: "rgba(255,255,255,0.55)" }} aria-hidden>
+        <DisclosureChevron open={open} size={15} />
+      </span>
+    </button>
+  );
+}
+
 /**
  * A section title (CURRENT PROJECT, RECENT ACTIVITY). An optional ⌄/⌃ makes the section collapsible; an optional
  * ⓘ explains the section in a tooltip (never as permanent text). The collapse button spans the row underneath, so
@@ -565,8 +633,8 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
   const orgActive = Boolean(active.users || active.accessLevels || active.adminPipelines);
   // Organization opens its own Secondary Sidebar (no layout shift). On an Organization page the row carries the fill
   // until its panel opens; the panel then lists the page.
-  const orgOpen = openPanel === "organization";
-  const orgState: RowState = orgOpen ? "ancestor" : orgActive ? "selected" : "idle";
+  const [orgChoice, setOrgOpen] = useScopedChoice(`${scope}organization-open`, "session");
+  const orgOpen = orgChoice === true || orgActive;
   const [recentChoice, setRecentOpen] = useScopedChoice(`${scope}recent-activity-open`);
   const recentOpen = recentChoice !== false;
   const inChat = Boolean(workspace.activeChatId);
@@ -616,20 +684,19 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
     return () => { observer.disconnect(); mid.removeEventListener("scroll", measure); };
   }, [rail]);
 
-  const orgRow = (railMode: boolean, height: number) => (
-    <SidebarRow
-      rail={railMode}
-      icon={OrgIcon}
-      label="Organization"
-      title="Organization: settings, Users, Access Levels"
-      height={height}
-      state={orgState}
-      expanded={orgOpen}
-      controls={props.panelIds.organization}
-      trailing={railMode ? undefined : <PanelMark open={orgOpen} height={height} />}
-      onNavigate={(trigger) => props.onTogglePanel("organization", trigger)}
-      dataAttrs={{ "data-sidebar-organization": "" }}
-    />
+  const orgId = `${id}-organization`;
+  // An opened Organization group lasts for the session only; it still opens by itself on Organization pages.
+  const orgRows = (
+    <div data-sidebar-organization="">
+      <GroupToggle icon={OrgIcon} label="Organization" height={rowH} open={orgOpen} controls={orgId} emphasis={orgActive && !orgOpen} onToggle={() => setOrgOpen(!orgOpen)} />
+      <div id={orgId} hidden={!orgOpen} className="space-y-0.5" role="group" aria-label="Organization">
+        <SidebarRow icon={OrgUsersIcon} label="Users" depth={1} height={rowH} state={active.users ? "selected" : "idle"} onNavigate={go(props.onUsers)} />
+        <SidebarRow icon={OrgAccessIcon} label="Access Levels" depth={1} height={rowH} state={active.accessLevels ? "selected" : "idle"} onNavigate={go(props.onAccessLevels)} />
+        {props.canAdministerPipelines ? (
+          <SidebarRow icon={LuxiaPipelineIcon} label="Pipeline Admin" depth={1} height={rowH} state={active.adminPipelines ? "selected" : "idle"} onNavigate={go(props.onAdminPipelines)} />
+        ) : null}
+      </div>
+    </div>
   );
 
   const newChatLabel = project ? `New chat in ${project.label}` : "New chat with Ask Luxia";
@@ -653,6 +720,11 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
 
   if (rail) {
     const railH = compact ? 34 : 38;
+    const orgItems: RailMenuItem[] = [
+      { key: "users", label: "Users", icon: OrgUsersIcon, current: Boolean(active.users), onSelect: go(props.onUsers) },
+      { key: "access-levels", label: "Access Levels", icon: OrgAccessIcon, current: Boolean(active.accessLevels), onSelect: go(props.onAccessLevels) },
+      ...(props.canAdministerPipelines ? [{ key: "pipeline-admin", label: "Pipeline Admin", icon: LuxiaPipelineIcon as Icon, current: Boolean(active.adminPipelines), onSelect: go(props.onAdminPipelines) }] : []),
+    ];
     return (
       <nav aria-label="Main" className="flex h-full min-h-0 flex-col px-2" data-core-ux-workspace-nav="rail" data-unified-sidebar="rail" {...navKeys}>
         <div className="flex-none space-y-0.5">
@@ -678,7 +750,7 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
           <SidebarRow rail height={railH} icon={LuxiaDatasourceIcon} label="Data Sources" state={active.dataSources ? "selected" : "idle"} onNavigate={go(props.onDataSources)} />
           <SidebarRow rail height={railH} icon={LuxiaToolsGalleryIcon} label="Tools" state={active.tools ? "selected" : "idle"} onNavigate={go(props.onTools)} />
           <SidebarRow rail height={railH} icon={ExploreIcon} label="Explore Luxia" meta={props.exploreUnread > 0 ? `${props.exploreUnread} new ${props.exploreUnread === 1 ? "update" : "updates"}` : undefined} ariaLabel={props.exploreUnread > 0 ? `Explore Luxia, ${props.exploreUnread} new ${props.exploreUnread === 1 ? "update" : "updates"}` : "Explore Luxia"} indicator={props.exploreUnread > 0} state={active.explore ? "selected" : "idle"} onNavigate={go(props.onExplore)} />
-          {orgRow(true, railH)}
+          <RailMenu icon={OrgIcon} label="Organization" title="Organization" items={orgItems} active={orgActive} height={railH} />
         </div>
       </nav>
     );
@@ -815,7 +887,7 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
           state={active.explore ? "selected" : "idle"}
           onNavigate={go(props.onExplore)}
         />
-        {orgRow(false, rowH)}
+        {orgRows}
       </div>
     </nav>
     </RowTouchContext.Provider>

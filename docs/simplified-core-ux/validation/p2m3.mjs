@@ -33,7 +33,7 @@ b.ok(weights.idle.length === 1 && weights.idle[0] === 500, "idle rows: 500 (ligh
 const icons = await b.ev(`(() => {
   const vis = (e) => e.getClientRects().length > 0;
   const masks = [...document.querySelectorAll("${S} [data-sidebar-row] span[style*='mask']")].filter(vis).map((e) => decodeURIComponent(e.style.maskImage || e.style.webkitMaskImage));
-  const strokes = [...document.querySelectorAll("${S} [data-sidebar-row] > button:not([data-sidebar-disclosure]):not([data-sidebar-browse]):not([data-sidebar-panel-toggle]) svg.lucide")].filter(vis).filter((e) => !e.closest("[data-sidebar-panel-mark]")).map((e) => e.getAttribute("stroke-width"));
+  const strokes = [...document.querySelectorAll("${S} [data-sidebar-row] > button:not([data-sidebar-disclosure]):not([data-sidebar-browse]):not([data-sidebar-panel-toggle]) svg.lucide")].filter(vis).map((e) => e.getAttribute("stroke-width"));
   const boxes = [...document.querySelectorAll("${S} [data-sidebar-row] > button > span[aria-hidden]:first-child, ${S} [data-sidebar-row] > button > span.relative:first-child")].filter(vis).map((e) => Math.round(e.getBoundingClientRect().width));
   return { masks: masks.length, sidebarSet: masks.filter((m) => /stroke-width=.(1.85|1.7)./.test(m) || m.includes("/sidebar/")).length, strokes: [...new Set(strokes)], boxes: [...new Set(boxes)] };
 })()`);
@@ -53,12 +53,12 @@ const rail = await b.ev(`(() => { const r = document.querySelector("[data-unifie
 b.ok(rail !== null, "below 1280 with no stored choice: the rail is shown", rail);
 const railRows = await b.ev(`document.querySelectorAll("[data-unified-sidebar=rail] [data-sidebar-row]").length`);
 b.ok(railRows <= 16, "the rail has at most 16 icons inside a Project (3 top, 8 pages, Data Sources, Tools, Explore, Organization)", railRows);
-b.ok(rail && rail.menus.length === 0 && await b.ev(`!!document.querySelector("[data-unified-sidebar=rail] [data-sidebar-organization]")`), "no rail menus: Organization is a rail icon that opens its panel (owner, 13 Dec 2026)", rail?.menus);
+b.ok(rail && rail.menus.length === 1 && rail.menus[0] === "Organization", "Organization is the only rail menu (no Recent or More menus in v3.1)", rail?.menus);
 await shot("rail-1100");
 // One highlighted row across the rail and its open panel (the Chats panel opened in the chat at 1440 stays open).
 const hi = await b.ev(`[...document.querySelectorAll("[data-unified-sidebar=rail] [data-selected], [role=navigation][id$='-rail'] [data-selected]")].filter((e) => e.getBoundingClientRect().height > 0).map((e) => e.getAttribute("aria-label") || e.innerText.split("\\n")[0])`);
 b.ok(hi.length === 1, "rail: exactly one highlighted row on a chat page (rail and panel together)", hi);
-b.ok(await b.ev(`(() => { const r = document.querySelector("[data-unified-sidebar=rail] [data-sidebar-organization] > button") ?? document.querySelector("[data-unified-sidebar=rail] button[data-sidebar-organization]"); return r?.getAttribute("aria-expanded") === "false" && Boolean(r?.getAttribute("aria-controls")); })()`), "rail: Organization declares the panel it opens (aria-expanded, aria-controls)");
+b.ok((await b.ev(`document.querySelectorAll("[data-unified-sidebar=rail] [data-rail-menu-caret]").length`)) >= 1, "rail: the menu icon carries a caret");
 
 // 5 · Tooltips on keyboard focus (design-system tooltip, not a native title).
 // Contextual sidebar: Home, New chat, Search, then the Project identity.
@@ -78,10 +78,10 @@ await shot("rail-search");
 await b.ev(`[...document.querySelectorAll("[role=navigation][aria-label='Search'] [data-find-chat-row]")].find((i) => /^Chat name 02\\n/.test(i.innerText))?.click()`); await sleep(1400);
 b.ok(/chat-02/.test(await b.ev("location.pathname")), "rail Search: choosing a chat opens it", await b.ev("location.pathname"));
 
-// 7 · Organization panel from the rail.
-await b.ev(`(document.querySelector("[data-unified-sidebar=rail] [data-sidebar-organization] > button") ?? document.querySelector("[data-unified-sidebar=rail] button[data-sidebar-organization]")).click()`); await sleep(700);
-const org = await b.ev(`[...document.querySelectorAll("[role=navigation][aria-label=Organization] [data-organization-row]")].map((i) => i.innerText.trim())`);
-b.ok(org.includes("Users") && org.includes("Access Levels"), "Organization panel from the rail: Users and Access Levels", org);
+// 7 · Organization menu.
+await b.click("[data-unified-sidebar=rail] [data-sidebar-rail-menu=Organization]"); await sleep(600);
+const org = await b.ev(`[...document.querySelectorAll("[data-sidebar-rail-menu-content=Organization] [role=menuitem]")].map((i) => i.innerText.trim())`);
+b.ok(org.includes("Users") && org.includes("Access Levels"), "Organization menu: Users and Access Levels", org);
 await key("Escape", "Escape", 27); await sleep(400);
 
 // 8 · The rail's Project tile opens the same Projects panel as the CURRENT PROJECT identity.
