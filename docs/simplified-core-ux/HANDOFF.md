@@ -1380,6 +1380,27 @@ the Constellations deleted in the session (`deletedConstellationIds`); Original 
   1280×720, Settings keeps both groups, Users selected on its page, keyboard toggle, rail menu, phone 44 px rows.
 - The two permission questions listed under W2 remain open and unchanged.
 
+### Audit defects fixed and Galaxy settings label (owner, 14 Dec 2026)
+- **Chat deletion off the chat view** (`4e4912b`): deleting the remembered active chat from Home (or any non-chat
+  page) no longer opens another chat or adds it to recent activity. The hand-over to the next chat runs only when
+  the deleted chat is on screen (single and bulk). `p5d1` (8 checks; fails on 833842e).
+- **Chat links follow Project access** (`9531d14`, `8ac1662`): `/chats/<id>`, full Project chat paths and
+  Back/Forward check that the Project exists and the user is an active member (no Org Admin bypass), then
+  Constellation use access. Blocked: Home (or the Project's Chats page when only the chat is unavailable) with
+  "This chat isn't available." (replace, no Back trap; same message whether or not the Project exists). Losing
+  access while a chat is open leads to the same place instead of swapping in another chat. `p5d2` (19 checks;
+  14 fail on 833842e, which also showed a non-member a notice naming Project name 04).
+- **Replay guided setup** (`4c4cbb2`, `3e7954b`): a review position at or after the live tip is the live tip and
+  is cleared, so tip 1 is shown once. Back to an earlier tip still shows it read-only. `p5d3` (desktop and phone,
+  after "Explore on my own" and after closing setup; review and Skip tour cases; the duplicate fails on 833842e).
+- **Galaxy settings** (`c2df9a3`, owner correction): the Galaxy chat header button always reads "Galaxy settings"
+  (same icon, style, position, destination). Read-only roles keep the read-only Galaxy Settings page; Constellation
+  chat buttons are unchanged. `p5g1` (53 checks, user-01 and user-05, four Projects, Back to the chat).
+- **Independent AI review** of these commits: no blocker. Its Skip-tour hypothesis did not reproduce at runtime;
+  the guard in `3e7954b` makes the rule explicit. Its test findings (a skipped check in `p5d1`, a too-broad
+  notice match in `p5d2`, untested review/Skip in `p5d3`) are fixed. Not addressed: other places still say
+  "Galaxy Settings" with a capital S (page title, Overview card label): outside the owner's correction.
+
 ### N-34 resolved, Constellation lifecycle verified, tab menu simplified (13 Dec 2026)
 - **N-34 (Capsule discard warning without edits):** the guard's saved state was captured once, 150 ms after mount.
   The Capsule's Instructions section reports its value only when it mounts (when the Capsule is expanded, e.g. at

@@ -581,6 +581,15 @@ Plan and design: the Phase 2 Expert Review package (owner-approved 11 Dec 2026).
   per session); `LeftNav.tsx` passes `canAdministerPipelines`, `onUsers`, `onAccessLevels`, `onAdminPipelines`;
   `settings/LuxiaSettingsDialog.tsx` identical to main (Personal and Organization sections). Touch: 44 px `PanelRow`.
 - **N-10 (both modes):** `App.tsx` `answerSourceLabel()`; production: same rule in the answer service.
+- **Audit fixes (14 Dec 2026, both modes):**
+  - `App.tsx` `handleDeleteChat` / `handleDeleteChats`: hand over to another chat only when `appView === "chat"`.
+  - `App.tsx` chat route (`applyPath`, kind `chat`): Project existence plus membership (`canAccessProject`), then
+    `chatAccessRef` (Constellation use access). Otherwise `goHome(true)` or `fallbackFromUnavailableChat`, with
+    "This chat isn't available.". The access-loss effect calls `leaveUnavailableChatRef` instead of focusing another
+    chat. Production: the chat endpoint returns not-found for non-members and deleted Projects.
+  - `core-ux/onboarding/GuidedSetup.tsx`: a review position at or after the live tip is not "reading" and is cleared.
+- **Galaxy settings label (14 Dec 2026, owner):** `app-sections/ChatHeaderSection.tsx`. The Galaxy button always reads
+  "Galaxy settings"; `settingsLabel` now applies to the Constellation button only.
 
 ## 7. Preview-only Demo Infrastructure — preview-only, never ships
 - **Objective:** design review and A/B comparison.
