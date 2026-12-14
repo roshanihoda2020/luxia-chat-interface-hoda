@@ -16,7 +16,7 @@ const userName = () => b.ev(`document.querySelector('[aria-label^="Account menu"
 const keys = (filter) => b.ev(`JSON.stringify(Object.fromEntries(Object.keys(localStorage).filter((k)=>${filter}).sort().map((k)=>[k,localStorage.getItem(k)])))`);
 
 // 1 · Everyday Home for an experienced user: no setup, Search right under the header.
-await b.go("/?core-ux=preview", 3000);
+await b.go("/", 3000);
 const original = await userName();
 const before = await keys(`k.includes("user-05")`);
 b.ok(!(await has("[data-core-ux-setup-panel]")) && !(await has("[data-core-ux-guide-card]")), "experienced user: no setup panel, no guide");
@@ -24,7 +24,7 @@ b.ok(await above('input[aria-label^="Search "]', "[data-home-start-panel]"), "Se
 await shot("everyday-home");
 
 // 2 · Restart First-Time Demo: a fresh isolated user; the panel leads, Start + Explore on my own.
-await b.click("[data-core-ux-restart-demo]"); await sleep(2200);
+await b.prototypeTool("[data-core-ux-restart-demo]"); await sleep(2200);
 b.ok((await userName()) !== original, "restart signs in a fresh demo user", await userName());
 b.ok((await panel()) === "new" && !(await has("[data-core-ux-resume-setup]")), "never started: Start guided setup, no Resume");
 b.ok(await above('input[aria-label^="Search "]', "[data-core-ux-setup-panel]") && await above("[data-core-ux-setup-panel]", "[data-home-start-panel]"), "order: Search, setup, Ask Luxia");
@@ -67,7 +67,7 @@ for (let i = 0; i < 3; i++) { await b.click("[data-core-ux-guide-primary]"); awa
 b.ok((await substep()) === "project:start" && !(await has("[data-core-ux-guide-review]")), "Replay walks to the live substep, then continues live");
 
 // 6 · Return to the original user: their data untouched.
-await b.click("[data-core-ux-return-user]"); await sleep(2200);
+await b.prototypeTool("[data-core-ux-return-user]"); await sleep(2200);
 b.ok((await userName()) === original, "Return restores the original user");
 b.ok((await keys(`k.includes("user-05")`)) === before, "original user's stored data unchanged");
 process.exit(b.done() ? 1 : 0);

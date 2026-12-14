@@ -106,7 +106,7 @@ Naming: this feature is **Home Builder** / **Home Tile**. Never call it "Widget"
 ### Tile catalog: internal creation actions
 
 The tile components (`src/app/features/home/homeBuilder/`) form one catalog shared by Home (customizable
-composition) and the Simplified Core UX Project Overview (fixed composition). Tiles that stand for a
+composition) and the Project Overview (fixed composition). Tiles that stand for a
 family the page can create in accept an optional `create: HomeTileCreate`
 (`{ label, onClick, ariaLabel?, data? }`, `homeTileVisuals.tsx`). Without it a tile is unchanged.
 

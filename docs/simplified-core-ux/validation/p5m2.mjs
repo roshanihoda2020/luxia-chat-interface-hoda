@@ -8,7 +8,7 @@ const out = process.argv[2];
 let n = 0;
 const b = await openBrowser({ port: 9875, outDir: out, user: "user-05", width: 1440, height: 900 });
 const shot = (name) => b.shot(`p5m2-${String(++n).padStart(2, "0")}-${name}`);
-const P = "?core-ux=preview&ux=e";
+const P = "";
 const S = "nav[data-unified-sidebar]";
 const CON = "[role=navigation][aria-label=Constellations]";
 const DASH = "[role=navigation][aria-label=Dashboards]";

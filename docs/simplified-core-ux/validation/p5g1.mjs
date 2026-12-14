@@ -4,7 +4,7 @@
 // Usage: node p5g1.mjs <outDir>
 import { openBrowser, sleep } from "./lib.mjs";
 const out = process.argv[2];
-const Q = "?core-ux=preview&ux=e";
+const Q = "";
 const button = (re) => `[...document.querySelectorAll("button")].find((x) => x.offsetParent && ${re}.test(x.innerText.trim()))`;
 let port = 9895, failed = 0;
 for (const user of ["user-01", "user-05"]) {

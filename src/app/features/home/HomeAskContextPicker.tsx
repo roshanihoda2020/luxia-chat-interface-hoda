@@ -5,7 +5,6 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { LuxiaConstellationIcon, LuxiaGalaxyIcon, LuxiaProjectsIcon } from "@/assets/icons";
 import { KnowledgeOptionsMenu, type KnowledgeContextOption } from "@/app/features/chat-context/ComposerContextRow";
 import type { HomeProjectChatController } from "./HomeProjectChat";
-import { isExpertLayout } from "@/app/features/core-ux/previewMode";
 import type { HomeProjectCard } from "./types";
 
 /**
@@ -62,12 +61,12 @@ export function HomeAskContextPicker({
   canAddKnowledge: (projectId: string) => boolean;
   onAddKnowledge?: (projectId: string) => void;
   onCommit: (projectId: string, option: KnowledgeContextOption) => void;
-  /** Optional explanatory text above the knowledge list (Simplified Core UX). */
+  /** Optional explanatory text above the knowledge list. */
   guidance?: (projectId: string, hasMessages: boolean) => ReactNode;
   /** Optional first row in step 1 for general Ask Luxia (no Project). */
   general?: { label: string; description: string; selected: boolean; onSelect: () => void };
   side?: "top" | "bottom";
-  /** Simplified Core UX: anchor to this element (the context control) instead of the whole composer. */
+  /** Anchor to this element (the context control) instead of the whole composer. */
   anchorSelector?: string;
   /** The anchor the picker opens against (the composer). */
   children: ReactNode;
@@ -94,9 +93,9 @@ export function HomeAskContextPicker({
       .slice(0, 3)
     : [];
   const rest = (recent.length > 0 ? projects.filter((entry) => !recent.includes(entry)) : projects)
-    // Refined R: Projects that cannot answer yet stay listed (with how to add knowledge) but come last.
+    // Projects that cannot answer yet stay listed (with how to add knowledge) but come last.
     .slice()
-    .sort((a, b) => (isExpertLayout() ? Number(a.constellationCount === 0) - Number(b.constellationCount === 0) : 0));
+    .sort((a, b) => Number(a.constellationCount === 0) - Number(b.constellationCount === 0));
   const chosen = projectId ? projects.find((entry) => entry.id === projectId) ?? null : null;
   const chat = chosen ? projectChat(chosen.id) : null;
 

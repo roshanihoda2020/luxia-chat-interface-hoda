@@ -1,4 +1,4 @@
-// P4-S1 · Contextual sidebar zones, row heights and states (preview variant e).
+// P4-S1 · Contextual sidebar zones, row heights and states.
 // Zones: top fixed (Home, New chat, Search ⌘K), then a divider; the middle scrolls (global: Projects, Chats and
 // RECENT ACTIVITY; in a Project: CURRENT PROJECT, the Project identity and all eight pages); bottom fixed (Data
 // Sources, Tools, Explore Luxia, Organization). Rows are 36 px, 32 px below 800 px height (Recent Activity rows
@@ -10,7 +10,7 @@ const out = process.argv[2];
 let n = 0;
 const b = await openBrowser({ port: 9851, outDir: out, user: "user-05", width: 1440, height: 900 });
 const shot = (name) => b.shot(`p4s1-${String(++n).padStart(2, "0")}-${name}`);
-const E = "?core-ux=preview&ux=e";
+const E = "";
 const S = "[data-unified-sidebar]";
 
 const zones = () => b.ev(`(() => {

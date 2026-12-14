@@ -1574,7 +1574,7 @@
 }
 
 /*
- * Count-aware collection backing (Simplified Core UX expert layout, set by the page with
+ * Count-aware collection backing (expert layout, set by the page with
  * data-home-tile-lip="count"): the layered "stack" reads as "several items", so it is drawn only when
  * the collection shows two or more; an empty collection or a one-item presentation is a single card.
  */

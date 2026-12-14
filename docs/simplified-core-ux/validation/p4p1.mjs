@@ -1,15 +1,15 @@
-// P4-P1 · Presentation dataset smoke test. With ?dataset=presentation (development build, preview on): a small,
+// P4-P1 · Presentation dataset smoke test. With ?dataset=presentation (development build): a small,
 // generic dataset for developer presentations: 4 Projects with numbered names ("Project Name 01", "Chat Name 01",
 // "Constellation Name 01", …) and Lorem ipsum descriptions, no placeholder names on the main pages, counts that agree
 // across Home, the sidebar and the Projects panel, chats whose Project and Constellation exist, browser storage in
-// its own namespace (the test dataset's saved state is never touched), and Original mode always on the test data.
+// its own namespace (the test dataset's saved state is never touched).
 // Usage: node p4p1.mjs <outDir>
 import { openBrowser, sleep } from "./lib.mjs";
 const out = process.argv[2];
 let n = 0;
 const b = await openBrowser({ port: 9861, outDir: out, user: "user-05", width: 1440, height: 900 });
 const shot = (name) => b.shot(`p4p1-${String(++n).padStart(2, "0")}-${name}`);
-const P = "?core-ux=preview&ux=e";
+const P = "";
 const S = "[data-unified-sidebar]";
 const placeholders = () => b.ev(`(document.body.innerText.match(/\\b(Project|Chat|Galaxy|Constellation|Output|Dashboard|Vidget|Pipeline|Data source|User) name \\d+/g) || []).slice(0, 8)`);
 
@@ -22,7 +22,7 @@ b.ok((await projectCount()) === 48, "default: the test dataset (48 Projects)");
 await b.ev(`localStorage.setItem("luxia-sidebar-unified:v1:user-05:project-visits", JSON.stringify(["project-31"]))`);
 
 // 2 · Presentation dataset.
-await b.go("/" + P + "&dataset=presentation", 3000);
+await b.go("/?dataset=presentation", 3000);
 await shot("home");
 b.ok((await projectCount()) === 4, "presentation: 4 Projects");
 b.ok((await placeholders()).length === 0, "Home: no placeholder names", await placeholders());
@@ -52,11 +52,7 @@ const rows = await b.ev(`[...document.querySelectorAll("[role=navigation][aria-l
 const projects = ["Project Name 01", "Project Name 02", "Project Name 03", "Ask Luxia"];
 b.ok(rows.length >= 6 && rows.length <= 20 && rows.every((p) => projects.includes(p)), "a few conversations, each in Project 01–03 (or Ask Luxia)", { n: rows.length, odd: rows.filter((p) => !projects.includes(p)).slice(0, 5) });
 
-// 3 · Original mode keeps the test dataset even while the presentation dataset is selected for the tab.
-await b.go("/?core-ux=original", 3000);
-b.ok(!(await b.ev(`/\\bUser Name 05\\b|Lorem ipsum/.test(document.body.innerText)`)) && /Project name|User name/.test(await b.ev(`document.body.innerText`)), "Original mode stays on the test dataset");
-await shot("original");
 // 4 · ?dataset=test returns to the test dataset.
-await b.go("/" + P + "&dataset=test", 3000);
+await b.go("/?dataset=test", 3000);
 b.ok((await projectCount()) === 48 && (await b.ev(`localStorage.getItem("luxia-sidebar-unified:v1:user-05:project-visits")`)) === JSON.stringify(["project-31"]), "?dataset=test returns to the test dataset; its saved state is untouched");
 process.exit(b.done() ? 1 : 0);

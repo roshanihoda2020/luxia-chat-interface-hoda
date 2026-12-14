@@ -11,7 +11,7 @@ const has = (sel) => b.ev(`!!document.querySelector(${JSON.stringify(sel)})`);
 const name = (v) => b.ev(`(()=>{const i=[...document.querySelectorAll("input")].find(e=>/Constellation name/.test(e.placeholder||"")); i&&i.setAttribute("data-val-cname","1")})()`).then(() => b.type("[data-val-cname]", v));
 
 for (const [type, newText, existingText] of [["CSV", "Upload a CSV file", "Pick your table"], ["Database", "Name it and pick tables", "Pick your tables"]]) {
-  await b.go("/projects/project-05/constellations/new?core-ux=preview", 2500);
+  await b.go("/projects/project-05/constellations/new", 2500);
   b.ok(await has("[data-core-ux-create-help]") && (await guide()) === null, `${type}: experienced user sees only "Show guidance"`);
   if (type === "CSV") await shot("create-show-guidance-link");
   await b.click("[data-core-ux-create-help]"); await sleep(400);

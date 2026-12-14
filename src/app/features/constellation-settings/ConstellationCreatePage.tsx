@@ -1,6 +1,5 @@
 import { CreateConstellationGuide } from "@/app/features/core-ux/onboarding/GuidedSetup";
 import { publishCreateFlow } from "@/app/features/core-ux/onboarding/createFlowGuide";
-import { isCoreUxPreview } from "@/app/features/core-ux/previewMode";
 import {
   useCallback,
   useEffect,
@@ -353,7 +352,7 @@ function CreationFieldGroup({
 }: {
   title: string;
   children: ReactNode;
-  /** Guided setup (preview) frames this group; no visual change. */
+  /** Guided setup frames this group; no visual change. */
   guideTarget?: string;
 }) {
   const headingId = useId();
@@ -410,8 +409,8 @@ function DataSourceModeSelector({
         {mode === "new"
           ? "Create and connect a new Data Source for this Constellation."
           : "Connect an existing compatible Data Source to this Constellation."}
-        {/* Simplified Core UX: say why the existing option is unavailable instead of leaving it inert. */}
-        {mode === "new" && !allowExisting && isCoreUxPreview()
+        {/* Say why the existing option is unavailable instead of leaving it inert. */}
+        {mode === "new" && !allowExisting
           ? " There is no compatible Data Source you can use yet, so a new one is needed."
           : null}
       </p>
@@ -1059,7 +1058,7 @@ export function ConstellationCreatePage({
         : [],
     [draft.type, accessLevels, currentUserId, dataSources],
   );
-  // Guided setup (preview only) follows the real form state; the form is not changed by it.
+  // Guided setup follows the real form state; the form is not changed by it.
   useEffect(() => {
     publishCreateFlow({
       step: draft.currentStep,

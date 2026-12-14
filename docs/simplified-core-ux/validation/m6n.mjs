@@ -1,4 +1,4 @@
-// M6n · Refined R unified sidebar (preview variants c and e), updated for v3.1. One navigation model:
+// M6n · Refined R unified sidebar, updated for v3.1. One navigation model:
 // rows navigate, a right chevron (›) only opens a panel, exactly one current row, one Project selector
 // (the PROJECT header), Recent reachable inside a Project, the quick switch, context-aware New chat,
 // Organization group, rail, phone drawer, bulk delete kept in the Chats page and panel, keyboard.
@@ -11,17 +11,11 @@ const has = (sel) => b.ev(`!!document.querySelector(${JSON.stringify(sel)})`);
 const path = () => b.ev("location.pathname");
 const current = () => b.ev(`[...document.querySelectorAll('[data-guide="navigation"] [aria-current="page"]')].map((x)=>x.getAttribute("aria-label"))`);
 const vp = (w, h) => b.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
-const P = (route, ux = "e") => `${route}${route.includes("?") ? "&" : "?"}core-ux=preview&ux=${ux}`;
+const P = (route) => route;
 
-// 1 · Gating
-await b.go(P("/", "b"), 2500);
-b.ok(!(await has("[data-unified-sidebar]")), "variant b: original sidebar");
-await b.go("/?core-ux=original", 2500);
-b.ok(!(await has("[data-unified-sidebar]")), "original experience: original sidebar");
-await b.go(P("/", "c"), 2500);
-b.ok(await has("[data-unified-sidebar]"), "variant c: unified sidebar");
+// 1 · The unified sidebar
 await b.go(P("/"), 2500);
-b.ok(await has("[data-unified-sidebar]"), "variant e: unified sidebar");
+b.ok(await has("[data-unified-sidebar]"), "unified sidebar");
 b.ok((await current()).length === 1 && (await current())[0] !== null, "Home: exactly one current row", await current());
 await shot("home");
 

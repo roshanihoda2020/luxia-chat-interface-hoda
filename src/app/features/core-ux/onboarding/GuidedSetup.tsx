@@ -6,7 +6,6 @@ import { Button } from "@/app/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/app/components/ui/dialog";
 import { Popover, PopoverAnchor, PopoverContent } from "@/app/components/ui/popover";
 import type { HomeGuideStep } from "@/app/features/home/homeBuilder/GuideHomeTiles";
-import { isExpertLayout, useCoreUxPreview, useExpertLayout } from "../previewMode";
 import { updateSetupProgress, useSetupStore, type SetupEnv, type SetupProgress, type SetupStepId } from "./onboardingStore";
 import { buildSetupSteps, essentialScore, isExperienced, nextSetupStep, setupScore, type SetupStep } from "./setupModel";
 import { useCreateFlow } from "./createFlowGuide";
@@ -17,12 +16,11 @@ const INK = "var(--luxia-purple-70)";
 
 /** Current guided-setup state for the signed-in demo user (null outside the preview). */
 export function useGuidedSetup() {
-  const preview = useCoreUxPreview();
   const { env, progress } = useSetupStore();
-  if (!preview || !env) return null;
+  if (!env) return null;
   const steps = buildSetupSteps(env.facts, progress);
   const score = setupScore(steps);
-  const next = nextSetupStep(steps, { requiredFirstAfterProgress: isExpertLayout() });
+  const next = nextSetupStep(steps, { requiredFirstAfterProgress: true });
   const experienced = isExperienced(env.facts);
   return { env, progress, steps, score, next, experienced };
 }
@@ -37,11 +35,10 @@ function focusableIn(element: Element | null | undefined): HTMLElement | null {
 }
 
 /**
- * Refined R (d, e): when the guide closes, keyboard focus is never dropped. It goes to the control the
+ * When the guide closes, keyboard focus is never dropped. It goes to the control the
  * guide was pointing at, else to the page heading (as the sidebar's "Skip to content" does).
  */
 function restoreFocusAfterGuide(preferred: Element | null) {
-  if (!isExpertLayout()) return;
   window.requestAnimationFrame(() => {
     const control = preferred && preferred.isConnected ? focusableIn(preferred) : null;
     if (control) { control.focus(); return; }
@@ -53,12 +50,12 @@ function restoreFocusAfterGuide(preferred: Element | null) {
 }
 
 /**
- * Refined R (d, e): keyboard users reach the control the guide points at. Tab past the guide's last
+ * Keyboard users reach the control the guide points at. Tab past the guide's last
  * control (or Shift+Tab before its first) moves focus to that control instead of looping round the guide
  * or wandering through the page; the guide itself stays reachable in the normal Tab order.
  */
 function handOffTabToTarget(event: React.KeyboardEvent<HTMLElement>, target: Element | null | undefined) {
-  if (event.key !== "Tab" || !isExpertLayout()) return;
+  if (event.key !== "Tab") return;
   const own = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((item) => item.offsetParent !== null);
   const edge = event.shiftKey ? own[0] : own[own.length - 1];
   if (own.length > 0 && document.activeElement !== edge && event.currentTarget.contains(document.activeElement)) return;
@@ -466,17 +463,15 @@ export function GuidedStepLayer() {
 
   const otherDialog = dialog === "other";
   const narrow = useNarrowViewport();
-  const expert = useExpertLayout();
   const located = Boolean(substep && substep.here && !otherDialog);
   const anchorKey = `${substep?.id}:${reading}:${active?.env.view}:${dialog}:${narrow}`;
   const anchor = useAnchorElement(located ? substep?.target : undefined, anchorKey);
   // Inline placement (forms, large sections): rendered in the page flow, never over anything.
   const slot = useAnchorElement(located && substep?.slot ? () => document.querySelector(substep.slot as string) : undefined, `slot:${anchorKey}`);
-  // Refined R (R-O): every guide floats; nothing is placed in the page flow (layout identical on/off).
-  const inline = !expert && Boolean(slot && anchor);
+  // Every guide floats; nothing is placed in the page flow (layout identical on/off).
+  const inline = false;
   // On Home, a step that happens elsewhere is shown inside the setup panel instead of over the page.
-  const homeSlot = useAnchorElement(!expert && active?.env.view === "home" && substep && !reading && !otherDialog && (!substep.here || (!anchor && substep.kind !== "info"))
-    ? () => document.querySelector('[data-core-ux-guide-slot="home"]') : undefined, `home:${anchorKey}`);
+  const homeSlot = useAnchorElement(undefined, `home:${anchorKey}`);
   // Not where the step happens, or its control is not on screen: the card points at the way there.
   const live = !reading;
   const elsewhere = Boolean(live && substep && !otherDialog && (!substep.here || (!anchor && substep.kind !== "info")));
@@ -485,10 +480,8 @@ export function GuidedStepLayer() {
     `away:${anchorKey}:${elsewhere}`,
   );
   const finishing = Boolean(active && !substep && !active.next && !reading);
-  const completionSlot = useAnchorElement(finishing ? () => (expert
-    ? document.querySelector('textarea[placeholder="Ask something"]')?.closest("form") ?? document.querySelector('textarea[placeholder="Ask something"]')
-    : document.querySelector("[data-core-ux-completion-slot]")) : undefined, `finish:${finishing}:${active?.env.view}`);
-  const completionRef = useMemo(() => ({ current: expert && completionSlot ? { getBoundingClientRect: () => completionSlot.getBoundingClientRect(), contextElement: completionSlot } : null }), [expert, completionSlot]);
+  const completionSlot = useAnchorElement(finishing ? () => (document.querySelector('textarea[placeholder="Ask something"]')?.closest("form") ?? document.querySelector('textarea[placeholder="Ask something"]')) : undefined, `finish:${finishing}:${active?.env.view}`);
+  const completionRef = useMemo(() => ({ current: completionSlot ? { getBoundingClientRect: () => completionSlot.getBoundingClientRect(), contextElement: completionSlot } : null }), [completionSlot]);
   // Placement rule. Wider screens: a compact card anchored to its target (or, when elsewhere, to the
   // way there). Forms and large sections: inline. Phones: the same card as a compact bottom sheet.
   // The card goes on the preferred side when it fits there, else the opposite side, else either
@@ -498,13 +491,13 @@ export function GuidedStepLayer() {
     const target = elsewhere ? awayAnchor : anchor;
     if (!target || narrow || inline || homeSlot || otherDialog) return null;
     const r = target.getBoundingClientRect();
-    // Refined R: measured inside the page area, so the card never lands on the sidebar.
-    const sidebarEdge = expert ? document.getElementById("luxia-main-sidebar")?.getBoundingClientRect().right ?? 0 : 0;
+    // Measured inside the page area, so the card never lands on the sidebar.
+    const sidebarEdge = document.getElementById("luxia-main-sidebar")?.getBoundingClientRect().right ?? 0;
     const bounds = { top: 0, left: Math.max(0, sidebarEdge), right: window.innerWidth, bottom: window.innerHeight };
     const room: Record<CardSide, number> = { top: r.top - bounds.top, bottom: bounds.bottom - r.bottom, left: r.left - bounds.left, right: bounds.right - r.right };
-    // Refined R: the room the card really needs (its height with controls, plus the offset), so it is
+    // The room the card really needs (its height with controls, plus the offset), so it is
     // never pushed off screen; with no side fitting it becomes the floating sheet.
-    const need: Record<CardSide, number> = expert ? { top: 270, bottom: 270, left: 352, right: 352 } : { top: 200, bottom: 200, left: 336, right: 336 };
+    const need: Record<CardSide, number> = { top: 270, bottom: 270, left: 352, right: 352 };
     const opposite: Record<CardSide, CardSide> = { top: "bottom", bottom: "top", left: "right", right: "left" };
     const order: CardSide[] = [preferredSide, opposite[preferredSide], ...(["right", "bottom", "left", "top"] as CardSide[])];
     // Tall targets (a dialog) are measured by the viewport they leave beside them, not their height.
@@ -516,14 +509,11 @@ export function GuidedStepLayer() {
       return { left: r.left, top: r.bottom + 14, right: r.left + w, bottom: r.bottom + 14 + h };
     };
     // A target inside the sidebar can only have its card to the right of the sidebar (never over it).
-    const inSidebar = expert && sidebarEdge > 0 && r.right <= sidebarEdge + 1;
+    const inSidebar = sidebarEdge > 0 && r.right <= sidebarEdge + 1;
     const fits = (candidate: CardSide) => (inSidebar ? candidate === "right" : true) && (room[candidate] >= need[candidate] || (elsewhere && candidate === preferredSide));
-    if (expert) {
-      return order.find((candidate) => fits(candidate) && !coversNoGo(cardBox(candidate), target))
-        ?? order.find((candidate) => fits(candidate) && !coversNoGo(cardBox(candidate), target, true))
-        ?? null;
-    }
-    return order.find(fits) ?? null;
+    return order.find((candidate) => fits(candidate) && !coversNoGo(cardBox(candidate), target))
+      ?? order.find((candidate) => fits(candidate) && !coversNoGo(cardBox(candidate), target, true))
+      ?? null;
   })();
   const popoverTarget = fittedSide ? (elsewhere ? awayAnchor : anchor) : null;
   const popoverSide: CardSide = fittedSide ?? preferredSide;
@@ -563,7 +553,7 @@ export function GuidedStepLayer() {
   const lastGuideStepRef = useRef<string | null>(null);
   useEffect(() => {
     if (!showing) lastGuideStepRef.current = null;
-    if (!expert || !showing || !substep || reading) return;
+    if (!showing || !substep || reading) return;
     const justAppeared = lastGuideStepRef.current === null;
     lastGuideStepRef.current = substep.id;
     /** "placed": focus is in the guide; "blocked": the user is in a dialog or field; "waiting": no card yet. */
@@ -601,11 +591,10 @@ export function GuidedStepLayer() {
       if (state === "blocked" || (placedAt && now - placedAt > 700) || now - startedAt > 4000) window.clearInterval(watch);
     }, 150);
     return () => window.clearInterval(watch);
-  }, [substep?.id, showing, expert, reading]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [substep?.id, showing, reading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The inline completion appears below the answer: keep it in view.
   useEffect(() => {
-    if (finishing && completionSlot && !expert) completionSlot.scrollIntoView({ block: "nearest", behavior: "auto" });
   }, [finishing, completionSlot]);
 
   const virtualRef = useMemo(() => ({ current: popoverTarget ? { getBoundingClientRect: () => popoverTarget.getBoundingClientRect(), contextElement: popoverTarget } : null }), [popoverTarget]);
@@ -633,41 +622,17 @@ export function GuidedStepLayer() {
       updateSetupProgress({ status: "hidden", activeStep: null, viewing: null });
       restoreFocusAfterGuide(completionSlot);
     };
-    if (expert) {
-      // Refined R (R-O): a floating note above the composer; the conversation layout does not change.
-      return (
-        <AnchoredCard target={completionRef} keepOffSidebar anchorKey={`finish:${active.env.view}`} side="top" align="end" label="Setup complete" state={{ "data-core-ux-guide-substep": "complete" }} onEscape={finish}>
-          <div role="status" className="flex min-w-0 flex-col gap-2 px-4 py-3">
-            <h2 className="luxia-type-body-dense-strong" style={{ color: "var(--luxia-text-primary)" }}>You&rsquo;re set up</h2>
-            <p className="luxia-type-caption" style={{ color: "var(--luxia-text-secondary)" }}>Your workspace is ready. Replay the guide any time from your account menu.</p>
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button type="button" variant="secondary" size="compact" onClick={() => { finish(); active.env.actions.goHome(); }} data-core-ux-guide-secondary="">Back to Home</Button>
-              <Button type="button" variant="primary" size="compact" onClick={finish} data-core-ux-guide-primary="">Continue chatting</Button>
-            </div>
-          </div>
-        </AnchoredCard>
-      );
-    }
-    return createPortal(
-      <div
-        role="status"
-        className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-[12px] border px-3.5 py-2.5"
-        style={{ background: "var(--luxia-surface)", borderColor: "var(--luxia-opacity-brand-secondary-24)" }}
-        data-core-ux-guide-card=""
-        data-placement="inline"
-        data-core-ux-guide-substep="complete"
-      >
-        <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full" style={{ background: "var(--luxia-purple-60)", color: "var(--luxia-text-inverse)" }}>
-          <Check size={15} strokeWidth={3} />
-        </span>
-        <div className="min-w-[12rem] flex-1">
+    return (
+      <AnchoredCard target={completionRef} keepOffSidebar anchorKey={`finish:${active.env.view}`} side="top" align="end" label="Setup complete" state={{ "data-core-ux-guide-substep": "complete" }} onEscape={finish}>
+        <div role="status" className="flex min-w-0 flex-col gap-2 px-4 py-3">
           <h2 className="luxia-type-body-dense-strong" style={{ color: "var(--luxia-text-primary)" }}>You&rsquo;re set up</h2>
           <p className="luxia-type-caption" style={{ color: "var(--luxia-text-secondary)" }}>Your workspace is ready. Replay the guide any time from your account menu.</p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="secondary" size="compact" onClick={() => { finish(); active.env.actions.goHome(); }} data-core-ux-guide-secondary="">Back to Home</Button>
+            <Button type="button" variant="primary" size="compact" onClick={finish} data-core-ux-guide-primary="">Continue chatting</Button>
+          </div>
         </div>
-        <Button type="button" variant="secondary" size="compact" onClick={() => { finish(); active.env.actions.goHome(); }} data-core-ux-guide-secondary="">Back to Home</Button>
-        <Button type="button" variant="primary" size="compact" onClick={finish} data-core-ux-guide-primary="">Continue chatting</Button>
-      </div>,
-      completionSlot,
+      </AnchoredCard>
     );
   }
 
@@ -744,8 +709,8 @@ export function GuidedStepLayer() {
       skipLabel={stage.id === "orientation" ? "Skip tour" : stage.id === "knowledge" ? "Add knowledge later" : "Skip for now"}
       kind={substep.kind}
       layout={inline && substep.strip ? "strip" : inline || homeSlot ? "inline" : "card"}
-      tip={expert && stage.id === "orientation" && shownSubsteps.length > 1 ? { index: shownPosition.index + 1, count: shownSubsteps.length } : undefined}
-      dots={!expert}
+      tip={stage.id === "orientation" && shownSubsteps.length > 1 ? { index: shownPosition.index + 1, count: shownSubsteps.length } : undefined}
+      dots={false}
     />
   );
   const guideState = { "data-core-ux-guide-substep": substep.id, "data-core-ux-guide-kind": substep.kind, "data-core-ux-guide-review": reading ? "" : undefined };
@@ -796,8 +761,8 @@ export function GuidedStepLayer() {
           summary={{ label: `Step ${route.findIndex((entry) => entry.id === stage.id) + 1} · ${stage.title}`, line: hint ?? title, primary }}
           onClose={closeGuide}
           avoid={anchor}
-          reserveSpace={!expert}
-          strict={expert}
+          reserveSpace={false}
+          strict
         >
           {card}
         </GuideBar>
@@ -809,7 +774,7 @@ export function GuidedStepLayer() {
       {anchor && !elsewhere ? <Spotlight target={anchor} /> : null}
       <AnchoredCard
         target={virtualRef}
-        keepOffSidebar={expert}
+        keepOffSidebar
         anchorKey={`${anchorKey}:${elsewhere}`}
         side={popoverSide}
         // From the navigation: level with its lower end, clear of page titles and header actions.
@@ -844,7 +809,7 @@ function useNarrowViewport() {
 }
 
 /**
- * Refined R (R-O): areas a guide must never cover: tabs, form fields, the form's own primary actions,
+ * Areas a guide must never cover: tabs, form fields, the form's own primary actions,
  * the phone navigation button, breadcrumbs and suggested questions. Elements inside the guide's own
  * target do not count (the card already avoids the target itself).
  */
@@ -878,7 +843,7 @@ function sidebarOverlap(target: { getBoundingClientRect: () => DOMRect } | null)
 
 /** The guide card beside its target (the app's Popover: it stays on screen and flips only when needed). */
 function AnchoredCard({ target, anchorKey, side, align = "start", label, state, onEscape, children, keepOffSidebar = false }: {
-  /** Refined R: the card stays inside the page area (never over the navigation). */
+  /** The card stays inside the page area (never over the navigation). */
   keepOffSidebar?: boolean;
   target: { current: { getBoundingClientRect: () => DOMRect; contextElement: Element } | null };
   anchorKey: string;
@@ -927,9 +892,9 @@ function AnchoredCard({ target, anchorKey, side, align = "start", label, state, 
  */
 function GuideBar({ children, collapsed, onCollapsedChange, state, summary, onClose, avoid, reserveSpace = true, strict = false }: {
   children: ReactNode;
-  /** Refined R (R-O): never over the target or a no-go area; folds to one line when nothing is free. */
+  /** Never over the target or a no-go area; folds to one line when nothing is free. */
   strict?: boolean;
-  /** Adds room at the page end for the bar. Off in Refined R: the page layout never changes. */
+  /** Adds room at the page end for the bar. Off in the page layout never changes. */
   reserveSpace?: boolean;
   /** The framed element: when it is in the lower half of the screen (a chat composer), the bar moves to the top. */
   avoid?: Element | null;
@@ -1135,7 +1100,7 @@ function Spotlight({ target, include }: { target: Element; include?: Element | n
         width: box.width + pad * 2,
         height: box.height + pad * 2,
         // Expert layout: a lighter dim, so the page stays readable around the highlighted target.
-        boxShadow: `0 0 0 2px var(--luxia-purple-50, #8E63EB), 0 0 0 100vmax rgba(24, 14, 44, ${isExpertLayout() ? 0.16 : 0.3})`,
+        boxShadow: `0 0 0 2px var(--luxia-purple-50, #8E63EB), 0 0 0 100vmax rgba(24, 14, 44, 0.16)`,
       }}
     />
   );

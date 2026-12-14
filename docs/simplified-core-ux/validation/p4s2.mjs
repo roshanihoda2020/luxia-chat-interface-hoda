@@ -1,4 +1,4 @@
-// P4-S2 · Project selection (preview variant e), updated for the contextual sidebar: the Projects row opens the
+// P4-S2 · Project selection, updated for the contextual sidebar: the Projects row opens the
 // Projects panel inline (pushes the content, no overlay), the panel is complete (each Project once: Pinned,
 // Recently opened, the others A–Z, one ✓ on the current Project), searchable with a count, closes on Esc with focus
 // returned, leads to the existing Projects page (the Projects row is then the selected row), and a pick opens the
@@ -10,7 +10,7 @@ const out = process.argv[2];
 let n = 0;
 const b = await openBrowser({ port: 9852, outDir: out, user: "user-05", width: 1440, height: 900 });
 const shot = (name) => b.shot(`p4s2-${String(++n).padStart(2, "0")}-${name}`);
-const E = "?core-ux=preview&ux=e";
+const E = "";
 const S = "[data-unified-sidebar]";
 const PANEL = "[role=navigation][aria-label='Projects']";
 const key = async (k, code, vk) => { await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: k, code, windowsVirtualKeyCode: vk, ...(k === "Enter" ? { text: "\r" } : {}) }); await b.send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk }); await sleep(350); };

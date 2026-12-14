@@ -55,25 +55,12 @@ export const ENABLE_TAB_POLISH = true;
 /** True only when all three flags are on. */
 export const TAB_POLISH_ACTIVE = CHROME_TAB_STATES_ACTIVE && ENABLE_TAB_POLISH;
 
-/**
- * Open tabs menu (needs the Chrome-states flags): a "Search open tabs" chevron pinned at the start of the
- * strip, listing every open tab (OpenTabsMenu.tsx). Its width and corner clearance are reserved before
- * tab widths are computed. Disable: set ENABLE_OPEN_TABS_MENU to false (strip returns to the polish
- * baseline). Remove: delete OpenTabsMenu.tsx, the `.lx-ctabs--menu` section at the end of
- * connectedWorkspaceTabs.css, the `openTabsMenu` entry below and the lines marked
- * `[connected-tabs experiment · open tabs menu]` in app-sections/ChatContentSection.tsx.
- */
-export const ENABLE_OPEN_TABS_MENU = true;
-export const OPEN_TABS_MENU_ACTIVE = CHROME_TAB_STATES_ACTIVE && ENABLE_OPEN_TABS_MENU;
-
 /** Class names used by the experiment (all styles live in connectedWorkspaceTabs.css). */
 export const CONNECTED_TABS = {
   /** Chrome-like inactive / hover states on the strip (sub-experiment). */
   chromeStates: "lx-ctabs--chrome",
   /** Final polish on the strip (minimal Add tab button). */
   polish: "lx-ctabs--polish",
-  /** Open tabs menu at the start of the strip. */
-  openTabsMenu: "lx-ctabs--menu",
   /** Chat page root: colour tokens + surrounding page surface. */
   root: "lx-ctabs-root",
   /** The tab strip. */
@@ -90,6 +77,5 @@ export const CONNECTED_TABS = {
 export function connectedTabsClass(name: keyof typeof CONNECTED_TABS): string {
   if (name === "chromeStates") return CHROME_TAB_STATES_ACTIVE ? CONNECTED_TABS.chromeStates : "";
   if (name === "polish") return TAB_POLISH_ACTIVE ? CONNECTED_TABS.polish : "";
-  if (name === "openTabsMenu") return OPEN_TABS_MENU_ACTIVE ? CONNECTED_TABS.openTabsMenu : "";
   return ENABLE_CONNECTED_WORKSPACE_TABS ? CONNECTED_TABS[name] : "";
 }

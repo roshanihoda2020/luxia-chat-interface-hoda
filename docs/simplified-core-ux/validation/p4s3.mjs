@@ -1,4 +1,4 @@
-// P4-S3 · v3.1 original Secondary Sidebar panels in the preview (variant e): the › on each collection opens
+// P4-S3 · v3.1 original Secondary Sidebar panels in the preview: the › on each collection opens
 // its original panel inline (content is pushed, never covered), one panel at a time, it stays open after a
 // pick, Esc and × close it and return focus. Exactly one filled row across sidebar and panel (the panel
 // carries it when it lists the current item; the parent page is brighter, unfilled). Entering a chat at
@@ -10,7 +10,7 @@ const out = process.argv[2];
 let n = 0;
 const b = await openBrowser({ port: 9853, outDir: out, user: "user-05", width: 1440, height: 900 });
 const shot = (name) => b.shot(`p4s3-${String(++n).padStart(2, "0")}-${name}`);
-const E = "?core-ux=preview&ux=e";
+const E = "";
 const S = "[data-unified-sidebar]";
 const path = () => b.ev("location.pathname");
 const key = async (k, code, vk) => { await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: k, code, windowsVirtualKeyCode: vk, ...(k === "Enter" ? { text: "\r" } : {}) }); await b.send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk }); await sleep(400); };

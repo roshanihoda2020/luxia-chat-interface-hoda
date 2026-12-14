@@ -1,4 +1,4 @@
-// P2-M2 · Finding and switching Projects (preview variant e), updated for the contextual sidebar. The guarantees
+// P2-M2 · Finding and switching Projects, updated for the contextual sidebar. The guarantees
 // are unchanged: every Project is reachable with the keyboard and a result count, the surface closes without side
 // effects and returns focus, Recently opened follows the visit order across a reload, one current row, and phones
 // get a full-height surface. Contextual sidebar: the Projects panel is the one Project collection and switcher
@@ -10,7 +10,7 @@ const out = process.argv[2];
 let n = 0;
 const b = await openBrowser({ port: 9813, outDir: out, user: "user-05", width: 1440, height: 900 });
 const shot = (name) => b.shot(`p2m2-${String(++n).padStart(2, "0")}-${name}`);
-const E = "?core-ux=preview&ux=e";
+const E = "";
 const S = "[data-unified-sidebar]";
 const PANEL = "[role=navigation][aria-label='Projects']";
 const TOTAL = 48; // the test dataset's Projects for user-05

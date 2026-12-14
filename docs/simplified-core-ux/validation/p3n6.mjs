@@ -1,4 +1,4 @@
-// P3-N6 · Project selection opens the Overview (preview variant e). Owner decision of 13 Dec 2026 (M1): selecting a
+// P3-N6 · Project selection opens the Overview. Owner decision of 13 Dec 2026 (M1): selecting a
 // Project as a destination always opens its Overview, from every entry point. Contextual sidebar entry points: the
 // Projects panel (from the Projects row), the same panel from the CURRENT PROJECT identity (switching), and a
 // Project in Recent Activity. Work resumes only from an explicit chat or resource (Search, the Chats panels, Recent
@@ -10,7 +10,7 @@ const out = process.argv[2];
 let n = 0;
 const b = await openBrowser({ port: 9828, outDir: out, user: "user-05", width: 1440, height: 900 });
 const shot = (name) => b.shot(`p3n6-${String(++n).padStart(2, "0")}-${name}`);
-const E = "?core-ux=preview&ux=e";
+const E = "";
 const S = "[data-unified-sidebar]", PP = "[role=navigation][aria-label='Projects']", SEARCH = "[role=navigation][aria-label='Search']";
 const path = () => b.ev("location.pathname");
 const key = async (k, code, vk) => { await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: k, code, windowsVirtualKeyCode: vk, ...(k === "Enter" ? { text: "\r" } : {}) }); await b.send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk }); await sleep(400); };

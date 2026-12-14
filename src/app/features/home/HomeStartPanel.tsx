@@ -24,7 +24,7 @@ import {
   CommandList,
 } from "@/app/components/ui/command";
 import { ChatSendButton } from "@/app/features/shared/ChatSendButton";
-import { LuxiaAiIcon, LuxiaProjectsIcon } from "@/assets/icons";
+import { LuxiaAiIcon } from "@/assets/icons";
 import { canCreateConstellation } from "@/app/features/permissions";
 import { HomeAssistantConversation, LuxiaDemoBadge, type HomeAssistantCompactState, type HomeAssistantView } from "./HomeAssistantConversation";
 import {
@@ -52,7 +52,6 @@ import { LuxiaAiDeleteDialog, LuxiaAiRenameDialog } from "@/app/features/luxia-a
 import type { HomeProjectCard } from "./types";
 import { HomeProjectConversation, OpenFullChatButton, type HomeProjectChatController } from "./HomeProjectChat";
 import { HomeAskContextIndicator, HomeAskContextPicker, type HomeAskPickerStep } from "./HomeAskContextPicker";
-import { useCoreUxPreview } from "@/app/features/core-ux/previewMode";
 import { knowledgeExplanation } from "@/app/features/core-ux/UnifiedContextControl";
 import type { KnowledgeContextOption } from "@/app/features/chat-context/ComposerContextRow";
 import { ResponseActionButton } from "@/app/features/chat/ResponseActionsFooter";
@@ -121,12 +120,8 @@ const REFINED_PLUS_ITEM = "items-center gap-2.5 rounded-[10px] px-2.5 py-2";
  * The composer "+" menu (bottom-left, as in other chat apps): Attach file, then the Tools.
  * Built on the app's dropdown menu, so keyboard, Escape and focus return are the standard ones.
  */
-function ComposerPlusMenu({ attachHint, askProject, verifai, onWritingAssistant, refined = false, className = "", hideAskProject = false }: {
+function ComposerPlusMenu({ attachHint, verifai, onWritingAssistant, refined = false, className = "" }: {
   attachHint: string;
-  /** Simplified Core UX: the visible context control replaces "Ask Project" here. */
-  hideAskProject?: boolean;
-  /** "Ask Project": choose a Project, then its Galaxy or a Constellation, for this conversation. */
-  askProject: PlusMenuAction;
   verifai: PlusMenuAction | null;
   onWritingAssistant?: () => void;
   /** Refined card: tinted round trigger, "Tools and attachments", one-line rows (hint only when unavailable). */
@@ -176,9 +171,6 @@ function ComposerPlusMenu({ attachHint, askProject, verifai, onWritingAssistant,
         <DropdownMenuItem disabled className={refined ? REFINED_PLUS_ITEM : PLUS_ITEM} data-home-ask-plus-item="attach">
           {row(<Paperclip size={16} />, "Attach files", attachHint, false)}
         </DropdownMenuItem>
-        {hideAskProject ? null : <DropdownMenuItem disabled={!askProject.onSelect} onSelect={handOffSelect(askProject)} className={refined ? REFINED_PLUS_ITEM : PLUS_ITEM} data-home-ask-plus-item="ask-project">
-          {row(<LuxiaProjectsIcon size={16} color="currentColor" />, "Ask Project", askProject.hint, Boolean(askProject.onSelect))}
-        </DropdownMenuItem>}
         {verifai || onWritingAssistant ? (
           <>
             <DropdownMenuSeparator className="my-1" />
@@ -371,9 +363,8 @@ export function HomeStartPanel({
   const [view, setView] = useState<HomeAssistantView>("open");
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const aiMode = mode === "luxia-ai";
-  const coreUxPreview = useCoreUxPreview();
-  // Simplified Core UX: the getting-started questions give way for established users.
-  const showStarters = aiMode && messages.length === 0 && !pending && !(coreUxPreview && established);
+  // The getting-started questions give way for established users.
+  const showStarters = aiMode && messages.length === 0 && !pending && !(established);
   const pc = !aiMode && project && projectChat ? projectChat(project.id) : null;
   const hasKnowledge = pc ? pc.options.length > 0 : Boolean(project && project.constellationCount > 0);
   const canAsk = aiMode
@@ -508,9 +499,6 @@ export function HomeStartPanel({
    * Chat's Verify Review dialog for the chosen Project and Constellation/Galaxy (its own access rule);
    * without a context the user is guided to choose an eligible one first. Hidden when the user can't run it.
    */
-  const plusAskProject: PlusMenuAction = projects.length > 0 && projectChat
-    ? { onSelect: () => openPicker("project"), hint: "Choose a Project, then its Galaxy or a Constellation" }
-    : { hint: canCreateProject ? "Create a Project first" : "Ask an admin to invite you to a Project" };
   const plusVerifai: PlusMenuAction | null = aiMode
     ? (canRunVerifai && projects.length > 0 && projectChat ? { onSelect: () => openPicker("project", "verifai"), hint: "Choose a Project and Constellation, then check a document here" } : null)
     : pc && pc.options.length > 0
@@ -890,7 +878,7 @@ export function HomeStartPanel({
         data-history-hidden={historyHidden ? "" : undefined}
       >
       <div
-        className={`relative isolate min-w-0 rounded-[24px] border px-4 ${coreUxPreview ? "pb-5 pt-5 sm:px-8 sm:pb-6 sm:pt-6" : "pb-6 pt-5 sm:px-8 sm:pb-8 sm:pt-7"} @[900px]/homehero:px-10 ${HOME_HEADER_INSET}`}
+        className={`relative isolate min-w-0 rounded-[24px] border px-4 ${"pb-5 pt-5 sm:px-8 sm:pb-6 sm:pt-6"} @[900px]/homehero:px-10 ${HOME_HEADER_INSET}`}
         style={{
           borderColor: SOFT_BORDER,
           background: [
@@ -934,7 +922,7 @@ export function HomeStartPanel({
           </div>
         ) : null}
         {!inlineConversation ? (
-          <div className={`${coreUxPreview ? "mb-3" : "mb-4"} ${HOME_HEADER_ROW}`} data-home-hero-identity="" data-home-header-row="hero">
+          <div className={`${"mb-3"} ${HOME_HEADER_ROW}`} data-home-hero-identity="" data-home-header-row="hero">
             <span
               aria-hidden
               className="flex size-10 shrink-0 items-center justify-center rounded-[12px] border"
@@ -953,7 +941,7 @@ export function HomeStartPanel({
         >
           {aiMode || project ? "What would you like to find out?" : "You're not in a Project yet"}
         </h2>}
-        {!inlineConversation && !(coreUxPreview && established) ? (
+        {!inlineConversation && !(established) ? (
           <p className="mt-2 max-w-[600px] luxia-type-body-default" style={{ color: "var(--luxia-text-secondary)" }} data-home-hero-description="">
             {aiMode
               ? "Get instant answers, explore capabilities, and learn how to make the most of Luxia."
@@ -975,16 +963,16 @@ export function HomeStartPanel({
           canAddKnowledge={(projectId) => Boolean(onOpenConstellations && canCreateConstellation(projects.find((entry) => entry.id === projectId)?.viewerProjectRole))}
           onAddKnowledge={onOpenConstellations}
           onCommit={commitContext}
-          anchorSelector={coreUxPreview ? "[data-core-ux-home-context], [data-home-ask-context-indicator]" : undefined}
-          general={coreUxPreview ? { label: "Luxia help", description: "Questions about using Luxia", selected: aiMode, onSelect: removeContext } : undefined}
-          guidance={coreUxPreview ? () => (
+          anchorSelector="[data-core-ux-home-context], [data-home-ask-context-indicator]"
+          general={{ label: "Luxia help", description: "Questions about using Luxia", selected: aiMode, onSelect: removeContext }}
+          guidance={() => (
             <p className="px-2.5 pb-1.5 pt-0.5 luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }} data-core-ux-context-guidance="">{knowledgeExplanation()}</p>
-          ) : undefined}
+          )}
         >
         <div
           // scroll-mt: when the app scrolls the chat into view (resume, expand), phones (< 768px, where the
           // shared navigation opener floats top-left) stop it below that button instead of under it.
-          className={`${inlineConversation ? "" : coreUxPreview ? "mt-4 " : "mt-6 "}min-w-0 scroll-mt-4 rounded-[20px] border transition-[border-color,box-shadow] duration-200 ${COMPOSER_EASE} motion-reduce:transition-none max-md:scroll-mt-[68px] ${cardRegions ? "p-0" : refined ? "p-2.5 sm:p-3" : "px-3 pb-3 pt-3 sm:px-5 sm:pb-4 sm:pt-4"}`}
+          className={`${inlineConversation ? "" : "mt-4 "}min-w-0 scroll-mt-4 rounded-[20px] border transition-[border-color,box-shadow] duration-200 ${COMPOSER_EASE} motion-reduce:transition-none max-md:scroll-mt-[68px] ${cardRegions ? "p-0" : refined ? "p-2.5 sm:p-3" : "px-3 pb-3 pt-3 sm:px-5 sm:pb-4 sm:pt-4"}`}
           style={{
             // Refined, no conversation: the card IS the composer box (tinted), so there is one border only.
             background: refined && !inlineConversation ? COMPOSER_BOX_BG : "var(--luxia-surface)",
@@ -1070,8 +1058,6 @@ export function HomeStartPanel({
               <ComposerPlusMenu
                 refined={refined}
                 attachHint="Not available in chat yet"
-                askProject={plusAskProject}
-                hideAskProject={coreUxPreview}
                 verifai={plusVerifai}
                 onWritingAssistant={assistant.actions["writing-assistant"]}
                 className={refined ? "@max-[519px]:mt-2.5 @max-[519px]:[grid-area:plus]" : ""}
@@ -1083,7 +1069,7 @@ export function HomeStartPanel({
               className={`flex min-w-0 flex-1 items-center gap-2${pc ? " flex-wrap" : ""} ${refined ? "@max-[519px]:contents" : ""}`}
               data-home-ask-contexts=""
             >
-              {coreUxPreview && aiMode && inputEnabled && projects.length > 0 && projectChat ? (
+              {aiMode && inputEnabled && projects.length > 0 && projectChat ? (
                 <button
                   type="button"
                   onClick={() => openPicker("project")}
@@ -1183,7 +1169,7 @@ export function HomeStartPanel({
           <div
             role="group"
             aria-label="Suggested questions"
-            className={`${coreUxPreview ? "mt-4" : "mt-5"} flex min-w-0 flex-wrap gap-2.5 sm:gap-3`}
+            className={`${"mt-4"} flex min-w-0 flex-wrap gap-2.5 sm:gap-3`}
             data-home-ai-starters=""
           >
             {suggestions.map((suggestion, index) => {

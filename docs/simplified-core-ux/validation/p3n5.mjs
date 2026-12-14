@@ -1,4 +1,4 @@
-// P3-N5 · Sidebar stability (preview variant e), updated for the contextual sidebar (CURRENT PROJECT with all eight
+// P3-N5 · Sidebar stability, updated for the contextual sidebar (CURRENT PROJECT with all eight
 // pages; global pages with Projects, Chats and Recent Activity). Kept guarantees: switching a Project or reloading
 // changes only the identity text and the one current row; no row moves, the sidebar never scrolls by itself,
 // nothing is inserted or evicted; one flat current row; Recent Activity never reorders under the pointer; Home stays
@@ -9,7 +9,7 @@ const out = process.argv[2];
 let n = 0;
 const b = await openBrowser({ port: 9825, outDir: out, user: "user-05", width: 1440, height: 900 });
 const shot = (name) => b.shot(`p3n5-${String(++n).padStart(2, "0")}-${name}`);
-const E = "?core-ux=preview&ux=e";
+const E = "";
 const S = "[data-unified-sidebar]";
 const PF = "[role=navigation][aria-label='Projects']";
 const key = async (k, code, vk) => { await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: k, code, windowsVirtualKeyCode: vk, ...(k === "Enter" ? { text: "\r" } : {}) }); await b.send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk }); await sleep(400); };

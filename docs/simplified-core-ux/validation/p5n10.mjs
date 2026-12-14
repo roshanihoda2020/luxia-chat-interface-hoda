@@ -1,13 +1,13 @@
 // P5-N10 · A chat answer never names a private Data Source the user can't access. Constellation name 01 (project-01)
 // connects "Data source name 04", user-03's private source. user-05 (Analyst in project-01, no grant) must see
 // "Private Data Source"; the organizational source keeps its name. Using the Constellation still needs only Project
-// membership (unchanged rule). Runs in the preview and in Original mode.
+// membership (unchanged rule).
 // Usage: node p5n10.mjs <outDir>
 import { openBrowser, sleep } from "./lib.mjs";
 const out = process.argv[2];
 const b = await openBrowser({ port: 9879, outDir: out, user: "user-05", width: 1440, height: 900 });
 
-for (const [mode, query] of [["preview", "?core-ux=preview&ux=e"], ["original", "?core-ux=original"]]) {
+for (const [mode, query] of [["chat", ""]]) {
   await b.go("/projects/project-01/constellations/con1/chats/chat-01" + query, 3200);
   const box = "textarea";
   b.ok(await b.ev(`!!document.querySelector("${box}")`), `${mode}: the chat composer is available (membership is enough to use the Constellation)`);
@@ -26,7 +26,7 @@ for (const [mode, query] of [["preview", "?core-ux=preview&ux=e"], ["original", 
 }
 // Constellation Settings (Data Sources and Access): the same rule for the connected source list and access rows.
 for (const tab of ["connected-data-sources", "access"]) {
-  await b.go(`/projects/project-01/constellations/con1/settings?tab=${tab}&core-ux=preview&ux=e`, 3200);
+  await b.go(`/projects/project-01/constellations/con1/settings?tab=${tab}`, 3200);
   const page = await b.ev(`document.body.innerText`);
   b.ok(!/Data source name 04/.test(page), `Constellation Settings (${tab}): user-03's private source is not named`);
   b.ok(/Private Data Source/.test(page), `Constellation Settings (${tab}): it reads "Private Data Source"`);

@@ -1,4 +1,4 @@
-// P3-N1 · Dismissing a temporary surface never activates what is underneath (preview variant e).
+// P3-N1 · Dismissing a temporary surface never activates what is underneath.
 // Contextual sidebar: the temporary surface is Search (the global chat search the Search row and ⌘K open); the
 // resource panels (Projects, a Project's Chats, Constellations, …) stay open beside the page, as in the original.
 // The outside press lands on a real link (a Chat card on the Project Overview); the page must not move.
@@ -9,7 +9,7 @@ const out = process.argv[2];
 let n = 0;
 const b = await openBrowser({ port: 9821, outDir: out, user: "user-05", width: 1440, height: 900 });
 const shot = (name) => b.shot(`p3n1-${String(++n).padStart(2, "0")}-${name}`);
-const E = "?core-ux=preview&ux=e";
+const E = "";
 const S = "[data-unified-sidebar]";
 const linkPoint = () => b.ev(`(() => { const e = document.elementFromPoint(1000, 380); return e && /Chat name 01/.test(e.closest("li, a, button, [role=button], [class*=card]")?.innerText || e.innerText || "") ? { x: 1000, y: 380 } : null; })()`);
 const press = async (p) => {

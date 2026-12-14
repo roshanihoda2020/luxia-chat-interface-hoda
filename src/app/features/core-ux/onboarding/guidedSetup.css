@@ -1,4 +1,4 @@
-/* Simplified Core UX · the element a guide step points at carries [data-core-ux-guide-target] as a
+/* The element a guide step points at carries [data-core-ux-guide-target] as a
    marker only. The ring and the soft dim around it are drawn by the guide's Spotlight
    (GuidedSetup.tsx), which follows the element as it moves, scrolls and resizes, so the element
    itself is never restyled (no layout shift). */

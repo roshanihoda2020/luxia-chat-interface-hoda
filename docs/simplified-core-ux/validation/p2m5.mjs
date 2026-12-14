@@ -1,4 +1,4 @@
-// P2-M5 · Chat environment (preview variant e): the in-chat picker changes knowledge only (Home keeps its
+// P2-M5 · Chat environment: the in-chat picker changes knowledge only (Home keeps its
 // Project step), the Capsule names the knowledge as plain text and has no second settings entry, the header
 // says "View settings" only for fully read-only roles, the Galaxy panel is named "Galaxy" with the real
 // Constellation count, and the Create Chat form shows a fixed Project as text. (Home's picker is unchanged:
@@ -9,7 +9,7 @@ const out = process.argv[2];
 let n = 0;
 const b = await openBrowser({ port: 9820, outDir: out, user: "user-05", width: 1440, height: 900 });
 const shot = (name) => b.shot(`p2m5-${String(++n).padStart(2, "0")}-${name}`);
-const E = "?core-ux=preview&ux=e";
+const E = "";
 const key = async (k, code, vk) => { await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: k, code, windowsVirtualKeyCode: vk }); await b.send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk }); };
 
 // 1 · In a chat: knowledge only.

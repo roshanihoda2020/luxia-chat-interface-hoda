@@ -39,7 +39,7 @@ export async function openBrowser({ port, outDir, user = "user-05", width = 1440
   const send = (method, params = {}) => new Promise((res) => { const i = ++id; pending.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
   const ev = async (expression) => { const r = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }); if (r.result?.exceptionDetails) console.log("EVAL ERR", r.result.exceptionDetails.exception?.description?.split("\n")[0]); return r.result?.result?.value; };
   await send("Page.enable"); await send("Runtime.enable");
-  await send("Page.addScriptToEvaluateOnNewDocument", { source: `try{localStorage.setItem("luxia.prototype-signed-in.v1","1");localStorage.setItem("luxia.prototype-demo-identity.v1",${JSON.stringify(user)});localStorage.setItem("luxia-home-visited:v1:user:"+${JSON.stringify(user)},"true");${process.env.UX ? `if(!new URLSearchParams(location.search).get("ux"))sessionStorage.setItem("luxia-core-ux-variant",${JSON.stringify(process.env.UX)});` : ""}}catch(e){}` });
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: `try{localStorage.setItem("luxia.prototype-signed-in.v1","1");localStorage.setItem("luxia.prototype-demo-identity.v1",${JSON.stringify(user)});localStorage.setItem("luxia-home-visited:v1:user:"+${JSON.stringify(user)},"true");}catch(e){}` });
   let innerHeightCache = height;
   const viewport = async (w, h = height) => { innerHeightCache = h; return send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 }); };
   await viewport(width);
@@ -66,8 +66,18 @@ export async function openBrowser({ port, outDir, user = "user-05", width = 1440
   const type = async (selector, text) => ev(`(()=>{const e=document.querySelector(${JSON.stringify(selector)}); if(!e) return false; e.focus(); const proto=e.tagName==="TEXTAREA"?HTMLTextAreaElement.prototype:HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto,"value").set.call(e, ${JSON.stringify(text)}); e.dispatchEvent(new Event("input",{bubbles:true})); return true})()`);
   const enter = async (selector) => ev(`document.querySelector(${JSON.stringify(selector)}).dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}))`);
   const realKeys = () => ev(`JSON.stringify(Object.fromEntries(Object.keys(localStorage).filter(k=>!k.includes("tools-concept")).sort().map(k=>[k,localStorage.getItem(k)])))`);
+  // Account menu › Prototype tools (Restart first-time demo, Return to …). Phones open the navigation drawer first.
+  const prototypeTool = async (selector) => {
+    const phone = await ev(`(()=>{const o=document.querySelector("[data-luxia-nav-opener]");if(!o)return false;const r=o.getBoundingClientRect();return r.width>0&&r.right>0&&r.left<innerWidth})()`);
+    if (phone) { await ev(`document.querySelector("[data-luxia-nav-opener]").click()`); await sleep(900); }
+    await click('[aria-label^="Account menu"]'); await sleep(600);
+    const done = await click(selector); await sleep(1200);
+    // A phone drawer left open after the action is closed, so the page starts as a person would see it.
+    if (phone && await ev(`!!document.querySelector("[data-luxia-nav-opener][aria-expanded=true]")`)) { await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(500); }
+    return done;
+  };
   let pass = 0, fail = 0;
   const ok = (cond, label, detail) => { if (cond) pass++; else { fail++; console.log("FAIL", label, detail === undefined ? "" : JSON.stringify(detail).slice(0, 400)); } };
   const done = () => { console.log(JSON.stringify({ pass, fail, errors: errors.slice(0, 8) })); ws.close(); proc.kill(); return fail; };
-  return { send, ev, go, shot, click, clickText, type, enter, viewport, realKeys, ok, done, errors };
+  return { send, ev, go, shot, click, clickText, type, enter, viewport, realKeys, prototypeTool, ok, done, errors };
 }

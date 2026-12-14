@@ -1,6 +1,5 @@
-// M6c · Refined R chat entry points (preview variant e). Chat Tabs list only the chats the user
-// opened, plus pinned chats and the Galaxy (not every chat in the Project); closing and reopening keep working; variant b keeps its
-// tabs. The Home context picker lists Projects that cannot answer yet last (still visible), and the
+// M6c · Refined R chat entry points. Chat Tabs list only the chats the user
+// opened, plus pinned chats and the Galaxy (not every chat in the Project); closing and reopening keep working. The Home context picker lists Projects that cannot answer yet last (still visible), and the
 // Galaxy context explains itself ("All knowledge you can access in this Project").
 // Usage: node m6c.mjs <outDir>
 import { openBrowser, sleep } from "./lib.mjs";
@@ -9,14 +8,9 @@ const b = await openBrowser({ port: 9795, outDir: out, user: "user-05", width: 1
 let n = 0; const shot = (name) => b.shot(`m6c-${String(++n).padStart(2, "0")}-${name}`);
 const tabs = () => b.ev(`[...document.querySelectorAll("[data-chat-tab] [data-chat-tab-name]")].map((t)=>t.getAttribute("data-chat-tab-name"))`);
 
-// Variant b: every chat of the Project is a tab (checkpoint behaviour).
-await b.go("/chats/chat-01?core-ux=preview&ux=b", 2500);
-const tabsB = await tabs();
-b.ok(tabsB.length > 2, "variant b: the Project's chats are all tabs", tabsB);
-
-// Variant e: what the user opened, plus pinned chats. The Galaxy has a tab only once opened (Phase 2, D19).
+// What the user opened, plus pinned chats. The Galaxy has a tab only once opened (Phase 2, D19).
 const kept = (list) => list.filter((x) => !/Chat name 02|Chat name 03/.test(x));
-await b.go("/chats/chat-02?core-ux=preview&ux=e", 2500);
+await b.go("/chats/chat-02", 2500);
 let t = await tabs();
 b.ok(t.length < tabsB.length && t.some((x) => /Chat name 02/.test(x)) && !t.some((x) => /Chat name 03/.test(x)), "e: a chat opened from a link is a tab; unopened, unpinned chats are not", t);
 b.ok(t.some((x) => /Chat name 01/.test(x)) && !t.some((x) => /galaxy/i.test(x)), "e: pinned chats keep their tab; the unopened Galaxy has none", t);

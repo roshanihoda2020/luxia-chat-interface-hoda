@@ -4,7 +4,7 @@
 // Usage: node p5d2.mjs <outDir>
 import { openBrowser, sleep } from "./lib.mjs";
 const out = process.argv[2];
-const Q = "?core-ux=preview&ux=e";
+const Q = "";
 const S = "nav[data-unified-sidebar]", PR = "[role=navigation][aria-label=Projects]";
 const NOTICE = "This chat isn't available.";
 let failed = 0;

@@ -1,4 +1,3 @@
-import { useCoreUxPreview } from "@/app/features/core-ux/previewMode";
 import {
   Fragment,
   useEffect,
@@ -749,7 +748,6 @@ export function LuxiaPageHeader({
     </div>
   );
 
-  const coreUxPreview = useCoreUxPreview();
   const actionNodes = [
     {
       key: "primary-action",
@@ -783,9 +781,9 @@ export function LuxiaPageHeader({
       style={style}
     >
       <div className="flex w-full min-w-0 flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        {/* Simplified Core UX: the title keeps a readable width (16rem); on narrow screens the
+        {/* The title keeps a readable width (16rem); on narrow screens the
             actions wrap below it instead of squeezing the title and breadcrumb. */}
-        <div className={coreUxPreview ? "min-w-0 flex-1 basis-64" : "min-w-0 flex-1"}>
+        <div className="min-w-0 flex-1 basis-64">
           {showBack ? (
             // [←] PAGE TYPE — Back first, then the page type (spacing only, no divider); the row
             // keeps its 16px height, and the arrow lines up with the title's left edge.

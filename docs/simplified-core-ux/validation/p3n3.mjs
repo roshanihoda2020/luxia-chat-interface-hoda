@@ -1,4 +1,4 @@
-// P3-N3 · Finding a Project and a chat (preview variant e), updated for the contextual sidebar. The guarantees are
+// P3-N3 · Finding a Project and a chat, updated for the contextual sidebar. The guarantees are
 // unchanged: labelled entry points; a titled surface with its scope; complete results with a count; keyboard
 // selection; dismissal that never activates the page; Search reaches conversations never opened before and leads
 // to the full All chats page; a Project's own Chats panel is scoped to that Project; phones get a full-height
@@ -10,7 +10,7 @@ const out = process.argv[2];
 let n = 0;
 const b = await openBrowser({ port: 9823, outDir: out, user: "user-05", width: 1440, height: 900 });
 const shot = (name) => b.shot(`p3n3-${String(++n).padStart(2, "0")}-${name}`);
-const E = "?core-ux=preview&ux=e";
+const E = "";
 const S = "[data-unified-sidebar]";
 const PP = "[role=navigation][aria-label='Projects']", SR = "[role=navigation][aria-label='Search']", PC = "[role=navigation][aria-label='Chats']";
 const key = async (k, code, vk) => { await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: k, code, windowsVirtualKeyCode: vk, ...(k === "Enter" ? { text: "\r" } : {}) }); await b.send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk }); await sleep(350); };

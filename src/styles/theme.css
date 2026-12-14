@@ -595,7 +595,7 @@
     font-weight: 700;
   }
 
-  /* Simplified Core UX sidebar rows (preview only). Requests 500; the loaded Nunito weights are
+  /* Sidebar rows. Requests 500; the loaded Nunito weights are
      400/600/700/800, so it renders at 400 until the design system adds 500 (adding it globally would
      change existing text that already asks for 500). Selected and current rows use 600. */
   .luxia-type-nav-item {

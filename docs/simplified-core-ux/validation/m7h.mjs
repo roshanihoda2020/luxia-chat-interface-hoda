@@ -10,7 +10,7 @@ const KEY = "luxia-home-layout:v1:user-05";
 const widths = () => b.ev(`Object.fromEntries([...document.querySelectorAll("[data-home-tile-type]:not([hidden])")].map((e)=>[e.getAttribute("data-home-tile-type"), Math.round(e.getBoundingClientRect().width)]))`);
 
 // H1 · expert default.
-await b.go("/?core-ux=preview&ux=e", 3000);
+await b.go("/", 3000);
 let w = await widths();
 b.ok(!w["chats-collection"] && w["chat"] && w["projects-collection"] && w["chat"] / w["projects-collection"] > 0.4 && w["chat"] / w["projects-collection"] < 0.6, "e: the latest chat (Medium) beside Projects (Two-thirds); no second Recent list", w);
 b.ok(/Chat name 01/.test(await b.ev(`document.querySelector('[data-home-tile-type="chat"]')?.innerText ?? ""`)) && /Continue chat/.test(await b.ev(`document.querySelector('[data-home-tile-type="chat"]')?.innerText ?? ""`)), "e: the tile continues the most recent chat");
@@ -25,15 +25,10 @@ for (const [vw, vh] of [[1280, 720], [1024, 768], [390, 844]]) {
 }
 await b.viewport(1440, 900); await sleep(700);
 
-// Variant b keeps its checkpoint default (two equal Large tiles first).
-await b.go("/?core-ux=preview&ux=b", 3000);
-w = await widths();
-b.ok(w["chats-collection"] && Math.abs(w["chats-collection"] - w["projects-collection"]) < 4, "b: default unchanged (Projects and Recent chats equal)", w);
-
 // H2 · a saved layout is kept exactly as saved.
 const saved = JSON.stringify({ schemaVersion: 3, tiles: [{ id: "mine-tools", type: "tools-collection", x: 0, y: 0, w: 12, h: 4, config: { surface: "soft" } }], sections: { getStarted: "auto", discover: "shown" } });
 await b.ev(`localStorage.setItem(${JSON.stringify(KEY)}, ${JSON.stringify(saved)})`);
-await b.go("/?core-ux=preview&ux=e", 3000);
+await b.go("/", 3000);
 w = await widths();
 b.ok(Object.keys(w).join() === "tools-collection", "saved layout: only the user's own tile is shown", w);
 // New work: open a chat the sidebar lists, then come back Home (no reload).

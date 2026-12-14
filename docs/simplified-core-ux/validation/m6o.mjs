@@ -1,4 +1,4 @@
-// M6o · Refined R Project Overview (preview variant e): controlled adaptive composition on the
+// M6o · Refined R Project Overview: controlled adaptive composition on the
 // Universal Tile Catalog. Catalog presets only, rows that align without fixed pixel heights, empty
 // tiles at their natural height, no clipped headings (1440, 1280, 200 % text), no Helios in the
 // everyday Overview, one heading style, Add Constellation where it belongs in each state.
@@ -13,7 +13,7 @@ const clippedHeadings = () => b.ev(`[...document.querySelectorAll("[data-project
 const PRESETS = new Set(["small", "medium", "large", "two-thirds", "wide"]);
 
 // Ready, established Project
-await b.go("/projects/project-05?core-ux=preview&ux=e", 2500);
+await b.go("/projects/project-05", 2500);
 let c = await cells();
 b.ok(c.length > 0 && c.every((x) => PRESETS.has(x.preset)), "every Overview tile uses a catalog size preset", c);
 const row1 = c.filter((x) => ["constellations", "chats", "galaxy"].includes(x.tile));
@@ -32,26 +32,26 @@ b.ok(await b.ev(`(()=>{const hs=[...document.querySelectorAll('[data-project-ove
 b.ok(await b.ev(`!!document.querySelector('[data-project-overview-tile="constellations"] [data-home-tile-create]')&&!document.querySelector('[data-project-overview-tile="constellations"] [data-home-empty-primary]')`), "populated: Add Constellation is the compact action in the tile");
 await shot("ready-1440");
 // 1024 and phone: no half-empty rows, no clipped headings
-await vp(1024, 768); await b.go("/projects/project-05?core-ux=preview&ux=e", 2500);
+await vp(1024, 768); await b.go("/projects/project-05", 2500);
 b.ok(await b.ev(`(()=>{const cs=[...document.querySelectorAll("[data-overview-preset]")].filter((c)=>!c.closest("[data-project-overview-later]")).map((c)=>c.getBoundingClientRect());const grid=document.querySelector("[data-project-overview-tiles] > div").getBoundingClientRect();const rows=new Map();cs.forEach((r)=>rows.set(Math.round(r.top),(rows.get(Math.round(r.top))||0)+r.width));return [...rows.values()].every((w)=>w>grid.width-40)})()`), "1024: every row is full (no lone half-width tile)");
 b.ok((await clippedHeadings()).length === 0, "no clipped headings at 1024", await clippedHeadings());
 await shot("ready-1024");
-await vp(390, 844); await b.go("/projects/project-05?core-ux=preview&ux=e", 2500);
+await vp(390, 844); await b.go("/projects/project-05", 2500);
 b.ok((await clippedHeadings()).length === 0, "no clipped headings at 390", await clippedHeadings());
 await shot("ready-390");
-await vp(1280, 720); await b.go("/projects/project-02?core-ux=preview&ux=e", 2500);
+await vp(1280, 720); await b.go("/projects/project-02", 2500);
 b.ok((await clippedHeadings()).length === 0, "no clipped headings at 1280", await clippedHeadings());
 await shot("ready-1280");
 await vp(1440, 900);
 
 // 200 % text: tiles grow with their content, nothing is cut off inside a tile body
-await b.go("/projects/project-05?core-ux=preview&ux=e", 2500);
+await b.go("/projects/project-05", 2500);
 // Retired (Phase 1 correction, P1-5): this check set the root font size to 200%, but the type tokens are
 // in px, so nothing grew and it could not fail. Text-only scaling is not supported yet (tracked as P2-14);
 // browser zoom is covered by m8r (640×450 ≈ 200%) and the 320px checks.
 
 // No usable knowledge (restricted Member): natural heights, unavailable families wait as Small tiles
-await b.go("/projects/project-07?core-ux=preview&ux=e", 2500);
+await b.go("/projects/project-07", 2500);
 c = await cells();
 b.ok(c.find((x) => x.tile === "constellations")?.preset === "large" && c.find((x) => x.tile === "chats")?.preset === "large", "not ready: Constellations Large, Chats Large (sizes the catalog allows)", c);
 b.ok(c.filter((x) => ["constellations", "chats"].includes(x.tile)).every((x) => x.h < 330), "empty tiles are not stretched to a preset height", c);

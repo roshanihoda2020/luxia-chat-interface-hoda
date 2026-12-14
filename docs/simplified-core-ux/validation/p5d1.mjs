@@ -6,7 +6,7 @@ import { openBrowser, sleep } from "./lib.mjs";
 const out = process.argv[2];
 const S = "nav[data-unified-sidebar]", CH = "[role=navigation][aria-label=Chats]";
 const b = await openBrowser({ port: 9881, outDir: out, user: "user-05", width: 1440, height: 900 });
-const Q = "?core-ux=preview&ux=e";
+const Q = "";
 const activity = () => b.ev(`[...document.querySelectorAll("[data-sidebar-activity]")].map(e=>e.getAttribute("data-sidebar-activity")).join(",")`);
 async function deleteFromPanel(chatId) {
   // Home: the Chats row opens the Chats panel. Inside a Project: the Project's Chats section opens it.

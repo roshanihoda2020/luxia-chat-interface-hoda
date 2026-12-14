@@ -255,7 +255,7 @@
 }
 .lx-composer-tools__name { display: block; font-size: 13px; line-height: 18px; font-weight: 700; color: var(--luxia-purple-70); }
 .lx-composer-tools__desc { display: block; font-size: 12px; line-height: 17px; color: var(--luxia-text-muted); }
-/* Simplified Core UX · Phase 2 phones (refined variants): breadcrumbs stay in place on one line (earlier
+/* Breadcrumbs stay in place on one line (earlier
    items truncate first); the knowledge chip shares the controls row with language, voice and send. */
 [data-refined-phone] nav[aria-label="Breadcrumb"] > ol { flex-wrap: nowrap; overflow: hidden; }
 [data-refined-phone] nav[aria-label="Breadcrumb"] > ol > li { flex: 0 1 auto; min-width: 1.5em; }
@@ -269,7 +269,7 @@
 [data-refined-phone] .luxia-composer-context--inline [data-core-ux-context-trigger] > .luxia-ctx-name:first-of-type,
 [data-refined-phone] .luxia-composer-context--inline [data-core-ux-context-trigger] > .luxia-ctx-name:first-of-type + span { display: none; }
 
-/* Simplified Core UX: "Constellation: <name>" keeps a readable name on narrow composers. The group takes its own
+/* "Constellation: <name>" keeps a readable name on narrow composers. The group takes its own
    line (Assistant follows), and a long name may use two lines instead of shrinking to a letter. */
 .luxia-composer-context--inline [data-luxia-ctx-group="unified"] { flex: 1 1 100%; }
 .luxia-composer-context--inline [data-luxia-ctx-group="unified"] .luxia-ctx-value { min-width: 0; height: auto; min-height: 28px; }

@@ -1,4 +1,3 @@
-import { isCoreUxPreview, isExpertLayout, isWorkspaceSidebar } from "@/app/features/core-ux/previewMode";
 import { useEffect, useState } from "react";
 import { useInlineNavigatorVisible } from "./inlineNavigatorEntry";
 import { ProjectAssistantLauncher } from "./ProjectAssistantLauncher";
@@ -31,9 +30,8 @@ export function ProjectAssistantHost({
   const inlineEntryVisible = useInlineNavigatorVisible();
 
   useEffect(() => {
-    // Refined R (preview c, d, e · M8): icon-only below 1280px, so it covers as little as possible.
-    const refined = isCoreUxPreview() && (isWorkspaceSidebar() || isExpertLayout());
-    const media = window.matchMedia(refined ? "(max-width: 1279px)" : "(max-width: 640px)");
+    // Icon-only below 1280px, so it covers as little as possible.
+    const media = window.matchMedia("(max-width: 1279px)");
     const sync = () => setLauncherExpanded(!media.matches);
     sync();
     media.addEventListener("change", sync);

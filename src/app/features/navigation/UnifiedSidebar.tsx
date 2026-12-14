@@ -13,7 +13,7 @@ import {
 import type { ProjectNavSection } from "@/app/features/project-overview/types";
 
 /**
- * Simplified Core UX · Primary Sidebar (contextual). Home, New chat and Search sit in a fixed top zone, the same in
+ * Primary Sidebar (contextual). Home, New chat and Search sit in a fixed top zone, the same in
  * every context. Below, on global pages: the two collections, Projects and Chats (each opens its Secondary Sidebar
  * panel), then a short Recent Activity list. Inside a Project the same area shows CURRENT PROJECT: the Project's
  * identity (opens the Projects panel to switch) and its pages. The library, Organization and account stay fixed.

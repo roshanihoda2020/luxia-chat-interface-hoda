@@ -4,7 +4,7 @@
 // Usage: node p5d3.mjs <outDir>
 import { openBrowser, sleep } from "./lib.mjs";
 const out = process.argv[2];
-const Q = "?core-ux=preview&ux=e";
+const Q = "";
 let failed = 0, port = 9905;
 const key = async (b, k, code, vk) => { await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: k, code, windowsVirtualKeyCode: vk }); await b.send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk }); };
 for (const [W, H, MODE] of [[1440, 900, "alone"], [1440, 900, "started"], [390, 844, "alone"]]) {

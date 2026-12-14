@@ -34,10 +34,7 @@ import {
 import { Button } from "@/app/components/ui/button";
 import { cn } from "@/app/components/ui/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/components/ui/tooltip";
-import { Popover, PopoverContent, PopoverTrigger } from "@/app/components/ui/popover";
 import { LuxiaConstellationIcon } from "@/assets/icons";
-import { KnowledgeOptionsMenu, type KnowledgeContextOption } from "@/app/features/chat-context/ComposerContextRow";
-import { useCoreUxPreview } from "@/app/features/core-ux/previewMode";
 import {
   LUXIA_DIALOG_CLOSE_ON_DARK_CLASS,
   STRUCTURED_MODAL_DARK_CHROME_STYLE,
@@ -692,36 +689,11 @@ export function ConstellationSelector({
  */
 const OVERLINE_STYLE = { color: IC.textMuted, fontSize: 10.5, lineHeight: "14px", letterSpacing: "0.1em" } as const;
 
-function AnswersFromHeading({ projectName, constellation, options, onSelect, disabled, hasMessages, chatLabel, plainIdentity = false }: {
-  plainIdentity?: boolean;
+function AnswersFromHeading({ projectName, constellation }: {
   /** The active Chat's own Project (informational; never a second Project selector). */
   projectName?: string;
   constellation: Constellation;
-  options: KnowledgeContextOption[];
-  onSelect: (option: KnowledgeContextOption) => void;
-  disabled: boolean;
-  hasMessages: boolean;
-  chatLabel: string;
 }) {
-  const coreUxPreview = useCoreUxPreview();
-  const [open, setOpen] = useState(false);
-  const [hover, setHover] = useState(false);
-  const [menuWidth, setMenuWidth] = useState<number | undefined>(undefined);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const active = (hover || open) && !disabled;
-  // Menu spans the inspector's inner content width (trigger's left edge → panel's right padding).
-  const openChange = (next: boolean) => {
-    if (disabled) { setOpen(false); return; }
-    if (next) {
-      const trigger = triggerRef.current;
-      const card = trigger?.closest("aside");
-      if (trigger && card) {
-        const padRight = parseFloat(getComputedStyle(card.querySelector(":scope > div") ?? card).paddingRight) || 20;
-        setMenuWidth(Math.round(card.getBoundingClientRect().right - padRight - trigger.getBoundingClientRect().left));
-      }
-    }
-    setOpen(next);
-  };
   return (
     <div className="w-full min-w-0" data-luxia-inspector-heading="answers-from">
       {projectName ? (
@@ -739,75 +711,18 @@ function AnswersFromHeading({ projectName, constellation, options, onSelect, dis
         </div>
       ) : null}
       <p className="luxia-type-overline-data" style={OVERLINE_STYLE} id="luxia-inspector-constellation-label">{projectName ? "Constellation" : "Answers from"}</p>
-      {coreUxPreview ? (
-        // Simplified Core UX (C3): the Capsule names the active Constellation; switching happens in
-        // the one context control under the message box.
-        <div
-          className={plainIdentity ? "mt-1 flex min-w-0 items-center gap-1.5" : "mt-1.5 flex h-[38px] w-full min-w-0 items-center gap-1.5 rounded-[10px] border pl-2.5 pr-2"}
-          style={plainIdentity ? { color: IC.textPrimary } : { borderColor: IC.border, background: IC.controlBg, color: IC.textPrimary }}
-          aria-labelledby="luxia-inspector-constellation-label"
-          title={`${constellation.label} · change knowledge under the message box`}
-          data-luxia-inspector-knowledge=""
-          data-core-ux-capsule-identity=""
-        >
-          <LuxiaConstellationIcon size={15} color="currentColor" className="shrink-0" />
-          <span className="min-w-0 flex-1 truncate" style={{ fontSize: 14, lineHeight: "20px", fontWeight: 600, letterSpacing: "-0.005em" }}>{constellation.label}</span>
-          <ConstellationSourceBadge type={constellation.type} className="shrink-0" />
-        </div>
-      ) : (
-      <Popover open={open} onOpenChange={openChange}>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <PopoverTrigger asChild>
-              <button
-                ref={triggerRef}
-                type="button"
-                disabled={disabled}
-                onMouseEnter={() => setHover(true)}
-                onMouseLeave={() => setHover(false)}
-                className="mt-1.5 flex h-[38px] w-full min-w-0 items-center gap-1.5 rounded-[10px] border pl-2.5 pr-2 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--luxia-purple-50)] disabled:cursor-default"
-                style={{ borderColor: active ? IC.inputBorderHover : IC.border, background: active ? IC.hover : IC.controlBg, color: IC.textPrimary }}
-                aria-label={`Constellation: ${constellation.label} (${constellation.type === "database" ? "DB" : constellation.type.toUpperCase()}). Change knowledge for this chat`}
-                aria-haspopup="listbox"
-                aria-expanded={open}
-                data-luxia-inspector-knowledge=""
-              >
-                <LuxiaConstellationIcon size={15} color="currentColor" className="shrink-0" />
-                <span className="min-w-0 flex-1 truncate" style={{ fontSize: 14, lineHeight: "20px", fontWeight: 600, letterSpacing: "-0.005em" }} title={constellation.label}>{constellation.label}</span>
-                <ConstellationSourceBadge type={constellation.type} className="shrink-0" />
-                <ChevronDown size={14} strokeWidth={2} aria-hidden className="shrink-0" style={{ color: active ? IC.textPrimary : IC.textMuted, transition: "color 140ms ease, transform 140ms ease", transform: open ? "rotate(180deg)" : undefined }} />
-              </button>
-            </PopoverTrigger>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" sideOffset={6}>Change knowledge for this chat</TooltipContent>
-        </Tooltip>
-        <PopoverContent
-          align="start"
-          side="bottom"
-          sideOffset={4}
-          collisionPadding={12}
-          className="luxia-knowledge-menu w-[var(--radix-popover-trigger-width)] p-1"
-          style={menuWidth ? { width: menuWidth, maxWidth: menuWidth } : undefined}
-          onOpenAutoFocus={(event) => {
-            // Focus the search field; the current selection is highlighted and scrolled into view.
-            event.preventDefault();
-            const menu = event.currentTarget as HTMLElement | null;
-            window.requestAnimationFrame(() => menu?.querySelector<HTMLInputElement>("[data-luxia-knowledge-search]")?.focus());
-          }}
-          data-luxia-inspector-knowledge-menu=""
-        >
-          <KnowledgeOptionsMenu
-            variant="compact"
-            options={options}
-            value={constellation.id}
-            onSelect={(option) => { setOpen(false); onSelect(option); }}
-            onDismiss={() => setOpen(false)}
-            hasMessages={hasMessages}
-            chatLabel={chatLabel}
-          />
-        </PopoverContent>
-      </Popover>
-      )}
+      <div
+        className="mt-1 flex min-w-0 items-center gap-1.5"
+        style={{ color: IC.textPrimary }}
+        aria-labelledby="luxia-inspector-constellation-label"
+        title={`${constellation.label} · change knowledge under the message box`}
+        data-luxia-inspector-knowledge=""
+        data-core-ux-capsule-identity=""
+      >
+        <LuxiaConstellationIcon size={15} color="currentColor" className="shrink-0" />
+        <span className="min-w-0 flex-1 truncate" style={{ fontSize: 14, lineHeight: "20px", fontWeight: 600, letterSpacing: "-0.005em" }}>{constellation.label}</span>
+        <ConstellationSourceBadge type={constellation.type} className="shrink-0" />
+      </div>
     </div>
   );
 }
@@ -820,7 +735,6 @@ export function ConstellationSidebar({
   constellation,
   allConstellations,
   onConstellationChange,
-  onOpenConstellationSettings,
   projectId,
   allowConstellationChange,
   isGalaxyChat,
@@ -843,16 +757,10 @@ export function ConstellationSidebar({
   pdfFileTagSourceIds = [],
   crawler,
   onCommitCrawler,
-  knowledgeOptions,
-  onSelectKnowledge,
-  knowledgeHasMessages = false,
-  knowledgeChatLabel,
+  answersFromHeading,
   knowledgeProjectName,
   navigationGuardRef,
-  refinedCapsule = false,
 }: {
-  /** Refined chat variants: identity as plain text; settings only from the header. */
-  refinedCapsule?: boolean;
   width: number;
   onResizeStart: (e: React.MouseEvent) => void;
   collapsed: boolean;
@@ -860,7 +768,6 @@ export function ConstellationSidebar({
   constellation: Constellation;
   allConstellations: Constellation[];
   onConstellationChange: (id: string) => void;
-  onOpenConstellationSettings?: (projectId: string, constellationId: string) => void;
   projectId: string;
   allowConstellationChange: boolean;
   isGalaxyChat: boolean;
@@ -887,15 +794,10 @@ export function ConstellationSidebar({
   crawler: CrawlerState;
   onCommitCrawler: (next: CrawlerState) => void;
   /**
-   * Shared knowledge choices of the Chat's Project (Galaxy + accessible Constellations).
-   * When given, the heading becomes "ANSWERS FROM" + one selector that reports through
-   * `onSelectKnowledge` — the same handler as the composer — after the unsaved Knowledge
-   * Base guard. When omitted, the original Constellation title selector is shown.
+   * A Project chat: the heading shows the Project and the Constellation (knowledge is changed under the
+   * message box). Otherwise the Constellation title selector is shown.
    */
-  knowledgeOptions?: KnowledgeContextOption[];
-  onSelectKnowledge?: (option: KnowledgeContextOption) => void;
-  knowledgeHasMessages?: boolean;
-  knowledgeChatLabel?: string;
+  answersFromHeading?: boolean;
   /** The active Chat's Project name, shown as context above the Constellation selector. */
   knowledgeProjectName?: string;
   /** When given, unsaved Capsule edits are registered with App's leave guard. */
@@ -947,25 +849,8 @@ export function ConstellationSidebar({
     action();
   }
 
-  /** The refined "ANSWERS FROM" heading is shown (shared knowledge selector given, Constellation chat). */
-  const answersFromMode = Boolean(knowledgeOptions && onSelectKnowledge) && !isGalaxyChat;
-
-  /** Same unsaved-Knowledge-Base guard as requestConstellationChange, for the shared knowledge selector. */
-  function requestKnowledgeChange(option: KnowledgeContextOption) {
-    if (!onSelectKnowledge) return;
-    if (option.kind === "constellation" && option.id === constellation.id) return;
-    const proceed = () => onSelectKnowledge(option);
-    if (kbWorkspaceOpen && kbCloseRef.current) {
-      kbLeaveActionRef.current = () => {
-        closeKbWorkspace();
-        proceed();
-      };
-      kbCloseRef.current();
-      return;
-    }
-    closeKbWorkspace();
-    proceed();
-  }
+  /** The Project and Constellation heading is shown (Project Constellation chat). */
+  const answersFromMode = Boolean(answersFromHeading) && !isGalaxyChat;
 
   /** Intercept constellation switch while Chat KB manager is dirty — reuse manager DiscardChangesDialog. */
   function requestConstellationChange(nextId: string) {
@@ -1230,16 +1115,10 @@ export function ConstellationSidebar({
                   Uses all constellations in this project
                 </p>
               </div>
-            ) : knowledgeOptions && onSelectKnowledge ? (
+            ) : answersFromHeading ? (
               <AnswersFromHeading
                 projectName={knowledgeProjectName}
                 constellation={constellation}
-                options={knowledgeOptions}
-                onSelect={requestKnowledgeChange}
-                disabled={!allowConstellationChange}
-                hasMessages={knowledgeHasMessages}
-                chatLabel={knowledgeChatLabel ?? ""}
-                plainIdentity={refinedCapsule}
               />
             ) : (
               <ConstellationSelector
@@ -1258,7 +1137,7 @@ export function ConstellationSidebar({
                 type="button"
                 onClick={onCollapse}
                 aria-label="Collapse Constellation inspector"
-                aria-expanded={true}
+                aria-expanded
                 className={answersFromMode
                   // Anchored to the SAME screen position as the collapsed rail's Expand toggle
                   // (see TOGGLE_* below), so Collapse → Expand works without moving the pointer.
@@ -1330,30 +1209,6 @@ export function ConstellationSidebar({
             >
               {descExpanded ? "Read less" : "Read more"}
             </button>
-            {!isGalaxyChat && !refinedCapsule ? (
-              <>
-                <span className="luxia-type-caption select-none" style={{ color: IC.textMuted }} aria-hidden>
-                  ·
-                </span>
-                <button
-                  type="button"
-                  className="luxia-type-caption min-h-7 hover:opacity-80 transition-opacity outline-none focus-visible:underline"
-                  style={{ color: "inherit" }}
-                  aria-label="Open Constellation"
-                  onClick={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    const settingsProjectId = constellation.projectId || projectId;
-                    const settingsConstellationId = constellation.id;
-                    if (!settingsProjectId || !settingsConstellationId) return;
-                    if (settingsConstellationId === "constellation-unavailable") return;
-                    onOpenConstellationSettings?.(settingsProjectId, settingsConstellationId);
-                  }}
-                >
-                  Open Constellation
-                </button>
-              </>
-            ) : null}
           </div>
           {!isGalaxyChat && descExpanded ? (
             <p

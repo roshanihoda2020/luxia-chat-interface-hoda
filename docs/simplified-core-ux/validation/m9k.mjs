@@ -38,8 +38,8 @@ const settle = async (ms = 2500) => { for (let t = 0; t < ms; t += 100) { if (aw
 const primaryInCard = `(a)=>a.hasAttribute("data-core-ux-guide-primary")`;
 
 // Start: the first-time Home (the preview's "Restart First-Time Demo" sets up a new demo user).
-await b.go("/?core-ux=preview&ux=e", 2500);
-await b.click("[data-core-ux-restart-demo]"); await sleep(2200);
+await b.go("/", 2500);
+await b.prototypeTool("[data-core-ux-restart-demo]"); await sleep(2200);
 
 // 1 · Start guided setup by keyboard.
 let k = await tabTo(`(a)=>a.hasAttribute("data-core-ux-start-setup")`, 80);

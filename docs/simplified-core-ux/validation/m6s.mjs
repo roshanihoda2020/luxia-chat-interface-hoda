@@ -1,8 +1,8 @@
-// M6s · Refined R honest states and readiness (preview variant e). A first-time user who explores on
+// M6s · Refined R honest states and readiness. A first-time user who explores on
 // their own and creates a Project: Get started points at the next required step (not the optional
 // tour), Ask Luxia keeps its introduction and starters, the auto-created Chat is neither listed nor
 // counted (sidebar, Overview), Ask Navigator is not offered without knowledge. An experienced user
-// (asked questions already) gets the compact Ask Luxia. Variant b keeps its checkpoint behaviour.
+// (asked questions already) gets the compact Ask Luxia.
 // Usage: node m6s.mjs <outDir>
 import { openBrowser, sleep } from "./lib.mjs";
 const out = process.argv[2];
@@ -13,11 +13,11 @@ const dismiss = () => b.ev(`document.querySelectorAll("[data-sonner-toast] [data
 const currentStage = () => b.ev(`document.querySelector('[data-core-ux-setup-stages] li[data-core-ux-stage-state="current"]')?.innerText.replace(/\s+/g," ").trim() ?? null`);
 
 // Experienced user: compact Ask Luxia (they have asked questions).
-await b.go("/?core-ux=preview&ux=e", 2500);
+await b.go("/", 2500);
 b.ok(!(await has("[data-home-hero-description]")) && (await b.ev(`document.querySelectorAll("[data-home-ai-starter]").length`)) === 0, "experienced user: compact Ask Luxia");
 
 // First-time user, no guide.
-await b.click("[data-core-ux-restart-demo]"); await sleep(2200);
+await b.prototypeTool("[data-core-ux-restart-demo]"); await sleep(2200);
 b.ok(await has("[data-home-hero-description]"), "first-time: Ask Luxia introduction shown");
 await b.click("[data-core-ux-explore-alone]"); await sleep(900); await dismiss();
 b.ok(await has("[data-home-hero-description]") && (await b.ev(`document.querySelectorAll("[data-home-ai-starter]").length`)) > 0, "after Explore on my own: introduction and starters stay");
@@ -43,7 +43,4 @@ b.ok((await currentStage()) === null && !(await has("[data-core-ux-setup-panel]"
 b.ok(await has("[data-home-hero-description]") && (await b.ev(`document.querySelectorAll("[data-home-ai-starter]").length`)) > 0, "with a Project but no question asked: introduction and starters stay");
 await shot("home-after-project");
 
-// Variant b keeps its checkpoint behaviour (the unused Chat is still listed there).
-await b.go("/?core-ux=preview&ux=b", 2500);
-b.ok(!(await has("[data-unified-sidebar]")), "variant b: unchanged sidebar");
 process.exit(b.done() ? 1 : 0);

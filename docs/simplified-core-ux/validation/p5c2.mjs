@@ -5,7 +5,7 @@
 // Usage: node p5c2.mjs <outDir>
 import { openBrowser, sleep } from "./lib.mjs";
 const out = process.argv[2];
-const E = "?core-ux=preview&ux=e";
+const E = "";
 const S = "nav[data-unified-sidebar]";
 const CON = "[role=navigation][aria-label=Constellations]";
 const SR = "[role=navigation][aria-label=Search]";

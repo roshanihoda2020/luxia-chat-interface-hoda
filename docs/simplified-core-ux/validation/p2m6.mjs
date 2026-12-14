@@ -1,4 +1,4 @@
-// P2-M6 · Phone and zoom (preview variant e). On phones the chat keeps room for the conversation: a
+// P2-M6 · Phone and zoom. On phones the chat keeps room for the conversation: a
 // labelled Knowledge button early in the focus order, Constellation Settings in ⋯, breadcrumbs in place on
 // one line, the active chat plus "+N" open tabs, and the knowledge chip in the composer's controls row.
 // Desktop is unchanged; the phone knowledge sheet (Phase 1) still works.
@@ -8,7 +8,7 @@ const out = process.argv[2];
 let n = 0;
 const b = await openBrowser({ port: 9821, outDir: out, user: "user-05", width: 390, height: 844 });
 const shot = (name) => b.shot(`p2m6-${String(++n).padStart(2, "0")}-${name}`);
-const E = "?core-ux=preview&ux=e";
+const E = "";
 const key = async (k, code, vk, modifiers = 0) => { await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: k, code, windowsVirtualKeyCode: vk, modifiers }); await b.send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk, modifiers }); };
 const measure = () => b.ev(`(() => {
   const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight; };

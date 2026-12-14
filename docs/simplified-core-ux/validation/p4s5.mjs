@@ -1,4 +1,4 @@
-// P4-S5 · v3.1 rail, phone drawer and keyboard (preview variant e). The skip link is the first stop; ↑/↓
+// P4-S5 · v3.1 rail, phone drawer and keyboard. The skip link is the first stop; ↑/↓
 // move between sidebar rows, → opens a row's panel, Shift+F10 opens a row's ⋯ menu; tooltips on hover and
 // keyboard focus on the rail; one rail state rule (an open panel makes its icon the unfilled parent); the
 // phone drawer is a labelled modal with 44 px targets, panels cover it and close back to it.
@@ -8,7 +8,7 @@ const out = process.argv[2];
 let n = 0;
 const b = await openBrowser({ port: 9855, outDir: out, user: "user-05", width: 1440, height: 900 });
 const shot = (name) => b.shot(`p4s5-${String(++n).padStart(2, "0")}-${name}`);
-const E = "?core-ux=preview&ux=e";
+const E = "";
 const S = "[data-unified-sidebar]";
 const key = async (k, code, vk, modifiers = 0) => { await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: k, code, windowsVirtualKeyCode: vk, modifiers, ...(k === "Enter" ? { text: "\r" } : {}) }); await b.send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk, modifiers }); await sleep(400); };
 const focused = () => b.ev(`(() => { const a = document.activeElement; return a ? (a.getAttribute("aria-label") || a.innerText || "").split("\\n")[0].trim() : null; })()`);

@@ -1,5 +1,4 @@
 import { useMemo, useEffect, useRef, useState, type ReactNode } from "react";
-import { useCoreUxPreview, useExpertLayout } from "@/app/features/core-ux/previewMode";
 import { useGuidedSetup, useSetupChip, useSetupPanel } from "@/app/features/core-ux/onboarding/GuidedSetup";
 import { Button } from "@/app/components/ui/button";
 import {
@@ -109,7 +108,6 @@ import { getHomeLayoutStorageKey, type HomeDefaultStage } from "./homeBuilder";
 import type { HomeTileViewAll } from "./homeBuilder/homeTileVisuals";
 import {
   DiscoverSectionControls,
-  GetStartedHomeTile,
   TryExampleHomeTile,
   type HomeGuideExample,
   type HomeGuideStep,
@@ -407,7 +405,6 @@ export function HomePage({
    * layouts (layoutPresets.ts): the Project the user leads, the Galaxy to ask, the most recent Chat,
    * the richest Dashboard and the Vidget they manage. Only data this user can access.
    */
-  const expertLayout = useExpertLayout();
   const defaultTargets = (() => {
     const ranked = rankProjectsByRecency(activeProjects).filter((project) => project.status !== "archived");
     const roleOf = (projectId: string) => activeProjects.find((project) => project.id === projectId)?.viewerProjectRole;
@@ -428,11 +425,10 @@ export function HomePage({
       : [];
     const vidgetLead = vidgets.slice().sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || a.name.localeCompare(b.name))[0];
     const vidget = pickFocusVidget(vidgets, (entry) => canManageVidgets(roleOf(entry.projectId)), vidgetLead);
-    const galaxyLead = rankProjectsByRecency(activeProjects)[0];
     const openedGalaxy = workWithPin
       .filter((item) => item.kind === "galaxySession" && item.lastOpenedAt)
       .sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0))[0];
-    const galaxyCandidates = ranked.filter((project) => project.constellationCount > 0 && (expertLayout || project.id !== galaxyLead?.id));
+    const galaxyCandidates = ranked.filter((project) => project.constellationCount > 0);
     const galaxyProject = (openedGalaxy && galaxyCandidates.find((project) => project.id === openedGalaxy.projectId))
       ?? galaxyCandidates[0];
     return {
@@ -452,7 +448,6 @@ export function HomePage({
       })(),
     };
   })();
-  const coreUxPreview = useCoreUxPreview();
   const setupChip = useSetupChip();
   const guidedSetup = useGuidedSetup();
   const setupPanel = useSetupPanel();
@@ -468,8 +463,8 @@ export function HomePage({
       return canManageVidgets(role) || canReviewVidgetInbox(role);
     }),
     targets: defaultTargets,
-    minimal: coreUxPreview,
-    expert: expertLayout,
+    minimal: true,
+    expert: true,
   });
   /** This user's saved Luxia AI conversations (the standalone assistant; never Project content). */
   const luxiaAi = useLuxiaAiConversations(homeLayoutUserId);
@@ -1763,8 +1758,6 @@ export function HomePage({
   const setupUnfinished = guideSteps.some((step) => !step.done);
   const showGetStarted = homeSections.getStarted === "shown" || (homeSections.getStarted === "auto" && setupUnfinished);
   const showDiscover = homeSections.discover === "shown";
-  /** Header progress chip: only while setup is unfinished and the Get started section is on Home. */
-  const getStartedTile = setupUnfinished && showGetStarted ? { id: "section-get-started" } : undefined;
   const hasWhatsNewTile = false;
 
   /**
@@ -1800,9 +1793,9 @@ export function HomePage({
     };
     return (
       <>
-        {/* Simplified Core UX: unfinished setup leads the first-entry Home (above Ask Luxia); once it
+        {/* Unfinished setup leads the first-entry Home (above Ask Luxia); once it
             is complete, Home returns to its normal order. */}
-        {coreUxPreview && setupPanel && !editing && (placement === "lead") === setupPanel.leads && placement !== "after"
+        {setupPanel && !editing && (placement === "lead") === setupPanel.leads && placement !== "after"
           ? (
             <SectionSurface value="default">
               <section aria-label="Get started with Luxia" className="mb-6 min-w-0" data-home-section="get-started">
@@ -1810,15 +1803,6 @@ export function HomePage({
               </section>
             </SectionSurface>
           )
-          : null}
-        {placement === "before" && showGetStarted && !coreUxPreview
-          ? section("get-started", "soft", (
-            <GetStartedHomeTile
-              density={densityOf(sectionTile("get-started"))}
-              steps={guideSteps}
-              onHide={() => homeBuilder.setSectionVisibility("getStarted", "hidden", "Get started")}
-            />
-          ))
           : null}
         {placement !== "lead" && showDiscover && (placement === "after") === discoverAfterTiles
           ? section("try-example", "featured", (
@@ -2090,38 +2074,20 @@ export function HomePage({
           />
         )}
         firstVisit={firstHomeVisit}
-        getStarted={coreUxPreview ? (setupChip && !editing ? setupChip : undefined) : getStartedTile && !editing
-          ? {
-            done: guideSteps.filter((step) => step.done).length,
-            total: guideSteps.length,
-            onClick: () => {
-              const target = document.querySelector<HTMLElement>('[data-home-section="get-started"]');
-              if (!target) return;
-              const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-              target.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-              const heading = target.querySelector<HTMLElement>("h2, h3");
-              if (heading) {
-                heading.tabIndex = -1;
-                heading.focus({ preventScroll: true });
-              }
-            },
-          }
-          : undefined}
+        getStarted={(setupChip && !editing ? setupChip : undefined)}
       />
 
-      {/* Simplified Core UX: Search sits right under the page header in every Home state. The original
+      {/* Search sits right under the page header in every Home state. The original
           experience keeps it below Ask Luxia. */}
-      {coreUxPreview ? globalSearch : null}
+      {globalSearch}
 
       {renderSystemSections("lead")}
 
       <HomeStartPanel
         projects={galaxyProjects}
-        // Refined R: Ask Luxia keeps its introduction and starter questions until the user has actually
+        // Ask Luxia keeps its introduction and starter questions until the user has actually
         // asked a question; owning a Project or an unused Chat does not mean they know Luxia yet.
-        established={expertLayout
-          ? Boolean(guidedSetup?.env.facts.askedQuestion)
-          : galaxyProjects.length > 0 && workWithPin.some((item) => item.kind === "chat")}
+        established={Boolean(guidedSetup?.env.facts.askedQuestion)}
         selectedProjectId={startProject?.id ?? null}
         onSelectProject={chooseStartProject}
         assistant={{
@@ -2154,7 +2120,6 @@ export function HomePage({
         onNewProject={onNewProject}
       />
 
-      {coreUxPreview ? null : globalSearch}
 
       {/* Outside the tile grid; hidden while customizing or when a What's New tile already shows the updates. */}
       {!editing && onOpenExplore && !hasWhatsNewTile ? (
@@ -2169,8 +2134,8 @@ export function HomePage({
 
       {renderSystemSections("before")}
 
-      {/* Simplified Core UX: the minimal default has no tiles before there is anything to list. */}
-      {layoutIsEmpty && !(coreUxPreview && homeBuilder.isDefaultLayout && !editing) ? (
+      {/* The minimal default has no tiles before there is anything to list. */}
+      {layoutIsEmpty && !(homeBuilder.isDefaultLayout && !editing) ? (
         <div
           className="flex flex-col items-center gap-3 rounded-[var(--luxia-radius-16)] border border-dashed px-6 py-10 text-center"
           style={{ borderColor: "var(--luxia-opacity-brand-primary-24)", background: "var(--luxia-surface)" }}

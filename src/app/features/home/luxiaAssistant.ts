@@ -6,7 +6,6 @@
  * is a prepared text about using Luxia, chosen by matching the question's words.
  */
 
-import { isWorkspaceSidebar } from "@/app/features/core-ux/previewMode";
 
 export type LuxiaAssistantResponseMode = "demo";
 
@@ -61,7 +60,7 @@ export const LUXIA_ASSISTANT_ACTION_LABELS: Record<LuxiaAssistantActionId, strin
   verifai: "Open VerifAI",
   tools: "Open Tools",
   "luxia-ai-workspace": "Open Ask Luxia workspace",
-  "chat-history": isWorkspaceSidebar() ? "Open All chats" : "Open All conversations",
+  "chat-history": "Open All chats",
   "customize-home": "Customize Home",
   explore: "Open Explore Luxia",
   "project-chat": "Ask Project",

@@ -3,7 +3,7 @@
 // Usage: node p5n34.mjs <outDir>
 import { openBrowser, sleep } from "./lib.mjs";
 const out = process.argv[2];
-const E = "?core-ux=preview&ux=e";
+const E = "";
 const S = "nav[data-unified-sidebar]";
 let failed = false;
 

@@ -1,4 +1,4 @@
-// M6g · Galaxy readiness (preview variant e). A completely new user creates a Project and adds no
+// M6g · Galaxy readiness. A completely new user creates a Project and adds no
 // knowledge: no entry point opens a Galaxy (or any Project) conversation; each one leads to the Project
 // Overview, whose empty state shows how to add documents or data. The Galaxy itself still exists.
 // After a Constellation is added, Galaxy and Project chats open. Personal Ask Luxia is unaffected.
@@ -16,8 +16,8 @@ const dismiss = () => b.ev(`document.querySelectorAll("[data-sonner-toast] [data
 const file = (name) => path.resolve(path.dirname(new URL(import.meta.url).pathname), name);
 
 // A completely new user, no guide, creates a Project.
-await b.go("/?core-ux=preview&ux=e", 2500);
-await b.click("[data-core-ux-restart-demo]"); await sleep(2200);
+await b.go("/", 2500);
+await b.prototypeTool("[data-core-ux-restart-demo]"); await sleep(2200);
 await b.click("[data-core-ux-explore-alone]"); await sleep(800); await dismiss();
 await b.click("[data-sidebar-create-first-project]"); await sleep(800); // v3.1: the first-time row (the + beside PROJECT is retired)
 await b.type("[role=dialog] input", "Market Research"); await sleep(200);

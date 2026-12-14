@@ -1,4 +1,4 @@
-// P3-N8 · Chat environment (preview variant e): the composer names only the knowledge (the Project is named
+// P3-N8 · Chat environment: the composer names only the knowledge (the Project is named
 // by the switcher, breadcrumb and Capsule); the knowledge picker says exactly what switching does (a new chat
 // when the chat has messages; in place when it has none) without extra paragraphs; the active tab has a
 // visible ⋯ menu; Rename everywhere opens the one heading editor; the Galaxy tab carries the Galaxy's name;
@@ -9,7 +9,7 @@ const out = process.argv[2];
 let n = 0;
 const b = await openBrowser({ port: 9832, outDir: out, user: "user-05", width: 1440, height: 900 });
 const shot = (name) => b.shot(`p3n8-${String(++n).padStart(2, "0")}-${name}`);
-const E = "?core-ux=preview&ux=e";
+const E = "";
 const key = async (k, code, vk, modifiers = 0) => { await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: k, code, windowsVirtualKeyCode: vk, modifiers }); await b.send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk, modifiers }); await sleep(400); };
 const visibleCount = (text) => b.ev(`(() => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let c = 0, t; while ((t = w.nextNode())) { const el = t.parentElement; if (!el || !el.offsetParent || el.closest("[aria-hidden=true], .sr-only")) continue; c += (t.textContent.match(new RegExp(${JSON.stringify(text)}, "g")) || []).length; } return c; })()`);
 
@@ -66,14 +66,7 @@ await b.go("/projects/project-01/constellations/con1/chats/chat-01" + E, 2800);
 const close = await b.ev(`document.querySelector("[data-chat-tab][data-active] [data-chat-tab-close]")?.getAttribute("title")`);
 b.ok(close === "Close tab (the chat is kept)", "the tab's × says it only closes the tab", close);
 
-// 8 · Original mode keeps its own knowledge-menu wording (the preview copy is gated).
-await b.go("/projects/project-01/constellations/con1/chats/chat-01?core-ux=original", 3000);
-await b.ev(`(() => { const x = [...document.querySelectorAll("[data-luxia-ctx-group] button")].find((e) => /Constellation name 01/.test(e.innerText)); x?.click(); return !!x; })()`); await sleep(900);
-const orig = await b.ev(`document.body.innerText`);
-b.ok(/Choosing other knowledge starts a new chat\. "Chat name 01" keeps its knowledge and messages\./.test(orig) && !/Switching starts a new chat|changes in place/.test(orig), "Original mode: the knowledge menu keeps its original wording", (orig.match(/(Choosing other knowledge[^\n]*|Switching starts[^\n]*|This chat answers from:)/) || [null])[0]);
-await shot("original-knowledge-menu");
-
-// 9 · Create Chat (preview): Galaxy refers to the knowledge this user can access.
+// 9 · Create Chat: Galaxy refers to the knowledge this user can access.
 await b.go("/projects/project-01/constellations/con1/chats/chat-01" + E, 2800);
 await b.ev(`document.querySelector("[data-chat-tab-bar] button[aria-label^='New'], button[title='New chat']")?.click()`); await sleep(900);
 const create = await b.ev(`document.body.innerText`);

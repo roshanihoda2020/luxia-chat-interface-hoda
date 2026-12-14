@@ -1,9 +1,8 @@
 import type { SetupActions, SetupFacts, SetupStepId } from "./onboardingStore";
 import { createStageGuide, type CreateFlowState } from "./createFlowGuide";
-import { isExpertLayout, isWorkspaceSidebar } from "../previewMode";
 
 /**
- * Simplified Core UX · the guided journey, declared once. Every stage is an ordered list of substeps;
+ * The guided journey, declared once. Every stage is an ordered list of substeps;
  * each substep states its kind, where it happens, what it frames, how it is completed and what the
  * user does next. The guide controller (GuidedStepLayer) only renders the current substep and moves a
  * single pointer; it never infers the journey from the page.
@@ -99,82 +98,17 @@ export function substepsFor(stage: SetupStepId, ctx: JourneyContext): Substep[] 
       const read = (id: string) => ctx.orientationDone || seen.includes(id);
       const phoneNav = (document.querySelector("[data-luxia-nav-opener]")?.getBoundingClientRect().width ?? 0) > 0;
       const hasTiles = homeTiles().length > 0;
-      if (isExpertLayout()) {
-        // Only what exists today: Projects and chats are mentioned where they will appear, and the
-        // workspace tip is shown only when there is something (or a sidebar section) to point at.
-        const sidebar = isWorkspaceSidebar();
-        const steps: Substep[] = [
-          {
-            id: "orientation:navigation",
-            kind: "info",
-            title: "Find your way",
-            body: phoneNav
-              ? "The menu has Home, Data Sources and Tools. Your account and settings are at the bottom."
-              : sidebar
-                ? "Home, Data Sources and Tools are here. Your Projects and conversations will be listed below."
-                : "Home, Data Sources and Tools are here. Your account and settings are at the bottom.",
-            target: phoneNav
-              ? () => document.querySelector("[data-luxia-nav-opener]")
-              : () => document.querySelector('[aria-label="Global workspace"]') ?? document.querySelector('[data-guide="navigation"]'),
-            side: phoneNav ? "bottom" : "right",
-            done: read("orientation:navigation"),
-            here,
-            away,
-          },
-          {
-            id: "orientation:ask",
-            kind: "info",
-            title: "Ask Luxia",
-            body: facts.hasProject
-              ? "Ask how to do something in Luxia, or choose a Project to ask about its documents and data."
-              : "Ask how to do something in Luxia. Once you have a Project, you can ask about its documents and data here too.",
-            target: () => fitting(document.querySelector("[data-home-start-panel]"), document.querySelector("[data-home-ask-composer]")),
-            side: "bottom",
-            done: read("orientation:ask"),
-            here,
-            away,
-          },
-        ];
-        if (sidebar && !phoneNav) {
-          steps.push({
-            id: "orientation:workspace",
-            kind: "info",
-            title: "Your Projects and chats",
-            body: facts.hasProject
-              ? "Open a Project, or expand it to see its conversations. Recent chats are listed below."
-              : "Your Projects and their conversations appear here. You create your first one next.",
-            target: () => document.querySelector('[data-guide="sidebar-projects"]'),
-            side: "right",
-            done: read("orientation:workspace"),
-            here,
-            away,
-          });
-        } else if (hasTiles) {
-          steps.push({
-            id: "orientation:workspace",
-            kind: "info",
-            title: "Your workspace",
-            body: "Your Projects and recent chats, one click away. Customize Home changes what you see here.",
-            target: () => { const tiles = homeTiles(); return tiles.length ? fitting(tiles[0].parentElement, tiles[0]) : null; },
-            side: "top",
-            done: read("orientation:workspace"),
-            here,
-            away,
-          });
-        }
-        return steps;
-      }
-      return [
+      const steps: Substep[] = [
         {
           id: "orientation:navigation",
           kind: "info",
           title: "Find your way",
           body: phoneNav
-            ? "Open the menu for Home, Data Sources and your Projects. Your account and settings are at the bottom."
-            : "Home, Data Sources and your Projects are here. Your account and settings are at the bottom.",
+            ? "The menu has Home, Data Sources and Tools. Your account and settings are at the bottom."
+            : "Home, Data Sources and Tools are here. Your Projects and conversations will be listed below.",
           target: phoneNav
             ? () => document.querySelector("[data-luxia-nav-opener]")
-            : () => document.querySelector('[data-guide="navigation"]'),
+            : () => document.querySelector('[aria-label="Global workspace"]') ?? document.querySelector('[data-guide="navigation"]'),
           side: phoneNav ? "bottom" : "right",
           done: read("orientation:navigation"),
           here,
@@ -184,29 +118,44 @@ export function substepsFor(stage: SetupStepId, ctx: JourneyContext): Substep[] 
           id: "orientation:ask",
           kind: "info",
           title: "Ask Luxia",
-          body: "Ask how to do something in Luxia, or choose a Project to ask about its documents and data.",
+          body: facts.hasProject
+            ? "Ask how to do something in Luxia, or choose a Project to ask about its documents and data."
+            : "Ask how to do something in Luxia. Once you have a Project, you can ask about its documents and data here too.",
           target: () => fitting(document.querySelector("[data-home-start-panel]"), document.querySelector("[data-home-ask-composer]")),
           side: "bottom",
           done: read("orientation:ask"),
           here,
           away,
         },
-        {
+      ];
+      if (!phoneNav) {
+        steps.push({
+          id: "orientation:workspace",
+          kind: "info",
+          title: "Your Projects and chats",
+          body: facts.hasProject
+            ? "Open a Project, or expand it to see its conversations. Recent chats are listed below."
+            : "Your Projects and their conversations appear here. You create your first one next.",
+          target: () => document.querySelector('[data-guide="sidebar-projects"]'),
+          side: "right",
+          done: read("orientation:workspace"),
+          here,
+          away,
+        });
+      } else if (hasTiles) {
+        steps.push({
           id: "orientation:workspace",
           kind: "info",
           title: "Your workspace",
-          body: hasTiles
-            ? "Your Projects and recent chats, one click away. Customize Home changes what you see here."
-            : "Your Projects and chats appear on Home once you create them. Search finds any Project, Chat or Constellation.",
-          target: hasTiles
-            ? () => { const tiles = homeTiles(); return tiles.length ? fitting(tiles[0].parentElement, tiles[0]) : null; }
-            : () => document.querySelector('input[aria-label^="Search Projects"]'),
+          body: "Your Projects and recent chats, one click away. Customize Home changes what you see here.",
+          target: () => { const tiles = homeTiles(); return tiles.length ? fitting(tiles[0].parentElement, tiles[0]) : null; },
           side: "top",
           done: read("orientation:workspace"),
           here,
           away,
-        },
-      ];
+        });
+      }
+      return steps;
     }
 
     case "project":
@@ -236,7 +185,7 @@ export function substepsFor(stage: SetupStepId, ctx: JourneyContext): Substep[] 
           here: dialog === "new-project",
           away: { body: "Your Project was not created yet. Start again with New Project.", go: { label: "Create Project", run: actions.openNewProject } },
           // A one-field dialog explains itself: frame it, no card on top of it.
-          quiet: isExpertLayout(),
+          quiet: true,
         },
       ];
 
@@ -245,13 +194,13 @@ export function substepsFor(stage: SetupStepId, ctx: JourneyContext): Substep[] 
       const order = ["basics", "data", "review"] as const;
       const reached = flow ? order.indexOf(flow.step) : -1;
       const formStage = (stage: (typeof order)[number], index: number): Substep => {
-        const text = createStageGuide(stage, flow, isExpertLayout());
+        const text = createStageGuide(stage, flow, true);
         return {
           id: `knowledge:${stage}`,
           kind: "form",
           ...text,
           target: () => document.querySelector(`[data-guide-create-step="${stage}"]`),
-          slot: isExpertLayout() ? undefined : "[data-core-ux-form-guide-slot]",
+          slot: undefined,
           done: facts.usableKnowledge || (creating && reached > index),
           here: creating && noOtherDialog,
           away: { body: "Constellations are created from your Project.", go: { label: "Open your Project", run: () => actions.openProject("knowledge") } },
@@ -261,26 +210,24 @@ export function substepsFor(stage: SetupStepId, ctx: JourneyContext): Substep[] 
         {
           id: "knowledge:find",
           kind: "action",
-          title: isExpertLayout() ? "Add your documents or data" : "How to add knowledge",
-          body: isExpertLayout()
-            ? "Luxia answers your questions from what you add."
-            : "In Luxia, knowledge lives in Constellations. Each one is connected to a Data Source, which stores your files or database connection.",
-          hint: isExpertLayout() ? "Select Add documents or data {where}." : "Select Add Constellation {where}.",
+          title: "Add your documents or data",
+          body: "Luxia answers your questions from what you add.",
+          hint: "Select Add documents or data {where}.",
           // The whole Constellations tile: its empty state explains, its action is the way forward.
-          // Refined R (R-O): the floating card points at the action itself and never sits in the tile.
+          // the floating card points at the action itself and never sits in the tile.
           target: () => {
             const action = document.querySelector("[data-core-ux-add-constellation]");
-            return isExpertLayout() ? action : action?.closest("article") ?? action;
+            return action;
           },
           side: "bottom",
           // Expert layout: a one-line strip inside the empty state (no inserted sibling, no reflow);
           // the empty state's own text and Add Constellation already say what to do.
-          slot: isExpertLayout() ? undefined : '[data-core-ux-guide-slot="constellations"]',
+          slot: undefined,
           strip: false,
           done: creating || facts.usableKnowledge,
           here: view === "project" && noOtherDialog,
           away: { body: "Knowledge is added inside a Project. Open yours to see where.", go: { label: "Open your Project", run: () => actions.openProject("knowledge") } },
-          shortcut: { label: isExpertLayout() ? "Add documents or data" : "Add Constellation", run: actions.addKnowledge },
+          shortcut: { label: "Add documents or data", run: actions.addKnowledge },
         },
         formStage("basics", 0),
         formStage("data", 1),
@@ -293,16 +240,14 @@ export function substepsFor(stage: SetupStepId, ctx: JourneyContext): Substep[] 
       const asked = facts.askedQuestion;
       const away = view === "constellation-settings"
         ? {
-          title: isExpertLayout() ? "Your first Constellation is ready" : "Your knowledge is ready",
-          body: isExpertLayout()
-            ? "Luxia can now answer from it. Settings here are optional."
-            : "Everything on this page is optional and can be changed later. Next, ask your first question about it.",
+          title: "Your first Constellation is ready",
+          body: "Luxia can now answer from it. Settings here are optional.",
           go: { label: "Start a chat", run: actions.askFirstQuestion },
-          // Refined R (R-O): below the settings tabs at the far end, so the title, breadcrumbs and tabs
+          // Below the settings tabs at the far end, so the title, breadcrumbs and tabs
           // all stay visible and usable.
-          anchor: () => (isExpertLayout() ? document.querySelector('[role="tablist"]') : null) ?? document.querySelector("main h1, h1"),
-          side: (isExpertLayout() ? "bottom" : "bottom") as CardSide,
-          align: isExpertLayout() ? "end" as const : undefined,
+          anchor: () => (document.querySelector('[role="tablist"]')) ?? document.querySelector("main h1, h1"),
+          side: ("bottom") as CardSide,
+          align: "end" as const,
         }
         : { body: "Chats about your knowledge start from your Project.", go: { label: "Open your Project", run: () => actions.openProject("question") } };
       const steps: Substep[] = [
@@ -310,8 +255,8 @@ export function substepsFor(stage: SetupStepId, ctx: JourneyContext): Substep[] 
           id: "question:start",
           kind: "action",
           title: "Start your first chat",
-          body: isExpertLayout() ? "Your Constellation is ready. Conversations about this Project start here." : "Your knowledge is ready. Conversations about this Project start here.",
-          hint: isExpertLayout() ? "Select New chat {where}." : "Select New Chat {where}.",
+          body: "Your Constellation is ready. Conversations about this Project start here.",
+          hint: "Select New chat {where}.",
           target: newChatInProject,
           side: "top",
           done: inChat || dialog === "create-chat" || asked,
@@ -338,13 +283,13 @@ export function substepsFor(stage: SetupStepId, ctx: JourneyContext): Substep[] 
         {
           id: "question:capsule",
           kind: "info",
-          title: isExpertLayout() ? "The Capsule: what this chat answers from" : "The knowledge in this chat",
+          title: "The Capsule: what this chat answers from",
           body: "The Capsule shows the Constellation this chat answers from: its documents or data, and its instructions.",
           target: () => visible(document.querySelector("[data-luxia-inspector-heading]")?.closest("aside")),
           side: "left",
-          // Refined R: a tip about the Capsule is skipped when the Capsule is not on screen (phones,
+          // A tip about the Capsule is skipped when the Capsule is not on screen (phones,
           // narrow windows); it never describes something the user cannot see.
-          done: asked || seen.includes("question:capsule") || (isExpertLayout() && !visible(document.querySelector("[data-luxia-inspector-heading]")?.closest("aside"))),
+          done: asked || seen.includes("question:capsule") || (!visible(document.querySelector("[data-luxia-inspector-heading]")?.closest("aside"))),
           here: inChat && noOtherDialog,
           away: chatAway,
         },
@@ -352,9 +297,7 @@ export function substepsFor(stage: SetupStepId, ctx: JourneyContext): Substep[] 
           id: "question:ask",
           kind: "action",
           title: "Ask your first question",
-          body: isExpertLayout()
-            ? "The label under the message box shows the Project and Constellation this chat uses. For example: “What are the main points in this knowledge?”"
-            : "The chip under the box shows the Project and Constellation this chat uses. For example: “What are the main points in this knowledge?”",
+          body: "The label under the message box shows the Project and Constellation this chat uses. For example: “What are the main points in this knowledge?”",
           hint: "Type a question, then press Send.",
           target: chatComposer,
           side: "top",

@@ -1,4 +1,4 @@
-// P4-S6 · Preservation (preview variant e): every contextual sidebar entry point (Search, the Chats panel, the
+// P4-S6 · Preservation: every contextual sidebar entry point (Search, the Chats panel, the
 // Projects panel from the Project identity, Home) opens chats through the existing path, so the Project-scoped
 // Chat Tabs, unsent drafts, the unsaved-Capsule guard, New chat and the Home Continue tile behave exactly as
 // before. The sidebar adds no tab, deletes nothing and moves no draft.
@@ -8,7 +8,7 @@ const out = process.argv[2];
 let n = 0;
 const b = await openBrowser({ port: 9857, outDir: out, user: "user-05", width: 1440, height: 900 });
 const shot = (name) => b.shot(`p4s6-${String(++n).padStart(2, "0")}-${name}`);
-const E = "?core-ux=preview&ux=e";
+const E = "";
 const S = "[data-unified-sidebar]";
 const CF = "[role=navigation][aria-label='Search']", CH = "[role=navigation][aria-label='Chats']";
 const path = () => b.ev("location.pathname");

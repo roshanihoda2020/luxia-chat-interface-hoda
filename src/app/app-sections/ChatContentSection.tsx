@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type MouseEvent as ReactMouseEvent } from "react";
 import { toast } from "sonner";
 import {
-  Plus, X, Pin, PinOff, Copy, Edit3, ChevronDown, MessageSquare, XSquare, MoreHorizontal,
+  Plus, X, Pin, PinOff, Edit3, ChevronDown, MessageSquare, XSquare, MoreHorizontal,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -19,9 +19,7 @@ import { hydrateMessageResponsePresentation } from "@/app/features/constellation
 import { getProjectNameById } from "@/app/features/project";
 import type { HomeProjectCard } from "@/app/features/home";
 import { LX } from "@/app/features/active-data-tables/tokens";
-import { CHROME_TAB_STATES_ACTIVE, connectedTabsClass, ENABLE_CONNECTED_WORKSPACE_TABS, OPEN_TABS_MENU_ACTIVE, TAB_POLISH_ACTIVE } from "@/app/features/chat/connectedWorkspaceTabs"; // [connected-tabs experiment]
-import { isCoreUxPreview } from "@/app/features/core-ux/previewMode";
-import { OpenTabsMenu } from "@/app/features/chat/OpenTabsMenu"; // [connected-tabs experiment · open tabs menu]
+import { CHROME_TAB_STATES_ACTIVE, connectedTabsClass, ENABLE_CONNECTED_WORKSPACE_TABS, TAB_POLISH_ACTIVE } from "@/app/features/chat/connectedWorkspaceTabs"; // [connected-tabs experiment]
 import { compactTabTitles } from "@/app/features/chat/tabTitles"; // [connected-tabs experiment · final polish]
 import { ChatTabPreview, ChatTabPreviewProvider, type ChatTabPreviewDetails } from "@/app/features/chat/ChatTabPreview"; // [connected-tabs experiment · final polish]
 import { ConnectedTabOutline } from "@/app/features/chat/ConnectedTabOutline"; // [connected-tabs experiment]
@@ -39,7 +37,6 @@ const TAB_MIN = 116;
 const TAB_GAP = CHROME_TAB_STATES_ACTIVE ? 3 : ENABLE_CONNECTED_WORKSPACE_TABS ? 14 : 6;
 /** [connected-tabs experiment · Chrome states] tab widths: max, icon-only minimum, active minimum. */
 const CHROME_TAB_MAX = 220;
-const CHROME_TAB_MIN = 44;
 /** Refined chat variants: tabs keep a readable title; tabs that do not fit scroll and the Open tabs menu counts them. */
 const REFINED_TAB_MIN = 96;
 const CHROME_ACTIVE_MIN = 160;
@@ -47,13 +44,6 @@ const CHROME_ACTIVE_MIN = 160;
 const CHROME_COMFORTABLE = 140;
 /** Extra space before Add tab so the active tab's concave corner (10px) never meets it (matches the CSS). */
 const CHROME_ADD_CLEARANCE = 9;
-/**
- * The Open tabs menu stays in Original mode only. The Simplified Core UX has no Open tabs control: every tab is in
- * the strip (which scrolls when they do not fit) and the sidebar's Chats panel lists every chat.
- */
-const OPEN_TABS_MENU_ON = OPEN_TABS_MENU_ACTIVE && !isCoreUxPreview();
-/** [connected-tabs experiment · open tabs menu] menu button + room for the first active tab's left concave corner (matches the CSS). */
-const OPEN_TABS_MENU_SPACE = OPEN_TABS_MENU_ON ? 36 + 11 : 0;
 // [connected-tabs experiment] controls match the 36px tab height there.
 const NEW_TAB_WIDTH = ENABLE_CONNECTED_WORKSPACE_TABS ? 36 : 30;
 const MORE_TABS_WIDTH = 50;
@@ -65,17 +55,11 @@ const EMPTY_PROMPTS = [
   "Walk me through the structure",
 ];
 
-export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, onRename, projects, constellations, galaxyTabLabel = "project", refined = false, onCloseOthers, onCloseAll, compact = false }: {
+export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, onRename, projects, constellations, galaxyTabLabel = "project", onCloseOthers }: {
   chats: Chat[]; activeId: string;
   onSelect: (id: string) => void; onNew: () => void;
   onClose: (id: string) => void; onPin: (id: string) => void;
-  /** Refined chat variants: the tab menu is a keyboard-accessible menu with real actions only. */
-  refined?: boolean;
   onCloseOthers?: (id: string) => void;
-  /** Closes every unpinned tab of this Project (never deletes). */
-  onCloseAll?: () => void;
-  /** Phones: only the active tab is shown; the Open tabs menu lists and counts all of them. */
-  compact?: boolean;
   /** Shared rename handler: returns an error message (shown inline) or null. */
   onRename: (id: string, v: string) => string | null | void;
   projects: readonly HomeProjectCard[];
@@ -102,7 +86,7 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
     }
     setRenameError(null);
     setRenaming(null);
-    if (refined) window.requestAnimationFrame(() => barRef.current?.querySelector<HTMLElement>(`[data-chat-tab="${CSS.escape(id)}"] button`)?.focus());
+    window.requestAnimationFrame(() => barRef.current?.querySelector<HTMLElement>(`[data-chat-tab="${CSS.escape(id)}"] button`)?.focus());
   };
   const renameRef = useRef<HTMLInputElement>(null);
   const renamingRef = useRef<string | null>(null);
@@ -111,11 +95,8 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
 
   useEffect(() => { if (renaming) renameRef.current?.focus(); }, [renaming]);
   useEffect(() => {
-    if (refined) return;
-    const close = () => setMenu(null);
-    window.addEventListener("click", close);
-    return () => window.removeEventListener("click", close);
-  }, [refined]);
+    return;
+  }, []);
   useEffect(() => { if (menu) menuReturnRef.current = menu.id; }, [menu]);
 
   /*
@@ -152,10 +133,6 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
     hiddenChats = chats.filter((chat) => !shownIds.has(chat.id));
   }
   // Phones: only the active tab while the Open tabs menu lists the others (Original); otherwise every tab stays reachable.
-  if (compact && OPEN_TABS_MENU_ON) {
-    visibleChats = chats.filter((chat) => chat.id === activeId);
-    hiddenChats = [];
-  }
   /*
    * [connected-tabs experiment · Chrome states] adaptive compression from the strip's measured width:
    * while every tab fits at ≥ 140px they all share one width (max 220px), so selecting a tab moves
@@ -166,21 +143,17 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
   let chromeActiveW = 0;
   let chromeInactiveW = 0;
   let density: "comfortable" | "compact" | "tight" | "icon" = "comfortable";
-  let stripOverflows = false;
-  let hiddenTabCount = 0;
   if (CHROME_TAB_STATES_ACTIVE && barWidth > 0) {
-    const n = compact && OPEN_TABS_MENU_ON ? 1 : Math.max(1, chats.length);
-    const room = barWidth - NEW_TAB_WIDTH - TAB_GAP - CHROME_ADD_CLEARANCE - (OPEN_TABS_MENU_SPACE ? OPEN_TABS_MENU_SPACE + TAB_GAP : 0) - (n - 1) * TAB_GAP;
+    const n = Math.max(1, chats.length);
+    const room = barWidth - NEW_TAB_WIDTH - TAB_GAP - CHROME_ADD_CLEARANCE - (n - 1) * TAB_GAP;
     const share = Math.min(CHROME_TAB_MAX, room / n);
     if (n === 1 || share >= CHROME_COMFORTABLE) {
       chromeActiveW = chromeInactiveW = share;
     } else {
       chromeActiveW = Math.max(share, Math.min(CHROME_ACTIVE_MIN, room));
-      chromeInactiveW = Math.max(refined ? REFINED_TAB_MIN : CHROME_TAB_MIN, (room - chromeActiveW) / (n - 1));
+      chromeInactiveW = Math.max(REFINED_TAB_MIN, (room - chromeActiveW) / (n - 1));
     }
     density = n === 1 || chromeInactiveW >= CHROME_COMFORTABLE ? "comfortable" : chromeInactiveW >= 100 ? "compact" : chromeInactiveW >= 56 ? "tight" : "icon";
-    stripOverflows = refined && n > 1 && chromeActiveW + (n - 1) * chromeInactiveW > room + 1;
-    if (stripOverflows) hiddenTabCount = Math.max(1, n - 1 - Math.floor(Math.max(0, room - chromeActiveW) / (chromeInactiveW + TAB_GAP)));
   }
   /*
    * [connected-tabs experiment · Chrome states] Chrome-like close: after a pointer click on a tab's X the
@@ -290,44 +263,18 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
     // Chrome states: the Add tab button stays pinned at the right edge, so keep the active tab clear of it.
     const right = tabBox.right - barBox.left + bar.scrollLeft + room + (CHROME_TAB_STATES_ACTIVE ? NEW_TAB_WIDTH + TAB_GAP + CHROME_ADD_CLEARANCE : 0);
     // Open tabs menu: pinned at the left edge, so keep the active tab clear of it too.
-    const leftEdge = bar.scrollLeft + (OPEN_TABS_MENU_SPACE ? OPEN_TABS_MENU_SPACE + TAB_GAP : 0);
+    const leftEdge = bar.scrollLeft;
     if (left < leftEdge) bar.scrollLeft = Math.max(0, left - (leftEdge - bar.scrollLeft));
     else if (right > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = right - bar.clientWidth;
   }
 
   return (
     <ChatTabPreviewProvider>{/* [connected-tabs experiment · final polish] shared hover delay; inert when previews are off */}
-    <div ref={barRef} className={`flex min-w-0 items-center gap-1.5 overflow-hidden px-0.5 py-2 flex-shrink-0 ${connectedTabsClass("bar")} ${connectedTabsClass("chromeStates")} ${connectedTabsClass("polish")} ${OPEN_TABS_MENU_ON ? connectedTabsClass("openTabsMenu") : ""}`} // [connected-tabs experiment]
+    <div ref={barRef} className={`flex min-w-0 items-center gap-1.5 overflow-hidden px-0.5 py-2 flex-shrink-0 ${connectedTabsClass("bar")} ${connectedTabsClass("chromeStates")} ${connectedTabsClass("polish")} `} // [connected-tabs experiment]
       data-density={CHROME_TAB_STATES_ACTIVE ? density : undefined}
-      data-open-tabs-menu={OPEN_TABS_MENU_ON ? "" : undefined}
       onScroll={onStripScroll}
       onPointerLeave={CHROME_TAB_STATES_ACTIVE ? () => setCloseHold(null) : undefined}
       style={{ borderBottom: `1px solid ${LX.border}` }} data-chat-tab-bar="">
-      {OPEN_TABS_MENU_ON ? ( // [connected-tabs experiment · open tabs menu]
-        <OpenTabsMenu
-          className="lx-ctabs-control"
-          tabs={chats.map((chat) => {
-            const con = chat.chatType === "constellation" && chat.constellationId ? constellations.find((c) => c.id === chat.constellationId) : null;
-            return {
-              id: chat.id,
-              name: tabLabelOf(chat),
-              source: chat.chatType === "galaxy" ? "Galaxy" : con ? getConstellationSourceLabel(con.type) : null,
-              sourceColor: con ? (con.type === "database" ? "var(--luxia-purple-50)" : con.type === "csv" ? "var(--luxia-neutral-600)" : "var(--luxia-blue-60)") : undefined,
-              galaxy: chat.chatType === "galaxy",
-              pinned: Boolean(chat.pinned),
-              active: chat.id === activeId,
-            };
-          })}
-          onActivate={(id) => {
-            onSelect(id);
-            // Reveal it (also when it was already active but scrolled out of view).
-            window.requestAnimationFrame(() => window.requestAnimationFrame(revealActiveTab));
-          }}
-          count={refined ? (compact && chats.length > 1 ? chats.length - 1 : stripOverflows ? hiddenTabCount : undefined) : undefined}
-          total={chats.length}
-          onCloseAll={refined ? onCloseAll : undefined}
-        />
-      ) : null}
       {visibleChats.map((chat) => {
         const isActive = chat.id === activeId;
         const con = chat.chatType === "constellation" && chat.constellationId
@@ -344,15 +291,15 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
             data-chat-tab={chat.id}
             data-active={isActive ? "" : undefined}
             onContextMenu={(e) => { e.preventDefault(); setMenu({ id: chat.id, x: e.clientX, y: e.clientY }); }}
-            onKeyDown={refined ? (e) => {
+            onKeyDown={(e) => {
               if (renaming === chat.id) return;
               if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
                 e.preventDefault();
                 const box = e.currentTarget.getBoundingClientRect();
                 setMenu({ id: chat.id, x: box.left, y: box.bottom + 4 });
               }
-            } : undefined}
-            aria-keyshortcuts={refined ? "Shift+F10" : undefined}
+            }}
+            aria-keyshortcuts="Shift+F10"
             style={{
               flex: CHROME_TAB_STATES_ACTIVE ? "none" : "0 1 auto", // [connected-tabs experiment · Chrome states]
               minWidth: CHROME_TAB_STATES_ACTIVE ? 0 : TAB_MIN,
@@ -374,8 +321,8 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
               <ChatTabPreview details={previewDetails(chat, con)} suppressed={stripScrolling || renaming === chat.id}>{node}</ChatTabPreview>
             ) : (node: ReactElement) => node)(<button onClick={() => onSelect(chat.id)}
               aria-current={isActive ? "page" : undefined}
-              aria-label={refined && isGalaxyTab ? `Galaxy: ${chat.label}, ${getProjectNameById(chat.projectId, projects) ?? ""}` : undefined}
-              title={refined && isGalaxyTab ? `Galaxy · ${chat.label} · ${getProjectNameById(chat.projectId, projects) ?? ""}` : TAB_POLISH_ACTIVE ? undefined : tabLabel /* [final polish] the preview replaces the native tooltip */}
+              aria-label={isGalaxyTab ? `Galaxy: ${chat.label}, ${getProjectNameById(chat.projectId, projects) ?? ""}` : undefined}
+              title={isGalaxyTab ? `Galaxy · ${chat.label} · ${getProjectNameById(chat.projectId, projects) ?? ""}` : TAB_POLISH_ACTIVE ? undefined : tabLabel /* [final polish] the preview replaces the native tooltip */}
               data-chat-tab-name={tabLabel}
               // [final polish] preview opens on focus of the tab button itself, never of the rename input inside it
               // (that input unmounts without a blur, which would leave the preview stuck open)
@@ -395,7 +342,7 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
                       if (e.key === "Enter") commitRename(chat.id, "keep");
                       if (e.key === "Escape") {
                         setRenameError(null); setRenaming(null);
-                        if (refined) { const id = chat.id; window.requestAnimationFrame(() => barRef.current?.querySelector<HTMLElement>(`[data-chat-tab="${CSS.escape(id)}"] button`)?.focus()); }
+                        const id = chat.id; window.requestAnimationFrame(() => barRef.current?.querySelector<HTMLElement>(`[data-chat-tab="${CSS.escape(id)}"] button`)?.focus());
                       }
                     }}
                     aria-label="Chat name"
@@ -430,7 +377,7 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
                 </span>
               )}
             </button>)}
-            {refined && isActive && renaming !== chat.id ? (
+            {isActive && renaming !== chat.id ? (
               <button
                 type="button"
                 aria-label={`Tab options for ${tabLabel}`}
@@ -448,8 +395,8 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
               aria-label={`Close tab ${tabLabel}`}
               title="Close tab (the chat is kept)"
               data-chat-tab-close=""
-              className={`${refined ? "mr-1 size-6" : "mr-1.5 size-5"} flex shrink-0 items-center justify-center rounded-full transition-colors hover:bg-black/10 outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)] [@media(pointer:coarse)]:mr-0.5 [@media(pointer:coarse)]:size-8`}
-              data-close-target={refined ? "24" : undefined}>
+              className={`${"mr-1 size-6"} flex shrink-0 items-center justify-center rounded-full transition-colors hover:bg-black/10 outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)] [@media(pointer:coarse)]:mr-0.5 [@media(pointer:coarse)]:size-8`}
+              data-close-target="24">
               <X size={12} strokeWidth={2.25} aria-hidden style={{ color: LX.muted }} />
             </button>
           </div>
@@ -502,7 +449,7 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
         <Plus size={13} style={{ color: LX.muted }} />
       </button>
 
-      {refined ? (() => {
+      {(() => {
         const target = menu ? chats.find((c) => c.id === menu.id) : undefined;
         const others = menu ? chats.filter((c) => c.id !== menu.id && !c.pinned).length : 0;
         const focusTab = (id: string) => barRef.current?.querySelector<HTMLElement>(`[data-chat-tab="${CSS.escape(id)}"] button`)?.focus();
@@ -548,24 +495,7 @@ export function ChatTabBar({ chats, activeId, onSelect, onNew, onClose, onPin, o
             </DropdownMenuContent>
           </DropdownMenu>
         );
-      })() : menu && (
-        <div className="fixed z-50 rounded-[12px] overflow-hidden py-1"
-          style={{ top: menu.y, left: menu.x, background: "white", boxShadow: LX.shadow.md, border: `1px solid ${LX.border}`, minWidth: 156 }}
-          onClick={(e) => e.stopPropagation()}>
-          {[
-            { icon: Edit3, label: "Rename", action: () => { const c = chats.find(x => x.id === menu.id); if (c) { setRenaming(menu.id); setRenameVal(c.label); setMenu(null); } } },
-            { icon: Pin, label: "Toggle pin", action: () => { onPin(menu.id); setMenu(null); } },
-            { icon: Copy, label: "Duplicate", action: () => setMenu(null) },
-            { icon: X, label: "Close tab", action: () => { onClose(menu.id); setMenu(null); }, danger: false },
-          ].map(({ icon: Icon, label, action, danger }) => (
-            <button key={label} onClick={action}
-              className="w-full flex items-center gap-2.5 px-4 py-2 luxia-type-body-dense-strong hover:bg-[#FAFDFF] transition-colors text-left"
-              style={{ color: danger ? LX.error : LX.primary }}>
-              <Icon size={13} />{label}
-            </button>
-          ))}
-        </div>
-      )}
+      })()}
     </div>
     </ChatTabPreviewProvider>
   );

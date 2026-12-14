@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Simplified Core UX · guided setup. Prototype-only (mock) persistence: progress lives in this
+ * Progress lives in this
  * browser's localStorage, per demo user. Production storage and a real first-login signal are an
  * open Engineering question (see docs/simplified-core-ux/HANDOFF.md).
  */

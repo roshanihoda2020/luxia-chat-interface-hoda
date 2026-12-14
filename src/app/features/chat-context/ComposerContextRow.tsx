@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight, Search } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/app/components/ui/popover";
 import { LuxiaConstellationIcon, LuxiaGalaxyIcon, LuxiaProjectsIcon } from "@/assets/icons";
-import { isCoreUxPreview, useCoreUxPreview } from "@/app/features/core-ux/previewMode";
 import "./composerContext.css";
 
 /** A Project the user can switch to (already filtered by membership by the caller). */
@@ -153,8 +152,8 @@ export function KnowledgeOptionsMenu({ options, value, onSelect, hasMessages, ch
     <>
       <p className="px-2.5 pb-1.5 luxia-type-caption" style={{ color: hasMessages ? "var(--luxia-purple-70)" : "var(--luxia-text-muted)" }}>
         {hasMessages
-          ? (isCoreUxPreview() ? `Switching starts a new chat. "${chatLabel}" keeps its knowledge and messages.` : `Choosing other knowledge starts a new chat. "${chatLabel}" keeps its knowledge and messages.`)
-          : (isCoreUxPreview() ? "This chat has no messages yet, so its knowledge changes in place." : "This chat answers from:")}
+          ? `Switching starts a new chat. "${chatLabel}" keeps its knowledge and messages.`
+          : "This chat has no messages yet, so its knowledge changes in place."}
       </p>
       <div role="listbox" aria-label="Knowledge in this Project">
         {options.map(row)}
@@ -185,21 +184,15 @@ function CompactKnowledgeList({ options, value, onSelect, onDismiss }: {
   const [highlight, setHighlight] = useState(selectedIndex);
   const listRef = useRef<HTMLDivElement>(null);
   const listId = useId();
-  const coreUxPreview = useCoreUxPreview();
   const safe = Math.min(highlight, Math.max(0, filtered.length - 1));
   useEffect(() => { setHighlight(q ? 0 : selectedIndex); }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const list = listRef.current;
     const item = list?.querySelector<HTMLElement>(`[data-index="${safe}"]`);
     if (!list || !item) return;
-    if (coreUxPreview) {
-      // Scroll the list only: scrollIntoView would also scroll the page while the menu is being positioned.
-      const top = item.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
-      if (top < list.scrollTop) list.scrollTop = top;
-      else if (top + item.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top + item.offsetHeight - list.clientHeight;
-      return;
-    }
-    item.scrollIntoView({ block: "nearest" });
+    const top = item.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
+    if (top < list.scrollTop) list.scrollTop = top;
+    else if (top + item.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top + item.offsetHeight - list.clientHeight;
   }, [safe]);
   const choose = (o: KnowledgeContextOption | undefined) => {
     if (!o) return;

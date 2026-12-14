@@ -1,14 +1,13 @@
-// P2-M1 · Safety and integrity (preview variant e): unsaved Capsule edits are guarded on every exit,
+// P2-M1 · Safety and integrity: unsaved Capsule edits are guarded on every exit,
 // focus is never left on <body>, the tab menu is a real keyboard menu with real actions only, the
 // Galaxy has a tab only once opened, and closing the active tab selects its left neighbour.
-// Original mode keeps its earlier tab menu.
 // Usage: node p2m1.mjs <outDir>
 import { openBrowser, sleep } from "./lib.mjs";
 const out = process.argv[2];
 let n = 0;
 const b = await openBrowser({ port: 9811, outDir: out, user: "user-05", width: 1440, height: 900 });
 const shot = (name) => b.shot(`p2m1-${String(++n).padStart(2, "0")}-${name}`);
-const E = "?core-ux=preview&ux=e";
+const E = "";
 const dialogText = () => b.ev(`document.querySelector("[role=alertdialog]")?.innerText ?? ""`);
 const instruction = () => b.ev(`document.querySelector("[data-luxia-inspector] textarea")?.value ?? null`);
 const tabs = () => b.ev(`[...document.querySelectorAll("[data-chat-tab]")].map((t) => t.querySelector("[data-chat-tab-name]")?.dataset.chatTabName)`);
@@ -159,18 +158,5 @@ await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "
 await b.ev(`(() => { const x = document.querySelector('[data-unified-sidebar] [data-sidebar-section="galaxy"]'); (x?.matches("button") ? x : x?.querySelector("button"))?.click(); return !!x; })()`); await sleep(1500);
 b.ok((await tabs()).includes("Galaxy"), "Galaxy tab: appears once the Galaxy is opened", await tabs());
 await shot("galaxy-opened");
-
-// 10 · Original mode keeps its earlier tab menu (no change outside the refined variants).
-const o = await openBrowser({ port: 9812, outDir: out, user: "user-05", width: 1440, height: 900 });
-await o.go("/chats/chat-01", 3000);
-const rect = await o.ev(`(() => { const r = document.querySelector("[data-chat-tab] button")?.getBoundingClientRect(); return r ? { x: r.left + 20, y: r.top + 10 } : null; })()`);
-if (rect) {
-  for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await o.send("Input.dispatchMouseEvent", { type, x: rect.x, y: rect.y, button: "right", clickCount: 1 });
-  await o.ev(`document.querySelector("[data-chat-tab]").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: ${rect.x}, clientY: ${rect.y} }))`);
-  await sleep(500);
-}
-const origMenu = await o.ev(`[...document.querySelectorAll("button")].filter((x) => /^(Rename|Toggle pin|Duplicate|Close tab)$/.test(x.innerText.trim())).map((x) => x.innerText.trim())`);
-b.ok(!(await o.ev(`!!document.querySelector("[data-chat-tab-menu]")`)) && origMenu.includes("Toggle pin"), "Original: the earlier tab menu is unchanged", origMenu);
-o.done();
 
 process.exit(b.done() ? 1 : 0);

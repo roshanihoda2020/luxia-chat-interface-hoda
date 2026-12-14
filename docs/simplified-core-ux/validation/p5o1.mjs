@@ -6,7 +6,7 @@
 // Usage: node p5o1.mjs <outDir>
 import { openBrowser, sleep } from "./lib.mjs";
 const out = process.argv[2];
-const P = "?core-ux=preview&ux=e";
+const P = "";
 const S = "nav[data-unified-sidebar]";
 const GROUP = `${S} [data-sidebar-organization]`;
 let failed = false;

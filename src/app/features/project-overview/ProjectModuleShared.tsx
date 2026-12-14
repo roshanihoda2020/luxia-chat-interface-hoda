@@ -103,7 +103,7 @@ export function ProjectModuleEmptyState({
 }
 
 /**
- * Simplified Core UX · an empty container that is itself the way forward: one large clickable area
+ * One large clickable area
  * (visual, short explanation, the action's name) that runs the real product action. Only rendered
  * for users who can perform that action; everyone else gets ProjectModuleEmptyState.
  */

@@ -16,7 +16,7 @@ export function ProjectAssistantOverviewEntry({
   compact = false,
 }: {
   onAskProject: () => void;
-  /** Simplified Core UX: one row (text, then Open Navigator) instead of a tall card with a footer. */
+  /** One row (text, then Open Navigator) instead of a tall card with a footer. */
   compact?: boolean;
 }) {
   if (compact) {

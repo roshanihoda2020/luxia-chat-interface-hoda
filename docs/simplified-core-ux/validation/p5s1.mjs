@@ -7,7 +7,7 @@ import { openBrowser, sleep } from "./lib.mjs";
 const out = process.argv[2];
 let n = 0;
 let failed = false;
-const P = "?core-ux=preview&ux=e";
+const P = "";
 const S = "nav[data-unified-sidebar]";
 const PANEL = "[role=navigation][aria-label=Search]";
 

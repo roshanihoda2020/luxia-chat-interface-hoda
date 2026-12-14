@@ -1,8 +1,6 @@
-import { CORE_UX_PREVIEW_BUILD, isCoreUxPreview } from "@/app/features/core-ux/previewMode";
-
 /**
  * Presentation dataset. A small, neutral dataset for presenting the design to developers, kept separate from the
- * default test dataset (48 Projects, placeholder names) that the validation suite, scale checks and Original mode use.
+ * default test dataset (48 Projects, placeholder names) that the validation suite and scale checks use.
  *
  * Names are generic and numbered by resource type ("Project Name 01", "Chat Name 01", "Constellation Name 01",
  * "Dashboard Name 01", …) so every UI element shows which resource it represents. Sample content is short standard
@@ -10,8 +8,7 @@ import { CORE_UX_PREVIEW_BUILD, isCoreUxPreview } from "@/app/features/core-ux/p
  * copy (instructions, warnings, onboarding guidance, permissions, labels) is never replaced.
  *
  * Activation (development builds only, never customer builds): `?dataset=presentation` once per tab (kept in
- * sessionStorage; `?dataset=test` turns it off), and only while the Simplified Core UX preview is on when the page
- * loads. Original mode therefore always uses the test dataset.
+ * sessionStorage; `?dataset=test` turns it off), read when the page loads.
  *
  * Every ID (`project-NN`, `conN`, `chat-NN`, `user-0N`, …) is kept, so routes, permissions and relationships are
  * unchanged. The catalog is limited to four Projects with distinct states, each with only a few resources, and the
@@ -26,7 +23,7 @@ function readActive(): boolean {
     const param = new URLSearchParams(window.location.search).get("dataset");
     if (param === "presentation") window.sessionStorage.setItem(SESSION_KEY, "presentation");
     else if (param === "test" || param === "off") window.sessionStorage.removeItem(SESSION_KEY);
-    return window.sessionStorage.getItem(SESSION_KEY) === "presentation" && CORE_UX_PREVIEW_BUILD && isCoreUxPreview();
+    return window.sessionStorage.getItem(SESSION_KEY) === "presentation";
   } catch {
     return false;
   }

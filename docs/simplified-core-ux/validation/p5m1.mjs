@@ -10,7 +10,7 @@ const out = process.argv[2];
 let n = 0;
 const b = await openBrowser({ port: 9874, outDir: out, user: "user-05", width: 1440, height: 900 });
 const shot = (name) => b.shot(`p5m1-${String(++n).padStart(2, "0")}-${name}`);
-const P = "?core-ux=preview&ux=e";
+const P = "";
 const S = "nav[data-unified-sidebar]";
 const PROJECTS = "[role=navigation][aria-label=Projects]";
 const CHATS = "[role=navigation][aria-label=Chats]";

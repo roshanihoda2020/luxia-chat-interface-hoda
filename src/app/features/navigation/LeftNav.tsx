@@ -1,32 +1,10 @@
-import {
-  Fragment,
-  useCallback,
-  useContext,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type MouseEvent as ReactMouseEvent,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type ReactElement,
-  type ReactNode,
-  type Ref,
-} from "react";
-import { Check, ChevronDown, ChevronRight, Compass, ListChecks, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Plus, Trash2, Users, WandSparkles, X } from "lucide-react";
+import { Fragment, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactElement, type ReactNode } from "react";
+import { Check, ChevronRight, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Plus, WandSparkles, X } from "lucide-react";
 import { ENABLE_CHATS_BULK_DELETE } from "@/app/features/navigation/chatsBulkDelete"; // [chats bulk delete]
 import { BulkSelectButton, BulkSelectionToolbar, SelectableRow, useBulkSelection, type BulkAction } from "@/app/features/navigation/BulkSelection";
-import { isWorkspaceSidebar } from "@/app/features/core-ux/previewMode";
 import { chatSearchFields, OPEN_WORKSPACE_SEARCH_EVENT, searchChats, searchWorkspace } from "@/app/features/search/workspaceSearch";
 import { conversationActions, projectRowActions, RowActionsMenu, RowTouchContext, type RowActions } from "@/app/features/navigation/RowActionsMenu"; // [chats bulk delete]
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/app/components/ui/dropdown-menu";
 import luxiaWordmarkUrl from "@/assets/brand/Luxia-Star.svg";
-import sidebarStarLogoUrl from "@/assets/brand/Star.svg";
 import { LuxiaStarLogo } from "@/app/components/LuxiaStarLogo";
 import {
   Tooltip,
@@ -39,44 +17,9 @@ import { UnifiedSidebar, relativeTime } from "@/app/features/navigation/UnifiedS
 import { LX } from "@/app/features/active-data-tables/luxiaTokens";
 import type { ProjectNavSection } from "@/app/features/project-overview/types";
 import { formatOrganizationRoleLabel, NO_PROJECT_ROLE_LABEL } from "@/app/features/permissions/currentUser";
-import {
-  getAccessLevelsPath,
-  getAdminPipelinesPath,
-  getToolsPath,
-  getExplorePath,
-  getConstellationSettingsPath,
-  getConstellationsPath,
-  getDashboardPath,
-  getDataSourcesPath,
-  getGalaxyPath,
-  getOrganizationUsersPath,
-  getProjectChatsPath,
-  getProjectMembersPath,
-  getProjectPipelinesPath,
-  getPipelinePath,
-  getProjectVidgetsPath,
-  getProjectPath,
-  getChatPath,
-  getConstellationChatPath,
-  getVidgetSettingsPath,
-} from "@/app/features/project/projectPaths";
+import { getConstellationSettingsPath, getDashboardPath, getPipelinePath, getProjectPath, getChatPath, getConstellationChatPath, getVidgetSettingsPath } from "@/app/features/project/projectPaths";
 import { canViewProjectPipelines } from "@/app/features/pipelines/access";
-import {
-  LuxiaChatIcon,
-  LuxiaConstellationIcon,
-  LuxiaDashboardIcon,
-  LuxiaDatasourceIcon,
-  LuxiaGalaxyIcon,
-  LuxiaHomeIcon,
-  LuxiaPipelineIcon,
-  LuxiaProjectsIcon,
-  LuxiaSettingsIcon,
-  LuxiaToolsGalleryIcon,
-  LuxiaUserPermissionsIcon,
-  LuxiaVirtualAssistantIcon,
-  type LuxiaIconProps,
-} from "@/assets/icons";
-import { canAccessProjectSettingsForUser } from "@/app/features/permissions/accessGuards";
+import { LuxiaChatIcon, LuxiaConstellationIcon, LuxiaDashboardIcon, LuxiaGalaxyIcon, LuxiaPipelineIcon, LuxiaProjectsIcon, LuxiaVirtualAssistantIcon, type LuxiaIconProps } from "@/assets/icons";
 import type { ProjectRole } from "@/app/features/permissions/types";
 import { consumeOutsidePress } from "./consumeOutsidePress";
 
@@ -97,9 +40,6 @@ const SIDEBAR_BRAND_LEFT = 24;
 export const SIDEBAR_ID = "luxia-main-sidebar";
 const SIDEBAR_BRAND_TOP = 16;
 const SIDEBAR_BRAND_BOTTOM = 12;
-const SIDEBAR_STAR_WIDTH = 538.11;
-const SIDEBAR_STAR_HEIGHT = 674.69;
-const SIDEBAR_STAR_INTERSECTION_X = 174;
 const SECONDARY_QUICK_LIMIT = 10;
 const SECONDARY_SEARCH_RESULT_LIMIT = 12;
 const PROJECT_SWITCHER_LIST_LIMIT = 50;
@@ -107,26 +47,9 @@ const PROJECT_SWITCHER_LIST_LIMIT = 50;
 const SIDEBAR_PROFILE_NAME = "User name";
 
 type NavIconComponent = (props: LuxiaIconProps) => ReactElement;
-/** Preview (v3.1) Find a chat: Ask Luxia conversations. */
+/** Find a chat: Ask Luxia conversations. */
 const AskLuxiaPanelIcon: NavIconComponent = ({ size = 16, color }) => <WandSparkles size={size} color={color ?? "currentColor"} strokeWidth={1.9} aria-hidden />;
 
-function LuxiaOrgUsersIcon({
-  size = 16,
-  color = "currentColor",
-  className,
-  style,
-  ...rest
-}: LuxiaIconProps) {
-  return (
-    <span
-      className={className}
-      style={{ display: "inline-flex", color, lineHeight: 0, ...style }}
-      {...rest}
-    >
-      <Users size={size} strokeWidth={1.75} color="currentColor" aria-hidden />
-    </span>
-  );
-}
 
 type FlyoutKind =
   | "constellations"
@@ -135,7 +58,7 @@ type FlyoutKind =
   | "vidgets"
   | "pipelines"
   | "projects"
-  /** Preview (v3.1) only: Find a chat as a Secondary Sidebar panel. */
+  /** Find a chat as a Secondary Sidebar panel. */
   | "findchat";
 
 export type LeftNavDashboardPreview = {
@@ -165,7 +88,7 @@ export type LeftNavChatPreview = {
   constellationId?: string;
   lastOpenedTimestamp: number;
   pinned?: boolean;
-  /** Preview (v3.1): the chat has unsent text in the existing draft store. */
+  /** The chat has unsent text in the existing draft store. */
   draft?: boolean;
 };
 
@@ -231,11 +154,7 @@ export type LeftNavProps = {
   projectVidgets?: LeftNavVidgetPreview[];
   projectPipelines?: LeftNavPipelinePreview[];
   switchableProjects?: LeftNavProjectPreview[];
-  chatTotalCount?: number;
   constellationTotalCount?: number;
-  dashboardTotalCount?: number;
-  vidgetTotalCount?: number;
-  pipelineTotalCount?: number;
   onHomeClick?: () => void;
   onOrganizationUsersClick?: () => void;
   onAccessLevelsClick?: () => void;
@@ -244,12 +163,9 @@ export type LeftNavProps = {
   onToolsClick?: () => void;
   onExploreClick?: () => void;
   onProjectSectionClick?: (section: ProjectNavSection, projectId?: string) => void;
-  onSwitchProject?: (projectId: string) => void;
   onOpenChat?: (chatId: string) => void;
   /** Whether the current user may delete this Chat (the app's existing rule). Omit to hide row actions. */
   canDeleteChat?: (chatId: string) => boolean;
-  /** Ask the app to confirm and delete this Chat (the app shows the confirmation dialog). */
-  onRequestDeleteChat?: (chatId: string) => void;
   /**
    * [chats bulk delete] Ask the app to confirm and delete these Chats (one dialog). `done` receives the ids
    * that could NOT be deleted (empty = all deleted); it is not called when the user cancels.
@@ -260,13 +176,14 @@ export type LeftNavProps = {
   onOpenVidget?: (projectId: string, vidgetId: string) => void;
   onOpenPipeline?: (projectId: string, pipelineId: string) => void;
   prototypeUser?: { id: string; name: string; email: string; orgRole: string };
-  prototypeProjectRole?: ProjectRole | null;
   activeProjectLabel?: string | null;
   onPrototypeUserChange?: (userId: string) => void;
   prototypeUsers?: DemoPrototypeUser[];
   onSettingsClick?: () => void;
-  /** Simplified Core UX: "Replay guided setup" in the account menu. */
+  /** "Replay guided setup" in the account menu. */
   onReplaySetup?: () => void;
+  /** Prototype tools in the account menu: Restart first-time demo and Return to the previous user. */
+  prototypeDemo?: { onRestart: () => void; returnName: string | null; onReturn: () => void };
   onLogout?: () => void;
   /** Notifies shell when desktop secondary rail open state changes (for content width). */
   onSecondaryRailOpenChange?: (open: boolean) => void;
@@ -276,55 +193,14 @@ export type LeftNavProps = {
    * since is closed again. Manual toggles always win inside the workspace.
    */
   workspaceChatsPanel?: { openToken: number; inWorkspace: boolean };
-  /** Simplified Core UX preview (variants c and e): Projects and conversations in the sidebar. */
-  workspace?: SidebarWorkspace;
+  /** Projects and conversations in the sidebar. */
+  workspace: SidebarWorkspace;
   /** Unified sidebar: the last Project worked in, shown in the switcher while no Project is current. */
   workspaceLastProject?: { id: string; label: string; showGalaxy: boolean; galaxyReady: boolean } | null;
 };
 
-/** Explore Luxia: a compass, drawn at the nav icon size and colour like the Luxia icons. */
-function ExploreNavIcon({ size = 16, color }: LuxiaIconProps) {
-  return <Compass size={size} color={color ?? "currentColor"} strokeWidth={1.9} aria-hidden />;
-}
 
-const NAV_TOP_ITEMS: {
-  id: string;
-  icon: NavIconComponent;
-  label: string;
-  available: boolean;
-  unavailableHint?: string;
-}[] = [
-  { id: "home", icon: LuxiaHomeIcon, label: "Home", available: true },
-  { id: "orgusers", icon: LuxiaOrgUsersIcon, label: "Users", available: true },
-  { id: "accesslevels", icon: LuxiaUserPermissionsIcon, label: "Access Levels", available: true },
-  {
-    id: "datasources",
-    icon: LuxiaDatasourceIcon,
-    label: "Data Sources",
-    available: true,
-  },
-  {
-    id: "tools",
-    icon: LuxiaToolsGalleryIcon,
-    label: "Tools",
-    available: true,
-  },
-  {
-    id: "explore",
-    icon: ExploreNavIcon,
-    label: "Explore Luxia",
-    available: true,
-  },
-  {
-    id: "adminpipelines",
-    icon: LuxiaPipelineIcon,
-    label: "Pipeline Admin",
-    available: true,
-  },
-];
 
-/** Flip when a real Project Settings route/page exists in the prototype. */
-const PROJECT_SETTINGS_DESTINATION_AVAILABLE = false;
 
 function pickQuickFlyoutItems<T extends { id: string; pinned?: boolean }>(
   items: T[],
@@ -369,142 +245,6 @@ function filterFlyoutSearch<T extends { label: string }>(
   return items.filter((item) => item.label.toLowerCase().includes(q)).slice(0, limit);
 }
 
-function NavItem({
-  icon: Icon,
-  label,
-  active,
-  count,
-  collapsed,
-  disabled,
-  href,
-  onClick,
-  tooltip,
-  indent,
-  ariaExpanded,
-  ariaControls,
-  buttonRef,
-  indicator = false,
-}: {
-  icon: NavIconComponent;
-  label: string;
-  active?: boolean;
-  count?: number;
-  collapsed?: boolean;
-  disabled?: boolean;
-  href?: string;
-  onClick?: () => void;
-  tooltip?: string;
-  indent?: boolean;
-  ariaExpanded?: boolean;
-  ariaControls?: string;
-  buttonRef?: Ref<HTMLButtonElement>;
-  /** A small dot on the icon (e.g. unread updates); the tooltip / label says what it means. */
-  indicator?: boolean;
-}) {
-  const isDisabled = Boolean(disabled);
-  const tip = tooltip ?? label;
-  const className = `w-full flex items-center rounded-[10px] transition-colors group no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(150,219,251,0.45)] ${
-    collapsed ? "justify-center h-[40px] px-0" : `gap-3 ${indent ? "pl-8 pr-3" : "px-3.5"} h-[40px] text-left`
-  } ${isDisabled ? "cursor-not-allowed" : ""}`;
-  const style = {
-    background: active ? "rgba(255,255,255,0.12)" : "transparent",
-    opacity: isDisabled && !active ? 0.48 : 1,
-  } as const;
-  const onMouseEnter = (e: ReactMouseEvent<HTMLElement>) => {
-    if (!active && !isDisabled) e.currentTarget.style.background = "rgba(255,255,255,0.06)";
-  };
-  const onMouseLeave = (e: ReactMouseEvent<HTMLElement>) => {
-    if (!active) e.currentTarget.style.background = "transparent";
-  };
-
-  const content = (
-    <>
-      <span className="relative flex-shrink-0" aria-hidden>
-        <Icon size={16} color={active ? "white" : "rgba(255,255,255,0.55)"} />
-        {indicator ? (
-          <span
-            className="absolute -right-1 -top-0.5 size-[7px] rounded-full"
-            style={{ background: "var(--luxia-cyan-40, #96dbfb)", boxShadow: "0 0 0 2px var(--luxia-sidebar-bg, #1d1238)" }}
-            data-nav-indicator=""
-          />
-        ) : null}
-      </span>
-      {!collapsed ? (
-        <>
-          <span
-            className="flex-1 luxia-type-nav-sidebar truncate"
-            style={{ color: active ? "white" : "rgba(255,255,255,0.7)" }}
-            title={label}
-          >
-            {label}
-          </span>
-          {typeof count === "number" ? (
-            <span
-              className="luxia-type-caption tabular-nums"
-              style={{ color: "rgba(255,255,255,0.4)" }}
-              aria-label={`${count} total`}
-            >
-              {count}
-            </span>
-          ) : null}
-        </>
-      ) : null}
-    </>
-  );
-
-  const item = isDisabled ? (
-    <button type="button" disabled aria-label={tip} aria-disabled className={className} style={style}>
-      {content}
-    </button>
-  ) : href ? (
-    <a
-      href={href}
-      aria-label={tip}
-      aria-current={active ? "page" : undefined}
-      aria-expanded={ariaExpanded}
-      aria-controls={ariaControls}
-      className={className}
-      style={style}
-      onClick={(e) => {
-        e.preventDefault();
-        onClick?.();
-      }}
-      onMouseEnter={onMouseEnter}
-      onMouseLeave={onMouseLeave}
-    >
-      {content}
-    </a>
-  ) : (
-    <button
-      ref={buttonRef}
-      type="button"
-      onClick={onClick}
-      aria-label={tip}
-      aria-current={active ? "page" : undefined}
-      aria-expanded={ariaExpanded}
-      aria-controls={ariaControls}
-      className={className}
-      style={style}
-      onMouseEnter={onMouseEnter}
-      onMouseLeave={onMouseLeave}
-    >
-      {content}
-    </button>
-  );
-
-  if (collapsed) {
-    return (
-      <Tooltip>
-        <TooltipTrigger asChild>
-          {isDisabled ? <span className="block w-full">{item}</span> : item}
-        </TooltipTrigger>
-        <TooltipContent side="right" sideOffset={8}>{tip}</TooltipContent>
-      </Tooltip>
-    );
-  }
-
-  return item;
-}
 
 function LuxiaLogo() {
   return (
@@ -529,27 +269,6 @@ function CollapsedStarLogo() {
 /** Unified sidebar surface: the dark navigation colour (middle stop of the old gradient), flat. */
 const UNIFIED_SIDEBAR_SURFACE = "#110B24";
 
-function SidebarStarDecoration() {
-  const left = -(SIDEBAR_STAR_INTERSECTION_X - SIDEBAR_BRAND_LEFT);
-  return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" style={{ zIndex: 0 }}>
-      <img
-        src={sidebarStarLogoUrl}
-        alt=""
-        width={SIDEBAR_STAR_WIDTH}
-        height={SIDEBAR_STAR_HEIGHT}
-        style={{
-          position: "absolute",
-          left,
-          top: -80,
-          opacity: 0.07,
-          objectFit: "contain",
-          maxWidth: "none",
-        }}
-      />
-    </div>
-  );
-}
 
 /**
  * Main sidebar toggle. Desktop: a dark rounded square (the sidebar's own surface, never a
@@ -627,98 +346,6 @@ function SidebarCollapseToggle({
   );
 }
 
-function ProjectDisclosureSection({
-  label,
-  icon: Icon,
-  count,
-  href,
-  active,
-  childActive = false,
-  expanded,
-  onToggleExpand,
-  onNavigate,
-  panelId,
-  anchorRef,
-  disclosureRef,
-}: {
-  label: string;
-  icon: NavIconComponent;
-  count: number;
-  href?: string;
-  active: boolean;
-  childActive?: boolean;
-  expanded: boolean;
-  onToggleExpand: () => void;
-  onNavigate: () => void;
-  panelId: string;
-  anchorRef?: Ref<HTMLDivElement>;
-  disclosureRef?: Ref<HTMLButtonElement>;
-}) {
-  return (
-    <div ref={anchorRef} className="space-y-px">
-      <div className="flex items-stretch gap-0.5">
-        <a
-          href={href}
-          aria-current={active && !childActive ? "page" : undefined}
-          aria-label={label}
-          className="min-w-0 flex-1 flex items-center gap-3 rounded-[10px] px-3.5 h-[40px] no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(150,219,251,0.45)]"
-          style={{
-            background: active || expanded ? "rgba(255,255,255,0.12)" : "transparent",
-          }}
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigate();
-          }}
-          onMouseEnter={(e) => {
-            if (!active && !expanded) e.currentTarget.style.background = "rgba(255,255,255,0.06)";
-          }}
-          onMouseLeave={(e) => {
-            if (!active && !expanded) e.currentTarget.style.background = "transparent";
-          }}
-        >
-          <Icon
-            size={16}
-            color={active || expanded ? "white" : "rgba(255,255,255,0.55)"}
-            aria-hidden
-          />
-          <span
-            className="flex-1 luxia-type-nav-sidebar truncate"
-            style={{ color: active || expanded ? "white" : "rgba(255,255,255,0.7)" }}
-          >
-            {label}
-          </span>
-          {typeof count === "number" ? (
-            <span className="luxia-type-caption tabular-nums" style={{ color: "rgba(255,255,255,0.4)" }}>
-              {count}
-            </span>
-          ) : null}
-        </a>
-        <button
-          ref={disclosureRef}
-          type="button"
-          className="flex h-[40px] w-9 flex-shrink-0 items-center justify-center rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(150,219,251,0.45)]"
-          style={{
-            color: expanded ? "rgba(255,255,255,0.85)" : "rgba(255,255,255,0.55)",
-            background: expanded ? "rgba(255,255,255,0.08)" : "transparent",
-          }}
-          aria-expanded={expanded}
-          aria-controls={panelId}
-          aria-label={expanded ? `Close ${label} panel` : `Open ${label} panel`}
-          onClick={onToggleExpand}
-        >
-          <ChevronDown
-            size={16}
-            strokeWidth={2}
-            style={{
-              transform: expanded ? "rotate(0deg)" : "rotate(-90deg)",
-              transition: "transform 160ms ease",
-            }}
-          />
-        </button>
-      </div>
-    </div>
-  );
-}
 
 function FlyoutNavRow(props: {
   icon: NavIconComponent;
@@ -726,7 +353,7 @@ function FlyoutNavRow(props: {
   active?: boolean;
   href?: string;
   onClick?: () => void;
-  /** Simplified Core UX: the row's ⋯ menu (RowActionsMenu), at the end of the row. */
+  /** The row's ⋯ menu (RowActionsMenu), at the end of the row. */
   actions?: RowActions;
 }) {
   if (!props.actions) return <FlyoutNavRowBase {...props} />;
@@ -817,7 +444,7 @@ function FlyoutNavRowBase({
 }
 
 /**
- * Preview (v3.1) row for the original Secondary Sidebar: same panel, one quiet fill for the open item,
+ * Row for the original Secondary Sidebar: same panel, one quiet fill for the open item,
  * names wrap (the distinguishing end stays visible), an optional second line, ✓ for the current Project.
  */
 function PanelRow({
@@ -850,7 +477,6 @@ function PanelRow({
   dataAttrs?: Record<string, string>;
 }) {
   // When an item opens a dialog, the closing menu must not pull focus back to its trigger.
-  const menuOpensDialog = useRef(false);
   // Touch (phone sheets): rows are at least 44 px tall.
   const touch = useContext(RowTouchContext);
   const strong = active || current;
@@ -908,114 +534,6 @@ function PanelGroup({ label, children }: { label: string; children: ReactNode })
   );
 }
 
-function ProjectSwitcherRow({
-  label,
-  roleLabel,
-  active,
-  href,
-  onClick,
-  wrap = false,
-}: {
-  label: string;
-  roleLabel: string;
-  active?: boolean;
-  href?: string;
-  onClick?: () => void;
-  /** Long names wrap to two lines (the distinguishing end stays visible) instead of truncating. */
-  wrap?: boolean;
-}) {
-  const activeBg = "rgba(255,255,255,0.07)";
-  const idleHoverBg = "rgba(255,255,255,0.05)";
-  const className = wrap
-    ? "w-full flex items-center gap-3 rounded-[10px] px-3.5 min-h-[40px] py-1.5 text-left no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#96dbfb]"
-    : "w-full flex items-center gap-3 rounded-[10px] px-3.5 h-[40px] text-left no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(150,219,251,0.45)]";
-  const style = { background: active ? activeBg : "transparent" } as const;
-  const ariaLabel = active
-    ? `${label}, current Project, ${roleLabel}`
-    : `${label}, ${roleLabel}`;
-
-  const content = (
-    <>
-      <span className="relative flex-shrink-0" aria-hidden>
-        <LuxiaProjectsIcon
-          size={16}
-          color={active ? "rgba(255,255,255,0.92)" : "rgba(255,255,255,0.55)"}
-        />
-      </span>
-      <span className={`min-w-0 flex-1 ${wrap ? "" : "truncate"}`}>
-        <span
-          className={`block luxia-type-nav-sidebar ${wrap ? "line-clamp-2 break-words" : "truncate"}`}
-          style={{ color: active ? "rgba(255,255,255,0.92)" : wrap ? "rgba(255,255,255,0.78)" : "rgba(255,255,255,0.7)" }}
-          title={wrap ? label : undefined}
-        >
-          {label}
-        </span>
-      </span>
-      {wrap && /^member$/i.test(roleLabel) ? null : (
-        <span
-          className="flex-shrink-0 luxia-type-caption truncate"
-          style={{ color: wrap ? "rgba(255,255,255,0.64)" : "rgba(255,255,255,0.4)", maxWidth: wrap ? "38%" : "42%" }}
-          title={roleLabel}
-          aria-hidden
-        >
-          {roleLabel}
-        </span>
-      )}
-      {active ? (
-        <Check
-          size={14}
-          strokeWidth={2}
-          className="flex-shrink-0"
-          style={{ color: "rgba(150,219,251,0.85)" }}
-          aria-hidden
-        />
-      ) : null}
-    </>
-  );
-
-  const handlers = {
-    onMouseEnter: (e: ReactMouseEvent<HTMLElement>) => {
-      if (!active) e.currentTarget.style.background = idleHoverBg;
-    },
-    onMouseLeave: (e: ReactMouseEvent<HTMLElement>) => {
-      e.currentTarget.style.background = active ? activeBg : "transparent";
-    },
-  };
-
-  if (href) {
-    return (
-      <a
-        href={href}
-        aria-label={ariaLabel}
-        aria-current={active ? "page" : undefined}
-        data-switcher-row=""
-        className={className}
-        style={style}
-        onClick={(e) => {
-          e.preventDefault();
-          onClick?.();
-        }}
-        {...handlers}
-      >
-        {content}
-      </a>
-    );
-  }
-
-  return (
-    <button
-      type="button"
-      aria-label={ariaLabel}
-      aria-current={active ? "page" : undefined}
-      className={className}
-      style={style}
-      onClick={onClick}
-      {...handlers}
-    >
-      {content}
-    </button>
-  );
-}
 
 function SidebarSecondaryRail({
   id,
@@ -1060,10 +578,10 @@ function SidebarSecondaryRail({
   status?: string | null;
   /** ↑/↓ move between the search field and the list rows. */
   listKeyboard?: boolean;
-  /** Preview (v3.1): flat surface instead of the gradient and a scope line. */
+  /** Flat surface instead of the gradient and a scope line. */
   surface?: string;
   subtitle?: string;
-  /** Preview (v3.1): a link at the end of the list (also shown when nothing matches). */
+  /** A link at the end of the list (also shown when nothing matches). */
   listFooter?: ReactNode;
 }) {
   const searching = query.trim().length > 0;
@@ -1168,7 +686,7 @@ function SidebarSecondaryRail({
             {searching ? noMatchLabel : emptyLabel ?? `No available ${title}`}
           </p>
         ) : (
-          <RowTouchContext.Provider value={mode === "mobile" && isWorkspaceSidebar()}><div className="space-y-px">{rows}</div></RowTouchContext.Provider>
+          <RowTouchContext.Provider value={mode === "mobile"}><div className="space-y-px">{rows}</div></RowTouchContext.Provider>
         )}
         {listFooter}
       </div>
@@ -1208,11 +726,7 @@ export function LeftNav({
   projectVidgets = [],
   projectPipelines = [],
   switchableProjects = [],
-  chatTotalCount,
   constellationTotalCount,
-  dashboardTotalCount,
-  vidgetTotalCount,
-  pipelineTotalCount,
   onHomeClick,
   onOrganizationUsersClick,
   onAccessLevelsClick,
@@ -1221,22 +735,20 @@ export function LeftNav({
   onToolsClick,
   onExploreClick,
   onProjectSectionClick,
-  onSwitchProject,
   onOpenChat,
   canDeleteChat,
-  onRequestDeleteChat,
   onRequestDeleteChats,
   onOpenConstellation,
   onOpenDashboard,
   onOpenVidget,
   onOpenPipeline,
   prototypeUser,
-  prototypeProjectRole,
   activeProjectLabel,
   onPrototypeUserChange,
   prototypeUsers,
   onSettingsClick,
   onReplaySetup,
+  prototypeDemo,
   onLogout,
   onSecondaryRailOpenChange,
   workspaceChatsPanel,
@@ -1282,20 +794,20 @@ export function LeftNav({
   const projectSwitcherRef = useRef<HTMLButtonElement>(null);
   const collapsedProjectSwitcherRef = useRef<HTMLButtonElement>(null);
   const restoreFocusKindRef = useRef<FlyoutKind | null>(null);
-  // v3.1 Find a chat: whether the panel it replaced was auto-opened, and a restore in progress.
+  // Find a chat: whether the panel it replaced was auto-opened, and a restore in progress.
   const prevAutoOpenedRef = useRef(false);
   const restoringPanelRef = useRef(false);
-  // v3.1 §7: below 1200 px the preview's panels open over the page instead of beside the sidebar.
+  // Below 1200 px the panels open over the page instead of beside the sidebar.
   const [narrowDesktop, setNarrowDesktop] = useState(() => typeof window !== "undefined" && window.innerWidth < 1200);
   useEffect(() => {
-    if (!workspace || typeof window === "undefined") return;
+    if (typeof window === "undefined") return;
     const query = window.matchMedia("(max-width: 1199.98px)");
     const update = () => setNarrowDesktop(query.matches);
     update();
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
   }, [workspace]);
-  const panelOverlay = Boolean(workspace) && !isMobileDrawer && narrowDesktop;
+  const panelOverlay = !isMobileDrawer && narrowDesktop;
 
   const [flyout, setFlyout] = useState<FlyoutKind | null>(null);
   /** Unified sidebar: the control that opened a browse panel (focus returns to it on close). */
@@ -1326,34 +838,18 @@ export function LeftNav({
   /** The search field takes focus when the panel opens (Search, ⌘K), also on touch. */
   const focusSearchRef = useRef(false);
 
-  const navPadding = collapsed ? "px-2" : "px-3";
   const showProjectNav = Boolean(projectId && projectLabel && showProjectContext);
-  const canSwitchProjects = switchableProjects.length > 1;
-  const overviewHref = projectId ? getProjectPath(projectId) : undefined;
-  const galaxyHref = projectId ? getGalaxyPath(projectId) : undefined;
-  const dashboardHref = projectId ? getDashboardPath(projectId) : undefined;
-  const constellationsHref = projectId ? getConstellationsPath(projectId) : undefined;
-  const chatsHref = projectId ? getProjectChatsPath(projectId) : undefined;
-  const vidgetsHref = projectId ? getProjectVidgetsPath(projectId) : undefined;
-  const pipelinesHref = projectId ? getProjectPipelinesPath(projectId) : undefined;
-  const membersHref = projectId ? getProjectMembersPath(projectId) : undefined;
 
   const profileName = prototypeUser?.name ?? SIDEBAR_PROFILE_NAME;
   const profileEmail = prototypeUser?.email ?? "";
   const profileOrgRoleLabel = formatOrganizationRoleLabel(prototypeUser?.orgRole);
   const profileAria = `User profile: ${profileName}. ${profileOrgRoleLabel}.`;
 
-  const chatsCount = chatTotalCount ?? projectChats.length;
   const constellationsCount = constellationTotalCount ?? projectConstellations.length;
-  const dashboardCount = dashboardTotalCount ?? projectDashboards.length;
-  const vidgetsCount = vidgetTotalCount ?? projectVidgets.length;
-  const pipelinesCount = pipelineTotalCount ?? projectPipelines.length;
   const railCollapsed = isMobileDrawer ? false : collapsed;
   const widthStyle = isMobileDrawer
     ? SIDEBAR_WIDTH_EXPANDED
     : (collapsed ? SIDEBAR_WIDTH_COLLAPSED : SIDEBAR_WIDTH_EXPANDED);
-  const showProjectSettings = PROJECT_SETTINGS_DESTINATION_AVAILABLE
-    && canAccessProjectSettingsForUser(prototypeUser?.id, prototypeProjectRole);
   const showPipelines = canViewProjectPipelines();
 
   // Chats are listed A–Z (all of the Project's accessible Chats; the panel scrolls).
@@ -1445,15 +941,14 @@ export function LeftNav({
   }, [switchableProjects, projectId]);
 
   const projectSearchRows = useMemo(
-    () => filterFlyoutSearch(switchableProjects, projectQuery, workspace ? Number.MAX_SAFE_INTEGER : SECONDARY_SEARCH_RESULT_LIMIT),
+    () => filterFlyoutSearch(switchableProjects, projectQuery, Number.MAX_SAFE_INTEGER),
     [switchableProjects, projectQuery, workspace],
   );
   // Unified sidebar: Find a Project lists every Project (A–Z) after the ones recently opened, never a silent cap.
   const projectsAZ = useMemo(
-    () => (workspace ? sortChatsByName(switchableProjects) : []),
+    () => (sortChatsByName(switchableProjects)),
     [switchableProjects, workspace],
   );
-  const recentProjectIds = workspace?.recentProjectIds;
 
   const getFlyoutTrigger = useCallback(
     (kind: FlyoutKind): HTMLElement | null => {
@@ -1495,7 +990,7 @@ export function LeftNav({
       }
       setFindQuery("");
       // Preview: closing Find a chat brings back the panel it replaced (e.g. the auto-opened Chats panel).
-      if (workspace && flyout === "findchat" && options?.restoreFocus && prevFlyoutRef.current && prevFlyoutRef.current !== "findchat") {
+      if (flyout === "findchat" && options?.restoreFocus && prevFlyoutRef.current && prevFlyoutRef.current !== "findchat") {
         const previous = prevFlyoutRef.current;
         prevFlyoutRef.current = null;
         // The restored panel keeps its origin (an auto-opened Chats panel stays auto-opened) and does not take
@@ -1563,10 +1058,6 @@ export function LeftNav({
     });
   }, []);
 
-  const openProjectSwitcher = useCallback(() => {
-    if (!canSwitchProjects) return;
-    toggleFlyout("projects");
-  }, [canSwitchProjects, toggleFlyout]);
 
   /** Full-page destinations close the rail; child entity picks keep it open on desktop. */
   const navigateAndCloseFlyout = useCallback((action: () => void) => {
@@ -1574,15 +1065,6 @@ export function LeftNav({
     action();
   }, [clearSecondaryRail]);
 
-  const selectProjectAndClose = useCallback(
-    (nextProjectId: string) => {
-      navigateAndCloseFlyout(() => {
-        onSwitchProject?.(nextProjectId);
-        onMobileClose?.();
-      });
-    },
-    [navigateAndCloseFlyout, onSwitchProject, onMobileClose],
-  );
 
   const navigateChildEntity = useCallback(
     (action: () => void) => {
@@ -1680,7 +1162,7 @@ export function LeftNav({
       const frame = window.requestAnimationFrame(() => { if (trigger?.isConnected) trigger.focus(); });
       return () => window.cancelAnimationFrame(frame);
     }
-    if (!workspace || !flyout || (autoOpenedChatsRef.current && !focusSearchRef.current)) return;
+    if (!flyout || (autoOpenedChatsRef.current && !focusSearchRef.current)) return;
     const searchFocus = focusSearchRef.current;
     focusSearchRef.current = false;
     const frame = window.requestAnimationFrame(() => {
@@ -1715,10 +1197,10 @@ export function LeftNav({
     return () => window.removeEventListener("keydown", onKey);
   }, [flyout, closeFlyout, chatSelecting, exitChatSelection, findSelection, projectSelection, constellationSelection, dashboardSelection]);
 
-  // v3.1: Find a chat is a temporary search; a press outside the sidebar closes it and is consumed (it never
+  // Find a chat is a temporary search; a press outside the sidebar closes it and is consumed (it never
   // activates what is underneath). The original resource panels stay open, as in the original sidebar.
   useEffect(() => {
-    if (!workspace || !flyout || (flyout !== "findchat" && !panelOverlay) || isMobileDrawer) return;
+    if (!flyout || (flyout !== "findchat" && !panelOverlay) || isMobileDrawer) return;
     const onDown = (event: PointerEvent) => {
       const target = event.target instanceof Element ? event.target : null;
       if (!target || shellRef.current?.contains(target)) return;
@@ -1733,7 +1215,7 @@ export function LeftNav({
   // ⌘K / Ctrl+K always opens global chat search: the Chats panel over every chat, search field focused (also on
   // a phone or tablet with a hardware keyboard while the drawer is open).
   useEffect(() => {
-    if (!workspace || (isMobileDrawer && !mobileOpen)) return;
+    if ((isMobileDrawer && !mobileOpen)) return;
     const onKey = (event: KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey) || event.altKey || event.key.toLowerCase() !== "k") return;
       // Not while a dialog owns the keyboard, or when another control already handled the shortcut.
@@ -1754,7 +1236,6 @@ export function LeftNav({
 
   // Home's "See all results": the Search panel opens with the same query.
   useEffect(() => {
-    if (!workspace) return;
     const onOpen = (event: Event) => {
       const query = (event as CustomEvent<{ query?: string }>).detail?.query ?? "";
       if (isMobileDrawer && !mobileOpen) return;
@@ -1776,7 +1257,7 @@ export function LeftNav({
 
   // Unified sidebar phone drawer: a modal dialog. Focus moves to its first row and stays inside.
   useEffect(() => {
-    if (!workspace || !isMobileDrawer || !mobileOpen) return;
+    if (!isMobileDrawer || !mobileOpen) return;
     const drawer = drawerRef.current;
     if (!drawer) return;
     const focusables = () => [...drawer.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input, [tabindex]:not([tabindex="-1"])')].filter((element) => element.offsetParent !== null);
@@ -1828,60 +1309,6 @@ export function LeftNav({
     );
   }
 
-  function renderChatRow(item: LeftNavChatPreview) {
-    const row = (
-      <FlyoutNavRow
-        key={item.id}
-        icon={item.chatSource === "galaxy" ? LuxiaGalaxyIcon : LuxiaChatIcon}
-        label={item.label}
-        active={activeChatId === item.id}
-        href={
-          item.chatSource === "constellation"
-            && projectId
-            && item.constellationId
-            ? getConstellationChatPath(projectId, item.constellationId, item.id)
-            : getChatPath(item.id)
-        }
-        onClick={() => {
-          navigateChildEntity(() => {
-            onOpenChat?.(item.id);
-          });
-        }}
-      />
-    );
-    const deletable = Boolean(onRequestDeleteChat && canDeleteChat?.(item.id));
-    if (!deletable) return row;
-    return (
-      <div key={item.id} className="group/chatrow relative" data-luxia-chat-row={item.id}>
-        {row}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              aria-label={`Actions for ${item.label}`}
-              className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-[8px] opacity-0 outline-none transition-opacity focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-[rgba(150,219,251,0.45)] group-hover/chatrow:opacity-100 group-focus-within/chatrow:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
-              style={{ color: "rgba(255,255,255,0.7)", background: "rgba(20,14,40,0.65)" }}
-              onClick={(event) => event.stopPropagation()}
-              data-luxia-chat-row-actions=""
-            >
-              <MoreHorizontal size={15} aria-hidden />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" side="right" className="z-[80] min-w-[10rem]">
-            <DropdownMenuItem
-              variant="destructive"
-              className="gap-2"
-              onSelect={() => onRequestDeleteChat?.(item.id)}
-              data-luxia-chat-row-delete=""
-            >
-              <Trash2 aria-hidden />
-              {workspace ? "Delete chat…" : "Delete chat"}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-    );
-  }
 
   function renderDashboardRow(item: LeftNavDashboardPreview) {
     return (
@@ -1890,7 +1317,7 @@ export function LeftNav({
         icon={LuxiaDashboardIcon}
         label={item.label}
         active={activeDashboardId === item.id}
-        actions={workspace ? dashboardActions(item) : undefined}
+        actions={dashboardActions(item)}
         href={projectId ? getDashboardPath(projectId, item.id) : undefined}
         onClick={() => {
           if (!projectId) return;
@@ -1989,8 +1416,8 @@ export function LeftNav({
     ];
   }
   // ⋯ menus: the shared rules (RowActionsMenu.tsx), also used by the Primary Sidebar's Recent Activity.
-  const chatActions = (item: { id: string; kind: WorkspaceChatKind; title: string; pinned: boolean }) => (workspace ? conversationActions(workspace, item) : undefined);
-  const projectActions = (item: { id: string; label: string }) => (workspace ? projectRowActions(workspace, item) : undefined);
+  const chatActions = (item: { id: string; kind: WorkspaceChatKind; title: string; pinned: boolean }) => (conversationActions(workspace, item));
+  const projectActions = (item: { id: string; label: string }) => (projectRowActions(workspace, item));
   const unifiedChatRow = (item: LeftNavChatPreview) => (
     <PanelRow
       key={item.id}
@@ -2028,11 +1455,7 @@ export function LeftNav({
   })();
   const chatRows = chatSelecting && bulkDeleteEnabled
     ? chatResults.map(renderSelectableChatRow)
-    : workspace
-      ? unifiedChatRows
-      : chatQuery.trim()
-        ? chatSearchRows.map(renderChatRow)
-        : quickChats.map(renderChatRow);
+    : unifiedChatRows;
   const chatSearchAction = bulkDeleteEnabled && !chatSelecting && selectableIds.size > 0 ? (
     <BulkSelectButton onClick={chatSelection.start} title="Select Chats to delete several at once" prefix="chats" />
   ) : null;
@@ -2045,15 +1468,14 @@ export function LeftNav({
       noun={["Chat", "Chats"]}
       prefix="chats"
       onDelete={requestBulkChatDelete}
-      actions={workspace ? pinBulkActions(
+      actions={pinBulkActions(
         projectChats.filter((item) => selectedChatIds.has(item.id)).map((item) => ({ id: item.id, kind: (item.chatSource === "galaxy" ? "galaxy" : "constellation") as WorkspaceChatKind, pinned: Boolean(item.pinned) })),
         (items, pinned) => workspace.onSetChatsPinned(items, pinned),
-      ) : []}
+      )}
     />
   ) : null;
 
   function dashboardActions(item: LeftNavDashboardPreview): RowActions | undefined {
-    if (!workspace) return undefined;
     const may = workspace.dashboardPermissions(item.id);
     const items = [
       ...(may.rename ? [{ key: "rename", label: "Rename…", opensDialog: true, onSelect: () => window.setTimeout(() => workspace.onRenameDashboard(item.id), 0) }] : []),
@@ -2064,10 +1486,10 @@ export function LeftNav({
   // Constellations and Dashboards panels: the same Select pattern (Delete only; eligibility = the existing rules).
   const constellationResults = constellationQuery.trim() ? constellationSearchRows : quickConstellations;
   const constellationEligible = workspace?.canDeleteConstellations ? projectConstellations.map((item) => item.id) : [];
-  const constellationSearchAction = workspace && constellationEligible.length && !constellationSelection.selecting ? (
+  const constellationSearchAction = constellationEligible.length && !constellationSelection.selecting ? (
     <BulkSelectButton onClick={constellationSelection.start} title="Select Constellations to delete several at once" prefix="constellations" />
   ) : null;
-  const constellationToolbar = workspace && constellationSelection.selecting ? (
+  const constellationToolbar = constellationSelection.selecting ? (
     <BulkSelectionToolbar
       selection={constellationSelection}
       eligibleIds={constellationEligible}
@@ -2079,11 +1501,11 @@ export function LeftNav({
     />
   ) : null;
   const dashboardResults = dashboardQuery.trim() ? dashboardSearchRows : quickDashboardOutputs;
-  const dashboardEligible = workspace ? projectDashboards.filter((item) => workspace.dashboardPermissions(item.id).delete).map((item) => item.id) : [];
-  const dashboardSearchAction = workspace && dashboardEligible.length && !dashboardSelection.selecting ? (
+  const dashboardEligible = projectDashboards.filter((item) => workspace.dashboardPermissions(item.id).delete).map((item) => item.id);
+  const dashboardSearchAction = dashboardEligible.length && !dashboardSelection.selecting ? (
     <BulkSelectButton onClick={dashboardSelection.start} title="Select Dashboards to delete several at once" prefix="dashboards" />
   ) : null;
-  const dashboardToolbar = workspace && dashboardSelection.selecting ? (
+  const dashboardToolbar = dashboardSelection.selecting ? (
     <BulkSelectionToolbar
       selection={dashboardSelection}
       eligibleIds={dashboardEligible}
@@ -2132,20 +1554,6 @@ export function LeftNav({
     ? pipelineSearchRows.length === 0
     : quickPipelines.length === 0;
 
-  function renderProjectRow(item: LeftNavProjectPreview) {
-    const roleLabel = item.projectRole ?? NO_PROJECT_ROLE_LABEL;
-    return (
-      <ProjectSwitcherRow
-        key={item.id}
-        label={item.label}
-        roleLabel={roleLabel}
-        active={projectId === item.id}
-        href={getProjectPath(item.id)}
-        onClick={() => selectProjectAndClose(item.id)}
-        wrap={Boolean(workspace)}
-      />
-    );
-  }
 
   // The Projects panel (the one Project collection and switcher): Pinned / Recently opened / All A–Z; a pick
   // opens that Project's Overview. The current Project carries its ✓ (and "current") once: on its first row.
@@ -2170,7 +1578,6 @@ export function LeftNav({
   };
   const panelHint = (text: string) => <p className="px-2.5 pb-1 luxia-type-caption" style={{ color: "rgba(255,255,255,0.45)" }} data-panel-pin-hint="">{text}</p>;
   const unifiedProjectRows = (() => {
-    if (!workspace) return null;
     if (projectQuery.trim()) return projectSearchRows.map(unifiedProjectRow);
     const byIdMap = new Map(switchableProjects.map((item) => [item.id, item]));
     const pinnedIds = (workspace.pinnedProjectIds ?? []).filter((id) => byIdMap.has(id));
@@ -2219,10 +1626,10 @@ export function LeftNav({
       noun="Project"
     />
   );
-  const projectSearchAction = workspace && !projectSelection.selecting && projectAllIds.length > 0 ? (
+  const projectSearchAction = !projectSelection.selecting && projectAllIds.length > 0 ? (
     <BulkSelectButton onClick={projectSelection.start} title="Select Projects to pin, unpin or delete several at once" prefix="projects" />
   ) : null;
-  const projectSelectionToolbar = workspace && projectSelection.selecting ? (
+  const projectSelectionToolbar = projectSelection.selecting ? (
     <BulkSelectionToolbar
       selection={projectSelection}
       eligibleIds={projectAllIds}
@@ -2245,7 +1652,7 @@ export function LeftNav({
   const findMatches = searchChats(findQuery, findConversations);
   // Search (the sidebar Search row, ⌘K and Home's "See all results"): chats, Projects and Constellations in one list.
   const searchMode = findOpenedBy === "search";
-  const searchResults = workspace && searchMode ? searchWorkspace(findQuery, { chats: findConversations, projects: workspace.projects, constellations: workspace.constellations }) : null;
+  const searchResults = searchMode ? searchWorkspace(findQuery, { chats: findConversations, projects: workspace.projects, constellations: workspace.constellations }) : null;
   const findOpenId = (item: { kind: string; id: string }) => (item.kind === "ask" ? item.id === workspace?.activeAskId : item.id === workspace?.activeChatId);
   const findRow = (item: SidebarConversation) => (
     <PanelRow
@@ -2332,7 +1739,7 @@ export function LeftNav({
     <>{searchResults.order.map((group) => <Fragment key={group}>{searchGroups[group]}</Fragment>)}</>
   ) : null;
   // Selection in the global Chats panel: every chat this user may delete (Ask Luxia included; never the Galaxy).
-  const findEligible = workspace ? findConversations.filter((item) => item.kind !== "galaxy" && workspace.canDeleteConversation({ id: item.id, kind: item.kind })) : [];
+  const findEligible = findConversations.filter((item) => item.kind !== "galaxy" && workspace.canDeleteConversation({ id: item.id, kind: item.kind }));
   const findEligibleKeys = findEligible.map((item) => item.key);
   const findVisibleKeys = findMatches.filter((item) => findEligibleKeys.includes(item.key)).map((item) => item.key);
   const findSelectableRow = (item: SidebarConversation) => (
@@ -2352,10 +1759,10 @@ export function LeftNav({
     />
   );
   const findSelectedItems = findConversations.filter((item) => findSelection.selected.has(item.key));
-  const findSearchAction = workspace && !findSelection.selecting && findEligibleKeys.length > 0 ? (
+  const findSearchAction = !findSelection.selecting && findEligibleKeys.length > 0 ? (
     <BulkSelectButton onClick={findSelection.start} title="Select chats to pin, unpin or delete several at once" prefix="allchats" />
   ) : null;
-  const findSelectionToolbar = workspace && findSelection.selecting ? (
+  const findSelectionToolbar = findSelection.selecting ? (
     <BulkSelectionToolbar
       selection={findSelection}
       eligibleIds={findEligibleKeys}
@@ -2379,7 +1786,7 @@ export function LeftNav({
   const findStatus = findQ ? `${findMatches.length} ${findMatches.length === 1 ? "chat matches" : "chats match"}` : `${findConversations.length} ${findConversations.length === 1 ? "chat" : "chats"}`;
   // In this Project's scope, a search also offers the matches everywhere else (one action away).
   const chatQ = chatQuery.trim().toLowerCase();
-  const elsewhereMatches = workspace && chatQ ? findConversations.filter((item) => item.projectId !== projectId && conversationMatches(chatQ)(item)).length : 0;
+  const elsewhereMatches = chatQ ? findConversations.filter((item) => item.projectId !== projectId && conversationMatches(chatQ)(item)).length : 0;
   const panelFooterLink = (label: string, onClick: () => void, dataAttr: string) => (
     <button type="button" onClick={onClick}
       className="luxia-sidebar-row mt-1 flex h-[36px] w-full items-center gap-2.5 rounded-[8px] px-2.5 text-left luxia-type-nav-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#96dbfb]"
@@ -2388,33 +1795,23 @@ export function LeftNav({
       <ChevronRight size={15} strokeWidth={2} aria-hidden style={{ color: "rgba(255,255,255,0.5)" }} />
     </button>
   );
-  const projectChatsFooter = workspace && projectLabel ? (chatQ
+  const projectChatsFooter = projectLabel ? (chatQ
     ? panelFooterLink(`Search all chats for “${chatQuery.trim()}” (${elsewhereMatches} more)`, searchAllChats, "data-chats-search-all")
     : panelFooterLink(`See all chats in ${projectLabel}`, () => { clearSecondaryRail(); onProjectSectionClick?.("chats"); onMobileClose?.(); }, "data-chats-page")) : undefined;
-  const projectsPageFooter = workspace
-    ? panelFooterLink("Open Projects page", () => { clearSecondaryRail(); workspace.onAllProjects(); onMobileClose?.(); }, "data-projects-page")
-    : undefined;
+  const projectsPageFooter = panelFooterLink("Open Projects page", () => { clearSecondaryRail(); workspace.onAllProjects(); onMobileClose?.(); }, "data-projects-page");
 
-  const originalProjectRows = projectQuery.trim()
-    ? projectSearchRows.map(renderProjectRow)
-    : projectBrowseRows.map(renderProjectRow);
-  const projectRows = workspace
-    ? (projectSelection.selecting ? (projectQuery.trim() ? projectSearchRows : projectsAZ).map(projectSelectableRow) : unifiedProjectRows)
-    : originalProjectRows;
-  const projectStatus = workspace
-    ? (projectQuery.trim()
+  const projectRows = (projectSelection.selecting ? (projectQuery.trim() ? projectSearchRows : projectsAZ).map(projectSelectableRow) : unifiedProjectRows);
+  const projectStatus = (projectQuery.trim()
       ? `${projectSearchRows.length} ${projectSearchRows.length === 1 ? "Project matches" : "Projects match"}`
-      : null)
-    : undefined;
+      : null);
 
   const projectListEmpty = projectQuery.trim()
     ? projectSearchRows.length === 0
     : projectBrowseRows.length === 0;
 
-  // Preview (v3.1): the original panels keep their identity on the preview's flat surface, with a count
+  // The original panels keep their identity on the flat surface, with a count
   // after the title and a scope line; Dashboard reads "Dashboards" to match its sidebar row.
   const previewPanelProps = (kind: FlyoutKind): Partial<Parameters<typeof SidebarSecondaryRail>[0]> => {
-    if (!workspace) return {};
     const common = {};
     if (kind === "projects") return { ...common, title: "Projects", listFooter: projectsPageFooter, searchAction: projectSearchAction, toolbar: projectSelectionToolbar };
     const scope = projectLabel ?? undefined;
@@ -2452,7 +1849,7 @@ export function LeftNav({
       status={searchMode ? (findQ && searchResults && searchResults.total > 0 ? `${searchResults.total} ${searchResults.total === 1 ? "result" : "results"}` : null) : findStatus}
       listKeyboard
       emptyLabel="No chats yet. Start one with New chat."
-      listFooter={workspace && !(searchMode && findQ) ? (
+      listFooter={!(searchMode && findQ) ? (
         <button type="button"
           onClick={() => { prevFlyoutRef.current = null; clearSecondaryRail(); workspace.onAllChats(); onMobileClose?.(); }}
           className="luxia-sidebar-row mt-1 flex h-[36px] w-full items-center gap-2.5 rounded-[8px] px-2.5 text-left luxia-type-nav-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#96dbfb]"
@@ -2469,7 +1866,7 @@ export function LeftNav({
       : flyout === "dashboard" ? Boolean(activeDashboardId)
         : flyout === "vidgets" ? Boolean(activeVidgetId)
           : flyout === "pipelines" ? Boolean(activePipelineId)
-            : flyout === "findchat" ? Boolean(workspace && findMatches.some((item) => findOpenId(item)))
+            : flyout === "findchat" ? Boolean(findMatches.some((item) => findOpenId(item)))
               : false;
 
   const mobileFlyoutActive = isMobileDrawer && Boolean(flyout);
@@ -2490,10 +1887,10 @@ export function LeftNav({
         closeLabel="Close Projects navigation"
         {...previewPanelProps("projects")}
         status={projectStatus}
-        listKeyboard={Boolean(workspace)}
-        emptyLabel={workspace ? "No Projects yet. Projects you create or are invited to appear here." : undefined}
+        listKeyboard
+        emptyLabel="No Projects yet. Projects you create or are invited to appear here."
       />
-    ) : !isMobileDrawer && workspace && flyout === "findchat" ? (
+    ) : !isMobileDrawer && flyout === "findchat" ? (
       findChatPanel("desktop")
     ) : !isMobileDrawer && flyout === "constellations" ? (
       <SidebarSecondaryRail
@@ -2587,24 +1984,21 @@ export function LeftNav({
         overflow: "visible",
       }}
     >
-      {workspace ? (
-        // v3.1: "Skip to content" is the first Tab stop (before the collapse control).
-        <a
-          href="#main"
-          onClick={(event) => {
-            event.preventDefault();
-            const heading = document.querySelector<HTMLElement>("main h1, h1");
-            if (!heading) return;
-            if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
-            heading.focus();
-          }}
-          className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[60] focus:block focus:rounded-[8px] focus:px-3 focus:py-2 focus:outline-none focus:ring-2 focus:ring-[#96dbfb] luxia-type-body-dense"
-          style={{ color: "white", background: "#30214E" }}
-          data-sidebar-skip-link=""
-        >
-          Skip to content
-        </a>
-      ) : null}
+      <a
+        href="#main"
+        onClick={(event) => {
+          event.preventDefault();
+          const heading = document.querySelector<HTMLElement>("main h1, h1");
+          if (!heading) return;
+          if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
+          heading.focus();
+        }}
+        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[60] focus:block focus:rounded-[8px] focus:px-3 focus:py-2 focus:outline-none focus:ring-2 focus:ring-[#96dbfb] luxia-type-body-dense"
+        style={{ color: "white", background: "#30214E" }}
+        data-sidebar-skip-link=""
+      >
+        Skip to content
+      </a>
       {!isMobileDrawer ? (
         // Desktop: mounted on the MAIN <aside> (outside its clipped content), centred on its right
         // edge at logo height — it follows the edge and is unaffected by secondary panels.
@@ -2620,10 +2014,9 @@ export function LeftNav({
       ) : null}
       <div
         className="relative flex h-full min-h-0 flex-col overflow-hidden"
-        style={{ background: workspace ? UNIFIED_SIDEBAR_SURFACE : LX.gradient.nav, width: "100%" }}
+        style={{ background: UNIFIED_SIDEBAR_SURFACE, width: "100%" }}
       >
-        {/* The unified (preview) sidebar is a plain surface: no gradient, no decorative star. */}
-        {!railCollapsed && !workspace ? <SidebarStarDecoration /> : null}
+        {/* The unified sidebar is a plain surface: no gradient, no decorative star. */}
 
         <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
           {isMobileDrawer && mobileFlyoutActive && flyout === "projects" ? (
@@ -2645,12 +2038,12 @@ export function LeftNav({
                 closeLabel="Close Projects navigation"
                 {...previewPanelProps("projects")}
                 status={projectStatus}
-                listKeyboard={Boolean(workspace)}
-                emptyLabel={workspace ? "No Projects yet. Projects you create or are invited to appear here." : undefined}
+                listKeyboard
+                emptyLabel="No Projects yet. Projects you create or are invited to appear here."
               />
             </div>
           ) : null}
-          {isMobileDrawer && mobileFlyoutActive && workspace && flyout === "findchat" ? (
+          {isMobileDrawer && mobileFlyoutActive && flyout === "findchat" ? (
             <div className="absolute inset-0 z-[4] flex flex-col overflow-hidden" style={{ background: LX.gradient.nav }}>
               {findChatPanel("mobile")}
             </div>
@@ -2788,520 +2181,57 @@ export function LeftNav({
 
             <div
               ref={scrollRef}
-              className={workspace
-                // v3.1: fixed top and bottom zones; the sidebar's middle zone scrolls on its own.
-                ? "relative z-[2] flex min-h-0 flex-1 flex-col overflow-hidden"
-                : "relative z-[2] min-h-0 flex-1 overflow-x-hidden overflow-y-auto luxia-scrollbar luxia-scrollbar-dark luxia-scrollbar-vertical luxia-scrollbar-sidebar"}
+              className="relative z-[2] flex min-h-0 flex-1 flex-col overflow-hidden"
             >
-              {workspace ? (
-                // Simplified Core UX (Refined R): one navigation model replaces the global list, the
-                // Project block with its flyout triggers and the appended workspace tree.
-                <UnifiedSidebar
-                  workspace={workspace}
-                  mode={isMobileDrawer ? "drawer" : railCollapsed ? "rail" : "full"}
-                  project={showProjectNav && projectId ? {
-                    id: projectId,
-                    label: projectLabel ?? "",
-                    section: activeProjectSection ?? null,
-                    showGalaxy,
-                    galaxyReady: constellationsCount > 0,
-                    showPipelines,
-                    onSection: (section) => { closeFlyout(); onProjectSectionClick?.(section); },
-                  } : null}
-                  active={{ home: homeActive, dataSources: dataSourcesActive, tools: toolsActive, explore: exploreActive, users: organizationUsersActive, accessLevels: accessLevelsActive, adminPipelines: adminPipelinesActive }}
-                  exploreUnread={exploreUnreadCount}
-                  canAdministerPipelines={canAdministerPipelines}
-                  openPanel={flyout}
-                  chatsPanelOpenedBy={flyout === "findchat" ? findOpenedBy : null}
-                  openPanelShowsCurrent={openPanelShowsCurrent}
-                  panelIds={flyoutPanelIds}
-                  onTogglePanel={(kind, trigger) => {
-                    unifiedTriggerRef.current = trigger;
-                    if (kind === "findchat") {
-                      // Chats and Search share the global panel: Chats switches an open Search to browsing.
-                      if (flyout === "findchat" && findOpenedBy === "search") { setFindOpenedBy("chats"); return; }
-                      setFindOpenedBy("chats");
-                    }
-                    toggleFlyout(kind);
-                  }}
-                  onSearch={(trigger) => {
-                    unifiedTriggerRef.current = trigger;
-                    if (flyout === "findchat" && findOpenedBy === "search") { closeFlyout({ restoreFocus: true }); return; }
-                    setFindOpenedBy("search");
-                    focusSearchRef.current = true;
-                    if (flyout === "findchat") {
-                      window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`[id="${CSS.escape(findChatPanelId)}"] input[type="search"]`)?.focus());
-                      return;
-                    }
-                    toggleFlyout("findchat");
-                  }}
-                  onHome={() => { closeFlyout(); onHomeClick?.(); }}
-                  onDataSources={() => { closeFlyout(); onDataSourcesClick?.(); }}
-                  onTools={() => { closeFlyout(); onToolsClick?.(); }}
-                  onExplore={() => { closeFlyout(); onExploreClick?.(); }}
-                  onUsers={() => { closeFlyout(); onOrganizationUsersClick?.(); }}
-                  onAccessLevels={() => { closeFlyout(); onAccessLevelsClick?.(); }}
-                  onAdminPipelines={() => { closeFlyout(); onAdminPipelinesClick?.(); }}
-                  onNavigated={() => { closeFlyout(); onMobileClose?.(); }}
-                />
-              ) : null}
-              {!workspace ? (
-              <nav className={`${navPadding} space-y-px`} aria-label="Global workspace">
-                {NAV_TOP_ITEMS.filter(
-                  (item) => item.id !== "adminpipelines" || canAdministerPipelines,
-                ).map(({ id, icon, label, available, unavailableHint }) => (
-                  <Fragment key={id}>
-                    {id === "adminpipelines" ? (
-                      <div
-                        className={`my-2.5 ${railCollapsed ? "mx-2" : "mx-4"}`}
-                        style={{ height: 1, background: "rgba(255,255,255,0.07)" }}
-                        role="separator"
-                        aria-hidden
-                      />
-                    ) : null}
-                    <NavItem
-                      icon={icon}
-                      label={label}
-                      collapsed={railCollapsed}
-                      active={
-                        id === "home"
-                          ? homeActive
-                          : id === "orgusers"
-                            ? organizationUsersActive
-                            : id === "accesslevels"
-                              ? accessLevelsActive
-                              : id === "datasources"
-                                ? dataSourcesActive
-                                : id === "tools"
-                                  ? toolsActive
-                                  : id === "explore"
-                                    ? exploreActive
-                                  : id === "adminpipelines"
-                                    ? adminPipelinesActive
-                                    : false
-                      }
-                      disabled={!available}
-                      indicator={id === "explore" && exploreUnreadCount > 0}
-                      tooltip={!available
-                        ? unavailableHint ?? label
-                        : id === "explore" && exploreUnreadCount > 0
-                          ? `${label}, ${exploreUnreadCount} new ${exploreUnreadCount === 1 ? "update" : "updates"}`
-                          : label}
-                      href={
-                        id === "home" && available
-                          ? "/"
-                          : id === "orgusers" && available
-                            ? getOrganizationUsersPath()
-                            : id === "accesslevels" && available
-                              ? getAccessLevelsPath()
-                              : id === "datasources" && available
-                                ? getDataSourcesPath()
-                                : id === "tools" && available
-                                  ? getToolsPath()
-                                  : id === "explore" && available
-                                    ? getExplorePath()
-                                  : id === "adminpipelines" && available
-                                    ? getAdminPipelinesPath()
-                                    : undefined
-                      }
-                      onClick={
-                        id === "home"
-                          ? () => {
-                            closeFlyout();
-                            onHomeClick?.();
-                            onMobileClose?.();
-                          }
-                          : id === "orgusers"
-                            ? () => {
-                              closeFlyout();
-                              onOrganizationUsersClick?.();
-                              onMobileClose?.();
-                            }
-                            : id === "accesslevels"
-                              ? () => {
-                                closeFlyout();
-                                onAccessLevelsClick?.();
-                                onMobileClose?.();
-                              }
-                              : id === "datasources"
-                                ? () => {
-                                  closeFlyout();
-                                  onDataSourcesClick?.();
-                                  onMobileClose?.();
-                                }
-                                : id === "tools"
-                                  ? () => {
-                                    closeFlyout();
-                                    onToolsClick?.();
-                                    onMobileClose?.();
-                                  }
-                                  : id === "explore"
-                                    ? () => {
-                                      closeFlyout();
-                                      onExploreClick?.();
-                                      onMobileClose?.();
-                                    }
-                                  : id === "adminpipelines"
-                                    ? () => {
-                                      closeFlyout();
-                                      onAdminPipelinesClick?.();
-                                      onMobileClose?.();
-                                    }
-                                    : undefined
-                      }
-                    />
-                  </Fragment>
-                ))}
-              </nav>
-              ) : null}
+              <UnifiedSidebar
+                workspace={workspace}
+                mode={isMobileDrawer ? "drawer" : railCollapsed ? "rail" : "full"}
+                project={showProjectNav && projectId ? {
+                  id: projectId,
+                  label: projectLabel ?? "",
+                  section: activeProjectSection ?? null,
+                  showGalaxy,
+                  galaxyReady: constellationsCount > 0,
+                  showPipelines,
+                  onSection: (section) => { closeFlyout(); onProjectSectionClick?.(section); },
+                } : null}
+                active={{ home: homeActive, dataSources: dataSourcesActive, tools: toolsActive, explore: exploreActive, users: organizationUsersActive, accessLevels: accessLevelsActive, adminPipelines: adminPipelinesActive }}
+                exploreUnread={exploreUnreadCount}
+                canAdministerPipelines={canAdministerPipelines}
+                openPanel={flyout}
+                chatsPanelOpenedBy={flyout === "findchat" ? findOpenedBy : null}
+                openPanelShowsCurrent={openPanelShowsCurrent}
+                panelIds={flyoutPanelIds}
+                onTogglePanel={(kind, trigger) => {
+                  unifiedTriggerRef.current = trigger;
+                  if (kind === "findchat") {
+                    // Chats and Search share the global panel: Chats switches an open Search to browsing.
+                    if (flyout === "findchat" && findOpenedBy === "search") { setFindOpenedBy("chats"); return; }
+                    setFindOpenedBy("chats");
+                  }
+                  toggleFlyout(kind);
+                }}
+                onSearch={(trigger) => {
+                  unifiedTriggerRef.current = trigger;
+                  if (flyout === "findchat" && findOpenedBy === "search") { closeFlyout({ restoreFocus: true }); return; }
+                  setFindOpenedBy("search");
+                  focusSearchRef.current = true;
+                  if (flyout === "findchat") {
+                    window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`[id="${CSS.escape(findChatPanelId)}"] input[type="search"]`)?.focus());
+                    return;
+                  }
+                  toggleFlyout("findchat");
+                }}
+                onHome={() => { closeFlyout(); onHomeClick?.(); }}
+                onDataSources={() => { closeFlyout(); onDataSourcesClick?.(); }}
+                onTools={() => { closeFlyout(); onToolsClick?.(); }}
+                onExplore={() => { closeFlyout(); onExploreClick?.(); }}
+                onUsers={() => { closeFlyout(); onOrganizationUsersClick?.(); }}
+                onAccessLevels={() => { closeFlyout(); onAccessLevelsClick?.(); }}
+                onAdminPipelines={() => { closeFlyout(); onAdminPipelinesClick?.(); }}
+                onNavigated={() => { closeFlyout(); onMobileClose?.(); }}
+              />
 
-              {showProjectNav && !workspace ? (
-                <>
-                  <div
-                    className={`my-2.5 ${railCollapsed ? "mx-2" : "mx-4"}`}
-                    style={{ height: 1, background: "rgba(255,255,255,0.07)" }}
-                    role="separator"
-                  />
-                  <div className={navPadding}>
-                    {!railCollapsed ? (
-                      <div className="mb-1.5 px-3.5">
-                        <p
-                          className="luxia-type-overline-data"
-                          style={{ color: "rgba(150,219,251,0.55)" }}
-                        >
-                          PROJECT
-                        </p>
-                        {canSwitchProjects ? (
-                          <button
-                            ref={projectSwitcherRef}
-                            type="button"
-                            className="mt-2 flex w-full min-w-0 items-center gap-1.5 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(150,219,251,0.45)]"
-                            style={{
-                              color: "rgba(255,255,255,0.88)",
-                              background: flyout === "projects"
-                                ? "rgba(255,255,255,0.08)"
-                                : "transparent",
-                            }}
-                            title={projectLabel ?? undefined}
-                            aria-expanded={flyout === "projects"}
-                            aria-controls={projectsPanelId}
-                            aria-label={`Current Project: ${projectLabel}. Switch Project`}
-                            onClick={openProjectSwitcher}
-                            onMouseEnter={(e) => {
-                              if (flyout !== "projects") {
-                                e.currentTarget.style.background = "rgba(255,255,255,0.06)";
-                              }
-                            }}
-                            onMouseLeave={(e) => {
-                              e.currentTarget.style.background = flyout === "projects"
-                                ? "rgba(255,255,255,0.08)"
-                                : "transparent";
-                            }}
-                          >
-                            <span className="min-w-0 flex-1 truncate luxia-type-nav-sidebar">
-                              {projectLabel}
-                            </span>
-                            <ChevronDown
-                              size={14}
-                              strokeWidth={2}
-                              className="flex-shrink-0"
-                              style={{
-                                color: "rgba(255,255,255,0.5)",
-                                transform: flyout === "projects" ? "rotate(0deg)" : "rotate(-90deg)",
-                                transition: "transform 160ms ease",
-                              }}
-                              aria-hidden
-                            />
-                          </button>
-                        ) : (
-                          <p
-                            className="mt-2 truncate luxia-type-nav-sidebar"
-                            style={{ color: "rgba(255,255,255,0.88)" }}
-                            title={projectLabel ?? undefined}
-                          >
-                            {projectLabel}
-                          </p>
-                        )}
-                      </div>
-                    ) : null}
-
-                    <nav className="space-y-px" aria-label="Current project">
-                      <NavItem
-                        icon={LuxiaProjectsIcon}
-                        label="Overview"
-                        tooltip={
-                          railCollapsed && canSwitchProjects
-                            ? "Switch Project"
-                            : "Project overview"
-                        }
-                        active={
-                          activeProjectSection === "overview"
-                          || (railCollapsed && flyout === "projects")
-                        }
-                        collapsed={railCollapsed}
-                        href={railCollapsed && canSwitchProjects ? undefined : overviewHref}
-                        ariaExpanded={
-                          railCollapsed && canSwitchProjects
-                            ? flyout === "projects"
-                            : undefined
-                        }
-                        ariaControls={
-                          railCollapsed && canSwitchProjects
-                            ? projectsPanelId
-                            : undefined
-                        }
-                        buttonRef={
-                          railCollapsed && canSwitchProjects
-                            ? collapsedProjectSwitcherRef
-                            : undefined
-                        }
-                        onClick={() => {
-                          if (railCollapsed && canSwitchProjects) {
-                            openProjectSwitcher();
-                            return;
-                          }
-                          closeFlyout();
-                          onProjectSectionClick?.("overview");
-                          onMobileClose?.();
-                        }}
-                      />
-                      {showGalaxy ? (
-                        <NavItem
-                          icon={LuxiaGalaxyIcon}
-                          label="Galaxy"
-                          tooltip="Galaxy"
-                          active={activeProjectSection === "galaxy"}
-                          collapsed={railCollapsed}
-                          href={galaxyHref}
-                          onClick={() => {
-                            closeFlyout();
-                            onProjectSectionClick?.("galaxy");
-                            onMobileClose?.();
-                          }}
-                        />
-                      ) : null}
-
-                      {railCollapsed ? (
-                        <>
-                          <NavItem
-                            icon={LuxiaConstellationIcon}
-                            label="Constellations"
-                            tooltip="Constellations"
-                            active={activeProjectSection === "constellations" || flyout === "constellations"}
-                            collapsed
-                            count={constellationsCount}
-                            ariaExpanded={flyout === "constellations"}
-                            ariaControls={constellationsPanelId}
-                            buttonRef={collapsedConstellationsRef}
-                            onClick={() => toggleFlyout("constellations")}
-                          />
-                          <NavItem
-                            icon={LuxiaChatIcon}
-                            label="Chats"
-                            tooltip="Chats"
-                            active={activeProjectSection === "chats" || flyout === "chats"}
-                            collapsed
-                            count={chatsCount}
-                            ariaExpanded={flyout === "chats"}
-                            ariaControls={chatsPanelId}
-                            buttonRef={collapsedChatsRef}
-                            onClick={() => toggleFlyout("chats")}
-                          />
-                          <NavItem
-                            icon={LuxiaDashboardIcon}
-                            label="Dashboard"
-                            tooltip="Dashboard"
-                            active={
-                              activeProjectSection === "dashboard"
-                              || flyout === "dashboard"
-                              || Boolean(activeDashboardId)
-                            }
-                            collapsed
-                            count={dashboardCount}
-                            ariaExpanded={flyout === "dashboard"}
-                            ariaControls={dashboardPanelId}
-                            buttonRef={collapsedDashboardRef}
-                            onClick={() => toggleFlyout("dashboard")}
-                          />
-                          <NavItem
-                            icon={LuxiaVirtualAssistantIcon}
-                            label="Vidgets"
-                            tooltip="Vidgets"
-                            active={
-                              activeProjectSection === "vidgets"
-                              || activeProjectSection === "virtual-assistant"
-                              || flyout === "vidgets"
-                              || Boolean(activeVidgetId)
-                            }
-                            collapsed
-                            count={vidgetsCount}
-                            ariaExpanded={flyout === "vidgets"}
-                            ariaControls={vidgetsPanelId}
-                            buttonRef={collapsedVidgetsRef}
-                            onClick={() => toggleFlyout("vidgets")}
-                          />
-                          {showPipelines ? (
-                            <NavItem
-                              icon={LuxiaPipelineIcon}
-                              label="Pipelines"
-                              tooltip="Pipelines"
-                              active={
-                                activeProjectSection === "pipelines"
-                                || flyout === "pipelines"
-                                || Boolean(activePipelineId)
-                              }
-                              collapsed
-                              count={pipelinesCount}
-                              ariaExpanded={flyout === "pipelines"}
-                              ariaControls={pipelinesPanelId}
-                              buttonRef={collapsedPipelinesRef}
-                              onClick={() => toggleFlyout("pipelines")}
-                            />
-                          ) : null}
-                        </>
-                      ) : (
-                        <>
-                          <ProjectDisclosureSection
-                            label="Constellations"
-                            icon={LuxiaConstellationIcon}
-                            count={constellationsCount}
-                            href={constellationsHref}
-                            active={
-                              activeProjectSection === "constellations" || Boolean(activeConstellationId)
-                            }
-                            childActive={Boolean(activeConstellationId)}
-                            expanded={flyout === "constellations"}
-                            panelId={constellationsPanelId}
-                            anchorRef={constellationsAnchorRef}
-                            disclosureRef={constellationsDisclosureRef}
-                            onToggleExpand={() => toggleFlyout("constellations")}
-                            onNavigate={() => {
-                              navigateAndCloseFlyout(() => {
-                                onProjectSectionClick?.("constellations");
-                                onMobileClose?.();
-                              });
-                            }}
-                          />
-                          <ProjectDisclosureSection
-                            label="Chats"
-                            icon={LuxiaChatIcon}
-                            count={chatsCount}
-                            href={chatsHref}
-                            active={activeProjectSection === "chats"}
-                            childActive={Boolean(activeChatId) && activeProjectSection === "chats"}
-                            expanded={flyout === "chats"}
-                            panelId={chatsPanelId}
-                            anchorRef={chatsAnchorRef}
-                            disclosureRef={chatsDisclosureRef}
-                            onToggleExpand={() => toggleFlyout("chats")}
-                            onNavigate={() => {
-                              navigateAndCloseFlyout(() => {
-                                onProjectSectionClick?.("chats");
-                                onMobileClose?.();
-                              });
-                            }}
-                          />
-                          <ProjectDisclosureSection
-                            label="Dashboard"
-                            icon={LuxiaDashboardIcon}
-                            count={dashboardCount}
-                            href={dashboardHref}
-                            active={
-                              activeProjectSection === "dashboard"
-                              || Boolean(activeDashboardId)
-                            }
-                            childActive={Boolean(activeDashboardId)}
-                            expanded={flyout === "dashboard"}
-                            panelId={dashboardPanelId}
-                            anchorRef={dashboardAnchorRef}
-                            disclosureRef={dashboardDisclosureRef}
-                            onToggleExpand={() => toggleFlyout("dashboard")}
-                            onNavigate={() => {
-                              navigateAndCloseFlyout(() => {
-                                onProjectSectionClick?.("dashboard");
-                                onMobileClose?.();
-                              });
-                            }}
-                          />
-                          <ProjectDisclosureSection
-                            label="Vidgets"
-                            icon={LuxiaVirtualAssistantIcon}
-                            count={vidgetsCount}
-                            href={vidgetsHref}
-                            active={
-                              activeProjectSection === "vidgets"
-                              || activeProjectSection === "virtual-assistant"
-                              || Boolean(activeVidgetId)
-                            }
-                            childActive={Boolean(activeVidgetId)}
-                            expanded={flyout === "vidgets"}
-                            panelId={vidgetsPanelId}
-                            anchorRef={vidgetsAnchorRef}
-                            disclosureRef={vidgetsDisclosureRef}
-                            onToggleExpand={() => toggleFlyout("vidgets")}
-                            onNavigate={() => {
-                              navigateAndCloseFlyout(() => {
-                                onProjectSectionClick?.("vidgets");
-                                onMobileClose?.();
-                              });
-                            }}
-                          />
-                          {showPipelines ? (
-                            <ProjectDisclosureSection
-                              label="Pipelines"
-                              icon={LuxiaPipelineIcon}
-                              count={pipelinesCount}
-                              href={pipelinesHref}
-                              active={
-                                activeProjectSection === "pipelines"
-                                || Boolean(activePipelineId)
-                              }
-                              childActive={Boolean(activePipelineId)}
-                              expanded={flyout === "pipelines"}
-                              panelId={pipelinesPanelId}
-                              anchorRef={pipelinesAnchorRef}
-                              disclosureRef={pipelinesDisclosureRef}
-                              onToggleExpand={() => toggleFlyout("pipelines")}
-                              onNavigate={() => {
-                                navigateAndCloseFlyout(() => {
-                                  onProjectSectionClick?.("pipelines");
-                                  onMobileClose?.();
-                                });
-                              }}
-                            />
-                          ) : null}
-                        </>
-                      )}
-
-                      <NavItem
-                        icon={LuxiaUserPermissionsIcon}
-                        label="Members & Roles"
-                        tooltip="Members & Roles"
-                        active={activeProjectSection === "members"}
-                        collapsed={railCollapsed}
-                        href={membersHref}
-                        onClick={() => {
-                          closeFlyout();
-                          onProjectSectionClick?.("members");
-                          onMobileClose?.();
-                        }}
-                      />
-                      {showProjectSettings ? (
-                        <NavItem
-                          icon={LuxiaSettingsIcon}
-                          label="Project Settings"
-                          tooltip="Project Settings"
-                          collapsed={railCollapsed}
-                          onClick={() => {
-                            closeFlyout();
-                            onMobileClose?.();
-                          }}
-                        />
-                      ) : null}
-                    </nav>
-                  </div>
-                </>
-              ) : null}
 
             </div>
           </>
@@ -3322,6 +2252,7 @@ export function LeftNav({
             onPrototypeUserChange={onPrototypeUserChange}
             onSettingsClick={onSettingsClick}
             onReplaySetup={onReplaySetup}
+            prototypeDemo={prototypeDemo}
             onLogout={onLogout}
           />
         </div>
@@ -3332,9 +2263,9 @@ export function LeftNav({
   const desktopShell = (
     <div className="relative flex h-dvh min-h-0 flex-shrink-0" ref={shellRef}>
       {aside}
-      {/* v3.1 preview: from 1200 px the original Secondary Sidebar sits beside the sidebar (inline, as in
-          Original mode); at 1024–1199 px it opens over the page (v3.1 §7), so the page keeps its width. */}
-      {workspace && desktopSecondaryRail && panelOverlay ? (
+      {/* From 1200 px the Secondary Sidebar sits beside the sidebar (inline); at 1024–1199 px it opens over
+          the page, so the page keeps its width. */}
+      {desktopSecondaryRail && panelOverlay ? (
         <div className="absolute left-full top-0 z-[30] h-full" style={{ boxShadow: "16px 0 40px rgba(8,5,18,0.28)" }} data-sidebar-overlay-panel="">
           {desktopSecondaryRail}
         </div>
@@ -3357,7 +2288,7 @@ export function LeftNav({
         <div
           className="fixed inset-y-0 left-0 z-[50] h-dvh"
           ref={drawerRef}
-          {...(workspace ? { role: "dialog", "aria-modal": mobileOpen ? true : undefined, "aria-label": "Navigation", "data-unified-drawer": "" } : {})}
+          {...({ role: "dialog", "aria-modal": mobileOpen ? true : undefined, "aria-label": "Navigation", "data-unified-drawer": "" })}
           style={{
             transform: mobileOpen ? "translateX(0)" : "translateX(-105%)",
             transition: "transform 200ms ease",

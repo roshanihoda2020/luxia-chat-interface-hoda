@@ -55,11 +55,10 @@ import {
   matchesLuxiaAiConversation,
   type LuxiaAiConversation,
 } from "@/app/features/luxia-ai/conversationStore";
-import { isWorkspaceSidebar } from "@/app/features/core-ux/previewMode";
 
-// The preview names the collection "All chats" (the sidebar's Chats); Original mode keeps "All conversations".
-const PAGE_TITLE = isWorkspaceSidebar() ? "All chats" : "All conversations";
-const PAGE_TYPE_LABEL = isWorkspaceSidebar() ? "CHATS" : "CONVERSATIONS";
+// The app names the collection "All chats" (the sidebar's Chats);
+const PAGE_TITLE = "All chats";
+const PAGE_TYPE_LABEL = "CHATS";
 const PAGE_DESCRIPTION = "Your Ask Luxia conversations, Project Chats and Galaxies, each labelled by type. Writing Assistant documents and VerifAI reviews stay in their own tools.";
 
 interface ContinueWorkingBrowserProps {

@@ -27,7 +27,6 @@ const fileInput = async (file) => {
   await b.send("DOM.setFileInputFiles", { nodeId: q.result.nodeId, files: [file] }); await sleep(1000);
 };
 // Expert layout and onboarding corrections are in variants d and e (default e); b is the earlier state.
-const EXPERT = ["d", "e"].includes(process.env.UX || "e");
 
 // R-O: the page under the guide is identical with the card on screen and with it hidden.
 const layoutUnchanged = (selector) => b.ev(`(()=>{const els=[...document.querySelectorAll(${JSON.stringify(selector)})];const m=()=>els.map((e)=>{const r=e.getBoundingClientRect();return [Math.round(r.top),Math.round(r.left),Math.round(r.width),Math.round(r.height)].join()}).join("|");const before=m();const cards=[...document.querySelectorAll("[data-core-ux-guide-card]")].map((c)=>c.closest("[data-radix-popper-content-wrapper]")||c);cards.forEach((c)=>c.style.setProperty("display","none"));const after=m();cards.forEach((c)=>c.style.removeProperty("display"));return els.length>0&&before===after})()`);
@@ -45,7 +44,7 @@ const state = () => b.ev(`JSON.stringify({path:location.pathname,progress:Object
 const PAGE = "h1, [data-guide-create-step], [data-guide-create-target], [data-overview-preset], [data-core-ux-setup-panel], [data-home-start-panel], textarea, [role=tab], [data-unified-sidebar], [role=dialog] input";
 let roShot = 0;
 const roCheck = async (label) => {
-  if (!EXPERT || !(await b.ev(`!!document.querySelector("[data-core-ux-guide-card]")`))) return;
+  if (!(await b.ev(`!!document.querySelector("[data-core-ux-guide-card]")`))) return;
   b.ok(await layoutUnchanged(PAGE), `R-O ${label}: layout identical with the guide on and off`);
   if (process.env.RO_SHOTS) {
     // Review evidence: the same page with the guide on, then off.
@@ -66,8 +65,8 @@ const roCheck = async (label) => {
 const at = async (id, label) => { const s = await substep(); b.ok(s === id, label, { substep: s, card: await card(), state: s === id ? undefined : await state() }); await roCheck(label); await forward(label); };
 
 // 1 · First-Time Home: the setup journey leads (above Ask Luxia), one primary action, no profile stage
-await b.go("/?core-ux=preview");
-await b.click("[data-core-ux-restart-demo]"); await sleep(2000);
+await b.go("/");
+await b.prototypeTool("[data-core-ux-restart-demo]"); await sleep(2000);
 b.ok(!(await b.ev(`!!document.querySelector("[data-core-ux-welcome]")`)), "no separate welcome modal");
 const stages = await b.ev(`[...document.querySelectorAll('[data-core-ux-setup-stages] li')].map(l=>l.getAttribute("data-core-ux-stage-state")+":"+l.innerText.replace(/\\s+/g," ").trim())`);
 b.ok(stages?.length === 4 && /Explore Luxia/.test(stages[0]) && /Create a Project/.test(stages[1]) && /Add knowledge/.test(stages[2]) && /Ask your first question/.test(stages[3]), "four stages in one journey", stages);
@@ -91,8 +90,8 @@ b.ok((await substep()) === "orientation:navigation", "tutorial Back");
 await clickPrimary();
 b.ok((await substep()) === "orientation:ask" && !(await reading()), "Next returns to the live card");
 // The expert tour has a third tip only where there is something to show (sidebar section or tiles).
-if (!EXPERT || (await primary()) !== "Done") { await clickPrimary(); await at("orientation:workspace", "tour 3"); }
-if (EXPERT) b.ok(/Tip \d of \d/.test((await card()) || ""), "tip counting inside the tour", await card());
+if ((await primary()) !== "Done") { await clickPrimary(); await at("orientation:workspace", "tour 3"); }
+b.ok(/Tip \d of \d/.test((await card()) || ""), "tip counting inside the tour", await card());
 b.ok((await primary()) === "Done", "last tour card: Done");
 await clickPrimary();
 
@@ -104,25 +103,8 @@ b.ok(/^Select New Project (above|below|on the left|on the right|\(highlighted\))
 b.ok((await primary()) === null, "no duplicate action in the card");
 await shot("project-action");
 await b.click('[data-guide="new-project"]'); await sleep(900);
-if (EXPERT) {
-  // A one-field dialog explains itself: framed by the spotlight, no card on top of it.
-  b.ok(!(await b.ev(`!!document.querySelector("[data-core-ux-guide-card]")`)) && (await target()) === "new-project", "New Project dialog framed, no card", await target());
-  await shot("project-form");
-} else {
-await at("project:name", "project form");
-b.ok((await target()) === "new-project", "spotlight frames the whole New Project dialog", await target());
-b.ok(/Enter a name, then select Create Project/.test((await hint()) || ""), "form hint names the dialog's own button", await hint());
-b.ok(await b.ev(`(()=>{const d=document.querySelector('[data-guide-dialog="new-project"]');const bt=[...d.querySelectorAll("button")].find(x=>x.innerText.trim()==="Create Project");const r=bt.getBoundingClientRect();const c=[...document.querySelectorAll("[data-core-ux-guide-card]")].pop().getBoundingClientRect();return !(c.left<r.right&&r.left<c.right&&c.top<r.bottom&&r.top<c.bottom)})()`), "Create Project is not covered");
+b.ok(!(await b.ev(`!!document.querySelector("[data-core-ux-guide-card]")`)) && (await target()) === "new-project", "New Project dialog framed, no card", await target());
 await shot("project-form");
-await b.type('[data-guide-dialog="new-project"] input', `Onboarding ${TYPE}`); await sleep(300);
-// Phones: with no room beside the dialog the bar folds to one line; expanding it brings Back.
-if (await b.ev(`!!document.querySelector("[data-core-ux-guide-card][data-collapsed]")`)) { await b.click("[data-core-ux-guide-expand]"); await sleep(400); }
-await b.click("[data-core-ux-guide-back]"); await sleep(500);
-b.ok((await substep()) === "project:start" && (await reading()), "tutorial Back shows the earlier card, read-only");
-b.ok(await b.ev(`document.querySelector('[data-guide-dialog="new-project"] input')?.value`) === `Onboarding ${TYPE}`, "tutorial Back keeps the dialog and the name");
-await clickPrimary();
-b.ok((await substep()) === "project:name" && !(await reading()), "Back to current step returns to the form");
-}
 // Cancel: the journey returns to the real action, nothing lost elsewhere.
 await b.clickText('[data-guide-dialog="new-project"] button', "Cancel"); await sleep(800);
 b.ok((await substep()) === "project:start", "cancelling the dialog returns to New Project");
@@ -134,13 +116,9 @@ await b.clickText('[data-guide-dialog="new-project"] button', "Create Project");
 await at("knowledge:find", "knowledge action");
 b.ok(/Step 3 of 4/.test((await card()) || ""), "Step 3 of 4", await card());
 b.ok((await target()) === "add-constellation", "spotlight on the Constellations empty state", await target());
-if (EXPERT) {
-  b.ok(await layoutUnchanged("[data-overview-preset], [data-project-overview-later]"), "R-O: the Overview layout is identical with the guide on and off");
-  b.ok(await cardClearOf("[data-core-ux-add-constellation]"), "R-O: the floating card does not cover its target");
-  b.ok(!(await b.ev(`!!document.querySelector("[data-core-ux-guide-card]")?.closest("[data-project-overview-tiles]")`)), "R-O: the card is not part of any tile");
-} else {
-  b.ok((EXPERT ? /Select Add documents or data/ : /Select Add Constellation/).test((await hint()) || ""), "hint names the add action", await hint());
-}
+b.ok(await layoutUnchanged("[data-overview-preset], [data-project-overview-later]"), "R-O: the Overview layout is identical with the guide on and off");
+b.ok(await cardClearOf("[data-core-ux-add-constellation]"), "R-O: the floating card does not cover its target");
+b.ok(!(await b.ev(`!!document.querySelector("[data-core-ux-guide-card]")?.closest("[data-project-overview-tiles]")`)), "R-O: the card is not part of any tile");
 b.ok(/Add knowledge later/.test((await card()) || ""), "defer offered");
 await shot("knowledge-find");
 await b.click("[data-core-ux-add-constellation]"); await sleep(1500);
@@ -149,11 +127,9 @@ await at("knowledge:basics", "basics");
 b.ok((await target()) === "form:basics", "the whole Basics form is framed, with its Continue", await target());
 b.ok(/Choose a type and enter a name/.test((await hint()) || ""), "basics hint", await hint());
 const inline = await b.ev(`(()=>{const c=document.querySelector("[data-core-ux-guide-card]");const r=c.getBoundingClientRect();const f=document.querySelector("[data-guide-create-step]").getBoundingClientRect();return {placement:c.getAttribute("data-placement"),clear:r.bottom<=f.top+1}})()`);
-if (EXPERT) {
-  b.ok(inline.placement !== "inline", "R-O: form guidance floats (not in the page flow)", inline);
-  b.ok(await layoutUnchanged("[data-guide-create-step], [data-guide-create-target]"), "R-O: the form layout is identical with the guide on and off");
-  b.ok(await cardClearOf('[data-guide-create-target="primary"], #constellation-name'), "R-O: the card covers neither the form's field nor its Continue");
-} else b.ok(inline.placement === "inline" && inline.clear, "form guidance sits in the page above the form, never over it", inline);
+b.ok(inline.placement !== "inline", "R-O: form guidance floats (not in the page flow)", inline);
+b.ok(await layoutUnchanged("[data-guide-create-step], [data-guide-create-target]"), "R-O: the form layout is identical with the guide on and off");
+b.ok(await cardClearOf('[data-guide-create-target="primary"], #constellation-name'), "R-O: the card covers neither the form's field nor its Continue");
 await shot("basics");
 await b.clickText('[data-guide-create-step] [role=radio]', TYPE); await sleep(600);
 b.ok(/^Enter a name, then select Continue/.test((await hint()) || ""), "hint follows the form", await hint());
@@ -172,7 +148,6 @@ await at("knowledge:data", "add data");
 b.ok((await target()) === "form:data", "the whole Add Data form is framed", await target());
 b.ok(/Data Source/.test((await card()) || ""), "Data Source introduced at this stage", await card());
 // Refined R: the floating card's no-cover check (fields, primary actions) runs in roCheck at every stage.
-if (!EXPERT) b.ok(await b.ev(`(()=>{const c=document.querySelector("[data-core-ux-guide-card]").getBoundingClientRect();const f=document.querySelector("[data-guide-create-step]").getBoundingClientRect();return c.bottom<=f.top+1})()`), "Add Data guidance never covers the form");
 b.ok(/^Name the Data Source/.test((await hint()) || ""), "data hint lists what is needed", await hint());
 await shot("data");
 await b.type(`#${dsId}`, `${TYPE} source`); await sleep(500);
@@ -215,12 +190,12 @@ await b.click('[data-guide-create-target="primary"]'); await sleep(2200);
 // 5 · First question
 await at("question:start", "knowledge ready");
 // Phase 2 terminology (expert layout): "Your first Constellation is ready"; other variants keep "Your knowledge is ready".
-b.ok((EXPERT ? /Your first Constellation is ready/ : /knowledge is ready/).test((await card()) || "") && (await primary()) === "Start a chat", "ready card with Start a chat", await card());
+b.ok((/Your first Constellation is ready/).test((await card()) || "") && (await primary()) === "Start a chat", "ready card with Start a chat", await card());
 b.ok(/Step 4 of 4/.test((await card()) || ""), "Step 4 of 4", await card());
 await shot("ready");
 await clickPrimary(); await sleep(1000);
 // Refined R: the Capsule tip is skipped when the Capsule is not on screen (narrow windows, phones).
-if (EXPERT && (await substep()) === "question:ask") b.ok(await b.ev(`(()=>{const a=document.querySelector("[data-luxia-inspector-heading]")?.closest("aside");if(!a)return true;const r=a.getBoundingClientRect();return r.width<40||r.right<=0||r.left>=innerWidth})()`), "capsule tip skipped because the Capsule is not on screen");
+if ((await substep()) === "question:ask") b.ok(await b.ev(`(()=>{const a=document.querySelector("[data-luxia-inspector-heading]")?.closest("aside");if(!a)return true;const r=a.getBoundingClientRect();return r.width<40||r.right<=0||r.left>=innerWidth})()`), "capsule tip skipped because the Capsule is not on screen");
 else { await at("question:capsule", "capsule"); await clickPrimary(); }
 await at("question:ask", "composer");
 b.ok(/Type a question, then press Send/.test((await hint()) || ""), "composer hint", await hint());

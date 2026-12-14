@@ -75,7 +75,7 @@ const VERIFAI: HomeTileTarget = { scope: "tool", entityId: "verifai" };
 /** Facts that shape a default beyond its stage. Each is independent of the others. */
 export interface HomeDefaultFacts {
   /**
-   * Simplified Core UX expert layout (preview variants d and e): the established default leads with
+   * Expert layout: the established default leads with
    * Recent chats, keeps Projects, shows the latest Galaxy as one tile instead of the Galaxies list.
    */
   expert?: boolean;
@@ -98,7 +98,7 @@ export interface HomeDefaultFacts {
    * `soleProject` / `soleChat`: the user's only Project / Chat, when they have exactly one (minimal default).
    */
   targets?: Partial<Record<"project" | "galaxy" | "chat" | "latestChat" | "dashboard" | "vidget" | "soleProject" | "soleChat", HomeTileTarget>>;
-  /** Simplified Core UX preview: the minimal default (see createMinimalDefaultHomeLayout). */
+  /** The minimal default (see createMinimalDefaultHomeLayout). */
   minimal?: boolean;
 }
 
@@ -172,7 +172,7 @@ export function createDefaultHomeLayout(
 }
 
 /**
- * Simplified Core UX preview · default for new or reset users (saved layouts are never replaced),
+ * Default for new or reset users (saved layouts are never replaced),
  * chosen by content so Home grows with the user's work.
  *
  * Getting started (no Project, or a Project without Chats yet): only what exists, compact.
@@ -191,7 +191,7 @@ export function createDefaultHomeLayout(
  *   │ Dashboards            │ Vidgets              │
  *   └───────────────────────┴──────────────────────┘
  *
- * Expert (preview d, e · Refined R H1): continue, then status, so Home is not a second sidebar.
+ * Expert: continue, then status, so Home is not a second sidebar.
  *   ┌──── 4 ─────┬──────────── 8 ──────────────┐
  *   │ Latest chat │ Projects (updated, status) │
  *   ├────────── 6 ─────────┬────────── 6 ─────────┤
@@ -266,7 +266,7 @@ function createMinimalDefaultHomeLayout(facts: HomeDefaultFacts): HomeLayout {
   if (facts.expert) {
     // R2: continue first (Recent chats beside Projects), then what the user produces, then the latest
     // Galaxy as one tile beside Tools. The Galaxies collection stays in the catalog, not in the default.
-    // Refined R (H1): the sidebar already lists recent conversations, so Home continues the latest
+    // the sidebar already lists recent conversations, so Home continues the latest
     // chat as one Individual Chat tile (Medium, "Continue chat"), and Projects takes Two-thirds for
     // status (role, activity, knowledge). Without a chat target, a Medium Recent chats tile.
     const latestGalaxy = facts.targets?.galaxy;

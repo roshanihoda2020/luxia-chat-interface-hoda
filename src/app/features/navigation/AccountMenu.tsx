@@ -6,7 +6,9 @@ import {
   Play,
   RotateCcw,
   Settings,
+  Undo2,
   UserRoundCog,
+  UserRoundPlus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useResumeSetupHere } from "@/app/features/core-ux/onboarding/GuidedSetup";
@@ -41,10 +43,12 @@ interface AccountMenuProps {
   prototypeUsers?: DemoPrototypeUser[];
   onPrototypeUserChange?: (userId: string) => void;
   onSettingsClick?: () => void;
-  /** Simplified Core UX: replays the guided setup (shown only when given). */
+  /** Replays the guided setup (shown only when given). */
   onReplaySetup?: () => void;
   onSupportHelpClick?: () => void;
   onLogout?: () => void;
+  /** Prototype tools: start a fresh, isolated first-time demo user and, while one is signed in, return to the user from before. */
+  prototypeDemo?: { onRestart: () => void; returnName: string | null; onReturn: () => void };
 }
 
 export function AccountMenu({
@@ -60,9 +64,9 @@ export function AccountMenu({
   onReplaySetup,
   onSupportHelpClick,
   onLogout,
+  prototypeDemo,
 }: AccountMenuProps) {
   const showPrototypeTools = Boolean(prototypeUsers?.length && onPrototypeUserChange);
-  // Simplified Core UX preview only (onReplaySetup is passed only there).
   const resumeSetupHere = useResumeSetupHere();
 
   function handleSupportHelp() {
@@ -225,6 +229,18 @@ export function AccountMenu({
                   })}
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
+              {prototypeDemo ? (
+                <DropdownMenuItem onSelect={prototypeDemo.onRestart} className="cursor-pointer" data-core-ux-restart-demo="">
+                  <UserRoundPlus aria-hidden />
+                  Restart first-time demo
+                </DropdownMenuItem>
+              ) : null}
+              {prototypeDemo?.returnName ? (
+                <DropdownMenuItem onSelect={prototypeDemo.onReturn} className="cursor-pointer" data-core-ux-return-user="">
+                  <Undo2 aria-hidden />
+                  {`Return to ${prototypeDemo.returnName}`}
+                </DropdownMenuItem>
+              ) : null}
             </>
           ) : null}
         </div>

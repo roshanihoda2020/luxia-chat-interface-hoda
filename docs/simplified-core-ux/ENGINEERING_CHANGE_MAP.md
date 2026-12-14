@@ -1,16 +1,37 @@
 # Simplified Core UX: engineering change map
 
 For the development team: what changed, where, and what a production integration needs.
-Branch `feature/simplified-core-ux`, started from `main` at `f1ce174`. Keep this file current with
-every checkpoint (see `WORKFLOW_PROTOCOL.md`).
+Developed on `feature/simplified-core-ux` from `main` at `f1ce174`; merged into `main` as one squash commit.
 
-**Gate.** Every behaviour below is behind the Simplified Core UX preview gate
-(`src/app/features/core-ux/previewMode.ts`: build flag `VITE_CORE_UX_PREVIEW=true` plus
-`?core-ux=preview` per tab, `useCoreUxPreview()` / `isCoreUxPreview()`). With the gate off the app is
-identical to `main` (the tile Project Overview and Home refinements apply to every user and Project in
-the preview; original comparison mode stays the `main` baseline). Labels:
-- **Production-intended** — proposed product behaviour, currently gated for design review.
-- **Preview-only** — review tooling; never ships.
+**Final state (promotion, 14 Dec 2026).** The approved design (the former preview variant "e") is the default
+and only experience. The preview gate (`core-ux/previewMode.ts`, `VITE_CORE_UX_PREVIEW`, `?core-ux=…`, `?ux=…`),
+the comparison variants b, c and d, the Original comparison mode and the preview banner were removed, and their
+code paths were folded into the approved behaviour (see "Promotion and cleanup" below). The sections below are
+the change history; where they say "preview", "variant" or "gated", that behaviour is now simply the product.
+Labels:
+- **Production-intended**: product behaviour.
+- **Prototype tooling**: demo identity, first-time demo and presentation data; never part of a customer build
+  (see section 7).
+
+## Promotion and cleanup (final)
+- **Removed files:** `core-ux/previewMode.ts`, `core-ux/CoreUxPreviewBanner.tsx`, `navigation/ResourceFinder.tsx`
+  (unused), and three `main` files the approved design no longer uses: `chat/OpenTabsMenu.tsx`,
+  `project-overview/ProjectGalaxyCard.tsx`, `project-overview/ProjectModules.tsx`.
+- **Folded:** every `isCoreUxPreview()` / `useCoreUxPreview()` / `isWorkspaceSidebar()` / `isExpertLayout()`
+  check and the locals derived from them (true), the always-present sidebar `workspace` (LeftNav's original
+  global list and Project flyouts are gone), `ProjectOverviewTiles.expert` (always on) and the Open tabs menu flag.
+- **Props removed because nothing reads them any more:** `ChatTabBar.refined`, `.onCloseAll`, `.compact`;
+  Capsule `refinedCapsule`, `plainIdentity`, `onOpenConstellationSettings`, `knowledgeHasMessages`,
+  `knowledgeChatLabel` (with `knowledgeOptions` / `onSelectKnowledge` replaced by one `answersFromHeading` flag);
+  `UnifiedContextControl.knowledgeOnly`; `ComposerPlusMenu.hideAskProject`, `.askProject`; LeftNav
+  `chatTotalCount`, `dashboardTotalCount`, `vidgetTotalCount`, `pipelineTotalCount`, `onSwitchProject`,
+  `onRequestDeleteChat`, `prototypeProjectRole`.
+- **Moved:** "Restart first-time demo" and "Return to …" from the preview banner to Account menu › Prototype
+  tools (beside Switch demo identity); `AccountMenu.prototypeDemo`, threaded through `LeftNav`.
+- **Unchanged:** permissions and every authorization rule, routes, storage keys, the Organization inline group,
+  Settings (identical to `main`), Users, Access Levels, the Galaxy settings button, onboarding, presentation
+  data isolation (`?dataset=presentation` only in development builds or with `VITE_DEMO_DATASET=presentation`).
+- **Environment:** `.env.example` and `src/vite-env.d.ts` are back to `main` (no preview flag).
 
 **Commits** (pre-protocol commits use `feat(core-ux)` and some span areas; classified here):
 
@@ -591,17 +612,15 @@ Plan and design: the Phase 2 Expert Review package (owner-approved 11 Dec 2026).
 - **Galaxy settings label (14 Dec 2026, owner):** `app-sections/ChatHeaderSection.tsx`. The Galaxy button always reads
   "Galaxy settings"; `settingsLabel` now applies to the Constellation button only.
 
-## 7. Preview-only Demo Infrastructure — preview-only, never ships
-- **Objective:** design review and A/B comparison.
-- **UX:** preview banner (Show original; Variant b/c/d/e; Restart First-Time Demo; Return to original user); one
-  short row on phones so it does not cover the page.
-- **Commits:** `1eeab47`, `a608f7f`.
-- **Files:** `core-ux/previewMode.ts`, `core-ux/CoreUxPreviewBanner.tsx`, `App.tsx`
-  (`restartFirstTimeDemo`, `returnFromFirstTimeDemo`), `.env.example`, `src/vite-env.d.ts`.
-- **Mock:** demo users `core-ux-demo-user-<time>` are in-memory copies of the seeded first-time
-  user; nothing is deleted or reloaded.
+## 7. Prototype tooling — never part of a customer build
+- **Account menu › Prototype tools:** Switch demo identity (existing), Restart first-time demo (a fresh, isolated
+  first-time user, `core-ux-demo-user-*`) and Return to the previous user. `AccountMenu.tsx`, `LeftNav.tsx`,
+  `App.tsx` (`restartFirstTimeDemo`, `returnFromFirstTimeDemo`).
+- **Presentation dataset:** `demo/presentationDataset.ts`, its own storage namespace; development builds only
+  unless `VITE_DEMO_DATASET=presentation`.
+- **Production:** replace demo identities with real sign-in; drop these entries.
 
-## 8. Validation and Engineering Handoff
-- `docs/simplified-core-ux/{HANDOFF.md, WORKFLOW_PROTOCOL.md, ENGINEERING_CHANGE_MAP.md}`.
-- `docs/simplified-core-ux/validation/*.mjs` — headless Chrome over the DevTools protocol, no
-  dependencies (see HANDOFF §2). Screenshots are written outside the repo and never committed.
+## 8. Validation
+- `docs/simplified-core-ux/validation/`: browser checks over the Chrome DevTools Protocol (`lib.mjs`; Node and
+  Chrome, no extra dependencies). Run all with `validation/run-all.sh <outDir>` against `npm run dev` on port 5300
+  (`BASE_URL` to change). Screenshots go to the output folder and are never committed.

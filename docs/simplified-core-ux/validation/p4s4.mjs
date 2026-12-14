@@ -1,17 +1,17 @@
-// P4-S4 · Search and the sidebar routes (preview variant e), updated for the contextual sidebar. Search is an
+// P4-S4 · Search and the sidebar routes, updated for the contextual sidebar. Search is an
 // original Secondary Sidebar panel (no dialog): the Search row or ⌘K/Ctrl+K opens it with focus in search from every
 // context; it lists every chat the user can open (also never-opened ones in other Projects): Pinned first, then
 // newest first by time, each row naming its Project or Ask Luxia with the time at the right; a count, ↑↓/Enter, and
 // "See all chats" (the All chats page). A pick opens the chat at its own Project route. Esc closes it and restores
 // the panel that was open before, with focus. A Project's own Chats panel is the Project-scoped list. Routes:
-// /projects and /conversations open the existing pages (Back/Forward work); Original mode routing is unchanged.
+// /projects and /conversations open the existing pages (Back/Forward work).
 // Usage: node p4s4.mjs <outDir>
 import { openBrowser, sleep } from "./lib.mjs";
 const out = process.argv[2];
 let n = 0;
 const b = await openBrowser({ port: 9854, outDir: out, user: "user-05", width: 1440, height: 900 });
 const shot = (name) => b.shot(`p4s4-${String(++n).padStart(2, "0")}-${name}`);
-const E = "?core-ux=preview&ux=e";
+const E = "";
 const S = "[data-unified-sidebar]";
 const F = "[role=navigation][aria-label='Search']";
 const path = () => b.ev("location.pathname");
@@ -100,7 +100,5 @@ await b.click(`${S} [aria-label="Home"], ${S} [data-sidebar-row][aria-label^="Ho
 b.ok((await path()) === "/", "Home returns to /", await path());
 await b.go("/projects/project-02" + E, 2600);
 b.ok((await path()) === "/projects/project-02" && (await b.ev(`document.querySelector("${S} [data-sidebar-switcher-name]")?.innerText`)) === "Project name 02", "/projects/:id still opens the Project");
-await b.go("/conversations?core-ux=original", 2600);
-b.ok(!(await b.ev(`!!document.querySelector("[data-unified-sidebar]")`)) && !(await b.ev(`/All (conversations|chats)/.test(document.querySelector("h1")?.innerText || "")`)), "Original mode: /conversations is not a route (unchanged routing)", await path());
 
 process.exit(b.done() ? 1 : 0);

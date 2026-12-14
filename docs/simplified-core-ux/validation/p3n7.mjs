@@ -1,4 +1,4 @@
-// P3-N7 · Rail and phone parity (preview variant e), updated for the contextual sidebar: the collapsed rail
+// P3-N7 · Rail and phone parity, updated for the contextual sidebar: the collapsed rail
 // (< 1280 px) and the phone drawer show the same places in the same order as the full sidebar (Home, New chat,
 // Search, the Project, its eight pages, then Data Sources, Tools, Explore Luxia, Organization). The rail's Project
 // tile names the Project (tooltip, accessible name) and opens the same Projects panel; switching moves nothing.
@@ -8,7 +8,7 @@ const out = process.argv[2];
 let n = 0;
 const b = await openBrowser({ port: 9831, outDir: out, user: "user-05", width: 1024, height: 768 });
 const shot = (name) => b.shot(`p3n7-${String(++n).padStart(2, "0")}-${name}`);
-const E = "?core-ux=preview&ux=e";
+const E = "";
 const S = "[data-unified-sidebar]";
 const key = async (k, code, vk) => { await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: k, code, windowsVirtualKeyCode: vk }); await b.send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk }); await sleep(400); };
 // Places in order: a row's › toggle ("Show X panel") is the same place as its row; Recent rows and View all

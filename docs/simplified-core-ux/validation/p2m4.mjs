@@ -1,4 +1,4 @@
-// P2-M4 · Conversation management (preview variant e), updated for the contextual sidebar: one ⋯ menu on the Chats
+// P2-M4 · Conversation management, updated for the contextual sidebar: one ⋯ menu on the Chats
 // panel's rows (hidden at rest) with Pin/Unpin and "Delete chat…" (the existing rule and confirmation, never on the
 // Galaxy); rename from the chat header, synchronised with the tab and the Chats panel; tab close items in the Open
 // tabs menu (never deletes), a 24 px close target, tabs that keep a readable title, and close-versus-delete wording.
@@ -10,7 +10,7 @@ const out = process.argv[2];
 let n = 0;
 const b = await openBrowser({ port: 9817, outDir: out, user: "user-05", width: 1440, height: 900 });
 const shot = (name) => b.shot(`p2m4-${String(++n).padStart(2, "0")}-${name}`);
-const E = "?core-ux=preview&ux=e";
+const E = "";
 const S = "[data-unified-sidebar]";
 const CHATS = "[role=navigation][aria-label=Chats]";
 const key = async (k, code, vk) => { await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: k, code, windowsVirtualKeyCode: vk, ...(k === "Enter" ? { text: "\r" } : {}) }); await b.send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk }); };

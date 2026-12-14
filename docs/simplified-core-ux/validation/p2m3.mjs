@@ -1,4 +1,4 @@
-// P2-M3 · Sidebar visual quality and rail (preview variant e), updated for v3.1 (approved visual system):
+// P2-M3 · Sidebar visual quality and rail, updated for v3.1 (approved visual system):
 // one weight rule (idle rows 500, the current row and its parents 600), one icon set (normalised Luxia
 // artwork, lucide at the same 1.9 line weight) in one 18 px box, 2 px between rows, a rail with the same
 // places as the expanded sidebar (no Recent or More menus; Organization is a menu) with design-system
@@ -10,7 +10,7 @@ const out = process.argv[2];
 let n = 0;
 const b = await openBrowser({ port: 9815, outDir: out, user: "user-05", width: 1440, height: 900 });
 const shot = (name) => b.shot(`p2m3-${String(++n).padStart(2, "0")}-${name}`);
-const E = "?core-ux=preview&ux=e";
+const E = "";
 const S = "[data-unified-sidebar]";
 const key = async (k, code, vk, modifiers = 0) => { await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: k, code, windowsVirtualKeyCode: vk, modifiers }); await b.send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk, modifiers }); };
 

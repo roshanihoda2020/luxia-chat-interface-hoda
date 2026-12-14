@@ -161,8 +161,6 @@ import {
   type AccountSettingsSectionId,
 } from "@/app/features/settings";
 import { Toaster, toast } from "sonner";
-import { CoreUxPreviewBanner } from "./features/core-ux/CoreUxPreviewBanner";
-import { CORE_UX_DEMO_USER_PREFIX, isCoreUxPreview, isExpertLayout, isWorkspaceSidebar, useCoreUxPreview, useWorkspaceSidebar } from "./features/core-ux/previewMode";
 import type { SidebarActivity, SidebarConversation, SidebarWorkspace } from "./features/navigation/UnifiedSidebar";
 
 function readStoredIdList(key: string): string[] {
@@ -315,7 +313,6 @@ import {
   createPrototypeRunningRun,
   getPipelineById,
   getPipelinesForProject,
-  getVisiblePipelineCountForProject,
   getRunById,
   getRunsForPipeline,
   getTasksForRun,
@@ -451,7 +448,7 @@ import { VerifaiToolPage, type VerifaiToolConstellation, type VerifaiToolProject
 import { getLuxiaAiPath, getVerifaiHistoryPath, getVerifaiReviewPath, getVerifaiToolPath, type VerifaiToolView } from "@/app/features/project/projectPaths";
 import { ShieldCheck } from "lucide-react";
 import { resolveNewChatKnowledge } from "@/app/features/chat/newChatKnowledge";
-import { ComposerContextRow, type KnowledgeContextOption, type ProjectContextOption } from "@/app/features/chat-context/ComposerContextRow";
+import { type KnowledgeContextOption, type ProjectContextOption } from "@/app/features/chat-context/ComposerContextRow";
 import { FIRST_TIME_DEMO_USER_ID, rememberPrototypeUserId, restorePrototypeUserId } from "@/app/features/permissions/currentUser";
 import {
   AICard,
@@ -746,6 +743,8 @@ function readInitialShellFromLocation(): {
   return defaults;
 }
 
+/** Ids of the isolated first-time demo users created by "Restart first-time demo" (Prototype tools). */
+const CORE_UX_DEMO_USER_PREFIX = "core-ux-demo-user-";
 const INITIAL_SHELL = readInitialShellFromLocation();
 
 const INSPECTOR_NARROW_BREAKPOINT = 1280;
@@ -767,8 +766,8 @@ function readLeftNavCollapsedPreference(): boolean {
     const stored = localStorage.getItem(LEFT_NAV_COLLAPSED_STORAGE_KEY);
     // No choice stored yet: on tablet widths (below 1024px; phones use the drawer) start with the
     // collapsed rail, so the page keeps its width. A stored choice is always respected.
-    // Refined R (preview c, d, e · N6): the rail is the default below 1280px, so 1024 keeps two columns.
-    const railBelow = isCoreUxPreview() && (isWorkspaceSidebar() || isExpertLayout()) ? 1280 : 1024;
+    // the rail is the default below 1280px, so 1024 keeps two columns.
+    const railBelow = 1280;
     if (stored === null) return typeof window !== "undefined" && window.innerWidth < railBelow;
     return stored === "true";
   } catch {
@@ -946,7 +945,7 @@ function NewChatModal({
               Create Chat
             </h2>
             <p className="luxia-type-body-dense text-[var(--luxia-purple-10)]">
-              {lockedProjectId && isCoreUxPreview() && (isWorkspaceSidebar() || isExpertLayout())
+              {lockedProjectId
                 ? "Choose a chat type to start a new conversation."
                 : "Choose a chat type and project to start a new conversation."}
             </p>
@@ -994,7 +993,7 @@ function NewChatModal({
                 id="chat-type-galaxy"
                 value="galaxy"
                 title="Galaxy"
-                description={isCoreUxPreview() ? "All knowledge you can access in this Project" : "Whole project knowledge"}
+                description="All knowledge you can access in this Project"
                 selected={chatType === "galaxy"}
               />
               <ChatTypeOption
@@ -1011,7 +1010,7 @@ function NewChatModal({
             <Label htmlFor="create-chat-project" className="mb-2 block luxia-type-label-form" style={{ color: LX.primary }}>
               Project
             </Label>
-              {lockedProjectId && isCoreUxPreview() && (isWorkspaceSidebar() || isExpertLayout()) ? (
+              {lockedProjectId ? (
                 <p id="create-chat-project" className="luxia-type-body-dense-strong" style={{ color: LX.primary }} data-create-chat-project-fixed="">
                   {projectOptions.find((option) => option.value === projectId)?.label ?? ""}
                 </p>
@@ -1135,17 +1134,15 @@ export default function App() {
   /** Closed tabs: hidden from the open capsules but kept (messages, knowledge) and reopenable. */
   const [closedChatIds, setClosedChatIds] = useState<ReadonlySet<string>>(() => new Set());
   /**
-   * Refined R (preview c, d, e): Chat Tabs show the chats the user actually opened (this session), not
+   * Chat Tabs show the chats the user actually opened (this session), not
    * every chat in the Project. Pinned chats keep their tab; the Galaxy has a tab only once opened. Closing a tab
    * still goes through `closedChatIds`; opening the chat again brings the tab back.
    */
   const [openedChatIds, setOpenedChatIds] = useState<ReadonlySet<string>>(
     () => new Set(INITIAL_SHELL.appView === "chat" && INITIAL_SHELL.activeChat ? [INITIAL_SHELL.activeChat] : []),
   );
-  const tabsFollowOpened = isCoreUxPreview() && (isWorkspaceSidebar() || isExpertLayout());
-  const refinedChatUx = tabsFollowOpened;
   const keepsTab = (chat: { id: string; pinned?: boolean; chatType?: string }) =>
-    !tabsFollowOpened || openedChatIds.has(chat.id) || Boolean(chat.pinned);
+    openedChatIds.has(chat.id) || Boolean(chat.pinned);
   /** Deleted Chats, including seeded ones, never reappear during this session. */
   const [deletedChatIds, setDeletedChatIds] = useState<ReadonlySet<string>>(() => new Set());
   const [showNewProjectModal, setShowNewProjectModal] = useState(false);
@@ -1311,8 +1308,8 @@ export default function App() {
     return map;
   });
   const [runtimeConstellations, setRuntimeConstellations] = useState<Constellation[]>([]);
-  // Simplified Core UX: Constellations deleted in this session (seeded ones fall back to their seed record, so the
-  // settings removal alone never took them out of the lists). Original mode keeps its behaviour.
+  // Constellations deleted in this session (seeded ones fall back to their seed record, so the
+  // settings removal alone never took them out of the lists).
   const [deletedConstellationIds, setDeletedConstellationIds] = useState<ReadonlySet<string>>(() => new Set());
   const allConstellations = useMemo(
     () => applyConstellationNameOverrides(
@@ -1474,7 +1471,7 @@ export default function App() {
   const capabilityManageGuardRef = useRef<UnsavedNavigationGuard | null>(null);
   /** Set by Back/Forward: the sidebar's Project order is not changed by history navigation. */
   const historyNavigationRef = useRef(false);
-  /** Chat Capsule with unsaved Constellation edits (refined chat variants). */
+  /** Chat Capsule with unsaved Constellation edits. */
   const capsuleGuardRef = useRef<UnsavedNavigationGuard | null>(null);
   const chatPageUrlRef = useRef<string | null>(null);
   /**
@@ -1483,16 +1480,16 @@ export default function App() {
    */
   const focusRecoveryKey = `${appView}|${activeProjectId ?? ""}|${activeChat}|${closedChatIds.size}|${projectBrowseMode}`;
   useEffect(() => {
-    if (!refinedChatUx || typeof document === "undefined") return;
+    if (typeof document === "undefined") return;
     const timer = window.setTimeout(() => {
       const heading = document.querySelector("h1")?.textContent?.trim();
       document.title = heading ? `${heading} · Luxia` : "Luxia";
     }, 120);
     return () => window.clearTimeout(timer);
-  }, [focusRecoveryKey, refinedChatUx]);
+  }, [focusRecoveryKey]);
   const focusRecoveryKeyRef = useRef(focusRecoveryKey);
   useEffect(() => {
-    if (!refinedChatUx || typeof document === "undefined") return;
+    if (typeof document === "undefined") return;
     if (focusRecoveryKeyRef.current === focusRecoveryKey) return;
     focusRecoveryKeyRef.current = focusRecoveryKey;
     const timer = window.setTimeout(() => {
@@ -1509,7 +1506,7 @@ export default function App() {
       target.focus({ preventScroll: true });
     }, 80);
     return () => window.clearTimeout(timer);
-  }, [focusRecoveryKey, refinedChatUx]);
+  }, [focusRecoveryKey]);
   useEffect(() => {
     chatPageUrlRef.current = appView === "chat" && typeof window !== "undefined"
       ? `${window.location.pathname}${window.location.search}`
@@ -1535,7 +1532,7 @@ export default function App() {
   const [workspaceChatsToken, setWorkspaceChatsToken] = useState(0);
   const wasInChatWorkspaceRef = useRef(false);
   useLayoutEffect(() => {
-    // v3.1 (preview e) keeps the original behaviour: entering the Chat workspace collapses the navigation
+    // Keeps the original behaviour: entering the Chat workspace collapses the navigation
     // to the rail and opens the original Chats panel (the user can close it; their choice holds this visit).
     if (!ENABLE_WORKSPACE_DEFAULT_LAYOUT) return;
     if (inChatWorkspace && !wasInChatWorkspaceRef.current) {
@@ -1557,8 +1554,8 @@ export default function App() {
   const leftNavWidth = isMobileNav
     ? 0
     : (leftNavCollapsed ? SIDEBAR_WIDTH_COLLAPSED : SIDEBAR_WIDTH_EXPANDED)
-      // v3.1 preview: below 1200 px a panel opens over the page (no width taken).
-      + (leftNavSecondaryOpen && (!isWorkspaceSidebar() || viewportWidth >= 1200) ? SIDEBAR_SECONDARY_WIDTH : 0);
+      // Below 1200 px a panel opens over the page (no width taken).
+      + (leftNavSecondaryOpen && (viewportWidth >= 1200) ? SIDEBAR_SECONDARY_WIDTH : 0);
   const clampedInspectorWidth = clampInspectorWidth(sidebarWidth, viewportWidth, leftNavWidth);
   const clampedGalaxyWidth = clampGalaxyWidth(galaxyPanelWidth, viewportWidth, leftNavWidth);
   const isGalaxyNarrow = viewportWidth <= GALAXY_NARROW_BREAKPOINT;
@@ -1566,11 +1563,11 @@ export default function App() {
     ? !galaxyExpandedDespiteNarrow
     : galaxyPanelCollapsed;
   /**
-   * Refined R (preview c, d, e · M8): on phones the knowledge panel (Capsule, or the Galaxy panel) is
+   * On phones the knowledge panel (Capsule, or the Galaxy panel) is
    * not a column beside the chat. A "Show knowledge" button opens the same panel as a full-screen sheet,
    * and the panel's own collapse control (or Escape) closes it.
    */
-  const phoneInspector = isMobileNav && isCoreUxPreview() && (isWorkspaceSidebar() || isExpertLayout());
+  const phoneInspector = isMobileNav;
   const [phoneActionsSlot, setPhoneActionsSlot] = useState<HTMLElement | null>(null);
   function phoneInspectorSheet(panel: ReactNode, galaxy: boolean): ReactNode {
     if (!phoneInspector) return panel;
@@ -1665,18 +1662,17 @@ export default function App() {
   const leftNavPreferenceInitialRef = useRef(true);
   const leftNavAutoChangeRef = useRef(false);
   // Refined variants (D21): until the user chooses, the rail follows the window across 1280 px.
-  // v3.1: a first-time user with no Project keeps the expanded sidebar (its labels teach the places).
+  // a first-time user with no Project keeps the expanded sidebar (its labels teach the places).
   // Decided once per user (session): creating the first Project must not collapse the sidebar mid-session.
   const sidebarFirstTimeRef = useRef<{ user: string; value: boolean } | null>(null);
   if (sidebarFirstTimeRef.current?.user !== prototypeUserId) {
     sidebarFirstTimeRef.current = {
       user: prototypeUserId,
-      value: isWorkspaceSidebar() && !homeProjects.some((project) => project.status !== "archived" && canAccessProject(project.id, projectMembershipsState, prototypeUserId)),
+      value: !homeProjects.some((project) => project.status !== "archived" && canAccessProject(project.id, projectMembershipsState, prototypeUserId)),
     };
   }
   const sidebarFirstTime = sidebarFirstTimeRef.current.value;
   useEffect(() => {
-    if (!refinedChatUx) return;
     let stored: string | null = null;
     try { stored = localStorage.getItem(LEFT_NAV_COLLAPSED_STORAGE_KEY); } catch { /* prototype only */ }
     if (stored !== null) return;
@@ -1791,13 +1787,13 @@ export default function App() {
     leaveUnavailableChatRef.current = fallbackFromUnavailableChat;
 
     function applyPath(pathname: string, search = typeof window !== "undefined" ? window.location.search : "") {
-      // v3.1 (preview only): /projects and /conversations open the existing Projects page and All
-      // conversations view. Original mode routing is unchanged.
-      const previewBrowse = isWorkspaceSidebar() ? (/^\/projects\/?$/.test(pathname) ? "projects" : /^\/conversations\/?$/.test(pathname) ? "your-work" : null) : null;
-      if (previewBrowse) {
+      // /projects and /conversations open the existing Projects page and All
+      // conversations view.
+      const browseRoute = (/^\/projects\/?$/.test(pathname) ? "projects" : /^\/conversations\/?$/.test(pathname) ? "your-work" : null);
+      if (browseRoute) {
         setSharedReviewShareId(null);
         setAppView("home");
-        setHomeBrowseMode(previewBrowse);
+        setHomeBrowseMode(browseRoute);
         setActiveProjectId(null);
         setProjectBrowseMode("overview");
         clearSettingsRouteState();
@@ -2708,8 +2704,7 @@ export default function App() {
               ? "Yesterday"
               : `${Math.max(2, Math.round(hoursAgo / 24))} days ago`,
         lastOpenedTimestamp: Date.now() - hoursAgo * 3_600_000,
-        // Simplified Core UX only: Original mode keeps main's Overview (no "Not started" state).
-        started: isCoreUxPreview() ? INITIAL_CHATS.some((seed) => seed.id === chat.id) || (chatMessages[chat.id]?.length ?? 0) > 0 : undefined,
+        started: INITIAL_CHATS.some((seed) => seed.id === chat.id) || (chatMessages[chat.id]?.length ?? 0) > 0,
       };
     });
   }, [chats, persistedChats, allConstellations, deletedChatIds, chatMessages]);
@@ -2865,44 +2860,6 @@ export default function App() {
   }
 
   /**
-   * Composer "Project:" selector. Uses the app's own Project state: validates access, then
-   * shows that Project's last active accessible Chat (else an open one). With no Chat yet it
-   * follows the safe new-chat rule. Never moves a Chat between Projects.
-   */
-  function handleComposerSelectProject(projectId: string) {
-    if (projectId === activeData?.projectId) return;
-    if (!canAccessProject(projectId, projectMembershipsState, prototypeUserId)) {
-      toast.error(PROJECT_ACTION_DENIED_MESSAGE);
-      return;
-    }
-    const inProject = workingAccessibleChats.filter((c) => c.projectId === projectId);
-    const remembered = lastActiveChatByProjectRef.current[projectId];
-    const target = (remembered ? inProject.find((c) => c.id === remembered) : undefined)
-      ?? inProject.find((c) => !closedChatIds.has(c.id) && c.chatType === "constellation")
-      ?? inProject.find((c) => !closedChatIds.has(c.id))
-      ?? inProject[0];
-    if (target) {
-      activateChat(target.id);
-      return;
-    }
-    const eligible = workingAccessibleOverviewConstellations.filter((item) => item.projectId === projectId);
-    const knowledge = resolveNewChatKnowledge(eligible, rememberedConstellationRef.current[projectId]);
-    if (knowledge.kind === "use") {
-      handleNewChatCreate({ chatType: "constellation", projectId, constellationId: knowledge.constellation.id });
-      return;
-    }
-    if (knowledge.reason === "several-options") {
-      setPendingNewChat({ projectId, draft: "" });
-      setActiveProjectId(projectId);
-      setShowNewChatModal(true);
-      return;
-    }
-    const projectName = getProjectNameById(projectId, homeProjects) || "This Project";
-    toast.message(`${projectName} has no knowledge you can use yet.`);
-    handleOpenProjectOverview(projectId, "overview");
-  }
-
-  /**
    * Composer "Answers from:" selector. Constellation → empty Chat: changed in place;
    * Chat with messages: a draft conversation in the same Project. Galaxy → the Project's Galaxy
    * Chat. From Galaxy to a Constellation → a draft conversation in the same Project. Drafts are
@@ -2947,7 +2904,7 @@ export default function App() {
   }
 
   /**
-   * Simplified Core UX context picker. Same Project: the existing knowledge rule. Another Project:
+   * Context picker. Same Project: the existing knowledge rule. Another Project:
    * opens that Project's chat with the chosen knowledge (an existing one, else a new saved chat, as
    * the Project switch does). The current chat and its unsent text stay in their own Project.
    */
@@ -3034,9 +2991,9 @@ export default function App() {
       return;
     }
     const projectName = getProjectNameById(projectId, homeProjects) || "This Project";
-    toast.message(isExpertLayout() ? `Add documents or data to ${projectName} first` : `${projectName} has no Constellation you can chat with yet.`, {
+    toast.message(`Add documents or data to ${projectName} first`, {
       id: `add-knowledge-first-${projectId}`,
-      description: draft ? "Your question is still here on Home." : isExpertLayout() ? "Then you can ask questions about them." : undefined,
+      description: draft ? "Your question is still here on Home." : "Then you can ask questions about them.",
     });
   }
 
@@ -3048,9 +3005,8 @@ export default function App() {
    * Opens Home in one of its views. Each view is its own history entry at "/" (push), so Back
    * returns to the view the user actually came from; nothing is written when already there.
    */
-  /** v3.1 (preview): the Projects page and All conversations have their own URLs (the existing pages). */
+  /** The Projects page and All conversations have their own URLs (the existing pages). */
   function homeBrowseUrl(browse: HomeBrowseMode) {
-    if (!isWorkspaceSidebar()) return "/";
     if (browse === "projects") return "/projects";
     if (browse === "your-work") return "/conversations";
     return "/";
@@ -4391,7 +4347,7 @@ export default function App() {
   }, [activeProjectId, activeChat, chats, projectMembershipsState, prototypeUserId]);
 
   /**
-   * Simplified Core UX preview · Restart First-Time Demo: each restart signs in as a new, isolated
+   * Each restart signs in as a new, isolated
    * first-time demo user (a copy of the seeded first-time user, with no Projects or data), so the
    * whole first-run journey starts again. Nothing is deleted or reloaded; the user from before the
    * first restart is kept for "Return to original user".
@@ -4757,7 +4713,7 @@ export default function App() {
   /** Removes Constellations of one Project in a single state update (one or several, e.g. from the sidebar). */
   function removeConstellations(projectId: string, constellationIds: readonly string[]) {
     const ids = new Set(constellationIds);
-    if (isCoreUxPreview()) setDeletedConstellationIds((prev) => new Set([...prev, ...ids]));
+    setDeletedConstellationIds((prev) => new Set([...prev, ...ids]));
     const nextSettings = { ...constellationSettingsById };
     ids.forEach((id) => { delete nextSettings[id]; });
     const nextRuntime = runtimeConstellations.filter((item) => !ids.has(item.id));
@@ -5124,12 +5080,11 @@ export default function App() {
    * needed, then focuses it. Returns false when blocked (nothing changes).
    */
   /**
-   * Refined R (preview c, d, e): a Project's Galaxy exists from the start, but it can only hold a
+   * A Project's Galaxy exists from the start, but it can only hold a
    * conversation once the Project has knowledge this user can use. Until then every way into a Galaxy
    * chat leads to the Project Overview, whose empty state shows how to add documents or data.
    */
   function galaxyNotReady(projectId: string): boolean {
-    if (!isCoreUxPreview() || !(isExpertLayout() || isWorkspaceSidebar())) return false;
     return !workingAccessibleOverviewConstellations.some((item) => item.projectId === projectId);
   }
   /** One message for "nothing to answer from yet", wherever the user meets it. */
@@ -6099,18 +6054,12 @@ export default function App() {
       settingsById: nextSettings,
       constellations: nextAll,
     });
-    if (isCoreUxPreview() && isExpertLayout() && setupGuideActiveRef.current) {
+    if (setupGuideActiveRef.current) {
       // Expert layout: while guided setup is open its card announces the first Constellation and offers
       // Start a chat (one message, one action), so no toast.
-    } else if (isCoreUxPreview()) {
-      // Simplified Core UX: a clear next step. The handler is read at click time, after the new
-      // Constellation is in state.
-      toast.success("Constellation created.", {
-        action: { label: "Start a chat", onClick: () => createChatForConstellationRef.current(projectId, id) },
-      });
-    } else {
-      toast.success("Constellation created.");
-    }
+    } else toast.success("Constellation created.", {
+      action: { label: "Start a chat", onClick: () => createChatForConstellationRef.current(projectId, id) },
+    });
     handleOpenConstellationSettings(projectId, id);
   }
 
@@ -6429,11 +6378,8 @@ export default function App() {
     const candidates = sameProject.length > 0 ? sameProject : others;
     if (candidates.length === 0) return null;
     const after = candidates.find((c) => order.indexOf(c.id) > index);
-    if (refinedChatUx) {
-      const before = candidates.filter((c) => order.indexOf(c.id) < index);
-      return before[before.length - 1] ?? after ?? null;
-    }
-    return after ?? candidates[candidates.length - 1];
+    const before = candidates.filter((c) => order.indexOf(c.id) < index);
+    return before[before.length - 1] ?? after ?? null;
   }
 
   /** Close tab: hides the Chat from the open tabs; messages, knowledge and Galaxy state are kept. */
@@ -6452,7 +6398,7 @@ export default function App() {
     }
     setClosedChatIds((prev) => new Set(prev).add(id));
     if (isLastOpen && closing.projectId) handleOpenChatsList(closing.projectId);
-    toast(refinedChatUx ? "Tab closed. The chat is kept." : "Chat closed", {
+    toast("Tab closed. The chat is kept.", {
       id: "luxia-chat-closed",
       duration: 4000,
       action: { label: "Undo", onClick: () => { activateChat(id); } },
@@ -6477,34 +6423,7 @@ export default function App() {
     }
   }
 
-  /** Close all tabs (refined chat variants): hides this Project's unpinned tabs; pinned tabs stay; nothing is deleted. */
-  function handleCloseAllTabs() {
-    const projectId = activeData?.projectId ?? activeProjectId;
-    if (!projectId) return;
-    const open = openAccessibleChats.filter((c) => c.projectId === projectId && keepsTab(c));
-    const closing = open.filter((c) => !c.pinned).map((c) => c.id);
-    if (closing.length === 0) return;
-    const remaining = open.filter((c) => c.pinned);
-    if (closing.includes(activeChat)) {
-      if (remaining[0]) focusChat(remaining[0]);
-      else handleOpenChatsList(projectId);
-    }
-    setClosedChatIds((prev) => new Set([...prev, ...closing]));
-    toast(`${closing.length} ${closing.length === 1 ? "tab" : "tabs"} closed. The chats are kept.`, {
-      id: "luxia-chat-closed",
-      duration: 5000,
-      action: {
-        label: "Undo",
-        onClick: () => setClosedChatIds((prev) => {
-          const next = new Set(prev);
-          for (const chatId of closing) next.delete(chatId);
-          return next;
-        }),
-      },
-    });
-  }
-
-  /** Close other tabs (refined chat variants): hides this Project's other unpinned tabs; nothing is deleted. */
+  /** Close other tabs: hides this Project's other unpinned tabs; nothing is deleted. */
   function handleCloseOtherTabs(id: string) {
     const keep = chats.find((c) => c.id === id);
     if (!keep) return;
@@ -7507,10 +7426,9 @@ export default function App() {
    */
   const homeProjectChatCounts = useMemo(() => {
     const counts: Record<string, number> = {};
-    // Refined R (preview c, d, e): a Chat nobody started is not counted (same rule as the sidebar).
-    const honestStates = isWorkspaceSidebar() || isExpertLayout();
+    // A Chat nobody started is not counted (same rule as the sidebar).
     for (const chat of overviewChats) {
-      if (honestStates && chat.started === false) continue;
+      if (chat.started === false) continue;
       const accessible = isWorkingChatAccessible({
         chatType: chat.chatSource === "galaxy" ? "galaxy" : "constellation",
         projectId: chat.projectId,
@@ -7532,12 +7450,11 @@ export default function App() {
 
   const sidebarProjectChats = useMemo(() => {
     if (!contextProjectId || !contextProjectMembership) return [];
-    // Refined R (preview c, d, e): a Chat created with the Project but never used is not listed or
+    // A Chat created with the Project but never used is not listed or
     // counted as a conversation (it stays a real resource and is reused by New Chat).
-    const honestStates = isWorkspaceSidebar() || isExpertLayout();
     return overviewChats
       .filter((chat) => chat.projectId === contextProjectId)
-      .filter((chat) => !(honestStates && chat.started === false))
+      .filter((chat) => chat.started !== false)
       .filter((chat) => isWorkingChatAccessible({
         chatType: chat.chatSource === "galaxy" ? "galaxy" : "constellation",
         projectId: chat.projectId,
@@ -7657,12 +7574,6 @@ export default function App() {
     }));
   }, [contextProjectId, contextProjectMembership, pipelinesState]);
 
-  const sidebarPipelineCount = useMemo(() => {
-    if (!contextProjectId || !contextProjectMembership) return 0;
-    if (!canViewProjectPipelines()) return 0;
-    return getVisiblePipelineCountForProject(contextProjectId, pipelinesState);
-  }, [contextProjectId, contextProjectMembership, pipelinesState]);
-
   useEffect(() => {
     setDashboardFocusOutputId(null);
     setDashboardViewResetKey((value) => value + 1);
@@ -7684,11 +7595,10 @@ export default function App() {
       constellationSettingsById,
     ],
   );
-  // Simplified Core UX (unified sidebar, variants c and e): All conversations lists every conversation this
+  // All conversations lists every conversation this
   // user can open — the recent work first, then every other saved, accessible Chat or Galaxy conversation.
-  // The Home "Continue where you left off" tile keeps the recent subset. Original mode keeps recentWork.
+  // The Home "Continue where you left off" tile keeps the recent subset.
   const allConversationWork = useMemo<HomeRecentWorkItem[] | undefined>(() => {
-    if (!isWorkspaceSidebar() || !isCoreUxPreview()) return undefined;
     const listed = new Set(recentWork.map((item) => item.chatId));
     const extra = workingAccessibleChats
       .filter((chat) => !chat.draft && !listed.has(chat.id) && !deletedChatIds.has(chat.id))
@@ -7944,13 +7854,11 @@ export default function App() {
     })),
     [sidebarSwitchableProjects, workingAccessibleOverviewConstellations],
   );
-  const coreUxPreview = useCoreUxPreview();
-  // Simplified Core UX · workspace sidebar (preview variants c and e): every accessible Project with
+  // Every accessible Project with
   // its conversations across Ask Luxia, Galaxy and Constellation chats. Built from the existing stores; opening
   // uses the existing handlers, so Chat Tabs stay in sync.
-  const workspaceSidebarOn = useWorkspaceSidebar();
   const [pendingAskDeleteId, setPendingAskDeleteId] = useState<string | null>(null);
-  // Sidebar resource management (Simplified Core UX): one rename dialog and the bulk confirmations, reusing the
+  // Sidebar resource management: one rename dialog and the bulk confirmations, reusing the
   // existing handlers and rules (renameChat, handleRenameProject, the Ask Luxia store, handleDeleteChats,
   // handleDeleteProject with its guard).
   const [sidebarRename, setSidebarRename] = useState<{ kind: "project" | "chat" | "ask" | "dashboard"; id: string; value: string; error: string | null } | null>(null);
@@ -7995,24 +7903,24 @@ export default function App() {
     setProjectVisitTimes(readVisitTimes(projectVisitTimesKey));
   }, [projectVisitTimesKey]);
   useEffect(() => {
-    if (!workspaceSidebarOn || !contextProjectId) return;
+    if (!contextProjectId) return;
     setProjectVisits((prev) => {
       if (prev[0] === contextProjectId) return prev;
       const next = [contextProjectId, ...prev.filter((projectId) => projectId !== contextProjectId)].slice(0, 30);
       try { window.localStorage.setItem(projectVisitsKey, JSON.stringify(next)); } catch { /* prototype only */ }
       return next;
     });
-  }, [contextProjectId, workspaceSidebarOn, projectVisitsKey]);
+  }, [contextProjectId, projectVisitsKey]);
   // A Project counts as opened on its own pages; opening one of its chats counts as opening that chat.
   const onProjectPage = Boolean(contextProjectId) && appView !== "chat";
   useEffect(() => {
-    if (!workspaceSidebarOn || !onProjectPage || !contextProjectId) return;
+    if (!onProjectPage || !contextProjectId) return;
     setProjectVisitTimes((prev) => {
       const next = { ...prev, [contextProjectId]: Date.now() };
       try { window.localStorage.setItem(projectVisitTimesKey, JSON.stringify(next)); } catch { /* prototype only */ }
       return next;
     });
-  }, [contextProjectId, onProjectPage, workspaceSidebarOn, projectVisitTimesKey]);
+  }, [contextProjectId, onProjectPage, projectVisitTimesKey]);
   // When each chat was last opened by this user, however it was opened (sidebar, tab, link, reload); prototype
   // storage only. Feeds Recent Activity; Home's own recency is unchanged.
   const chatOpenTimesKey = `luxia-sidebar-unified:v1:${prototypeUserId}:chat-open-times`;
@@ -8024,20 +7932,20 @@ export default function App() {
     setChatOpenTimes(readVisitTimes(chatOpenTimesKey));
   }, [chatOpenTimesKey]);
   useEffect(() => {
-    if (!workspaceSidebarOn || appView !== "chat" || !activeChat) return;
+    if (appView !== "chat" || !activeChat) return;
     setChatOpenTimes((prev) => {
       const next = { ...prev, [activeChat]: Date.now() };
       try { window.localStorage.setItem(chatOpenTimesKey, JSON.stringify(next)); } catch { /* prototype only */ }
       return next;
     });
-  }, [activeChat, appView, workspaceSidebarOn, chatOpenTimesKey]);
+  }, [activeChat, appView, chatOpenTimesKey]);
   const sidebarAskLuxia = useLuxiaAiConversations(prototypeUserId);
   // Ask Luxia conversations count as opened on the Luxia AI page, and on Home when the user opens or starts one
   // there (not on every Home visit that merely shows the last conversation). Same store as the chats above.
   const askOpenedRef = useRef<string | null>(sidebarAskLuxia.homeConversationId);
   useEffect(() => {
     const askId = sidebarAskLuxia.homeConversationId;
-    if (!workspaceSidebarOn || !askId) { askOpenedRef.current = askId; return; }
+    if (!askId) { askOpenedRef.current = askId; return; }
     const opened = appView === "luxia-ai" || (appView === "home" && askOpenedRef.current !== askId);
     askOpenedRef.current = askId;
     if (!opened) return;
@@ -8046,13 +7954,12 @@ export default function App() {
       try { window.localStorage.setItem(chatOpenTimesKey, JSON.stringify(next)); } catch { /* prototype only */ }
       return next;
     });
-  }, [appView, sidebarAskLuxia.homeConversationId, workspaceSidebarOn, chatOpenTimesKey]);
+  }, [appView, sidebarAskLuxia.homeConversationId, chatOpenTimesKey]);
   // Owner decision (13 Dec 2026): selecting a Project as a destination always opens its Overview, from every
   // entry point. Work is resumed only from an explicit chat or resource (Recent chats, Find a chat, Chats panel,
   // Home Continue, chat tabs, direct links). The former "last place" memory is no longer read or written.
   // The last Project this user worked in (shown in the switcher while no Project is current).
   const sidebarLastProject = (() => {
-    if (!workspaceSidebarOn) return null;
     const lastId = projectVisits.find((projectId) => accessibleHomeProjects.some((project) => project.id === projectId && project.status !== "archived"));
     const lastProject = lastId ? accessibleHomeProjects.find((project) => project.id === lastId) : undefined;
     if (!lastProject) return null;
@@ -8071,8 +7978,7 @@ export default function App() {
     });
     return { id: lastProject.id, label: lastProject.name, showGalaxy: Boolean(membership), galaxyReady };
   })();
-  const sidebarWorkspace: SidebarWorkspace | undefined = (() => {
-    if (!workspaceSidebarOn) return undefined;
+  const sidebarWorkspace: SidebarWorkspace = (() => {
     const started = (chat: Chat) => INITIAL_CHATS.some((seed) => seed.id === chat.id) || (chatMessages[chat.id]?.length ?? 0) > 0;
     const saved = workingAccessibleChats.filter((chat) => !chat.draft);
     const projects = accessibleHomeProjects.filter((project) => project.status !== "archived");
@@ -8256,7 +8162,7 @@ export default function App() {
       },
     };
   })();
-  /** Simplified Core UX picker: member Projects with their usable knowledge count. */
+  /** Picker: member Projects with their usable knowledge count. */
   const composerPickerProjects: HomeProjectCard[] = useMemo(
     () => accessibleHomeProjects.flatMap((project) => {
       const option = composerProjectOptions.find((entry) => entry.id === project.id);
@@ -8264,7 +8170,7 @@ export default function App() {
     }),
     [accessibleHomeProjects, composerProjectOptions],
   );
-  // Simplified Core UX guided setup: facts come from the real workspace; progress is mock (prototype).
+  // Guided setup: facts come from the real workspace; progress is mock (prototype).
   const setupFacts = useMemo(() => ({
     userName: prototypeUser.name,
     hasProject: accessibleHomeProjects.some((project) => project.status !== "archived"),
@@ -8275,7 +8181,6 @@ export default function App() {
     askedQuestion: workingAccessibleChats.some((chat) => (chatMessages[chat.id] ?? []).some((message) => message.role === "user")),
   }), [prototypeUser, accessibleHomeProjects, prototypeUserId, workingAccessibleOverviewConstellations, workingAccessibleChats, chatMessages]);
   useEffect(() => {
-    if (!coreUxPreview) return;
     publishSetupEnv({
       userId: prototypeUserId,
       facts: setupFacts,
@@ -8577,10 +8482,10 @@ export default function App() {
     if (!projectId) return [];
     const options: KnowledgeContextOption[] = [];
     const galaxyChat = findGalaxyChatForProject(projectId, chats, homeProjects);
-    // Refined R: the Galaxy is offered as a context only once it can answer (see galaxyNotReady).
+    // The Galaxy is offered as a context only once it can answer (see galaxyNotReady).
     if (galaxyChat && galaxyChat.projectId === projectId && !deletedChatIds.has(galaxyChat.id) && isChatWorkingAccessible(galaxyChat) && !galaxyNotReady(projectId)) {
-      // Refined R: Galaxy keeps its name; the description says what it means in everyday words.
-      options.push({ kind: "galaxy", id: galaxyChat.id, label: "Galaxy", description: isWorkspaceSidebar() ? "All your knowledge · opens the Galaxy chat" : isExpertLayout() ? "All knowledge you can access in this Project" : undefined });
+      // Galaxy keeps its name; the description says what it means in everyday words.
+      options.push({ kind: "galaxy", id: galaxyChat.id, label: "Galaxy", description: "All your knowledge · opens the Galaxy chat" });
     }
     for (const item of workingAccessibleOverviewConstellations) {
       if (item.projectId !== projectId) continue;
@@ -8688,7 +8593,7 @@ export default function App() {
 
   // External shared review: no LeftNav / Project membership required (prototype).
   /**
-   * Refined R (preview c, d, e · S6): one readiness rule for every way into a Galaxy conversation, including
+   * One readiness rule for every way into a Galaxy conversation, including
    * links, Back/Forward, a reload, Chat Tabs and switching Projects. A Galaxy whose Project has no usable
    * knowledge is never shown as ready: before paint, the Project Overview (which says what to add) replaces
    * the Galaxy address in history, with the same message as every other entry point.
@@ -8769,7 +8674,7 @@ export default function App() {
   /** The Project Chat / Galaxy tab strip: one element, placed by the connected-tabs experiment flag. */
   const chatTabBar = (
     <ChatTabBar
-      chats={tabsFollowOpened ? projectOpenChats.filter((chat) => keepsTab(chat) || chat.id === activeChat) : projectOpenChats} activeId={activeChat}
+      chats={projectOpenChats.filter((chat) => keepsTab(chat) || chat.id === activeChat)} activeId={activeChat}
       galaxyTabLabel="galaxy"
       onSelect={(id) => whenUnsavedNavigationAllows(() => handleSelectChat(id))}
       onNew={handleNewChatInProject}
@@ -8778,10 +8683,7 @@ export default function App() {
       onRename={(id, label) => renameChat(id, label)}
       projects={homeProjects}
       constellations={allConstellations}
-      refined={refinedChatUx}
-      onCloseOthers={refinedChatUx ? (id) => whenUnsavedNavigationAllows(() => handleCloseOtherTabs(id)) : undefined}
-      onCloseAll={refinedChatUx ? () => whenUnsavedNavigationAllows(handleCloseAllTabs) : undefined}
-      compact={phoneInspector}
+      onCloseOthers={(id) => whenUnsavedNavigationAllows(() => handleCloseOtherTabs(id))}
     />
   );
 
@@ -8873,11 +8775,7 @@ export default function App() {
         projectVidgets={sidebarProjectVidgets}
         projectPipelines={sidebarProjectPipelines}
         switchableProjects={sidebarSwitchableProjects}
-        chatTotalCount={sidebarProjectChats.length}
         constellationTotalCount={sidebarProjectConstellations.length}
-        dashboardTotalCount={sidebarProjectDashboards.length}
-        vidgetTotalCount={sidebarProjectVidgets.length}
-        pipelineTotalCount={sidebarPipelineCount}
         onHomeClick={() => whenUnsavedNavigationAllows(handleNavigateHome)}
         onOrganizationUsersClick={() => whenUnsavedNavigationAllows(handleOpenOrganizationUsers)}
         onAccessLevelsClick={() => whenUnsavedNavigationAllows(handleOpenAccessLevels)}
@@ -8890,14 +8788,8 @@ export default function App() {
         onProjectSectionClick={(section, projectId) => {
           whenUnsavedNavigationAllows(() => handleProjectNavSection(section, projectId));
         }}
-        onSwitchProject={(projectId) => {
-          whenUnsavedNavigationAllows(() => {
-            handleOpenProjectOverview(projectId, "overview");
-          });
-        }}
         onOpenChat={(chatId) => whenUnsavedNavigationAllows(() => handleSelectChat(chatId))}
         canDeleteChat={canDeleteChat}
-        onRequestDeleteChat={(chatId) => setPendingDeleteChatId(chatId)}
         onRequestDeleteChats={(chatIds, done) => setPendingBulkChatDelete({ ids: chatIds, done })} // [chats bulk delete]
         onOpenConstellation={(projectId, constellationId) => {
           whenUnsavedNavigationAllows(() => {
@@ -8918,7 +8810,6 @@ export default function App() {
           });
         }}
         prototypeUser={prototypeUser}
-        prototypeProjectRole={prototypeProjectRole}
         activeProjectLabel={
           activeProjectId
             ? getProjectNameById(activeProjectId, homeProjects)
@@ -8926,7 +8817,12 @@ export default function App() {
         }
         prototypeUsers={prototypeUsersForDemo}
         onPrototypeUserChange={handlePrototypeUserChange}
-        onReplaySetup={coreUxPreview ? () => { whenUnsavedNavigationAllows(() => { handleNavigateHome(); replaySetup(); }); } : undefined}
+        onReplaySetup={() => { whenUnsavedNavigationAllows(() => { handleNavigateHome(); replaySetup(); }); }}
+        prototypeDemo={{
+          onRestart: restartFirstTimeDemo,
+          returnName: demoReturnUserId ? organizationUsersState.find((user) => user.id === demoReturnUserId)?.name ?? "original user" : null,
+          onReturn: returnFromFirstTimeDemo,
+        }}
         onSettingsClick={() => {
           whenUnsavedNavigationAllows(() => handleOpenAccountSettings("profile"));
         }}
@@ -9103,8 +8999,8 @@ export default function App() {
                 onBack={() => handleOpenProjectOverview(activeProjectId, "overview")}
                 onOpenChat={handleOpenChatFromHome}
                 onNewChat={() => handleNewChatFromProject(activeProjectId)}
-                canDeleteChat={workspaceSidebarOn ? canDeleteChat : undefined}
-                onDeleteChats={workspaceSidebarOn ? (chatIds, done) => setPendingBulkChatDelete({ ids: chatIds, done }) : undefined}
+                canDeleteChat={canDeleteChat}
+                onDeleteChats={(chatIds, done) => setPendingBulkChatDelete({ ids: chatIds, done })}
               />
             ) : projectBrowseMode === "activity" && activeProjectId && projectActivityNavigationContext ? (
               <ActivityLibrary
@@ -9118,19 +9014,17 @@ export default function App() {
               />
             ) : (
               <ProjectOverviewPage
-                coreUx={coreUxPreview && activeProjectId ? {
+                coreUx={activeProjectId ? {
                   totalConstellations: overviewConstellations.filter((item) => item.projectId === activeProjectId).length,
                 } : undefined}
                 projectId={activeProjectId}
-                // Refined R: every action on the Overview uses the viewer's membership role (Galaxy
+                // Every action on the Overview uses the viewer's membership role (Galaxy
                 // settings included), the same source as Add Constellation and Create Vidget.
-                projects={isExpertLayout()
-                  ? homeProjects.map((project) => (project.id === activeProjectId ? { ...project, viewerProjectRole: projectRoleFor(project.id) ?? project.viewerProjectRole } : project))
-                  : homeProjects}
+                projects={homeProjects.map((project) => (project.id === activeProjectId ? { ...project, viewerProjectRole: projectRoleFor(project.id) ?? project.viewerProjectRole } : project))}
                 galaxyNameById={galaxyNameById}
                 galaxyInstructionById={galaxyInstructionById}
-                // Refined R: the Chats page lists the same conversations as the sidebar and Overview.
-                chats={isWorkspaceSidebar() || isExpertLayout() ? workingAccessibleOverviewChats.filter((chat) => chat.started !== false) : workingAccessibleOverviewChats}
+                // The Chats page lists the same conversations as the sidebar and Overview.
+                chats={workingAccessibleOverviewChats.filter((chat) => chat.started !== false)}
                 constellations={workingAccessibleOverviewConstellations}
                 initialBrowseMode="overview"
                 onBrowseModeChange={setProjectBrowseMode}
@@ -10428,11 +10322,10 @@ export default function App() {
               whenUnsavedNavigationAllows(() => handleOpenConstellationFromProject(...args))}
             onRenameChat={(name) => renameChat(activeChat, name)}
             onDeleteChat={() => handleDeleteChat(activeChat)}
-            deleteLabel={refinedChatUx ? "Delete chat…" : undefined}
+            deleteLabel="Delete chat…"
             settingsInMenu={phoneInspector}
-            hideDelete={refinedChatUx && !(canDeleteChat(activeChat) && workingAccessibleChats.some((chat) => chat.id !== activeChat))}
-            settingsLabel={refinedChatUx
-              && !canAdministerProjectConfiguration(prototypeUserId, prototypeProjectRole)
+            hideDelete={!(canDeleteChat(activeChat) && workingAccessibleChats.some((chat) => chat.id !== activeChat))}
+            settingsLabel={!canAdministerProjectConfiguration(prototypeUserId, prototypeProjectRole)
               && (activeData?.chatType === "galaxy" || !canEditConstellationKnowledge(prototypeProjectRole))
               ? "View settings" : undefined}
             leadingAction={phoneInspector ? (
@@ -10498,7 +10391,7 @@ export default function App() {
                       onPrompt={handleSend}
                     />
                   )
-                  : <EmptyState onPrompt={handleSend} knowledgeName={refinedChatUx && activeData?.chatType === "constellation" ? activeConstellation?.label : undefined} />)
+                  : <EmptyState onPrompt={handleSend} knowledgeName={activeData?.chatType === "constellation" ? activeConstellation?.label : undefined} />)
                 : <VerifaiChatActionsContext.Provider value={verifaiChatActions}>
                   <DateSeparator label="Today" />
                   {messages.map(msg =>
@@ -10522,8 +10415,8 @@ export default function App() {
                         />
                   )}
                   {knowledgeNotice?.chatId === activeChat ? <KnowledgeChangeNotice notice={knowledgeNotice} /> : null}
-                  {/* Simplified Core UX: the guided setup's completion note appears here, in the conversation flow. */}
-                  {coreUxPreview ? <div data-core-ux-completion-slot="" className="empty:hidden" /> : null}
+                  {/* The guided setup's completion note appears here, in the conversation flow. */}
+                  <div data-core-ux-completion-slot="" className="empty:hidden" />
                   <div ref={messagesEndRef} className="h-2 flex-shrink-0" aria-hidden="true" />
                 </VerifaiChatActionsContext.Provider>}
             </div>
@@ -10533,7 +10426,7 @@ export default function App() {
               tools={activeData?.projectId ? composerTools : undefined}
               onSelectTool={(id) => { if (id === VERIFAI_COMMAND.id) openVerifai(activeChat); }}
               inlineContext={phoneInspector && viewportWidth < 600 && activeData?.chatType !== "galaxy"}
-              contextControls={activeData?.projectId ? (coreUxPreview ? (
+              contextControls={activeData?.projectId ? (
                 <UnifiedContextControl
                   projects={composerPickerProjects}
                   projectId={activeData.projectId}
@@ -10545,23 +10438,9 @@ export default function App() {
                   chatLabel={activeData.chatType === "galaxy" ? "Galaxy" : activeData.label}
                   canAddKnowledge={(projectId) => canCreateConstellation(composerPickerProjects.find((p) => p.id === projectId)?.viewerProjectRole)}
                   onAddKnowledge={(projectId) => whenUnsavedNavigationAllows(() => handleOpenConstellationsList(projectId))}
-                  knowledgeOnly={refinedChatUx}
-                  onCommit={(projectId, option) => (projectId === activeData.projectId && !refinedChatUx
-                    ? handleComposerSelectContext(projectId, option)
-                    : whenUnsavedNavigationAllows(() => handleComposerSelectContext(projectId, option)))}
+                  onCommit={(projectId, option) => (whenUnsavedNavigationAllows(() => handleComposerSelectContext(projectId, option)))}
                 />
-              ) : (
-                <ComposerContextRow
-                  projects={composerProjectOptions}
-                  projectId={activeData.projectId}
-                  onSelectProject={(projectId) => whenUnsavedNavigationAllows(() => handleComposerSelectProject(projectId))}
-                  knowledge={composerKnowledgeOptions}
-                  knowledgeId={activeData.chatType === "galaxy" ? activeData.id : activeData.constellationId ?? null}
-                  onSelectKnowledge={handleComposerSelectKnowledge}
-                  hasMessages={messages.length > 0}
-                  chatLabel={activeData.chatType === "galaxy" ? "Galaxy" : activeData.label}
-                />
-              )) : undefined}
+              ) : undefined}
               language={language} onLanguageChange={setLanguage}
               constellationType={activeConstellation.type}
               assistantMode={assistantMode} onModeChange={setAssistantMode}
@@ -10643,9 +10522,7 @@ export default function App() {
               ) : (
                 <GalaxyActivityPanel
                   key={activeData.id}
-                  constellationCount={refinedChatUx
-                    ? workingAccessibleOverviewConstellations.filter((item) => item.projectId === activeData.projectId).length
-                    : undefined}
+                  constellationCount={workingAccessibleOverviewConstellations.filter((item) => item.projectId === activeData.projectId).length}
                   session={activeGalaxySession}
                   width={phoneInspector ? Math.max(0, viewportWidth - GALAXY_OUTER_CHROME) : clampedGalaxyWidth}
                   routeOptions={galaxyRouteOptions}
@@ -10724,18 +10601,9 @@ export default function App() {
                 || item.id === activeConstellation.id,
               )}
               onConstellationChange={handleConstellationChange}
-              knowledgeOptions={activeData?.projectId ? composerKnowledgeOptions : undefined}
-              onSelectKnowledge={refinedChatUx
-                ? (option) => whenUnsavedNavigationAllows(() => handleComposerSelectKnowledge(option))
-                : handleComposerSelectKnowledge}
-              navigationGuardRef={refinedChatUx ? capsuleGuardRef : undefined}
-              refinedCapsule={refinedChatUx}
-              knowledgeHasMessages={messages.length > 0}
-              knowledgeChatLabel={activeData?.label}
+              answersFromHeading={Boolean(activeData?.projectId)}
+              navigationGuardRef={capsuleGuardRef}
               knowledgeProjectName={getProjectNameById(activeData?.projectId, homeProjects) || undefined}
-              onOpenConstellationSettings={(projectId, constellationId) =>
-                whenUnsavedNavigationAllows(() => handleOpenConstellationSettings(projectId, constellationId, "general"))
-              }
               projectId={activeData?.projectId ?? homeProjects[0]?.id ?? "project-01"}
               allowConstellationChange={activeData?.chatType === "constellation"}
               isGalaxyChat={false}
@@ -10816,7 +10684,7 @@ export default function App() {
             onClose={() => setPendingDeleteChatId(null)}
             onDelete={() => {
               handleDeleteChat(pendingDeleteChatId);
-              if (refinedChatUx) restoreFocusAfterRemoval();
+              restoreFocusAfterRemoval();
             }}
           />
         );
@@ -11190,26 +11058,18 @@ export default function App() {
         onCreate={handleCreateVidgetSubmit}
       />
       <Toaster richColors closeButton position="top-right" />
-      <CoreUxPreviewBanner
-        contentLeft={isWorkspaceSidebar() ? leftNavWidth : 0}
-        demo={{
-          onRestart: restartFirstTimeDemo,
-          returnName: demoReturnUserId ? organizationUsersState.find((user) => user.id === demoReturnUserId)?.name ?? "original user" : null,
-          onReturn: returnFromFirstTimeDemo,
-        }}
-      />
-      {coreUxPreview ? <GuidedStepLayer /> : null}
+      <GuidedStepLayer />
       <ProjectAssistantHost
         projectId={contextProjectId}
         projectName={contextProjectLabel ?? "Project"}
         constellations={projectAssistantConstellations}
         // Ask Navigator helps navigate a Project (Project Overview and other Project pages);
         // it is not offered inside the Chat environment (Constellation or Galaxy Chat).
-        // Simplified Core UX preview: not over Create Constellation, where the floating button sat on
+        // not over Create Constellation, where the floating button sat on
         // top of the form's Continue / Create action.
-        // Refined R: not offered while the Project has no knowledge it could answer from.
-        visible={showProjectContext && appView !== "chat" && !(coreUxPreview && appView === "constellation-create")
-          && !(coreUxPreview && isExpertLayout() && projectAssistantConstellations.length === 0)}
+        // not offered while the Project has no knowledge it could answer from.
+        visible={showProjectContext && appView !== "chat" && appView !== "constellation-create"
+          && projectAssistantConstellations.length !== 0}
         open={projectAssistantOpen}
         onOpenChange={setProjectAssistantOpen}
         messages={projectAssistantMessages}

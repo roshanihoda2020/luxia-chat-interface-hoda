@@ -1,15 +1,15 @@
-// P3-N4 · All chats is complete within the accessible data (preview variant e): conversations never opened (e.g.
+// P3-N4 · All chats is complete within the accessible data: conversations never opened (e.g.
 // Chat name 11 in Project 04) are listed and searchable, and open at their own Project route. Search and the All
 // chats page agree. The Home "Continue" tile keeps its recent subset. Inaccessible chats (Projects without
 // membership) are never listed. Contextual sidebar: the page is reached from the Chats panel ("See all chats") and
-// is called All chats in the preview (Original mode keeps "All conversations").
+// is called All chats.
 // Usage: node p3n4.mjs <outDir>
 import { openBrowser, sleep } from "./lib.mjs";
 const out = process.argv[2];
 let n = 0;
 const b = await openBrowser({ port: 9824, outDir: out, user: "user-05", width: 1440, height: 900 });
 const shot = (name) => b.shot(`p3n4-${String(++n).padStart(2, "0")}-${name}`);
-const E = "?core-ux=preview&ux=e";
+const E = "";
 const S = "[data-unified-sidebar]";
 const SR = "[role=navigation][aria-label='Search']";
 // The All chats page container: the nearest ancestor holding both the heading and the search field.
