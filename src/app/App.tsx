@@ -1442,6 +1442,10 @@ export default function App() {
   deletedChatIdsRef.current = deletedChatIds;
   /** Latest focusChat, for listeners registered once (browser Back/Forward). */
   const focusChatRef = useRef<(chat: Pick<Chat, "id" | "chatType" | "projectId" | "constellationId">, options?: { syncUrl?: boolean; replaceUrl?: boolean }) => void>(() => undefined);
+  /** Latest Chat access check (membership and Constellation use), for listeners registered once. */
+  const chatAccessRef = useRef<(chat: Pick<Chat, "chatType" | "projectId" | "constellationId">) => boolean>(() => true);
+  /** Leaves an unavailable Chat for its Project's Chats page or Home, with a neutral message (set by the router). */
+  const leaveUnavailableChatRef = useRef<(projectId: string | null | undefined) => void>(() => undefined);
   const homeProjectsRef = useRef(homeProjects);
   homeProjectsRef.current = homeProjects;
   const appViewRef = useRef(appView);
@@ -1784,6 +1788,7 @@ export default function App() {
       }
       notifyRouteUnavailable("This chat isn't available.");
     }
+    leaveUnavailableChatRef.current = fallbackFromUnavailableChat;
 
     function applyPath(pathname: string, search = typeof window !== "undefined" ? window.location.search : "") {
       // v3.1 (preview only): /projects and /conversations open the existing Projects page and All
@@ -2352,6 +2357,23 @@ export default function App() {
           && resolved.constellationId !== chat.constellationId
         ) {
           fallbackFromUnavailableChat(resolved.projectId);
+          return;
+        }
+        // A Project chat follows the Project's own rules: the Project must still exist and the user must be an
+        // active member. Otherwise Home, with the same neutral message (it does not reveal whether the chat exists).
+        if (
+          chat.projectId
+          && (
+            !homeProjectsRef.current.some((project) => project.id === chat.projectId)
+            || !canAccessProject(chat.projectId, projectMembershipsStateRef.current, prototypeUserIdRef.current)
+          )
+        ) {
+          goHome(true);
+          notifyRouteUnavailable("This chat isn't available.");
+          return;
+        }
+        if (!chatAccessRef.current(chat)) {
+          fallbackFromUnavailableChat(chat.projectId);
           return;
         }
         focusChatRef.current(chat, { syncUrl: false });
@@ -5094,6 +5116,7 @@ export default function App() {
     if (options?.syncUrl !== false) syncWorkspacePathForChat(chat, { replace: options?.replaceUrl });
   }
   focusChatRef.current = focusChat;
+  chatAccessRef.current = isChatWorkingAccessible;
 
   /**
    * Activate an existing (or seeded) Chat by id from any entry point: checks it was not
@@ -8650,26 +8673,12 @@ export default function App() {
     const chat = chats.find((item) => item.id === activeChat);
     if (!chat) return;
     if (isChatWorkingAccessible(chat)) return;
-    // Prefer an open Chat in the same Project; keep Project, Chat, URL and view consistent.
-    const fallback = openAccessibleChats.find((item) => item.projectId === chat.projectId)
-      ?? openAccessibleChats[0]
-      ?? workingAccessibleChats[0];
-    if (fallback) {
-      focusChat(fallback, { replaceUrl: true });
-      return;
-    }
-    const projectId = chat.projectId;
-    if (canAccessProject(projectId, projectMembershipsState, prototypeUserId)) {
-      handleOpenProjectOverview(projectId, "overview");
-      return;
-    }
-    handleNavigateHome();
+    // Never swap in another chat: the Project's Chats page (if still a member) or Home, with a notice.
+    leaveUnavailableChatRef.current(chat.projectId);
   }, [
     appView,
     activeChat,
     chats,
-    workingAccessibleChats,
-    openAccessibleChats,
     projectMembershipsState,
     prototypeUserId,
     accessLevelsState,
