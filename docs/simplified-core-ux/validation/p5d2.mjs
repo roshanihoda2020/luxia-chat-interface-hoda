@@ -21,7 +21,7 @@ const nav = async (b, route) => { await b.ev(`history.pushState({}, "", ${JSON.s
     const s = await state(b);
     b.ok(s.path === "/", `non-member ${route}: lands on Home`, s);
     b.ok(!s.chat, `non-member ${route}: no chat is opened`, s);
-    b.ok(s.notice.includes(NOTICE) || /isn't available/.test(s.notice), `non-member ${route}: shows that the chat isn't available`, s);
+    b.ok(s.notice.includes(NOTICE), `non-member ${route}: shows that the chat isn't available`, s);
     await nav(b, route);
     const n = await state(b);
     b.ok(n.path === "/" && !n.chat, `non-member ${route} (in-app): Home, no chat opened`, n);
@@ -54,7 +54,7 @@ const nav = async (b, route) => { await b.ev(`history.pushState({}, "", ${JSON.s
   await b.ev("history.back()"); await sleep(1800);
   const back = await state(b);
   b.ok(!/chat-13/.test(back.path) && !back.unknown, "Back to the deleted Project's chat: it is not shown", back);
-  b.ok(/isn't available/.test(back.notice), "Back: shows that the chat isn't available", back);
+  b.ok(back.notice.includes(NOTICE), "Back: shows that the chat isn't available", back);
   await b.shot("p5d2-back-deleted-project");
   await b.ev("history.forward()"); await sleep(1800);
   const fwd = await state(b);

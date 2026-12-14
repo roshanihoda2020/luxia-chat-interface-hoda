@@ -1813,7 +1813,7 @@ export default function App() {
         && !canAccessProject(routeProjectId, projectMembershipsStateRef.current, prototypeUserIdRef.current)
       ) {
         goHome(true);
-        notifyRouteUnavailable("That page isn't available.");
+        notifyRouteUnavailable(resolved.kind === "chat" ? "This chat isn't available." : "That page isn't available.");
         return;
       }
 

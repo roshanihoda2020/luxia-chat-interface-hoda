@@ -37,12 +37,11 @@ await b.shot("p5d1-home-after-delete");
 // Deleting the chat on screen still opens the next chat in its Project (existing rule).
 await b.go("/projects/project-01/constellations/con2/chats/chat-02" + Q, 3000);
 const onChat = await b.ev(`location.pathname`);
+b.ok(/chat-02/.test(onChat), "Chat view: chat-02 opens for user-05", onChat);
 if (/chat-02/.test(onChat)) {
   await deleteFromPanel("chat-02");
   const path = await b.ev(`location.pathname`);
   b.ok(/\/chats\//.test(path) && !/chat-02/.test(path) || /\/projects\/project-01\/chats/.test(path), "Chat view: deleting the chat on screen moves to another chat in its Project or its Chats page", path);
-} else {
-  b.ok(true, "Chat view: chat-02 route not available for this user, skipped", onChat);
 }
 await b.go("/" + Q, 2000);
 await b.shot("p5d1-home-final");
