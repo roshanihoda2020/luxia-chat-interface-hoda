@@ -6525,7 +6525,8 @@ export default function App() {
       return;
     }
     if (workingAccessibleChats.filter((c) => c.id !== id).length === 0) return;
-    if (activeChat === id) {
+    // Only a Chat that is on screen hands over to another one; deleting from Home or any other page stays there.
+    if (activeChat === id && appView === "chat") {
       const sameProjectOpen = openAccessibleChats.filter((c) => c.projectId === target.projectId && keepsTab(c));
       const nextChat = nextOpenChatAfter(id, target.projectId, sameProjectOpen)
         ?? workingAccessibleChats.find((c) => c.id !== id && c.projectId === target.projectId);
@@ -6569,7 +6570,7 @@ export default function App() {
   /**
    * [chats bulk delete] Delete several Chats after ONE confirmation, with the single-delete rules for each
    * id: only Chats the user may delete (never a Galaxy), never the last accessible Chat, open tabs close,
-   * and an active Chat falls back like a single delete. Returns the ids that were NOT deleted.
+   * and an active Chat on screen falls back like a single delete. Returns the ids that were NOT deleted.
    */
   function handleDeleteChats(ids: string[]): string[] {
     const allowed = ids.filter((id) => canDeleteChat(id));
@@ -6578,7 +6579,7 @@ export default function App() {
     if (allowed.length === 0) return ids;
     if (workingAccessibleChats.filter((c) => !removing.has(c.id)).length === 0) return ids;
     const active = activeChat ? chats.find((c) => c.id === activeChat) : undefined;
-    if (active && removing.has(active.id)) {
+    if (active && removing.has(active.id) && appView === "chat") {
       const sameProjectOpen = openAccessibleChats.filter((c) => c.projectId === active.projectId && (c.id === active.id || !removing.has(c.id)) && keepsTab(c));
       const nextChat = nextOpenChatAfter(active.id, active.projectId, sameProjectOpen)
         ?? workingAccessibleChats.find((c) => !removing.has(c.id) && c.projectId === active.projectId);
