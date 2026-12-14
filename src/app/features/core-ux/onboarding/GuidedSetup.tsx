@@ -449,7 +449,9 @@ export function GuidedStepLayer() {
 
   const viewing = active?.progress.viewing ?? null;
   const viewSubsteps = ctx && viewing ? substepsFor(viewing.step, ctx) : [];
-  const reading = Boolean(viewing && viewSubsteps.length);
+  // Reading means an EARLIER tip: a position at or after the live one is the live tip itself (Replay starts at tip 1,
+  // which may still be the live tip), so it is never shown twice.
+  const reading = Boolean(viewing && viewSubsteps.length && !(livePosition && order(viewing) >= order(livePosition)));
   const shownPosition: Position | null = reading && viewing
     ? { step: viewing.step, index: Math.min(viewing.index, viewSubsteps.length - 1) }
     : livePosition;
