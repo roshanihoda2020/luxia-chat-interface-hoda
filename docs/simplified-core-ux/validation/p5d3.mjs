@@ -38,4 +38,37 @@ for (const [W, H, MODE] of [[1440, 900, "alone"], [1440, 900, "started"], [390, 
   await b.shot(`p5d3-${W}-${MODE}`);
   failed += b.done();
 }
+
+// A fresh first-time user (tour not finished), desktop: review of an earlier tip, then (new profile) Skip tour.
+for (const CASE of ["review", "skip"]) {
+  const W = 1440;
+  const b = await openBrowser({ port: port++, outDir: out, user: "user-06", width: W, height: 900 });
+  const substep = () => b.ev(`document.querySelector("[data-core-ux-guide-substep]")?.getAttribute("data-core-ux-guide-substep") ?? null`);
+  const review = () => b.ev(`!!document.querySelector("[data-core-ux-guide-review]")`);
+  await b.go("/" + Q, 3000);
+  await b.click("[data-core-ux-explore-alone]"); await sleep(1000);
+  await b.click('[aria-label^="Account menu"]'); await sleep(600);
+  await b.click("[data-core-ux-replay-setup]"); await sleep(1200);
+  const first = { id: await substep(), review: await review() };
+  b.ok(first.id === "orientation:navigation" && !first.review, `${CASE}: Replay opens the first tip live`, first);
+  if (CASE === "review") {
+    // From the second live tip, Back shows the first tip read-only, and Next returns to the live one.
+    await b.click("[data-core-ux-guide-primary]"); await sleep(900);
+    const second = await substep();
+    await b.ev(`document.querySelector("[data-core-ux-guide-back]")?.click()`); await sleep(900);
+    const earlier = { id: await substep(), review: await review() };
+    b.ok(earlier.id === first.id && earlier.review, `review: Back from ${second} shows the first tip read-only`, earlier);
+    await b.click("[data-core-ux-guide-primary]"); await sleep(900);
+    const live = { id: await substep(), review: await review() };
+    b.ok(live.id === second && !live.review, "review: Next returns to the live tip", live);
+  } else {
+    // Skip tour right after Replay: the tour never comes back as an "earlier" tip.
+    b.ok(await b.ev(`!!document.querySelector("[data-core-ux-guide-skip]")`), "skip: the first tip after Replay offers Skip tour");
+    await b.ev(`document.querySelector("[data-core-ux-guide-skip]")?.click()`); await sleep(1500);
+    const afterSkip = { id: await substep(), review: await review() };
+    b.ok(Boolean(afterSkip.id) && !afterSkip.id.startsWith("orientation") && !afterSkip.review, "skip: after Skip tour the next live step is shown, not a tour tip", afterSkip);
+    await b.shot("p5d3-1440-after-skip");
+  }
+  failed += b.done();
+}
 process.exit(failed ? 1 : 0);

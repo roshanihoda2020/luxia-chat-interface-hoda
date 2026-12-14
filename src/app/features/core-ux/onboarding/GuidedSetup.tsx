@@ -452,6 +452,11 @@ export function GuidedStepLayer() {
   // Reading means an EARLIER tip: a position at or after the live one is the live tip itself (Replay starts at tip 1,
   // which may still be the live tip), so it is never shown twice.
   const reading = Boolean(viewing && viewSubsteps.length && !(livePosition && order(viewing) >= order(livePosition)));
+  // Such a position is cleared at once, so a later live tip (e.g. after Skip tour) never brings it back as "earlier".
+  const viewingIsLive = Boolean(viewing && livePosition && order(viewing) >= order(livePosition));
+  useEffect(() => {
+    if (viewingIsLive) updateSetupProgress({ viewing: null });
+  }, [viewingIsLive]);
   const shownPosition: Position | null = reading && viewing
     ? { step: viewing.step, index: Math.min(viewing.index, viewSubsteps.length - 1) }
     : livePosition;
