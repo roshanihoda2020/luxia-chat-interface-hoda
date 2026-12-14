@@ -43,7 +43,7 @@ export function PageHeader({
   settingsInMenu?: boolean;
   /** Hide Delete when the existing delete rule does not allow it. */
   hideDelete?: boolean;
-  /** Overrides the Settings button text (e.g. "View settings" for read-only roles). */
+  /** Overrides the Constellation Settings button text (e.g. "View settings" for read-only roles). The Galaxy button always reads "Galaxy settings". */
   settingsLabel?: string;
   /** Label of the delete action in the header menu. */
   deleteLabel?: string;
@@ -164,10 +164,10 @@ export function PageHeader({
               type="button"
               {...LUXIA_PAGE_HEADER_ACTION.settings}
               onClick={onOpenGalaxySettings}
-              aria-label={settingsLabel ? `${settingsLabel}: Galaxy` : "Galaxy Settings"}
+              aria-label="Galaxy settings"
             >
               <LuxiaSettingsIcon size={16} aria-hidden color="currentColor" />
-              {settingsLabel ?? "Galaxy Settings"}
+              Galaxy settings
             </Button>
           ) : isConstellation && onOpenConstellationSettings && !settingsInMenu ? (
             <Button
