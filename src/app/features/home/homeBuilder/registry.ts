@@ -148,6 +148,9 @@ function collectionTile(
 
 /**
  * Tile catalog. Collections first, then specific items, then tools.
+ * Rendering options that are not part of a saved tile (e.g. the optional internal creation action,
+ * `HomeTileCreate` in homeTileVisuals.tsx) are passed by the page that composes the tiles; Home
+ * Builder tiles leave them unset. See docs/LUXIA-HOME-HANDOFF.md, "Tile catalog".
  * The Projects collection replaces the former Pinned projects / Recent projects
  * tiles (now its "pinned" / "updated" views) and keeps their Full-width section.
  */

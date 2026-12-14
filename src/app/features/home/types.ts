@@ -1,4 +1,5 @@
 import type { HomeProjectChatController } from "./HomeProjectChat";
+import type { HomeUnifiedSearch } from "./GlobalSearch";
 export type HomeHeroKind = "galaxySession" | "chat" | "project" | "empty";
 export type HomeConstellationSource = "database" | "csv" | "pdf";
 
@@ -82,6 +83,8 @@ export interface HomePageProps {
   homeLayoutUserId: string;
   projects: HomeProjectCard[];
   recentWork: HomeRecentWorkItem[];
+  /** All conversations page: every conversation this user can open (unified sidebar variants). */
+  allConversationWork?: HomeRecentWorkItem[];
   pinnedProjectIds: string[];
   pinnedEntityOrder: HomeEntityKey[];
   primaryPreference: HomePrimaryPreference;
@@ -140,6 +143,8 @@ export interface HomePageProps {
     /** Data Sources it draws on (Home Tiles). */
     sourceCount?: number;
   }>;
+  /** Home Search uses the same engine and lists as the sidebar Search panel. */
+  unifiedSearch?: HomeUnifiedSearch;
   onNavigateProjectDestination?: (
     destination: ProjectDestination,
     projectId: string,

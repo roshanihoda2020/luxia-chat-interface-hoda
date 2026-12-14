@@ -74,6 +74,11 @@ const VERIFAI: HomeTileTarget = { scope: "tool", entityId: "verifai" };
 
 /** Facts that shape a default beyond its stage. Each is independent of the others. */
 export interface HomeDefaultFacts {
+  /**
+   * Expert layout: the established default leads with
+   * Recent chats, keeps Projects, shows the latest Galaxy as one tile instead of the Galaxies list.
+   */
+  expert?: boolean;
   /** The user can see at least one active Project. */
   hasProjects?: boolean;
   /**
@@ -88,8 +93,13 @@ export interface HomeDefaultFacts {
   hasChats?: boolean;
   /** The user manages or reviews at least one Vidget (ENABLE_REFINED_LUXIA_DEFAULT). */
   hasVidgets?: boolean;
-  /** The entities shown as Individual tiles (ENABLE_REFINED_LUXIA_DEFAULT); a missing one is left out. */
-  targets?: Partial<Record<"project" | "galaxy" | "chat" | "dashboard" | "vidget", HomeTileTarget>>;
+  /**
+   * The entities shown as Individual tiles (ENABLE_REFINED_LUXIA_DEFAULT); a missing one is left out.
+   * `soleProject` / `soleChat`: the user's only Project / Chat, when they have exactly one (minimal default).
+   */
+  targets?: Partial<Record<"project" | "galaxy" | "chat" | "latestChat" | "dashboard" | "vidget" | "soleProject" | "soleChat", HomeTileTarget>>;
+  /** The minimal default (see createMinimalDefaultHomeLayout). */
+  minimal?: boolean;
 }
 
 /**
@@ -130,6 +140,7 @@ export function createDefaultHomeLayout(
   stage: HomeDefaultStage = "returning",
   facts: HomeDefaultFacts = {},
 ): HomeLayout {
+  if (facts.minimal) return createMinimalDefaultHomeLayout(facts);
   if (ENABLE_REFINED_LUXIA_DEFAULT) return createRefinedDefaultHomeLayout(facts);
   const tiles: HomeTile[] = [];
   let y = 0;
@@ -158,6 +169,146 @@ export function createDefaultHomeLayout(
     work();
   }
   return { schemaVersion: HOME_LAYOUT_SCHEMA_VERSION, tiles, sections: { ...DEFAULT_HOME_SECTIONS } };
+}
+
+/**
+ * Default for new or reset users (saved layouts are never replaced),
+ * chosen by content so Home grows with the user's work.
+ *
+ * Getting started (no Project, or a Project without Chats yet): only what exists, compact.
+ *   One Project is an Individual Project tile (Medium); several, the Projects collection. One Chat is
+ *   an Individual Chat tile (Medium); several, Recent chats. Each takes the rest of the row beside a
+ *   Medium tile (Two-thirds), or the full row alone.
+ *
+ * Established (several Projects and several Chats): work first, then every Project's Galaxy beside
+ * the tools, then the Project-wide resources the user has; a family with nothing to show is left out
+ * and its partner takes the full row.
+ *   ┌────────── 6 ──────────┬────────── 6 ──────────┐
+ *   │ Projects (updated)    │ Recent chats          │
+ *   ├────────── 8 ──────────┴─────┬───── 4 ────────┤
+ *   │ Galaxies (Featured)         │ Tools (Soft)   │
+ *   ├────────── 6 ──────────┬─────┴────────────────┤
+ *   │ Dashboards            │ Vidgets              │
+ *   └───────────────────────┴──────────────────────┘
+ *
+ * Expert: continue, then status, so Home is not a second sidebar.
+ *   ┌──── 4 ─────┬──────────── 8 ──────────────┐
+ *   │ Latest chat │ Projects (updated, status) │
+ *   ├────────── 6 ─────────┬────────── 6 ─────────┤
+ *   │ Dashboards           │ Vidgets              │
+ *   ├──── 4 ─────┬─────────┴──── 8 ─────────────┤
+ *   │ Galaxy      │ Tools                       │
+ *   └─────────────┴─────────────────────────────┘
+ */
+type MinimalEntry = { id: string; type: HomeTileType; size: HomeTileSize; config: HomeTileConfig; target?: HomeTileTarget };
+
+function packRows(rows: ReadonlyArray<ReadonlyArray<MinimalEntry | false | undefined>>): HomeTile[] {
+  const tiles: HomeTile[] = [];
+  let y = 0;
+  for (const row of rows) {
+    const present = row.filter((entry): entry is MinimalEntry => Boolean(entry));
+    if (present.length === 0) continue;
+    let x = 0;
+    for (const entry of present) {
+      const allowed = getHomeTileDefinition(entry.type).allowedSizes;
+      // Alone in its row: the widest size the tile offers up to Full width.
+      const size: HomeTileSize = present.length > 1 ? entry.size : allowed.includes("wide") ? "wide" : allowed.includes("two-thirds") ? "two-thirds" : entry.size;
+      const tile = defaultTile(entry.id, entry.type, x, y, size, entry.config, entry.target);
+      tiles.push(tile);
+      x += tile.w;
+    }
+    y += 4;
+  }
+  return tiles;
+}
+
+function createMinimalDefaultHomeLayout(facts: HomeDefaultFacts): HomeLayout {
+  const soleProject = facts.targets?.soleProject;
+  const soleChat = facts.targets?.soleChat;
+  const sections = { ...DEFAULT_HOME_SECTIONS, discover: "hidden" as const };
+  const surface = { surface: "default" as const };
+  const established = Boolean(facts.hasProjects && facts.hasChats && !soleProject && !soleChat);
+  if (!established) {
+    const project: MinimalEntry | false = Boolean(facts.hasProjects) && (soleProject
+      ? { id: DEFAULT_HOME_TILE_IDS.project, type: "project", size: "medium", config: surface, target: soleProject }
+      : { id: DEFAULT_HOME_TILE_IDS.projects, type: "projects-collection", size: "large", config: { view: "updated", ...surface } });
+    const chat: MinimalEntry | false = Boolean(facts.hasChats) && (soleChat
+      ? { id: DEFAULT_HOME_TILE_IDS.chat, type: "chat", size: "medium", config: surface, target: soleChat }
+      : { id: DEFAULT_HOME_TILE_IDS.chats, type: "chats-collection", size: "large", config: surface });
+    // A Medium tile beside a collection: the collection takes the rest of the row.
+    const widen = (entry: MinimalEntry | false, partner: MinimalEntry | false): MinimalEntry | false =>
+      entry && partner && partner.size === "medium" && entry.size === "large" && getHomeTileDefinition(entry.type).allowedSizes.includes("two-thirds")
+        ? { ...entry, size: "two-thirds" }
+        : entry;
+    // Expert layout (R1): a lone single-item tile is paired with Tools instead of leaving 8 columns empty.
+    const loneItem = facts.expert && Boolean(project) !== Boolean(chat) && ((project && project.size === "medium") || (chat && chat.size === "medium"));
+    if (loneItem) {
+      const only = (project || chat) as MinimalEntry;
+      const tiles = [
+        defaultTile(only.id, only.type, 0, 0, "medium", only.config, only.target),
+        defaultTile(DEFAULT_HOME_TILE_IDS.tools, "tools-collection", 4, 0, "two-thirds", { surface: "soft" }),
+      ];
+      return { schemaVersion: HOME_LAYOUT_SCHEMA_VERSION, tiles, sections };
+    }
+    const row = [widen(project, chat), widen(chat, project)];
+    const bothMedium = row.every((entry) => entry && entry.size === "medium");
+    // Two Medium tiles share the row and keep their size (no stretching of single items).
+    const tiles = bothMedium
+      ? [
+        ...row.filter((entry): entry is MinimalEntry => Boolean(entry)).map((entry, index) => defaultTile(entry.id, entry.type, index * 4, 0, "medium", entry.config, entry.target)),
+        // Expert layout (R1): Tools completes the row of two single items (12 columns, no gap).
+        ...(facts.expert ? [defaultTile(DEFAULT_HOME_TILE_IDS.tools, "tools-collection", 8, 0, "medium", { surface: "soft" })] : []),
+      ]
+      : packRows([row]).map((tile) => (getHomeTileDefinition(tile.type).model === "item" ? { ...tile, ...sizeOf("medium") } : tile));
+    return { schemaVersion: HOME_LAYOUT_SCHEMA_VERSION, tiles, sections };
+  }
+  const tools: MinimalEntry = { id: DEFAULT_HOME_TILE_IDS.tools, type: "tools-collection", size: "medium", config: { surface: "soft" } };
+  if (facts.expert) {
+    // R2: continue first (Recent chats beside Projects), then what the user produces, then the latest
+    // Galaxy as one tile beside Tools. The Galaxies collection stays in the catalog, not in the default.
+    // the sidebar already lists recent conversations, so Home continues the latest
+    // chat as one Individual Chat tile (Medium, "Continue chat"), and Projects takes Two-thirds for
+    // status (role, activity, knowledge). Without a chat target, a Medium Recent chats tile.
+    const latestGalaxy = facts.targets?.galaxy;
+    const latestChat = facts.targets?.latestChat;
+    const expertTiles = packRows([
+      [
+        latestChat
+          ? { id: DEFAULT_HOME_TILE_IDS.chat, type: "chat", size: "medium", config: surface, target: latestChat }
+          : { id: DEFAULT_HOME_TILE_IDS.chats, type: "chats-collection", size: "medium", config: surface },
+        { id: DEFAULT_HOME_TILE_IDS.projects, type: "projects-collection", size: "two-thirds", config: { view: "updated", ...surface } },
+      ],
+      [
+        facts.hasDashboards && { id: DEFAULT_HOME_TILE_IDS.dashboards, type: "dashboards-collection", size: "large", config: surface },
+        facts.hasVidgets && { id: DEFAULT_HOME_TILE_IDS.vidgets, type: "vidgets-collection", size: "large", config: surface },
+      ],
+      [
+        latestGalaxy && { id: DEFAULT_HOME_TILE_IDS.galaxy, type: "galaxy", size: "medium", config: { surface: "featured" }, target: latestGalaxy },
+        { ...tools, size: latestGalaxy ? "two-thirds" : tools.size },
+      ],
+    ]);
+    return { schemaVersion: HOME_LAYOUT_SCHEMA_VERSION, tiles: expertTiles, sections };
+  }
+  const tiles = packRows([
+    [
+      { id: DEFAULT_HOME_TILE_IDS.projects, type: "projects-collection", size: "large", config: { view: "updated", ...surface } },
+      { id: DEFAULT_HOME_TILE_IDS.chats, type: "chats-collection", size: "large", config: surface },
+    ],
+    [
+      { id: DEFAULT_HOME_TILE_IDS.galaxies, type: "galaxies-collection", size: "two-thirds", config: { surface: "featured" } },
+      tools,
+    ],
+    [
+      facts.hasDashboards && { id: DEFAULT_HOME_TILE_IDS.dashboards, type: "dashboards-collection", size: "large", config: surface },
+      facts.hasVidgets && { id: DEFAULT_HOME_TILE_IDS.vidgets, type: "vidgets-collection", size: "large", config: surface },
+    ],
+  ]);
+  return { schemaVersion: HOME_LAYOUT_SCHEMA_VERSION, tiles, sections };
+}
+
+function sizeOf(size: HomeTileSize) {
+  const preset = getHomeTileSizePreset(size);
+  return { w: preset.w, h: preset.h };
 }
 
 /**
@@ -195,7 +346,7 @@ function createRefinedDefaultHomeLayout(facts: HomeDefaultFacts): HomeLayout {
   }
   const targets = facts.targets ?? {};
   type Entry = { id: string; type: HomeTileType; size: HomeTileSize; config: HomeTileConfig; target?: HomeTileTarget };
-  const individual = (key: keyof typeof targets, type: HomeTileType, surface: HomeTileConfig["surface"]): Entry | false =>
+  const individual = (key: "project" | "galaxy" | "chat" | "dashboard" | "vidget", type: HomeTileType, surface: HomeTileConfig["surface"]): Entry | false =>
     Boolean(targets[key]) && { id: DEFAULT_HOME_TILE_IDS[key], type, size: "medium", config: { surface }, target: targets[key] };
   const collection = (id: string, type: HomeTileType, surface: HomeTileConfig["surface"], extra: HomeTileConfig = {}): Entry =>
     ({ id, type, size: "two-thirds", config: { ...extra, surface } });

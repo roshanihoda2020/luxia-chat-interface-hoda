@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { HOME_PROJECTS } from "@/app/features/project/data";
 import type { ProjectDashboard } from "./types";
+import { presentText } from "@/app/features/demo/presentationDataset";
 
 /**
  * Named Project Dashboards (prototype persistence).
@@ -92,7 +93,7 @@ function buildSeedDashboards(): ProjectDashboard[] {
     return SEED_PLAN[project.id].map((plan): ProjectDashboard => ({
       id: plan.n === 1 ? legacyDashboardIdForProject(project.id) : `${project.id}-dashboard-${pad(plan.n)}`,
       projectId: project.id,
-      name: `Dashboard name ${pad(plan.n)}`,
+      name: presentText(`Dashboard name ${pad(plan.n)}`),
       outputIds: plan.outputs.map((n) => seedOutputId(project.id, n)),
       createdByUserId: creators[plan.creator],
       createdAtTimestamp: SEED_NOW - DAY_MS * (30 - plan.n * 5),

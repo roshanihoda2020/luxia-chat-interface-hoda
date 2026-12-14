@@ -5,11 +5,22 @@ import { getProjectNameById } from "@/app/features/project/data";
 import { EntityIcon } from "./entityIdentity";
 import { HS } from "./homeSurfaces";
 import type { HomeProjectCard, HomeRecentWorkItem } from "./types";
+import { searchWorkspace } from "@/app/features/search/workspaceSearch";
+
+/** The workspace's unified search sources (the same lists and engine as the sidebar Search panel). */
+export interface HomeUnifiedSearch {
+  chats: Array<{ key: string; id: string; title: string; kind: "ask" | "constellation" | "galaxy"; projectId?: string; projectName?: string; detail?: string }>;
+  projects: Array<{ id: string; name: string }>;
+  constellations: Array<{ id: string; label: string; projectId: string; projectName?: string }>;
+  onOpenAsk: (conversationId: string) => void;
+  /** Opens the sidebar Search panel with this query. */
+  onSeeAll: (query: string) => void;
+}
 
 export interface HomeSearchResult {
   id: string;
   label: string;
-  kind: "project" | "chat" | "galaxy" | "constellation";
+  kind: "project" | "chat" | "galaxy" | "constellation" | "ask" | "see-all";
   entityId: string;
   projectId: string;
   constellationId?: string;
@@ -27,13 +38,18 @@ interface GlobalSearchProps {
     type: "database" | "csv" | "pdf";
   }>;
   onSelect: (result: HomeSearchResult) => void;
+  /** When present, results come from the shared workspace search (Chats, Projects, Constellations). */
+  unified?: HomeUnifiedSearch;
 }
+
+const HOME_RESULT_LIMIT = 24;
 
 export function GlobalSearch({
   projects,
   recentWork,
   constellations,
   onSelect,
+  unified,
 }: GlobalSearchProps) {
   const [compactPlaceholder, setCompactPlaceholder] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 519px)").matches);
   useEffect(() => {
@@ -50,6 +66,34 @@ export function GlobalSearch({
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
+
+    if (unified) {
+      const found = searchWorkspace(query, unified);
+      // One list, best name matches first across Chats, Projects and Constellations (the shared engine's order).
+      const list: HomeSearchResult[] = found.flat.map((hit): HomeSearchResult => {
+        if (hit.group === "projects") {
+          return { id: `project-${hit.item.id}`, label: hit.item.name, kind: "project", entityId: hit.item.id, projectId: hit.item.id, subtitle: "PROJECT", color: HS.accentProject };
+        }
+        if (hit.group === "constellations") {
+          const con = hit.item;
+          return { id: `con-${con.id}`, label: con.label, kind: "constellation", entityId: con.id, projectId: con.projectId, constellationId: con.id, subtitle: `CONSTELLATION · ${con.projectName ?? ""}`, color: HS.sourceDatabaseSoft };
+        }
+        const chat = hit.item;
+        return {
+          id: chat.key,
+          label: chat.title,
+          kind: chat.kind === "ask" ? "ask" : chat.kind === "galaxy" ? "galaxy" : "chat",
+          entityId: chat.id,
+          projectId: chat.projectId ?? "",
+          subtitle: chat.kind === "ask" ? "CHAT · ASK LUXIA" : `${chat.kind === "galaxy" ? "GALAXY CHAT" : "CHAT"} · ${chat.projectName ?? ""}`,
+          color: chat.kind === "galaxy" ? HS.accentGalaxy : HS.accentChat,
+        };
+      });
+      const shown = list.slice(0, HOME_RESULT_LIMIT);
+      // Always one step to the full, grouped list in the sidebar Search panel.
+      if (list.length > 0) shown.push({ id: "see-all", label: `See all results (${list.length})`, kind: "see-all", entityId: "", projectId: "", subtitle: "Opens Search", color: HS.accentProject });
+      return shown;
+    }
 
     const matches: HomeSearchResult[] = [];
 
@@ -123,14 +167,16 @@ export function GlobalSearch({
     });
 
     return matches.slice(0, 24);
-  }, [constellations, projects, query, recentWork]);
+  }, [constellations, projects, query, recentWork, unified]);
 
   useEffect(() => {
     setHighlightIndex(0);
   }, [query, results.length]);
 
   function selectResult(result: HomeSearchResult) {
-    onSelect(result);
+    if (result.kind === "see-all" && unified) unified.onSeeAll(query.trim());
+    else if (result.kind === "ask" && unified) unified.onOpenAsk(result.entityId);
+    else onSelect(result);
     setQuery("");
     setOpen(false);
     setHighlightIndex(0);
@@ -194,8 +240,8 @@ export function GlobalSearch({
           onBlur={() => window.setTimeout(() => setOpen(false), 120)}
           onKeyDown={onKeyDown}
           // Phones get a shorter placeholder so it isn't cut; the accessible name stays complete.
-          placeholder={compactPlaceholder ? "Search Projects, Chats and more" : "Search Projects, Galaxies, Chats, and Constellations"}
-          aria-label="Search Projects, Galaxies, Chats, and Constellations"
+          placeholder={unified ? (compactPlaceholder ? "Search chats and Projects" : "Search chats, Projects and Constellations") : compactPlaceholder ? "Search Projects, Chats and more" : "Search Projects, Galaxies, Chats, and Constellations"}
+          aria-label={unified ? "Search chats, Projects and Constellations" : "Search Projects, Galaxies, Chats, and Constellations"}
           aria-autocomplete="list"
           aria-expanded={open && Boolean(query.trim())}
           aria-controls="luxia-home-search-results"
@@ -236,7 +282,7 @@ export function GlobalSearch({
                 const active = index === highlightIndex;
 
                 return (
-                  <li key={result.id} role="presentation">
+                  <li key={result.id} role="presentation" className={result.kind === "see-all" ? "sticky bottom-0 border-t" : undefined} style={result.kind === "see-all" ? { background: HS.menuBg, borderColor: HS.menuBorder } : undefined}>
                     <button
                       type="button"
                       id={`luxia-home-search-option-${index}`}
@@ -245,6 +291,7 @@ export function GlobalSearch({
                       // Options are reached with the arrow keys from the input, not with Tab.
                       tabIndex={-1}
                       data-search-index={index}
+                      data-home-search-result={result.kind}
                       className="flex w-full items-center gap-3 px-4 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--luxia-border-focus)]"
                       style={{
                         background: active ? "var(--luxia-opacity-brand-primary-04)" : undefined,
@@ -255,11 +302,15 @@ export function GlobalSearch({
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => selectResult(result)}
                     >
-                      <EntityIcon
-                        entityType={entityType}
-                        size={18}
-                        color={result.color}
-                      />
+                      {result.kind === "see-all" ? (
+                        <Search size={18} style={{ color: result.color }} aria-hidden />
+                      ) : (
+                        <EntityIcon
+                          entityType={entityType}
+                          size={18}
+                          color={result.color}
+                        />
+                      )}
                       <div className="min-w-0 flex-1">
                         <span
                           className="block truncate luxia-type-body-default-strong"

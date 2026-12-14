@@ -404,6 +404,7 @@ export function HomeTileGrid({
   onConfigureTile,
   onSetTileSurface,
 }: HomeTileGridProps) {
+  // Expert layout: the collection backing only behind two or more items.
   const gridRef = useRef<HTMLDivElement>(null);
   const contentRefs = useRef(new Map<string, HTMLDivElement>());
   const sessionRef = useRef<DragSession | null>(null);
@@ -1404,6 +1405,7 @@ export function HomeTileGrid({
         className="luxia-home-tile-grid relative isolate grid min-w-0"
         // Stacked (tablet / phone): tiles can adapt their inner composition to a full-width, content-height card.
         data-stacked={stacked ? "" : undefined}
+        data-home-tile-lip="count"
         style={{
           gridTemplateColumns: `repeat(${HOME_TILE_GRID.columns}, minmax(0, 1fr))`,
           columnGap: HOME_TILE_GRID.gapPx,

@@ -2,6 +2,7 @@ export { LuxiaAiWorkspacePage, type LuxiaAiWorkspacePageProps } from "./LuxiaAiW
 export {
   askLuxiaAi,
   deleteLuxiaAiConversation,
+  deleteLuxiaAiConversations,
   getLuxiaAiConversation,
   getLuxiaAiStorageKey,
   renameLuxiaAiConversation,

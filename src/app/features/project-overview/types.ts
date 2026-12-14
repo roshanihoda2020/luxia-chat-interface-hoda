@@ -141,6 +141,8 @@ export interface ProjectWidgetItem {
   sourceLabel: string;
   statusLabel: string;
   sourceAvailable: boolean;
+  /** The Vidget record's last update (ISO time). */
+  updatedAt?: string;
 }
 
 export type ProjectVirtualAssistantItem = ProjectWidgetItem;
@@ -173,4 +175,6 @@ export interface ProjectOverviewChat {
   constellationSource?: HomeConstellationSource;
   lastOpenedAt: string;
   lastOpenedTimestamp: number;
+  /** False for a Chat created with its Project (or New Chat) that has no messages yet. */
+  started?: boolean;
 }

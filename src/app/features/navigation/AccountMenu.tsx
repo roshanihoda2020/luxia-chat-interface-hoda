@@ -3,10 +3,15 @@ import {
   ChevronDown,
   CircleHelp,
   LogOut,
+  Play,
+  RotateCcw,
   Settings,
+  Undo2,
   UserRoundCog,
+  UserRoundPlus,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useResumeSetupHere } from "@/app/features/core-ux/onboarding/GuidedSetup";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,8 +43,12 @@ interface AccountMenuProps {
   prototypeUsers?: DemoPrototypeUser[];
   onPrototypeUserChange?: (userId: string) => void;
   onSettingsClick?: () => void;
+  /** Replays the guided setup (shown only when given). */
+  onReplaySetup?: () => void;
   onSupportHelpClick?: () => void;
   onLogout?: () => void;
+  /** Prototype tools: start a fresh, isolated first-time demo user and, while one is signed in, return to the user from before. */
+  prototypeDemo?: { onRestart: () => void; returnName: string | null; onReturn: () => void };
 }
 
 export function AccountMenu({
@@ -52,10 +61,13 @@ export function AccountMenu({
   prototypeUsers,
   onPrototypeUserChange,
   onSettingsClick,
+  onReplaySetup,
   onSupportHelpClick,
   onLogout,
+  prototypeDemo,
 }: AccountMenuProps) {
   const showPrototypeTools = Boolean(prototypeUsers?.length && onPrototypeUserChange);
+  const resumeSetupHere = useResumeSetupHere();
 
   function handleSupportHelp() {
     if (onSupportHelpClick) {
@@ -151,6 +163,18 @@ export function AccountMenu({
             <Settings aria-hidden />
             Settings
           </DropdownMenuItem>
+          {onReplaySetup && resumeSetupHere ? (
+            <DropdownMenuItem onSelect={() => resumeSetupHere()} data-core-ux-resume-setup-menu="">
+              <Play aria-hidden />
+              Resume guided setup
+            </DropdownMenuItem>
+          ) : null}
+          {onReplaySetup ? (
+            <DropdownMenuItem onSelect={() => onReplaySetup()} data-core-ux-replay-setup="">
+              <RotateCcw aria-hidden />
+              Replay guided setup
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem onSelect={handleSupportHelp}>
             <CircleHelp aria-hidden />
             Support & Help
@@ -205,6 +229,18 @@ export function AccountMenu({
                   })}
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
+              {prototypeDemo ? (
+                <DropdownMenuItem onSelect={prototypeDemo.onRestart} className="cursor-pointer" data-core-ux-restart-demo="">
+                  <UserRoundPlus aria-hidden />
+                  Restart first-time demo
+                </DropdownMenuItem>
+              ) : null}
+              {prototypeDemo?.returnName ? (
+                <DropdownMenuItem onSelect={prototypeDemo.onReturn} className="cursor-pointer" data-core-ux-return-user="">
+                  <Undo2 aria-hidden />
+                  {`Return to ${prototypeDemo.returnName}`}
+                </DropdownMenuItem>
+              ) : null}
             </>
           ) : null}
         </div>

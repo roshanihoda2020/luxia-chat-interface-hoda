@@ -1,3 +1,5 @@
+import { CreateConstellationGuide } from "@/app/features/core-ux/onboarding/GuidedSetup";
+import { publishCreateFlow } from "@/app/features/core-ux/onboarding/createFlowGuide";
 import {
   useCallback,
   useEffect,
@@ -346,13 +348,16 @@ function CreationFileUpload({
 function CreationFieldGroup({
   title,
   children,
+  guideTarget,
 }: {
   title: string;
   children: ReactNode;
+  /** Guided setup frames this group; no visual change. */
+  guideTarget?: string;
 }) {
   const headingId = useId();
   return (
-    <section className="luxia-creation-field-group" aria-labelledby={headingId}>
+    <section className="luxia-creation-field-group" aria-labelledby={headingId} data-guide-create-target={guideTarget}>
       <div className="luxia-creation-field-group-header">
         <h3 id={headingId} className="luxia-creation-field-group-title">
           {title}
@@ -404,6 +409,10 @@ function DataSourceModeSelector({
         {mode === "new"
           ? "Create and connect a new Data Source for this Constellation."
           : "Connect an existing compatible Data Source to this Constellation."}
+        {/* Say why the existing option is unavailable instead of leaving it inert. */}
+        {mode === "new" && !allowExisting
+          ? " There is no compatible Data Source you can use yet, so a new one is needed."
+          : null}
       </p>
     </div>
   );
@@ -652,6 +661,7 @@ function CreationActionBar({
             size="compact"
             disabled={primaryDisabled}
             onClick={onPrimary}
+            data-guide-create-target="primary"
           >
             {primaryLabel}
           </Button>
@@ -796,6 +806,7 @@ export function ConstellationCreatePage({
     () => getReviewReadiness(draft, existingConstellationNames),
     [draft, existingConstellationNames],
   );
+
 
   const breadcrumbItems: LuxiaBreadcrumbItem[] = useMemo(
     () => [
@@ -1047,6 +1058,21 @@ export function ConstellationCreatePage({
         : [],
     [draft.type, accessLevels, currentUserId, dataSources],
   );
+  // Guided setup follows the real form state; the form is not changed by it.
+  useEffect(() => {
+    publishCreateFlow({
+      step: draft.currentStep,
+      type: draft.type ?? null,
+      mode: draft.dataSourceMode,
+      existingAvailable: availableSources.length > 0,
+      errors: { ...basicsErrors, ...(draft.type ? dataErrors : {}) },
+      visibleErrors: [...Object.keys(visibleBasicsErrors), ...Object.keys(visibleDataErrors)],
+      ready: readiness.ready,
+      readinessMessage: readiness.message,
+      creating: isCreating,
+    });
+  });
+  useEffect(() => () => publishCreateFlow(null), []);
   const availableSourceIds = useMemo(
     () => availableSources.map((source) => source.id),
     [availableSources],
@@ -1113,7 +1139,7 @@ export function ConstellationCreatePage({
     return (
       <div className={CONTENT_CLASS}>
         <div className="luxia-creation-stack">
-          <div className="luxia-creation-stack-tight">
+          <div className="luxia-creation-stack-tight" data-guide-create-target="type">
             <Label className="luxia-type-body-dense-strong">Constellation type</Label>
             <div
               className="grid w-full grid-cols-1 gap-2.5 sm:grid-cols-3"
@@ -1154,7 +1180,7 @@ export function ConstellationCreatePage({
             <FieldError id="constellation-type-error" message={visibleBasicsErrors.type} />
           </div>
 
-          <div className="luxia-creation-stack-tight">
+          <div className="luxia-creation-stack-tight" data-guide-create-target="name">
             <Label htmlFor="constellation-name">Constellation name</Label>
             <Input
               id="constellation-name"
@@ -1190,7 +1216,7 @@ export function ConstellationCreatePage({
 
   function renderExistingSourcePicker() {
     return (
-      <div className="luxia-creation-stack-tight">
+      <div className="luxia-creation-stack-tight" data-guide-create-target="existing">
         <p className="luxia-type-body-small text-[var(--luxia-text-secondary)]">
           Only compatible {draft.type ? constellationTypeLabel(draft.type) : ""} sources are shown.
         </p>
@@ -1329,7 +1355,7 @@ export function ConstellationCreatePage({
       <>
         {renderSchemaFilter()}
 
-        <div className="luxia-creation-stack-tight min-w-0">
+        <div className="luxia-creation-stack-tight min-w-0" data-guide-create-target="tables">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Label>Tables</Label>
             <span className="luxia-type-caption text-[var(--luxia-text-secondary)]">
@@ -1447,7 +1473,7 @@ export function ConstellationCreatePage({
 
   function renderNewSourceDetails(nameFieldId: string) {
     return (
-      <CreationFieldGroup title="Data Source details">
+      <CreationFieldGroup title="Data Source details" guideTarget="data-source">
         <div className="luxia-creation-ds-details">
           <div className="luxia-creation-ds-details-grid">
             {renderNewSourceNameField({
@@ -1513,7 +1539,7 @@ export function ConstellationCreatePage({
             <>
               {renderExistingSourcePicker()}
               {existingSource?.contentSummary?.kind === "file" ? (
-                <CreationFieldGroup title="Documents">
+                <CreationFieldGroup title="Documents" guideTarget="documents">
                   <CreationDocumentPicker
                     source={existingSource}
                     selectedDocumentIds={draft.selectedDocumentIds ?? null}
@@ -1529,7 +1555,7 @@ export function ConstellationCreatePage({
           ) : (
             <>
               {renderNewSourceDetails("ds-name-pdf")}
-              <CreationFieldGroup title="Data selection">
+              <CreationFieldGroup title="Data selection" guideTarget="upload">
                 <CreationFileUpload
                   accept=".pdf,application/pdf"
                   acceptLabel="PDF"
@@ -1564,7 +1590,7 @@ export function ConstellationCreatePage({
           ) : (
             <>
               {renderNewSourceDetails("ds-name-csv")}
-              <CreationFieldGroup title="Data selection">
+              <CreationFieldGroup title="Data selection" guideTarget="upload">
                 <CreationFileUpload
                   accept=".csv,text/csv"
                   acceptLabel="CSV"
@@ -1698,7 +1724,7 @@ export function ConstellationCreatePage({
                 )}
               </section>
               <hr className="luxia-creation-review-divider" />
-              <div>
+              <div data-guide-create-target="readiness">
                 <h3 className="mb-1 luxia-type-body-dense-strong text-[var(--luxia-text-primary)]">
                   Readiness
                 </h3>
@@ -1760,7 +1786,13 @@ export function ConstellationCreatePage({
             draft={draft}
             existingNames={existingConstellationNames}
           />
-          <div className={`${LUXIA_SETTINGS_CONTENT_SURFACE_CLASS} is-padded-sm luxia-creation-surface`}>
+          <CreateConstellationGuide
+            step={draft.currentStep}
+            type={draft.type ?? null}
+            mode={draft.dataSourceMode}
+            existingAvailable={availableSources.length > 0}
+          />
+          <div className={`${LUXIA_SETTINGS_CONTENT_SURFACE_CLASS} is-padded-sm luxia-creation-surface`} data-guide-create-step={draft.currentStep} data-guide-create-type={draft.type ?? ""}>
             <h2
               ref={stepHeadingRef}
               tabIndex={-1}

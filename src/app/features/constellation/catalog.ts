@@ -4,6 +4,7 @@
  */
 
 import type { CapsuleConstellationType } from "./capsuleCapabilities";
+import { PRESENTATION_DATASET, PRESENTATION_DESCRIPTION, presentSeed } from "@/app/features/demo/presentationDataset";
 
 export type ConstellationLifecycleStatus = "active" | "archived";
 
@@ -45,7 +46,7 @@ export const SAMPLE_DATA_SOURCE_IDS = {
  *
  * IDs stay in the existing `conN` family so Chat/Settings routes remain stable.
  */
-export const CANONICAL_CONSTELLATIONS: CanonicalConstellationRecord[] = [
+export const CANONICAL_CONSTELLATIONS: CanonicalConstellationRecord[] = presentSeed<CanonicalConstellationRecord[]>([
   {
     id: "con1",
     projectId: "project-01",
@@ -360,7 +361,7 @@ export const CANONICAL_CONSTELLATIONS: CanonicalConstellationRecord[] = [
     createdAt: "16 Feb 2026",
     updatedAt: "12h ago",
   },
-];
+]).map((record) => (PRESENTATION_DATASET ? { ...record, description: PRESENTATION_DESCRIPTION } : record));
 
 export function getCanonicalConstellationById(
   constellationId: string,

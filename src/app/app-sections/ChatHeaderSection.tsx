@@ -34,7 +34,19 @@ export function PageHeader({
   tabs,
   leadingAction,
   leadingMenuItems = [],
+  deleteLabel = "Delete Chat",
+  settingsLabel,
+  hideDelete = false,
+  settingsInMenu = false,
 }: {
+  /** Phones: the Constellation Settings action lives in the ⋯ menu instead of its own row. */
+  settingsInMenu?: boolean;
+  /** Hide Delete when the existing delete rule does not allow it. */
+  hideDelete?: boolean;
+  /** Overrides the Constellation Settings button text (e.g. "View settings" for read-only roles). The Galaxy button always reads "Galaxy settings". */
+  settingsLabel?: string;
+  /** Label of the delete action in the header menu. */
+  deleteLabel?: string;
   chatLabel: string;
   chat: Chat;
   projectName: string;
@@ -81,6 +93,12 @@ export function PageHeader({
   const [dialog, setDialog] = useState<"share" | "shareList" | "report" | "delete" | null>(null);
 
   const chatOptionsItems = [
+    ...(settingsInMenu && isConstellation && onOpenConstellationSettings ? [{
+      id: "settings",
+      label: settingsLabel ?? "Constellation Settings",
+      icon: <LuxiaSettingsIcon size={15} aria-hidden color="currentColor" />,
+      onSelect: () => window.setTimeout(onOpenConstellationSettings, 0),
+    }] : []),
     ...leadingMenuItems,
     {
       id: "share",
@@ -101,14 +119,15 @@ export function PageHeader({
       icon: <FileBarChart2 size={15} strokeWidth={1.8} aria-hidden />,
       onSelect: () => setDialog("report"),
     },
-    {
+    ...(hideDelete ? [] : [{
       id: "delete",
-      label: "Delete Chat",
+      label: deleteLabel,
       icon: <Trash2 size={15} strokeWidth={1.8} aria-hidden />,
       onSelect: () => setDialog("delete"),
       destructive: true,
       separatorBefore: true,
-    },
+    }]),
+
   ];
 
   return (
@@ -145,20 +164,20 @@ export function PageHeader({
               type="button"
               {...LUXIA_PAGE_HEADER_ACTION.settings}
               onClick={onOpenGalaxySettings}
-              aria-label="Galaxy Settings"
+              aria-label="Galaxy settings"
             >
               <LuxiaSettingsIcon size={16} aria-hidden color="currentColor" />
-              Galaxy Settings
+              Galaxy settings
             </Button>
-          ) : isConstellation && onOpenConstellationSettings ? (
+          ) : isConstellation && onOpenConstellationSettings && !settingsInMenu ? (
             <Button
               type="button"
               {...LUXIA_PAGE_HEADER_ACTION.settings}
               onClick={onOpenConstellationSettings}
-              aria-label="Constellation Settings"
+              aria-label={settingsLabel ? `${settingsLabel}: Constellation` : "Constellation Settings"}
             >
               <LuxiaSettingsIcon size={16} aria-hidden color="currentColor" />
-              Constellation Settings
+              {settingsLabel ?? "Constellation Settings"}
             </Button>
           ) : null
         }

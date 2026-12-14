@@ -35,6 +35,8 @@ import {
   OpenCue,
   knowledgeKindOf,
   type HomeTileTitleStep,
+  HomeTileActions,
+  type HomeTileCreate,
 } from "./homeTileVisuals";
 
 /**
@@ -391,6 +393,17 @@ export interface ChatsCollectionHomeTileProps {
   empty: HomeCollectionEmptyState;
   viewAll?: { label: string; shortLabel?: string; ariaLabel?: string; onClick: () => void };
   onNewChat?: () => void;
+  /**
+   * Optional (refined tiles): `listOnly` always lists the Chats instead of featuring one (Chats that
+   * were never started are not worth a lead card); `emptyActionData` marks the empty state's action
+   * for guidance. Home leaves them unset.
+   */
+  listOnly?: boolean;
+  emptyActionData?: string;
+  /** Optional internal creation action, e.g. New Chat (HomeTileCreate; refined tiles). */
+  create?: HomeTileCreate;
+  /** Optional preview capacity: at most this many list rows (the count line keeps the total). */
+  maxItems?: number;
 }
 
 /**
@@ -545,7 +558,7 @@ function LegacyChatsCollectionHomeTile({ density, chats, label, summary, count, 
 // =============================================================================================
 
 /** Two overlapping speech bubbles on a soft halo: the approved chat illustration (decorative). */
-function ChatBubblesArt({ className = "" }: { className?: string }) {
+export function ChatBubblesArt({ className = "" }: { className?: string }) {
   return (
     <svg viewBox="0 0 140 104" aria-hidden focusable="false" className={`block shrink-0 ${className}`} data-home-chat-art="">
       <circle cx="90" cy="54" r="48" fill="var(--home-chat-art-halo, var(--luxia-opacity-brand-secondary-12))" />
@@ -1080,20 +1093,20 @@ function ChatSpotlight({ chat, wide, hero }: { chat: HomeChatTileItem; wide: boo
   );
 }
 
-function RefinedChatsCollectionHomeTile({ density: sizeDensity, chats, label, summary, count, empty, viewAll }: ChatsCollectionHomeTileProps) {
+function RefinedChatsCollectionHomeTile({ density: sizeDensity, chats, label, summary, count, empty, viewAll, listOnly = false, emptyActionData, create, maxItems }: ChatsCollectionHomeTileProps) {
   const n = chats.length;
   const box = useBoxSize<HTMLDivElement>();
   // Narrower than a Medium tile's content (the stacked Home on a phone): use the Medium composition,
   // designed for that space, instead of squeezing a Large / Two-thirds / Full width one.
   const density: ChatsCollectionDensity = isNarrowCollection(sizeDensity, box.w) ? "medium" : sizeDensity;
-  const composition = chatComposition(density, n);
+  const composition = listOnly ? "list" : chatComposition(density, n);
   // Lists measure how many rows fit; the other compositions show an exact count.
   const listItems = composition === "featured-list" ? chats.slice(1) : composition === "list" ? chats : [];
-  const candidate = Math.min(listItems.length, REFINED_OFFER[density]);
+  const candidate = Math.min(listItems.length, REFINED_OFFER[density], maxItems ?? Infinity);
   const { areaRef, listRef, count: fitting } = useFittingCount(candidate, `chats-refined|${density}|${composition}|${chats.map((chat) => chat.id).join(",")}`);
 
   if (n === 0) {
-    return <CollectionHomeTile density={density === "two-thirds" ? "wide" : density} label={label} icon={chatIcon} items={[]} summary={summary} empty={empty} emptyArt={(className) => <ChatBubblesArt className={className} />} />;
+    return <CollectionHomeTile density={density === "two-thirds" ? "wide" : density} label={label} icon={chatIcon} items={[]} summary={summary} empty={empty} emptyArt={(className) => <ChatBubblesArt className={className} />} emptyActionData={emptyActionData} create={create} />;
   }
 
   const rows = composition === "grid" ? wideRows(n, box.w || 1200) : [];
@@ -1110,7 +1123,9 @@ function RefinedChatsCollectionHomeTile({ density: sizeDensity, chats, label, su
   const header = (
     <div className={`flex min-w-0 items-center justify-between gap-3`}>
       <p className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }}>{count}</p>
-      {n > 0 ? <ViewAll viewAll={viewAll} compact={density === "small"} /> : null}
+      <HomeTileActions create={create}>
+        {n > 0 ? <ViewAll viewAll={viewAll} compact={density === "small"} /> : null}
+      </HomeTileActions>
     </div>
   );
   const moreLine = hidden > 0 && !viewAll ? (
@@ -1119,7 +1134,7 @@ function RefinedChatsCollectionHomeTile({ density: sizeDensity, chats, label, su
   const listLabel = composition === "featured-list" ? `Earlier ${label.toLowerCase()}` : `${label}, ${count}`;
   const list = (variant: "compact" | "regular" | "narrow") => (
     <div ref={areaRef} className="min-h-0 flex-1 overflow-hidden">
-      <ul ref={listRef} className={`flex min-w-0 flex-col ${variant === "compact" ? "-mx-1.5 gap-px" : "-mx-1 gap-1"}`} aria-label={listLabel}>
+      <ul ref={listRef} className={`flex min-w-0 flex-col ${variant === "compact" ? "-mx-1.5 gap-px" : "-mx-1 gap-1"}`} aria-label={listLabel} data-home-collection-count={chats.length}>
         {listItems.slice(0, fitting).map((chat) => (
           <li key={chat.id} className="min-w-0"><ChatRow chat={chat} variant={variant} /></li>
         ))}

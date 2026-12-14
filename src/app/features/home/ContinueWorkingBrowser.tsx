@@ -56,8 +56,9 @@ import {
   type LuxiaAiConversation,
 } from "@/app/features/luxia-ai/conversationStore";
 
-const PAGE_TITLE = "All conversations";
-const PAGE_TYPE_LABEL = "CONVERSATIONS";
+// The app names the collection "All chats" (the sidebar's Chats);
+const PAGE_TITLE = "All chats";
+const PAGE_TYPE_LABEL = "CHATS";
 const PAGE_DESCRIPTION = "Your Ask Luxia conversations, Project Chats and Galaxies, each labelled by type. Writing Assistant documents and VerifAI reviews stay in their own tools.";
 
 interface ContinueWorkingBrowserProps {

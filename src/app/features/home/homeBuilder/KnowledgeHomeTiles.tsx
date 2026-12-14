@@ -34,6 +34,9 @@ import {
   type MixSegment,
   MoreRow,
   type HomeTileViewAll,
+  HomeTileActions,
+  HomeTileCreateAction,
+  type HomeTileCreate,
 } from "./homeTileVisuals";
 
 /**
@@ -71,6 +74,23 @@ function mixOf<T>(items: readonly T[], kindOf: (item: T) => HomeKnowledgeKind): 
 }
 
 // Constellations collection
+
+/**
+ * The Constellations illustration (empty states): the three kinds of knowledge a Constellation is
+ * built from, on the soft halo of the other family illustrations. Decorative.
+ */
+export function ConstellationsArt({ className = "" }: { className?: string }) {
+  return (
+    <span aria-hidden className={`relative flex aspect-[140/104] shrink-0 items-center justify-center ${className}`} data-home-constellations-art="">
+      <span className="absolute inset-[6%] rounded-full" style={{ background: "var(--luxia-opacity-brand-secondary-08)" }} />
+      <span className="relative flex items-center gap-2">
+        <span className="-rotate-6 opacity-80"><KnowledgeGlyph kind="pdf" size={34} /></span>
+        <span className="-translate-y-2"><KnowledgeGlyph kind="database" size={42} tone="strong" /></span>
+        <span className="rotate-6 opacity-80"><KnowledgeGlyph kind="csv" size={34} /></span>
+      </span>
+    </span>
+  );
+}
 
 export interface HomeConstellationTileItem {
   id: string;
@@ -128,6 +148,20 @@ export interface ConstellationsCollectionHomeTileProps {
   empty: HomeCollectionEmptyState;
   /** Where the Constellations not shown live; offered only when some are trimmed. */
   viewAll?: HomeTileViewAll;
+  /**
+   * Optional, for one-Project contexts (a Project Overview): `grouped` false lists the
+   * Constellations without Project group labels; `emptyArt` and `emptyActionData` pass to the shared
+   * empty state. Home leaves them unset.
+   */
+  grouped?: boolean;
+  emptyArt?: (className: string) => ReactNode;
+  emptyActionData?: string;
+  /** Optional internal creation action, e.g. Add Constellation (HomeTileCreate). */
+  create?: HomeTileCreate;
+  /** Optional preview capacity: at most this many list entries (the count line keeps the total). */
+  maxItems?: number;
+  /** Optional content under the empty state's action, inside the tile (e.g. a guidance slot). */
+  emptyAfter?: ReactNode;
 }
 
 /**
@@ -136,19 +170,19 @@ export interface ConstellationsCollectionHomeTileProps {
  * Full width — one column per Project: its monogram, name and the Constellations that fit; in
  *   containers too narrow for four columns, the grouped list of Large.
  */
-export function ConstellationsCollectionHomeTile({ density, items, label, empty, viewAll }: ConstellationsCollectionHomeTileProps) {
+export function ConstellationsCollectionHomeTile({ density, items, label, empty, viewAll, grouped: byProject = true, emptyArt, emptyActionData, create, maxItems, emptyAfter }: ConstellationsCollectionHomeTileProps) {
   const wide = density === "wide";
   const grouped = groupByProject(items);
-  const listEntries = density === "small" ? items.map((item) => ({ kind: "item" as const, key: item.id, item })) : grouped;
+  const listEntries = density === "small" || !byProject ? items.map((item) => ({ kind: "item" as const, key: item.id, item })) : grouped;
   const fitKey = `constellations|${density}|${items.map((item) => item.id).join(",")}`;
   // Full width falls back to the grouped list in narrow containers, so it fits that list too.
-  const candidate = Math.min(listEntries.length, CONSTELLATION_OFFER[wide ? "large" : density] + (density === "small" ? 0 : 4));
+  const candidate = Math.min(listEntries.length, CONSTELLATION_OFFER[wide ? "large" : density] + (density === "small" ? 0 : 4), maxItems ?? Infinity);
   const { areaRef, listRef, count } = useFittingCount(candidate, fitKey);
   // Small: whole rows only, and none when the type split leaves no room for one.
   const small = useFittingCapacity(density === "small" ? Math.min(items.length, CONSTELLATION_OFFER.small) : 0, 0, fitKey);
 
   if (items.length === 0) {
-    return <CollectionHomeTile density={density} label={label} icon={constellationIcon} items={[]} summary="" empty={empty} />;
+    return <CollectionHomeTile density={density} label={label} icon={constellationIcon} items={[]} summary="" empty={empty} emptyArt={emptyArt} emptyActionData={emptyActionData} create={create} emptyAfter={emptyAfter} />;
   }
 
   const mix = mixOf(items, (item) => item.kind);
@@ -165,12 +199,14 @@ export function ConstellationsCollectionHomeTile({ density, items, label, empty,
           <p className="truncate luxia-type-meta" style={{ color: HT.secondary }} title={summary}>
             {plural(items.length, "Constellation")}
           </p>
-          {viewAll ? <OpenCue label={viewAll.shortLabel ?? viewAll.label} ariaLabel={viewAll.ariaLabel ?? viewAll.label} onClick={viewAll.onClick} /> : null}
+          <HomeTileActions create={create}>
+            {viewAll ? <OpenCue label={viewAll.shortLabel ?? viewAll.label} ariaLabel={viewAll.ariaLabel ?? viewAll.label} onClick={viewAll.onClick} /> : null}
+          </HomeTileActions>
         </div>
         <div className="mt-1.5"><TypeMixBar segments={mix} label="Constellations by type" /></div>
         {/* The list's row inset sits inside the clipping box, so row hover and focus are never cut. */}
         <div ref={small.areaRef} className="-mx-1.5 mt-1 min-h-0 flex-1 overflow-hidden px-1.5">
-          <ul className="-mx-1.5 min-w-0" aria-label={label}>
+          <ul className="-mx-1.5 min-w-0" aria-label={label} data-home-collection-count={items.length}>
             {shown.map((item) => <li key={item.id} className="min-w-0"><ConstellationRow item={item} showProject={false} dense /></li>)}
           </ul>
         </div>
@@ -187,7 +223,7 @@ export function ConstellationsCollectionHomeTile({ density, items, label, empty,
   const groupedList = (
     <>
       <div ref={areaRef} className="-mx-1.5 mt-2 min-h-0 flex-1 overflow-hidden px-1.5" data-home-constellations-layout={density}>
-        <ul ref={listRef} className={`-mx-1.5 min-w-0 ${twoColumnRows ? "grid grid-cols-1 gap-x-4 @md:grid-cols-2" : "flex flex-col"}`} aria-label={label}>
+        <ul ref={listRef} className={`-mx-1.5 min-w-0 ${twoColumnRows ? "grid grid-cols-1 gap-x-4 @md:grid-cols-2" : "flex flex-col"}`} aria-label={label} data-home-collection-count={items.length}>
           {shown.map((entry) => (entry.kind === "group" ? (
             <li key={entry.key} className={`min-w-0 px-1.5 pt-1.5 ${twoColumnRows ? "@md:col-span-2" : ""}`}>
               <GroupLabel aside={entry.count}>{entry.projectName}</GroupLabel>
@@ -211,7 +247,13 @@ export function ConstellationsCollectionHomeTile({ density, items, label, empty,
         <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
           <p className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }} title={summary}>{summary}</p>
           <div className="order-last min-w-[12rem] max-w-[420px] flex-1 @3xl:order-none"><TypeMixBar segments={mix} label="Constellations by type" /></div>
-          {viewAll ? <OpenCue label={viewAll.label} ariaLabel={viewAll.ariaLabel} onClick={viewAll.onClick} className="ml-auto" /> : null}
+          {create ? (
+            <span className="ml-auto flex shrink-0 items-center gap-2">
+              <HomeTileActions create={create}>
+                {viewAll ? <OpenCue label={viewAll.label} ariaLabel={viewAll.ariaLabel} onClick={viewAll.onClick} /> : null}
+              </HomeTileActions>
+            </span>
+          ) : viewAll ? <OpenCue label={viewAll.label} ariaLabel={viewAll.ariaLabel} onClick={viewAll.onClick} className="ml-auto" /> : null}
         </div>
         <div className="hidden min-h-0 min-w-0 flex-1 flex-col @3xl:flex">
           <ul className="mt-3 grid min-h-0 min-w-0 flex-1 grid-cols-4 gap-3" aria-label={label} data-home-constellations-layout="wide">
@@ -232,7 +274,7 @@ export function ConstellationsCollectionHomeTile({ density, items, label, empty,
 
   return (
     <HomeTileSurface density={density} label={label} className="@container">
-      <TileSummaryRow summary={density === "medium" ? shortSummary : summary} clearance="" action={viewAll} />
+      <TileSummaryRow summary={density === "medium" ? shortSummary : summary} clearance="" action={viewAll} create={create} />
       <div className="mt-2.5 rounded-[10px] px-3 py-2.5" style={{ background: HT.panel }}>
         <TypeMixBar segments={mix} label="Constellations by type" />
       </div>
@@ -275,6 +317,14 @@ export interface ConstellationHomeTileProps {
   /** Data Sources the Constellation draws on, when known. */
   sourceCount?: number;
   continueChat?: { label: string; ariaLabel: string; onClick: () => void };
+  /** Optional: the Constellation's settings, as a quiet text link beside Continue chat. */
+  settings?: { label: string; ariaLabel: string; onClick: () => void };
+  /**
+   * Optional internal creation action (HomeTileCreate) where this tile stands for a context's
+   * Constellations (e.g. Add Constellation on a Project Overview): a compact action beside the
+   * links, secondary to Open Constellation. Pinned Home tiles leave it unset.
+   */
+  create?: HomeTileCreate;
   /** The user's recent Chats that answer from it, newest first. */
   recentChats?: ReadonlyArray<{ id: string; title: string; when?: string; openLabel: string; onOpen: () => void }>;
 }
@@ -303,7 +353,7 @@ function KnowledgeTitleLink({ title, onOpen, ariaLabel, step, lines = 2, stretch
  *   rows that fit); its facts directly above the action; Open Constellation as the one primary action,
  *   with Continue chat as a quiet text link.
  */
-export function ConstellationHomeTile({ density, item, description, recentChatCount, sourceCount, continueChat, recentChats = [] }: ConstellationHomeTileProps) {
+export function ConstellationHomeTile({ density, item, description, recentChatCount, sourceCount, continueChat, settings, create, recentChats = [] }: ConstellationHomeTileProps) {
   const label = `Constellation ${item.title}`;
   const chats = recentChats.slice(0, 3);
   // Whole rows only; the list gives way entirely when not even one row fits.
@@ -370,7 +420,13 @@ export function ConstellationHomeTile({ density, item, description, recentChatCo
         </div>
         <div className="flex min-w-0 flex-col gap-3">
           <FactRows facts={facts} />
-          {continueChat ? (
+          {settings || create ? (
+            <span className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+              {continueChat ? <OpenCue label={continueChat.label} ariaLabel={continueChat.ariaLabel} onClick={continueChat.onClick} /> : null}
+              {settings ? <OpenCue label={settings.label} ariaLabel={settings.ariaLabel} onClick={settings.onClick} /> : null}
+              {create ? <HomeTileCreateAction create={create} className="ml-auto" /> : null}
+            </span>
+          ) : continueChat ? (
             <OpenCue label={continueChat.label} ariaLabel={continueChat.ariaLabel} onClick={continueChat.onClick} className="self-start" />
           ) : null}
           <div className={`flex min-w-0 ${HOME_TILE_CTA_FOOTER}`}>

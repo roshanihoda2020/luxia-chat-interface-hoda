@@ -64,6 +64,7 @@ interface RecentActivityCardProps {
   navigationContext: ActivityNavigationContext;
   onViewAll?: () => void;
   onOpenActivity: (item: ProjectActivityItem) => void;
+  compactEmpty?: boolean;
 }
 
 function ActivityRow({
@@ -146,6 +147,7 @@ export function RecentActivityCard({
   navigationContext,
   onViewAll,
   onOpenActivity,
+  compactEmpty = false,
 }: RecentActivityCardProps) {
   const preview = items.slice(0, 5);
 
@@ -171,6 +173,7 @@ export function RecentActivityCard({
 
       {preview.length === 0 ? (
         <ProjectModuleEmptyState
+          compact={compactEmpty}
           title="No recent activity yet."
           description="Updates from this Project will appear here."
         />

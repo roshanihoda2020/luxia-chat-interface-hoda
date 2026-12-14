@@ -40,9 +40,15 @@ export function HomeTileSectionHeader({
   id,
   compact = false,
   actions,
+  fluid = false,
 }: {
   section: HomeTileSection;
   id?: string;
+  /**
+   * The band height becomes a minimum, so larger text grows the heading instead of spilling onto the
+   * tile below. Off on Home (its grid needs the exact band); on for system-composed pages.
+   */
+  fluid?: boolean;
   /** Always use the short title, if any (no measuring). */
   compact?: boolean;
   /** Optional controls at the heading's end (e.g. a section's overflow menu). */
@@ -88,7 +94,7 @@ export function HomeTileSectionHeader({
       data-home-heading-kind={individual ? "individual" : undefined}
       style={{
         // Individual labels read the band height from CSS, so a single-column Home can let them hug their card.
-        ...(individual ? { "--home-tile-heading-h": `${HOME_TILE_SECTION_HEADER.heightPx}px` } : { height: HOME_TILE_SECTION_HEADER.heightPx }),
+        ...(individual ? { "--home-tile-heading-h": `${HOME_TILE_SECTION_HEADER.heightPx}px` } : fluid ? { minHeight: HOME_TILE_SECTION_HEADER.heightPx } : { height: HOME_TILE_SECTION_HEADER.heightPx }),
         marginBottom: HOME_TILE_SECTION_HEADER.gapPx,
       } as CSSProperties}
     >
@@ -103,7 +109,7 @@ export function HomeTileSectionHeader({
         <h2
           ref={titleRef}
           id={id}
-          className={individual ? "truncate luxia-type-title-section" : "truncate luxia-type-heading-h4"}
+          className={`${fluid ? "break-words" : "truncate"} ${individual ? "luxia-type-title-section" : "luxia-type-heading-h4"}`}
           style={individual ? { color: "var(--luxia-text-secondary)" } : { color: HS.sectionHeading, letterSpacing: "-0.02em" }}
           title={section.title}
           aria-label={shownTitle !== section.title ? section.title : undefined}
@@ -113,7 +119,7 @@ export function HomeTileSectionHeader({
         {shownSubtitle && !individual ? (
           <p
             ref={subtitleRef}
-            className="mt-0.5 truncate luxia-type-caption"
+            className={`mt-0.5 ${fluid ? "line-clamp-2" : "truncate"} luxia-type-caption`}
             style={{ color: "var(--luxia-text-secondary)" }}
             title={section.subtitle}
           >

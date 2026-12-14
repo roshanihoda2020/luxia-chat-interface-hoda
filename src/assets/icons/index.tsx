@@ -15,6 +15,16 @@ import supportUrl from "./Support.svg";
 import toolsGalleryUrl from "./Tools gallery.svg";
 import userPermissionsUrl from "./User & permission.svg";
 import virtualAssistantUrl from "./Virtual assisstance.svg";
+import sidebarChatUrl from "./sidebar/chat.svg";
+import sidebarConstellationUrl from "./sidebar/constellation.svg";
+import sidebarDashboardUrl from "./sidebar/dashboard.svg";
+import sidebarDatasourceUrl from "./sidebar/datasource.svg";
+import sidebarGalaxyUrl from "./sidebar/galaxy.svg";
+import sidebarHomeUrl from "./sidebar/home.svg";
+import sidebarProjectsUrl from "./sidebar/projects.svg";
+import sidebarToolsUrl from "./sidebar/tools.svg";
+import sidebarUserPermissionUrl from "./sidebar/user-permission.svg";
+import sidebarVidgetsUrl from "./sidebar/vidgets.svg";
 
 export interface LuxiaIconProps extends Omit<HTMLAttributes<HTMLSpanElement>, "color" | "children"> {
   size?: number;
@@ -278,6 +288,23 @@ export const LuxiaConstellationIcon = createLuxiaIcon(constellationUrl, "LuxiaCo
 export const LuxiaGalaxyIcon = createLuxiaIcon(galaxyUrl, "LuxiaGalaxyIcon");
 export const LuxiaDashboardIcon = createLuxiaIcon(dashboardUrl, "LuxiaDashboardIcon");
 export const LuxiaDatasourceIcon = createLuxiaIcon(datasourceUrl, "LuxiaDatasourceIcon");
+
+/**
+ * Sidebar icon set: the same Luxia artwork on a square 25-unit box with one stroke weight, so every
+ * navigation icon has the same optical size and line weight at 16 px.
+ */
+export const LuxiaSidebarIcons = {
+  chat: createLuxiaIcon(sidebarChatUrl, "LuxiaSidebarChatIcon"),
+  constellation: createLuxiaIcon(sidebarConstellationUrl, "LuxiaSidebarConstellationIcon"),
+  dashboard: createLuxiaIcon(sidebarDashboardUrl, "LuxiaSidebarDashboardIcon"),
+  datasource: createLuxiaIcon(sidebarDatasourceUrl, "LuxiaSidebarDatasourceIcon"),
+  galaxy: createLuxiaIcon(sidebarGalaxyUrl, "LuxiaSidebarGalaxyIcon"),
+  home: createLuxiaIcon(sidebarHomeUrl, "LuxiaSidebarHomeIcon"),
+  projects: createLuxiaIcon(sidebarProjectsUrl, "LuxiaSidebarProjectsIcon"),
+  tools: createLuxiaIcon(sidebarToolsUrl, "LuxiaSidebarToolsIcon"),
+  userPermission: createLuxiaIcon(sidebarUserPermissionUrl, "LuxiaSidebarUserPermissionIcon"),
+  vidgets: createLuxiaIcon(sidebarVidgetsUrl, "LuxiaSidebarVidgetsIcon"),
+};
 
 export const LUXIA_ICON_URLS = {
   ai: aiUrl,

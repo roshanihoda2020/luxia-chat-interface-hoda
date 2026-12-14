@@ -6,6 +6,7 @@
  * is a prepared text about using Luxia, chosen by matching the question's words.
  */
 
+
 export type LuxiaAssistantResponseMode = "demo";
 
 export interface LuxiaAssistantKnowledgeSource {
@@ -59,7 +60,7 @@ export const LUXIA_ASSISTANT_ACTION_LABELS: Record<LuxiaAssistantActionId, strin
   verifai: "Open VerifAI",
   tools: "Open Tools",
   "luxia-ai-workspace": "Open Ask Luxia workspace",
-  "chat-history": "Open All conversations",
+  "chat-history": "Open All chats",
   "customize-home": "Customize Home",
   explore: "Open Explore Luxia",
   "project-chat": "Ask Project",

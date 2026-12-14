@@ -22,13 +22,14 @@ export {
   formatDemoIdentityContextLabel,
   NO_PROJECT_ROLE_LABEL,
 } from "./currentUser";
+import { presentSeed } from "@/app/features/demo/presentationDataset";
 
 /**
  * Demo personas (not auth). Seed roster for UX preview — see ./currentUser.ts.
  * Org roles are user-level; Project roles vary per membership (see PROJECT_MEMBERSHIPS).
  * user-01…04 Org Member; user-05 Org Admin.
  */
-export const ORGANIZATION_USERS: OrganizationUser[] = [
+export const ORGANIZATION_USERS: OrganizationUser[] = presentSeed([
   {
     id: "user-01",
     name: "User name 01",
@@ -95,9 +96,9 @@ export const ORGANIZATION_USERS: OrganizationUser[] = [
     mfaEnabled: false,
     mfaMethod: null,
   },
-];
+]);
 
-export const DATA_SOURCE_CATALOG: DataSourceCatalogItem[] = [
+export const DATA_SOURCE_CATALOG: DataSourceCatalogItem[] = presentSeed([
   {
     id: "ds-db-01",
     name: "Data source name 01",
@@ -341,7 +342,7 @@ export const DATA_SOURCE_CATALOG: DataSourceCatalogItem[] = [
       username: "sa-reader@luxia-analytics.iam.gserviceaccount.com",
     },
   },
-];
+]);
 
 export const ACCESS_LEVELS: AccessLevelRecord[] = [
   {

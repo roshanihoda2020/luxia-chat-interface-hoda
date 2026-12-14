@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
-import { HOME_TILE_FOCUS_RING, MoreRow, OpenCue } from "./homeTileVisuals";
+import { HOME_TILE_FOCUS_RING, HomeTileActions, HomeTileEmptyState, HomeTileEmptyStateSmall, MoreRow, OpenCue, type HomeTileCreate } from "./homeTileVisuals";
 import {
   HT,
   HomeTileSurface,
@@ -23,7 +22,8 @@ export interface HomeCollectionItem {
   detail?: string;
   /** Accessible name of the row's action (e.g. "Open Galaxy for Project name 01"). */
   openLabel: string;
-  onOpen: () => void;
+  /** Rows only: without it the row is information, not a link (e.g. an activity with nowhere to go). */
+  onOpen?: () => void;
   /** Card layout only: a real preview shown above the title (e.g. a saved output). */
   preview?: ReactNode;
   /** Rows only: a per-item visual instead of the shared item icon (e.g. a Vidget's character). */
@@ -106,6 +106,7 @@ const CARD_LAYOUT: Record<"large" | "wide", { cards: number; perRow: number; col
 
 const ROW_BUTTON =
   `flex w-full min-w-0 items-center gap-2.5 rounded-[6px] px-1 py-1.5 text-left hover:bg-[var(--home-tile-row-hover)] ${HOME_TILE_FOCUS_RING}`;
+const ROW_STATIC = "flex w-full min-w-0 items-center gap-2.5 rounded-[6px] px-1 py-1.5 text-left";
 
 function Badge({ children }: { children: ReactNode }) {
   return (
@@ -116,6 +117,14 @@ function Badge({ children }: { children: ReactNode }) {
       {children}
     </span>
   );
+}
+
+/** The row's one link, or the same row as plain information when the item opens nothing. */
+function RowShell({ item, children }: { item: HomeCollectionItem; children: ReactNode }) {
+  if (!item.onOpen) {
+    return <div className={ROW_STATIC} data-home-collection-row-static="">{children}</div>;
+  }
+  return <button type="button" onClick={item.onOpen} aria-label={item.openLabel} className={ROW_BUTTON}>{children}</button>;
 }
 
 function ItemRow({
@@ -130,7 +139,7 @@ function ItemRow({
   compact: boolean;
 }) {
   return (
-    <button type="button" onClick={item.onOpen} aria-label={item.openLabel} className={ROW_BUTTON}>
+    <RowShell item={item}>
       {item.leading ? (
         <span className="shrink-0" aria-hidden>{item.leading}</span>
       ) : itemIcon ? (
@@ -154,7 +163,7 @@ function ItemRow({
           {item.aside}
         </span>
       ) : null}
-    </button>
+    </RowShell>
   );
 }
 
@@ -208,6 +217,9 @@ export function CollectionHomeTile({
   viewAll,
   layout = "rows",
   emptyArt,
+  emptyActionData = "data-home-collection-empty-action",
+  create,
+  emptyAfter,
 }: {
   density: HomeCollectionDensity;
   /** Accessible name for the card (e.g. "Chats collection"). */
@@ -230,6 +242,15 @@ export function CollectionHomeTile({
   layout?: "rows" | "cards";
   /** The family's illustration for the empty state (decorative), sized by the given class. */
   emptyArt?: (className: string) => ReactNode;
+  /** Data attribute on the empty state's action, for guidance that points at it. */
+  emptyActionData?: string;
+  /**
+   * Optional internal creation action (HomeTileCreate): the empty state's action when there are no
+   * items (unless `empty.action` is given), else a compact action beside "View all".
+   */
+  create?: HomeTileCreate;
+  /** Optional content under the empty state's action, inside the tile (e.g. a guidance slot). */
+  emptyAfter?: ReactNode;
 }) {
   const surfaceDensity: HomeTileDensity = density === "wide" ? "large" : density;
   const cardLayout = layout === "cards" && (density === "large" || density === "wide") ? CARD_LAYOUT[density] : null;
@@ -244,9 +265,13 @@ export function CollectionHomeTile({
   const summaryLine = (
     <div className={`flex min-w-0 items-center justify-between gap-2`}>
       <p className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }} title={summary}>{summaryText}</p>
-      {viewAll ? <OpenCue label={viewAll.label} ariaLabel={viewAll.ariaLabel} onClick={viewAll.onClick} /> : null}
+      <HomeTileActions create={create}>
+        {viewAll ? <OpenCue label={viewAll.label} ariaLabel={viewAll.ariaLabel} onClick={viewAll.onClick} /> : null}
+      </HomeTileActions>
     </div>
   );
+  const emptyAction = empty.action ?? (create ? { label: create.label, onClick: create.onClick } : undefined);
+  const emptyData = create?.data ?? emptyActionData;
 
   if (items.length === 0) {
     // The one empty-state style shared with the Projects, Dashboards, Tools and Vidgets tiles:
@@ -254,44 +279,25 @@ export function CollectionHomeTile({
     if (density === "small") {
       return (
         <HomeTileSurface density="small" label={label} className="@container">
-          <div className={`flex min-h-0 min-w-0 flex-1 items-center gap-3`} data-home-collection-empty="">
-            {emptyArt ? <span className="hidden @min-[13.5rem]:block">{emptyArt("w-[52px]")}</span> : null}
-            <div className="min-w-0 flex-1">
-              <p className="line-clamp-2 font-bold" style={{ fontSize: 14, lineHeight: "19px", color: HT.text }}>{empty.title}</p>
-              {empty.action ? (
-                <button type="button" onClick={empty.action.onClick} className={`relative z-[1] mt-0.5 inline-flex items-center gap-1 rounded-[6px] text-[12px] font-semibold leading-4 ${HOME_TILE_FOCUS_RING}`} style={{ color: HT.link }}>
-                  {empty.action.label}<ChevronRight size={12} strokeWidth={2} aria-hidden />
-                </button>
-              ) : (
-                <p className="line-clamp-2 luxia-type-meta" style={{ color: HT.secondary }}>{empty.body}</p>
-              )}
-            </div>
-          </div>
+          <HomeTileEmptyStateSmall art={emptyArt} title={empty.title} body={empty.body} action={emptyAction} actionData={emptyData === "data-home-collection-empty-action" ? undefined : emptyData} />
         </HomeTileSurface>
       );
     }
     const wide = density === "wide";
     return (
       <HomeTileSurface density={surfaceDensity} label={label}>
-        <div className={`flex min-h-0 min-w-0 flex-1 items-center justify-center ${wide ? "gap-8" : "flex-col gap-3 text-center"}`} data-home-collection-empty="">
-          {emptyArt ? emptyArt(wide ? "w-[150px]" : "w-[118px]") : null}
-          <div className={`flex min-w-0 flex-col ${wide ? "items-start" : "items-center"} gap-1.5`}>
-            <p className="luxia-type-title-card" style={{ color: HT.text }}>{empty.title}</p>
-            <p className="max-w-[22rem] luxia-type-body-dense" style={{ color: HT.secondary }}>{empty.body}</p>
-            {empty.action ? (
-              <button
-                type="button"
-                onClick={empty.action.onClick}
-                className={`relative z-[1] mt-1.5 inline-flex h-9 items-center gap-1.5 rounded-[10px] border px-3 text-[13px] font-semibold leading-[18px] transition-colors hover:bg-[var(--home-tile-row-hover)] ${HOME_TILE_FOCUS_RING}`}
-                style={{ borderColor: HT.chipBorder, color: HT.link }}
-                data-home-collection-empty-action=""
-              >
-                {empty.action.label}
-                <ChevronRight size={14} strokeWidth={2} aria-hidden />
-              </button>
-            ) : null}
-          </div>
-        </div>
+        <HomeTileEmptyState
+          art={emptyArt}
+          artClassName={wide ? "w-[150px]" : "w-[118px]"}
+          wide={wide}
+          title={empty.title}
+          body={empty.body}
+          action={emptyAction}
+          actionData={emptyData}
+          actionEmphasis={empty.action ? undefined : create?.emphasis}
+          after={emptyAfter}
+          actionChevronStrokeWidth={2}
+        />
       </HomeTileSurface>
     );
   }
@@ -302,7 +308,7 @@ export function CollectionHomeTile({
         {summaryLine}
         {/* Rows use the full width; no row icon (the section header names the family). */}
         <div ref={areaRef} className="mt-1 min-h-0 flex-1 overflow-hidden">
-          <ul ref={listRef} className="min-w-0" aria-label={label}>
+          <ul ref={listRef} className="min-w-0" aria-label={label} data-home-collection-count={items.length}>
             {shown.map((item) => (
               <li key={item.id} className="min-w-0">
                 <ItemRow item={item} showAside={false} compact />
@@ -322,6 +328,7 @@ export function CollectionHomeTile({
       {/* The list takes the space between the count line and the footer; rows that wouldn't fit aren't shown. */}
       <div ref={areaRef} className="mt-2 min-h-0 flex-1 overflow-hidden">
       <ul
+        data-home-collection-count={items.length}
         ref={listRef}
         className={`grid min-w-0 ${columns} ${cardLayout ? "gap-3" : density === "wide" ? "gap-x-6 gap-y-0.5" : "gap-0.5"} ${compactPreviews ? "luxia-home-card-previews-compact" : ""}`}
         aria-label={label}

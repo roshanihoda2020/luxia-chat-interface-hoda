@@ -1,4 +1,7 @@
-import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from "react";
+import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback, type ReactNode } from "react";
+import { OPEN_WORKSPACE_SEARCH_EVENT } from "@/app/features/search/workspaceSearch";
+import { DESTRUCTIVE_CONFIRM } from "@/app/features/shared/destructiveConfirmCopy";
+import { createPortal } from "react-dom";
 import {
   LoginPage,
   MfaInAppNudge,
@@ -158,6 +161,19 @@ import {
   type AccountSettingsSectionId,
 } from "@/app/features/settings";
 import { Toaster, toast } from "sonner";
+import type { SidebarActivity, SidebarConversation, SidebarWorkspace } from "./features/navigation/UnifiedSidebar";
+
+function readStoredIdList(key: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(key) ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((value): value is string => typeof value === "string") : [];
+  } catch {
+    return [];
+  }
+}
+import { UnifiedContextControl } from "./features/core-ux/UnifiedContextControl";
+import { publishSetupEnv, replaySetup, useSetupStatus } from "./features/core-ux/onboarding/onboardingStore";
+import { GuidedStepLayer } from "./features/core-ux/onboarding/GuidedSetup";
 import {
   CAPSULE_CAPABILITY_PATH,
   capabilityIdFromPath,
@@ -234,6 +250,11 @@ import {
   ProjectDashboardsPage,
   listProjectDashboards,
   useProjectDashboards,
+  getProjectDashboard,
+  renameProjectDashboard,
+  deleteProjectDashboard,
+  canRenameDashboard,
+  canDeleteDashboard,
   ChatsLibrary,
   ConstellationsLibrary,
   ActivityLibrary,
@@ -292,7 +313,6 @@ import {
   createPrototypeRunningRun,
   getPipelineById,
   getPipelinesForProject,
-  getVisiblePipelineCountForProject,
   getRunById,
   getRunsForPipeline,
   getTasksForRun,
@@ -328,7 +348,7 @@ import { ToolsPage } from "@/app/features/tools";
 import { connectedTabsClass, ENABLE_CONNECTED_WORKSPACE_TABS } from "@/app/features/chat/connectedWorkspaceTabs"; // [connected-tabs experiment]
 import { ConnectedWorkspaceColumn } from "@/app/features/chat/ConnectedWorkspaceColumn"; // [connected-tabs experiment]
 import { ENABLE_WORKSPACE_DEFAULT_LAYOUT, SHOW_FIND_CHATS_HEADER_ACTION, WORKSPACE_CHATS_PANEL_MIN_VIEWPORT } from "@/app/features/chat/workspaceLayoutDefaults"; // [workspace default layout]
-import { getLuxiaAiConversation, LUXIA_AI_WORKSPACE_AVAILABLE, LuxiaAiWorkspacePage, setHomeLuxiaAiConversation } from "@/app/features/luxia-ai";
+import { deleteLuxiaAiConversation, deleteLuxiaAiConversations, getLuxiaAiConversation, LUXIA_AI_WORKSPACE_AVAILABLE, LuxiaAiWorkspacePage, renameLuxiaAiConversation, setHomeLuxiaAiConversation, useLuxiaAiConversations } from "@/app/features/luxia-ai";
 import { ExplorePage } from "@/app/features/explore/ExplorePage";
 import { useExploreFeed } from "@/app/features/explore/useExploreFeed";
 import type { ExploreAction, ExploreContentSectionId, ExploreReturnTo, ExploreSectionId } from "@/app/features/explore/types";
@@ -393,6 +413,7 @@ import {
 } from "@/app/app-sections/appSectionShared";
 import { PageHeader } from "@/app/app-sections/ChatHeaderSection";
 import { DeleteChatDialog } from "@/app/app-sections/ChatDialogs";
+import { LuxiaAiRenameDialog } from "@/app/features/luxia-ai/LuxiaAiDeleteDialog";
 import { KnowledgeChangeNotice, type KnowledgeNotice } from "@/app/features/chat-context/KnowledgeChangeNotice";
 import type { HomeProjectChatController } from "@/app/features/home/HomeProjectChat";
 import { NEW_CHAT_TITLE, titleFromQuestion, uniqueTitle, validateChatTitle } from "@/app/features/chat/chatTitles";
@@ -405,7 +426,7 @@ import {
 import { ChatFinderOverlay } from "@/app/features/chat-finder/ChatFinderOverlay";
 import type { FinderChat } from "@/app/features/chat-finder/chatQuery";
 import { LUXIA_PAGE_HEADER_ACTION } from "@/app/components/LuxiaPageHeader";
-import { PanelLeftOpen, Search as SearchIcon } from "lucide-react";
+import { PanelLeftOpen, PanelRightOpen, Search as SearchIcon } from "lucide-react";
 import { PromptComposer, type ComposerTool } from "@/app/app-sections/ChatComposerSection";
 import {
   VERIFAI_COMMAND,
@@ -427,7 +448,7 @@ import { VerifaiToolPage, type VerifaiToolConstellation, type VerifaiToolProject
 import { getLuxiaAiPath, getVerifaiHistoryPath, getVerifaiReviewPath, getVerifaiToolPath, type VerifaiToolView } from "@/app/features/project/projectPaths";
 import { ShieldCheck } from "lucide-react";
 import { resolveNewChatKnowledge } from "@/app/features/chat/newChatKnowledge";
-import { ComposerContextRow, type KnowledgeContextOption, type ProjectContextOption } from "@/app/features/chat-context/ComposerContextRow";
+import { type KnowledgeContextOption, type ProjectContextOption } from "@/app/features/chat-context/ComposerContextRow";
 import { FIRST_TIME_DEMO_USER_ID, rememberPrototypeUserId, restorePrototypeUserId } from "@/app/features/permissions/currentUser";
 import {
   AICard,
@@ -437,6 +458,7 @@ import {
   UserBubble,
 } from "@/app/app-sections/ChatContentSection";
 import { ConstellationSidebar } from "@/app/app-sections/ConstellationSidebarSection";
+import { presentSeed } from "@/app/features/demo/presentationDataset";
 
 function getProjectConstellations(
   projectId: string,
@@ -534,7 +556,7 @@ type HomeProjectSession = {
   fresh?: boolean;
 };
 
-const INITIAL_CHATS: Chat[] = [
+const INITIAL_CHATS: Chat[] = presentSeed([
   { id: "chat-01", label: "Chat name 01", chatType: "constellation", projectId: "project-01", constellationId: "con1", pinned: true },
   { id: "chat-02", label: "Chat name 02", chatType: "constellation", projectId: "project-01", constellationId: "con2" },
   { id: "chat-03", label: "Chat name 03", chatType: "constellation", projectId: "project-01", constellationId: "con3" },
@@ -564,7 +586,7 @@ const INITIAL_CHATS: Chat[] = [
   { id: "galaxy-04", label: "Galaxy name 04", chatType: "galaxy", projectId: "project-04" },
   { id: "galaxy-05", label: "Galaxy name 05", chatType: "galaxy", projectId: "project-05" },
   { id: "galaxy-06", label: "Galaxy name 06", chatType: "galaxy", projectId: "project-06" },
-];
+]);
 
 function makePrototypeMessages(chatId: string, chatLabel: string): Message[] {
   return makeResponseConfidenceDemoMessages(chatId, chatLabel);
@@ -721,6 +743,8 @@ function readInitialShellFromLocation(): {
   return defaults;
 }
 
+/** Ids of the isolated first-time demo users created by "Restart first-time demo" (Prototype tools). */
+const CORE_UX_DEMO_USER_PREFIX = "core-ux-demo-user-";
 const INITIAL_SHELL = readInitialShellFromLocation();
 
 const INSPECTOR_NARROW_BREAKPOINT = 1280;
@@ -742,7 +766,9 @@ function readLeftNavCollapsedPreference(): boolean {
     const stored = localStorage.getItem(LEFT_NAV_COLLAPSED_STORAGE_KEY);
     // No choice stored yet: on tablet widths (below 1024px; phones use the drawer) start with the
     // collapsed rail, so the page keeps its width. A stored choice is always respected.
-    if (stored === null) return typeof window !== "undefined" && window.innerWidth < 1024;
+    // the rail is the default below 1280px, so 1024 keeps two columns.
+    const railBelow = 1280;
+    if (stored === null) return typeof window !== "undefined" && window.innerWidth < railBelow;
     return stored === "true";
   } catch {
     return false;
@@ -908,6 +934,7 @@ function NewChatModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="new-chat-title"
+        data-guide-dialog="create-chat"
       >
         <div
           className="flex flex-shrink-0 items-start justify-between px-7 pt-5 pb-4"
@@ -918,7 +945,9 @@ function NewChatModal({
               Create Chat
             </h2>
             <p className="luxia-type-body-dense text-[var(--luxia-purple-10)]">
-              Choose a chat type and project to start a new conversation.
+              {lockedProjectId
+                ? "Choose a chat type to start a new conversation."
+                : "Choose a chat type and project to start a new conversation."}
             </p>
           </div>
           <button
@@ -964,7 +993,7 @@ function NewChatModal({
                 id="chat-type-galaxy"
                 value="galaxy"
                 title="Galaxy"
-                description="Whole project knowledge"
+                description="All knowledge you can access in this Project"
                 selected={chatType === "galaxy"}
               />
               <ChatTypeOption
@@ -981,6 +1010,11 @@ function NewChatModal({
             <Label htmlFor="create-chat-project" className="mb-2 block luxia-type-label-form" style={{ color: LX.primary }}>
               Project
             </Label>
+              {lockedProjectId ? (
+                <p id="create-chat-project" className="luxia-type-body-dense-strong" style={{ color: LX.primary }} data-create-chat-project-fixed="">
+                  {projectOptions.find((option) => option.value === projectId)?.label ?? ""}
+                </p>
+              ) : (
               <SearchableSelect
                 id="create-chat-project"
                 value={projectId}
@@ -991,6 +1025,7 @@ function NewChatModal({
                 noResultsText="No projects found"
                 disabled={Boolean(lockedProjectId)}
               />
+              )}
               {lockedProjectId ? (
                 <p className="mt-2 luxia-type-metadata" style={{ color: LX.textMuted }}>
                   This Chat is scoped to the current Project.
@@ -1098,6 +1133,16 @@ export default function App() {
   const [pendingBulkChatDelete, setPendingBulkChatDelete] = useState<{ ids: string[]; done: (failedIds: string[]) => void } | null>(null);
   /** Closed tabs: hidden from the open capsules but kept (messages, knowledge) and reopenable. */
   const [closedChatIds, setClosedChatIds] = useState<ReadonlySet<string>>(() => new Set());
+  /**
+   * Chat Tabs show the chats the user actually opened (this session), not
+   * every chat in the Project. Pinned chats keep their tab; the Galaxy has a tab only once opened. Closing a tab
+   * still goes through `closedChatIds`; opening the chat again brings the tab back.
+   */
+  const [openedChatIds, setOpenedChatIds] = useState<ReadonlySet<string>>(
+    () => new Set(INITIAL_SHELL.appView === "chat" && INITIAL_SHELL.activeChat ? [INITIAL_SHELL.activeChat] : []),
+  );
+  const keepsTab = (chat: { id: string; pinned?: boolean; chatType?: string }) =>
+    openedChatIds.has(chat.id) || Boolean(chat.pinned);
   /** Deleted Chats, including seeded ones, never reappear during this session. */
   const [deletedChatIds, setDeletedChatIds] = useState<ReadonlySet<string>>(() => new Set());
   const [showNewProjectModal, setShowNewProjectModal] = useState(false);
@@ -1263,12 +1308,15 @@ export default function App() {
     return map;
   });
   const [runtimeConstellations, setRuntimeConstellations] = useState<Constellation[]>([]);
+  // Constellations deleted in this session (seeded ones fall back to their seed record, so the
+  // settings removal alone never took them out of the lists).
+  const [deletedConstellationIds, setDeletedConstellationIds] = useState<ReadonlySet<string>>(() => new Set());
   const allConstellations = useMemo(
     () => applyConstellationNameOverrides(
-      [...CONSTELLATIONS, ...runtimeConstellations],
+      [...CONSTELLATIONS, ...runtimeConstellations].filter((item) => !deletedConstellationIds.has(item.id)),
       constellationSettingsById,
     ),
-    [runtimeConstellations, constellationSettingsById],
+    [runtimeConstellations, constellationSettingsById, deletedConstellationIds],
   );
   // File-in-use by document: every Constellation PDF file that carries a
   // Data Source document reference counts as an attachment of that document.
@@ -1358,6 +1406,14 @@ export default function App() {
   const [leftNavCollapsedPreference, setLeftNavCollapsedPreference] = useState(readLeftNavCollapsedPreference);
   const [leftNavSecondaryOpen, setLeftNavSecondaryOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  // Guided setup resumed from the account menu in the phone drawer: the drawer closes so the guide
+  // continues on the page.
+  const setupStatus = useSetupStatus();
+  const setupGuideActiveRef = useRef(false);
+  setupGuideActiveRef.current = setupStatus === "active";
+  useEffect(() => {
+    if (setupStatus === "active") setMobileNavOpen(false);
+  }, [setupStatus]);
   // When the mobile drawer closes, focus returns to the "Open navigation" control.
   const mobileNavWasOpenRef = useRef(false);
   useEffect(() => {
@@ -1383,6 +1439,10 @@ export default function App() {
   deletedChatIdsRef.current = deletedChatIds;
   /** Latest focusChat, for listeners registered once (browser Back/Forward). */
   const focusChatRef = useRef<(chat: Pick<Chat, "id" | "chatType" | "projectId" | "constellationId">, options?: { syncUrl?: boolean; replaceUrl?: boolean }) => void>(() => undefined);
+  /** Latest Chat access check (membership and Constellation use), for listeners registered once. */
+  const chatAccessRef = useRef<(chat: Pick<Chat, "chatType" | "projectId" | "constellationId">) => boolean>(() => true);
+  /** Leaves an unavailable Chat for its Project's Chats page or Home, with a neutral message (set by the router). */
+  const leaveUnavailableChatRef = useRef<(projectId: string | null | undefined) => void>(() => undefined);
   const homeProjectsRef = useRef(homeProjects);
   homeProjectsRef.current = homeProjects;
   const appViewRef = useRef(appView);
@@ -1409,6 +1469,49 @@ export default function App() {
   /** Unsaved-change guard in progress: the next popstate restores ("restore") or leaves ("leave"). */
   const guardHistoryModeRef = useRef<"restore" | "leave" | null>(null);
   const capabilityManageGuardRef = useRef<UnsavedNavigationGuard | null>(null);
+  /** Set by Back/Forward: the sidebar's Project order is not changed by history navigation. */
+  const historyNavigationRef = useRef(false);
+  /** Chat Capsule with unsaved Constellation edits. */
+  const capsuleGuardRef = useRef<UnsavedNavigationGuard | null>(null);
+  const chatPageUrlRef = useRef<string | null>(null);
+  /**
+   * Refined chat variants: focus is never left on <body> after navigation or closing a tab. When the
+   * focused element disappears, focus moves to the active chat tab (chat pages) or the page heading.
+   */
+  const focusRecoveryKey = `${appView}|${activeProjectId ?? ""}|${activeChat}|${closedChatIds.size}|${projectBrowseMode}`;
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const timer = window.setTimeout(() => {
+      const heading = document.querySelector("h1")?.textContent?.trim();
+      document.title = heading ? `${heading} · Luxia` : "Luxia";
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [focusRecoveryKey]);
+  const focusRecoveryKeyRef = useRef(focusRecoveryKey);
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (focusRecoveryKeyRef.current === focusRecoveryKey) return;
+    focusRecoveryKeyRef.current = focusRecoveryKey;
+    const timer = window.setTimeout(() => {
+      const current = document.activeElement;
+      if (current && current !== document.body && document.contains(current)) return;
+      if (document.querySelector("[role='dialog'], [role='alertdialog']")) return;
+      const target = (appView === "chat" ? document.querySelector<HTMLElement>("[data-chat-tab][data-active] button") : null)
+        ?? document.querySelector<HTMLElement>("main h1, [data-luxia-page-root] h1, h1");
+      if (!target) return;
+      if (target.tagName === "H1") {
+        if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+        target.setAttribute("data-focus-landing", "");
+      }
+      target.focus({ preventScroll: true });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [focusRecoveryKey]);
+  useEffect(() => {
+    chatPageUrlRef.current = appView === "chat" && typeof window !== "undefined"
+      ? `${window.location.pathname}${window.location.search}`
+      : null;
+  });
   /** Data Source Settings → Tag & Extract review with unsaved Markdown edits. */
   const documentReviewGuardRef = useRef<UnsavedNavigationGuard | null>(null);
   const dataSourceSettingsIdRef = useRef(dataSourceSettingsId);
@@ -1429,6 +1532,8 @@ export default function App() {
   const [workspaceChatsToken, setWorkspaceChatsToken] = useState(0);
   const wasInChatWorkspaceRef = useRef(false);
   useLayoutEffect(() => {
+    // Keeps the original behaviour: entering the Chat workspace collapses the navigation
+    // to the rail and opens the original Chats panel (the user can close it; their choice holds this visit).
     if (!ENABLE_WORKSPACE_DEFAULT_LAYOUT) return;
     if (inChatWorkspace && !wasInChatWorkspaceRef.current) {
       setWorkspaceNavCollapsed(true);
@@ -1449,13 +1554,105 @@ export default function App() {
   const leftNavWidth = isMobileNav
     ? 0
     : (leftNavCollapsed ? SIDEBAR_WIDTH_COLLAPSED : SIDEBAR_WIDTH_EXPANDED)
-      + (leftNavSecondaryOpen ? SIDEBAR_SECONDARY_WIDTH : 0);
+      // Below 1200 px a panel opens over the page (no width taken).
+      + (leftNavSecondaryOpen && (viewportWidth >= 1200) ? SIDEBAR_SECONDARY_WIDTH : 0);
   const clampedInspectorWidth = clampInspectorWidth(sidebarWidth, viewportWidth, leftNavWidth);
   const clampedGalaxyWidth = clampGalaxyWidth(galaxyPanelWidth, viewportWidth, leftNavWidth);
   const isGalaxyNarrow = viewportWidth <= GALAXY_NARROW_BREAKPOINT;
   const renderedGalaxyCollapsed = isGalaxyNarrow
     ? !galaxyExpandedDespiteNarrow
     : galaxyPanelCollapsed;
+  /**
+   * On phones the knowledge panel (Capsule, or the Galaxy panel) is
+   * not a column beside the chat. A "Show knowledge" button opens the same panel as a full-screen sheet,
+   * and the panel's own collapse control (or Escape) closes it.
+   */
+  const phoneInspector = isMobileNav;
+  const [phoneActionsSlot, setPhoneActionsSlot] = useState<HTMLElement | null>(null);
+  function phoneInspectorSheet(panel: ReactNode, galaxy: boolean): ReactNode {
+    if (!phoneInspector) return panel;
+    const collapsed = galaxy ? renderedGalaxyCollapsed : sidebarCollapsed;
+    const opener = collapsed ? (
+        <button
+          type="button"
+          className={phoneActionsSlot
+            ? "inline-flex h-11 items-center justify-center gap-1.5 rounded-[10px] border px-3 outline-none focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]"
+            : "fixed right-3 top-3 z-[45] flex h-11 items-center justify-center gap-1.5 rounded-[12px] px-3 text-white outline-none focus-visible:ring-2 focus-visible:ring-[rgba(150,219,251,0.7)] focus-visible:ring-offset-2"}
+          style={phoneActionsSlot
+            ? { background: "var(--luxia-surface, #fff)", borderColor: "var(--luxia-border-default)", color: "var(--luxia-brand-primary)" }
+            : { background: LX.gradient.nav, border: "1px solid rgba(255, 255, 255, 0.10)", boxShadow: "0 4px 14px rgba(8, 5, 18, 0.22)" }}
+          aria-label={galaxy ? "Show Galaxy details" : "Show knowledge"}
+          title={galaxy ? "Show Galaxy details" : "Show knowledge"}
+          data-phone-inspector-opener=""
+          onClick={() => (galaxy ? expandGalaxyIntelligencePanel({ force: true }) : handleInspectorCollapseToggle())}
+        >
+          <PanelRightOpen size={18} strokeWidth={1.9} aria-hidden />
+          <span className="luxia-type-body-dense-strong">{galaxy ? "Galaxy" : "Knowledge"}</span>
+        </button>
+    ) : null;
+    // The same element tree open or closed, so closing the sheet never discards an unsaved Capsule edit.
+    return (
+      <>
+      {opener && phoneActionsSlot ? createPortal(opener, phoneActionsSlot) : opener}
+      <div
+        className="fixed inset-0 z-[46] flex"
+        hidden={collapsed}
+        role={collapsed ? undefined : "dialog"}
+        aria-modal={collapsed ? undefined : true}
+        aria-label={collapsed ? undefined : galaxy ? "Galaxy details" : "Knowledge"}
+        data-phone-inspector-sheet={collapsed ? undefined : galaxy ? "galaxy" : "knowledge"}
+        style={{ paddingTop: "env(safe-area-inset-top)", background: "var(--luxia-background)" }}
+        onKeyDown={(event) => {
+          if (event.key === "Tab") {
+            // Keep keyboard focus inside the sheet while it is open.
+            const focusable = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+              'button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+            )).filter((element) => element.offsetParent !== null);
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (!first || !last) return;
+            if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+            return;
+          }
+          if (event.key !== "Escape") return;
+          event.stopPropagation();
+          if (galaxy) collapseGalaxyIntelligencePanel(); else handleInspectorCollapseToggle();
+        }}
+      >
+        {panel}
+      </div>
+      </>
+    );
+  }
+  // Phone sheet focus: into the sheet when it opens, back to its opener when it closes.
+  const phoneSheetWasOpenRef = useRef(false);
+  useEffect(() => {
+    if (!phoneInspector) { phoneSheetWasOpenRef.current = false; return; }
+    const frame = window.requestAnimationFrame(() => {
+      const sheet = document.querySelector<HTMLElement>("[data-phone-inspector-sheet]");
+      if (sheet && !phoneSheetWasOpenRef.current) {
+        if (!sheet.contains(document.activeElement)) sheet.querySelector<HTMLElement>("button, [href], input, [tabindex]:not([tabindex='-1'])")?.focus();
+      } else if (!sheet && phoneSheetWasOpenRef.current) {
+        document.querySelector<HTMLElement>("[data-phone-inspector-opener]")?.focus();
+      }
+      phoneSheetWasOpenRef.current = Boolean(sheet);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [phoneInspector, renderedGalaxyCollapsed, sidebarCollapsed, activeChat]);
+  // Escape closes the sheet wherever focus is (not only inside it).
+  useEffect(() => {
+    if (!phoneInspector) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      const sheet = document.querySelector<HTMLElement>("[data-phone-inspector-sheet]");
+      if (!sheet || sheet.contains(document.activeElement)) return; // handled by the sheet itself
+      if (sheet.getAttribute("data-phone-inspector-sheet") === "galaxy") collapseGalaxyIntelligencePanel();
+      else handleInspectorCollapseToggle();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  });
   const renderedGalaxyOuterWidth = renderedGalaxyCollapsed
     ? GALAXY_COLLAPSED_WIDTH + GALAXY_OUTER_CHROME
     : clampedGalaxyWidth + GALAXY_OUTER_CHROME;
@@ -1463,9 +1660,35 @@ export default function App() {
   // Save only the user's own toggles: the first value can be the width-based default (no choice yet),
   // which must not become a stored choice.
   const leftNavPreferenceInitialRef = useRef(true);
+  const leftNavAutoChangeRef = useRef(false);
+  // Refined variants (D21): until the user chooses, the rail follows the window across 1280 px.
+  // a first-time user with no Project keeps the expanded sidebar (its labels teach the places).
+  // Decided once per user (session): creating the first Project must not collapse the sidebar mid-session.
+  const sidebarFirstTimeRef = useRef<{ user: string; value: boolean } | null>(null);
+  if (sidebarFirstTimeRef.current?.user !== prototypeUserId) {
+    sidebarFirstTimeRef.current = {
+      user: prototypeUserId,
+      value: !homeProjects.some((project) => project.status !== "archived" && canAccessProject(project.id, projectMembershipsState, prototypeUserId)),
+    };
+  }
+  const sidebarFirstTime = sidebarFirstTimeRef.current.value;
+  useEffect(() => {
+    let stored: string | null = null;
+    try { stored = localStorage.getItem(LEFT_NAV_COLLAPSED_STORAGE_KEY); } catch { /* prototype only */ }
+    if (stored !== null) return;
+    const wantRail = viewportWidth < 1280 && !sidebarFirstTime;
+    if (wantRail !== leftNavCollapsedPreference) {
+      leftNavAutoChangeRef.current = true;
+      setLeftNavCollapsedPreference(wantRail);
+    }
+  }, [viewportWidth, sidebarFirstTime]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (leftNavPreferenceInitialRef.current) {
       leftNavPreferenceInitialRef.current = false;
+      return;
+    }
+    if (leftNavAutoChangeRef.current) {
+      leftNavAutoChangeRef.current = false;
       return;
     }
     try {
@@ -1561,8 +1784,21 @@ export default function App() {
       }
       notifyRouteUnavailable("This chat isn't available.");
     }
+    leaveUnavailableChatRef.current = fallbackFromUnavailableChat;
 
     function applyPath(pathname: string, search = typeof window !== "undefined" ? window.location.search : "") {
+      // /projects and /conversations open the existing Projects page and All
+      // conversations view.
+      const browseRoute = (/^\/projects\/?$/.test(pathname) ? "projects" : /^\/conversations\/?$/.test(pathname) ? "your-work" : null);
+      if (browseRoute) {
+        setSharedReviewShareId(null);
+        setAppView("home");
+        setHomeBrowseMode(browseRoute);
+        setActiveProjectId(null);
+        setProjectBrowseMode("overview");
+        clearSettingsRouteState();
+        return;
+      }
       const resolved = resolveLuxiaPathname(pathname);
 
       // Any Project-scoped route the user cannot access (or that does not exist) never renders:
@@ -1573,7 +1809,7 @@ export default function App() {
         && !canAccessProject(routeProjectId, projectMembershipsStateRef.current, prototypeUserIdRef.current)
       ) {
         goHome(true);
-        notifyRouteUnavailable("That page isn't available.");
+        notifyRouteUnavailable(resolved.kind === "chat" ? "This chat isn't available." : "That page isn't available.");
         return;
       }
 
@@ -2119,6 +2355,23 @@ export default function App() {
           fallbackFromUnavailableChat(resolved.projectId);
           return;
         }
+        // A Project chat follows the Project's own rules: the Project must still exist and the user must be an
+        // active member. Otherwise Home, with the same neutral message (it does not reveal whether the chat exists).
+        if (
+          chat.projectId
+          && (
+            !homeProjectsRef.current.some((project) => project.id === chat.projectId)
+            || !canAccessProject(chat.projectId, projectMembershipsStateRef.current, prototypeUserIdRef.current)
+          )
+        ) {
+          goHome(true);
+          notifyRouteUnavailable("This chat isn't available.");
+          return;
+        }
+        if (!chatAccessRef.current(chat)) {
+          fallbackFromUnavailableChat(chat.projectId);
+          return;
+        }
         focusChatRef.current(chat, { syncUrl: false });
         return;
       }
@@ -2162,6 +2415,8 @@ export default function App() {
     }
 
     function onPopState() {
+      historyNavigationRef.current = true;
+      window.setTimeout(() => { historyNavigationRef.current = false; }, 400);
       const pathname = window.location.pathname;
       const search = window.location.search;
       const resolved = resolveLuxiaPathname(pathname);
@@ -2226,6 +2481,17 @@ export default function App() {
                 ),
               );
             }
+          }, pathname, search);
+          return;
+        }
+      }
+
+      if (!skipGuards && appViewRef.current === "chat" && chatPageUrlRef.current) {
+        const guard = capsuleGuardRef.current;
+        const returnUrl = chatPageUrlRef.current;
+        if (guard?.isDirty() && `${pathname}${search}` !== returnUrl) {
+          holdForUnsavedChanges(guard, () => {
+            luxiaHistory.push(null, "", returnUrl);
           }, pathname, search);
           return;
         }
@@ -2438,9 +2704,10 @@ export default function App() {
               ? "Yesterday"
               : `${Math.max(2, Math.round(hoursAgo / 24))} days ago`,
         lastOpenedTimestamp: Date.now() - hoursAgo * 3_600_000,
+        started: INITIAL_CHATS.some((seed) => seed.id === chat.id) || (chatMessages[chat.id]?.length ?? 0) > 0,
       };
     });
-  }, [chats, persistedChats, allConstellations, deletedChatIds]);
+  }, [chats, persistedChats, allConstellations, deletedChatIds, chatMessages]);
 
   const overviewConstellations: ProjectOverviewConstellation[] = useMemo(
     () => allConstellations
@@ -2514,6 +2781,8 @@ export default function App() {
 
   function expandGalaxyIntelligencePanel(options?: { force?: boolean }) {
     const force = options?.force === true;
+    // Phones (refined): the panel is a sheet, so it opens only when the user asks for it.
+    if (!force && phoneInspector) return;
     if (force) galaxyManualCollapseRef.current = false;
     if (!force && galaxyManualCollapseRef.current) return;
 
@@ -2582,50 +2851,12 @@ export default function App() {
     const eligible = workingAccessibleOverviewConstellations.filter((item) => item.projectId === projectId);
     const knowledge = resolveNewChatKnowledge(eligible, rememberedConstellationRef.current[projectId]);
     if (knowledge.kind === "use") {
-      handleNewChatCreate({ chatType: "constellation", projectId, constellationId: knowledge.constellation.id });
+      whenUnsavedNavigationAllows(() => handleNewChatCreate({ chatType: "constellation", projectId, constellationId: knowledge.constellation.id }));
       return;
     }
     setPendingNewChat({ projectId, draft: "" });
     setAppView("chat");
     setShowNewChatModal(true);
-  }
-
-  /**
-   * Composer "Project:" selector. Uses the app's own Project state: validates access, then
-   * shows that Project's last active accessible Chat (else an open one). With no Chat yet it
-   * follows the safe new-chat rule. Never moves a Chat between Projects.
-   */
-  function handleComposerSelectProject(projectId: string) {
-    if (projectId === activeData?.projectId) return;
-    if (!canAccessProject(projectId, projectMembershipsState, prototypeUserId)) {
-      toast.error(PROJECT_ACTION_DENIED_MESSAGE);
-      return;
-    }
-    const inProject = workingAccessibleChats.filter((c) => c.projectId === projectId);
-    const remembered = lastActiveChatByProjectRef.current[projectId];
-    const target = (remembered ? inProject.find((c) => c.id === remembered) : undefined)
-      ?? inProject.find((c) => !closedChatIds.has(c.id) && c.chatType === "constellation")
-      ?? inProject.find((c) => !closedChatIds.has(c.id))
-      ?? inProject[0];
-    if (target) {
-      activateChat(target.id);
-      return;
-    }
-    const eligible = workingAccessibleOverviewConstellations.filter((item) => item.projectId === projectId);
-    const knowledge = resolveNewChatKnowledge(eligible, rememberedConstellationRef.current[projectId]);
-    if (knowledge.kind === "use") {
-      handleNewChatCreate({ chatType: "constellation", projectId, constellationId: knowledge.constellation.id });
-      return;
-    }
-    if (knowledge.reason === "several-options") {
-      setPendingNewChat({ projectId, draft: "" });
-      setActiveProjectId(projectId);
-      setShowNewChatModal(true);
-      return;
-    }
-    const projectName = getProjectNameById(projectId, homeProjects) || "This Project";
-    toast.message(`${projectName} has no knowledge you can use yet.`);
-    handleOpenProjectOverview(projectId, "overview");
   }
 
   /**
@@ -2672,6 +2903,39 @@ export default function App() {
     setKnowledgeNotice({ chatId: created.id, kind: "from-galaxy", label: option.label, pending: true });
   }
 
+  /**
+   * Context picker. Same Project: the existing knowledge rule. Another Project:
+   * opens that Project's chat with the chosen knowledge (an existing one, else a new saved chat, as
+   * the Project switch does). The current chat and its unsent text stay in their own Project.
+   */
+  function handleComposerSelectContext(projectId: string, option: KnowledgeContextOption) {
+    if (projectId === activeData?.projectId) {
+      handleComposerSelectKnowledge(option);
+      return;
+    }
+    if (!canAccessProject(projectId, projectMembershipsState, prototypeUserId)) {
+      toast.error(PROJECT_ACTION_DENIED_MESSAGE);
+      return;
+    }
+    if (option.kind === "galaxy") {
+      activateChat(option.id);
+      return;
+    }
+    if (!assertConstellationUseAccess(projectId, option.id)) return;
+    rememberedConstellationRef.current[projectId] = option.id;
+    const matching = workingAccessibleChats.filter((c) =>
+      c.projectId === projectId && c.chatType === "constellation" && c.constellationId === option.id);
+    const remembered = lastActiveChatByProjectRef.current[projectId];
+    const target = (remembered ? matching.find((c) => c.id === remembered) : undefined)
+      ?? matching.find((c) => !closedChatIds.has(c.id))
+      ?? matching[0];
+    if (target) {
+      activateChat(target.id);
+      return;
+    }
+    handleNewChatCreate({ chatType: "constellation", projectId, constellationId: option.id }, "");
+  }
+
   function openChatFinder() {
     chatFinderOpenerRef.current = (typeof document !== "undefined" ? document.activeElement : null) as HTMLElement | null;
     setChatFinderOpen(true);
@@ -2710,12 +2974,14 @@ export default function App() {
         && (chatMessages[chat.id]?.length ?? 0) === 0
         && !(draftsByChatId[chat.id] ?? "").trim());
       if (reusable) {
-        if (!activateChat(reusable.id)) return;
-        rememberedConstellationRef.current[projectId] = constellationId;
-        if (draft) setChatDraft(reusable.id, draft);
+        whenUnsavedNavigationAllows(() => {
+          if (!activateChat(reusable.id)) return;
+          rememberedConstellationRef.current[projectId] = constellationId;
+          if (draft) setChatDraft(reusable.id, draft);
+        });
         return;
       }
-      handleNewChatCreate({ chatType: "constellation", projectId, constellationId }, draft);
+      whenUnsavedNavigationAllows(() => handleNewChatCreate({ chatType: "constellation", projectId, constellationId }, draft));
       return;
     }
     if (knowledge.reason === "several-options") {
@@ -2725,8 +2991,9 @@ export default function App() {
       return;
     }
     const projectName = getProjectNameById(projectId, homeProjects) || "This Project";
-    toast.message(`${projectName} has no Constellation you can chat with yet.`, {
-      description: draft ? "Your question is still here on Home." : undefined,
+    toast.message(`Add documents or data to ${projectName} first`, {
+      id: `add-knowledge-first-${projectId}`,
+      description: draft ? "Your question is still here on Home." : "Then you can ask questions about them.",
     });
   }
 
@@ -2738,6 +3005,12 @@ export default function App() {
    * Opens Home in one of its views. Each view is its own history entry at "/" (push), so Back
    * returns to the view the user actually came from; nothing is written when already there.
    */
+  /** The Projects page and All conversations have their own URLs (the existing pages). */
+  function homeBrowseUrl(browse: HomeBrowseMode) {
+    if (browse === "projects") return "/projects";
+    if (browse === "your-work") return "/conversations";
+    return "/";
+  }
   function navigateHomeView(browse: HomeBrowseMode) {
     setAppView("home");
     setHomeBrowseMode(browse);
@@ -2753,21 +3026,24 @@ export default function App() {
     setShowNewProjectModal(false);
     setHomeScrollRequest((value) => value + 1);
     if (typeof window !== "undefined") {
+      const url = homeBrowseUrl(browse);
       if (window.location.pathname === "/home" || window.location.pathname === "/home/") {
-        luxiaHistory.replace(homeHistoryState(browse), "", "/");
-      } else if (!isHomePath(window.location.pathname)) {
-        luxiaHistory.push(homeHistoryState(browse), "", "/");
+        luxiaHistory.replace(homeHistoryState(browse), "", url);
+      } else if (url !== "/" ? window.location.pathname !== url : !isHomePath(window.location.pathname)) {
+        luxiaHistory.push(homeHistoryState(browse), "", url);
       } else if (readHomeBrowseFromState(window.history.state) !== browse) {
-        luxiaHistory.push(homeHistoryState(browse), "", "/");
+        luxiaHistory.push(homeHistoryState(browse), "", url);
       }
     }
   }
 
   /** Sidebar / chrome navigation while create or capability-manage drafts are dirty. */
-  function whenUnsavedNavigationAllows(proceed: () => void) {
+  function whenUnsavedNavigationAllows(proceed: () => void, options?: { capsule?: boolean }) {
     runWithUnsavedNavigationGuard(constellationCreateGuardRef.current, () => {
       runWithUnsavedNavigationGuard(capabilityManageGuardRef.current, () => {
-        runWithUnsavedNavigationGuard(documentReviewGuardRef.current, proceed);
+        runWithUnsavedNavigationGuard(documentReviewGuardRef.current, () => {
+          runWithUnsavedNavigationGuard(options?.capsule === false ? null : capsuleGuardRef.current, proceed);
+        });
       });
     });
   }
@@ -4070,8 +4346,47 @@ export default function App() {
     )?.projectRole ?? null;
   }, [activeProjectId, activeChat, chats, projectMembershipsState, prototypeUserId]);
 
+  /**
+   * Each restart signs in as a new, isolated
+   * first-time demo user (a copy of the seeded first-time user, with no Projects or data), so the
+   * whole first-run journey starts again. Nothing is deleted or reloaded; the user from before the
+   * first restart is kept for "Return to original user".
+   */
+  const [demoReturnUserId, setDemoReturnUserId] = useState<string | null>(null);
+  function restartFirstTimeDemo() {
+    const template = organizationUsersState.find((user) => user.id === FIRST_TIME_DEMO_USER_ID);
+    if (!template) return;
+    const count = organizationUsersState.filter((user) => user.id.startsWith(CORE_UX_DEMO_USER_PREFIX)).length + 1;
+    const demoUser: OrganizationUser = {
+      ...template,
+      id: `${CORE_UX_DEMO_USER_PREFIX}${Date.now()}`,
+      name: `New demo user ${count}`,
+      email: `new-demo-user-${count}@example.test`,
+      jobTitle: "",
+      mobile: "",
+    };
+    const nextUsers = [...organizationUsersState, demoUser];
+    // Permission helpers read the runtime list: update it now so the first render already knows the user.
+    setOrganizationUsersRuntime(nextUsers);
+    setOrganizationUsersState(nextUsers);
+    if (!prototypeUserId.startsWith(CORE_UX_DEMO_USER_PREFIX)) setDemoReturnUserId(prototypeUserId);
+    setPrototypeCurrentUserId(demoUser.id);
+    setPrototypeUserId(demoUser.id);
+    setConstellationAccessBlock(null);
+    setGalaxyAccessBlock(null);
+    setMobileNavOpen(false);
+    navigateHomeView("overview");
+  }
+  function returnFromFirstTimeDemo() {
+    const target = demoReturnUserId;
+    if (!target) return;
+    setDemoReturnUserId(null);
+    handlePrototypeUserChange(target);
+    navigateHomeView("overview");
+  }
+
   function handlePrototypeUserChange(userId: string) {
-    if (!organizationUsersState.some((user) => user.id === userId && (user.status === "active" || user.id === FIRST_TIME_DEMO_USER_ID))) {
+    if (!organizationUsersState.some((user) => user.id === userId && (user.status === "active" || user.id === FIRST_TIME_DEMO_USER_ID || user.id.startsWith(CORE_UX_DEMO_USER_PREFIX)))) {
       return;
     }
     setPrototypeCurrentUserId(userId);
@@ -4391,24 +4706,31 @@ export default function App() {
     constellationId: string,
   ) {
     if (!guardConstellationDelete(projectId)) return;
+    removeConstellations(projectId, [constellationId]);
+    handleOpenConstellationsList(projectId);
+  }
+
+  /** Removes Constellations of one Project in a single state update (one or several, e.g. from the sidebar). */
+  function removeConstellations(projectId: string, constellationIds: readonly string[]) {
+    const ids = new Set(constellationIds);
+    setDeletedConstellationIds((prev) => new Set([...prev, ...ids]));
     const nextSettings = { ...constellationSettingsById };
-    delete nextSettings[constellationId];
-    const nextRuntime = runtimeConstellations.filter((item) => item.id !== constellationId);
-    const nextAll = allConstellations.filter((item) => item.id !== constellationId);
+    ids.forEach((id) => { delete nextSettings[id]; });
+    const nextRuntime = runtimeConstellations.filter((item) => !ids.has(item.id));
+    const nextAll = allConstellations.filter((item) => !ids.has(item.id));
 
     setConstellationSettingsById(nextSettings);
     setCapabilityBundlesById((prev) => {
       const next = { ...prev };
-      delete next[constellationId];
+      ids.forEach((id) => { delete next[id]; });
       return next;
     });
     setRuntimeConstellations(nextRuntime);
     syncHomeProjectDerivedCounts(projectId, {
       settingsById: nextSettings,
       constellations: nextAll,
-      omitConstellationIds: new Set([constellationId]),
+      omitConstellationIds: ids,
     });
-    handleOpenConstellationsList(projectId);
   }
 
   /**
@@ -4738,6 +5060,7 @@ export default function App() {
       next.delete(chat.id);
       return next;
     });
+    setOpenedChatIds((prev) => (prev.has(chat.id) ? prev : new Set([...prev, chat.id])));
     if (chat.projectId) {
       setActiveProjectId(chat.projectId);
       lastActiveChatByProjectRef.current[chat.projectId] = chat.id;
@@ -4749,12 +5072,34 @@ export default function App() {
     if (options?.syncUrl !== false) syncWorkspacePathForChat(chat, { replace: options?.replaceUrl });
   }
   focusChatRef.current = focusChat;
+  chatAccessRef.current = isChatWorkingAccessible;
 
   /**
    * Activate an existing (or seeded) Chat by id from any entry point: checks it was not
    * deleted, checks Project membership / Constellation use access, loads a seeded Chat if
    * needed, then focuses it. Returns false when blocked (nothing changes).
    */
+  /**
+   * A Project's Galaxy exists from the start, but it can only hold a
+   * conversation once the Project has knowledge this user can use. Until then every way into a Galaxy
+   * chat leads to the Project Overview, whose empty state shows how to add documents or data.
+   */
+  function galaxyNotReady(projectId: string): boolean {
+    return !workingAccessibleOverviewConstellations.some((item) => item.projectId === projectId);
+  }
+  /** One message for "nothing to answer from yet", wherever the user meets it. */
+  function toastAddKnowledgeFirst(projectId: string) {
+    const projectName = getProjectNameById(projectId, homeProjects) || "This Project";
+    toast.message(`Add documents or data to ${projectName} first`, {
+      id: `add-knowledge-first-${projectId}`,
+      description: "Then you can ask questions about them.",
+    });
+  }
+  function guideGalaxyToKnowledge(projectId: string) {
+    toastAddKnowledgeFirst(projectId);
+    handleOpenProjectOverview(projectId, "overview");
+  }
+
   function activateChat(chatId: string, options?: { syncUrl?: boolean; replaceUrl?: boolean }): boolean {
     if (deletedChatIds.has(chatId)) {
       toast.message("This chat was deleted.");
@@ -4776,6 +5121,10 @@ export default function App() {
     }
     if (chat.chatType === "galaxy" && chat.projectId && !canAccessProject(chat.projectId, projectMembershipsState, prototypeUserId)) {
       toast.error(PROJECT_ACTION_DENIED_MESSAGE);
+      return false;
+    }
+    if (chat.chatType === "galaxy" && chat.projectId && galaxyNotReady(chat.projectId)) {
+      guideGalaxyToKnowledge(chat.projectId);
       return false;
     }
     if (!ensureChatOpen(chatId)) return false;
@@ -5001,7 +5350,7 @@ export default function App() {
   }, [dismissedContinueKeys, primaryPreference, prototypeUserId, recentWork]);
 
   function handleToggleWorkPin(itemId: string) {
-    const item = recentWork.find((entry) => entry.id === itemId);
+    const item = (allConversationWork ?? recentWork).find((entry) => entry.id === itemId);
     if (!item) return;
     const key = workItemEntityKey(item);
     const nextOrder = togglePinnedEntityKey(pinnedEntityOrder, key);
@@ -5258,6 +5607,10 @@ export default function App() {
       return;
     }
 
+    if (galaxyNotReady(projectId)) {
+      guideGalaxyToKnowledge(projectId);
+      return;
+    }
     const galaxyChat = findGalaxyChatForProject(projectId, chats, homeProjects);
 
     // Projects without a seeded Galaxy record: create it (after the access check), then open it.
@@ -5504,6 +5857,16 @@ export default function App() {
   }
 
 
+  /**
+   * The name a chat answer may show for a connected Data Source. Using a Constellation needs only Project membership
+   * (existing rule), but a private Data Source's name is shown only to its owner or to users an Access Level grants
+   * access; everyone else sees "Private Data Source" (N-10).
+   */
+  function answerSourceLabel(source: { id: string; name: string; ownership: string }): string {
+    if (source.ownership !== "private") return source.name;
+    return resolveUserDataSourceAccess(prototypeUserId, source.id, accessLevelsState, dataSourcesState).permission ? source.name : "Private Data Source";
+  }
+
   function handleOpenConstellationFromProject(projectId: string, constellationId: string) {
     const constellation = allConstellations.find(
       (entry) => entry.id === constellationId && entry.projectId === projectId,
@@ -5532,6 +5895,9 @@ export default function App() {
     if (!created) return;
     focusChat(created);
   }
+
+  const createChatForConstellationRef = useRef(handleCreateChatForConstellation);
+  createChatForConstellationRef.current = handleCreateChatForConstellation;
 
   function handleOpenConstellationCreate(
     projectId: string,
@@ -5688,12 +6054,17 @@ export default function App() {
       settingsById: nextSettings,
       constellations: nextAll,
     });
-    toast.success("Constellation created.");
+    if (setupGuideActiveRef.current) {
+      // Expert layout: while guided setup is open its card announces the first Constellation and offers
+      // Start a chat (one message, one action), so no toast.
+    } else toast.success("Constellation created.", {
+      action: { label: "Start a chat", onClick: () => createChatForConstellationRef.current(projectId, id) },
+    });
     handleOpenConstellationSettings(projectId, id);
   }
 
-  function handleProjectNavSection(section: ProjectNavSection) {
-    const projectId = contextProjectId;
+  function handleProjectNavSection(section: ProjectNavSection, targetProjectId?: string) {
+    const projectId = targetProjectId ?? contextProjectId;
     if (!projectId) return;
 
     if (section === "overview") {
@@ -5927,6 +6298,11 @@ export default function App() {
   }
 
   function handleNewChatCreate(payload: NewChatPayload, draftOverride?: string) {
+    if (payload.chatType === "galaxy" && galaxyNotReady(payload.projectId)) {
+      setShowNewChatModal(false);
+      guideGalaxyToKnowledge(payload.projectId);
+      return;
+    }
     const created = createChatRecord(payload);
     if (!created) return;
     const id = created.id;
@@ -6002,7 +6378,8 @@ export default function App() {
     const candidates = sameProject.length > 0 ? sameProject : others;
     if (candidates.length === 0) return null;
     const after = candidates.find((c) => order.indexOf(c.id) > index);
-    return after ?? candidates[candidates.length - 1];
+    const before = candidates.filter((c) => order.indexOf(c.id) < index);
+    return before[before.length - 1] ?? after ?? null;
   }
 
   /** Close tab: hides the Chat from the open tabs; messages, knowledge and Galaxy state are kept. */
@@ -6013,7 +6390,7 @@ export default function App() {
     // Capsules are Project-scoped, so the next tab comes from the same Project (never another
     // Project). Closing the Project's LAST open tab shows that Project's Chats page instead of
     // an empty Chat view. A small toast offers Undo (reopens the same Chat).
-    const sameProjectOpen = openAccessibleChats.filter((c) => c.projectId === closing.projectId);
+    const sameProjectOpen = openAccessibleChats.filter((c) => c.projectId === closing.projectId && keepsTab(c));
     const isLastOpen = sameProjectOpen.filter((c) => c.id !== id).length === 0;
     if (activeChat === id && !isLastOpen) {
       const nextChat = nextOpenChatAfter(id, closing.projectId, sameProjectOpen);
@@ -6021,10 +6398,52 @@ export default function App() {
     }
     setClosedChatIds((prev) => new Set(prev).add(id));
     if (isLastOpen && closing.projectId) handleOpenChatsList(closing.projectId);
-    toast("Chat closed", {
+    toast("Tab closed. The chat is kept.", {
       id: "luxia-chat-closed",
       duration: 4000,
       action: { label: "Undo", onClick: () => { activateChat(id); } },
+    });
+  }
+
+  /** After deleting from a menu or dialog: keep focus on the page (active tab, else the page heading). */
+  function restoreFocusAfterRemoval() {
+    for (const delay of [80, 250, 500]) {
+      window.setTimeout(() => {
+        if (document.activeElement && document.activeElement !== document.body && document.contains(document.activeElement)) return;
+        const target = document.querySelector<HTMLElement>("[data-chat-tab][data-active] button")
+          ?? document.querySelector<HTMLElement>("[data-sidebar-chats] button")
+          ?? document.querySelector<HTMLElement>("h1");
+        if (!target) return;
+        if (target.tagName === "H1") {
+          if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+          target.setAttribute("data-focus-landing", "");
+        }
+        target.focus({ preventScroll: true });
+      }, delay);
+    }
+  }
+
+  /** Close other tabs: hides this Project's other unpinned tabs; nothing is deleted. */
+  function handleCloseOtherTabs(id: string) {
+    const keep = chats.find((c) => c.id === id);
+    if (!keep) return;
+    const closing = openAccessibleChats
+      .filter((c) => c.projectId === keep.projectId && c.id !== id && !c.pinned && keepsTab(c))
+      .map((c) => c.id);
+    if (closing.length === 0) return;
+    if (activeChat !== id) focusChat(keep);
+    setClosedChatIds((prev) => new Set([...prev, ...closing]));
+    toast(closing.length === 1 ? "1 tab closed. The chat is kept." : `${closing.length} tabs closed. The chats are kept.`, {
+      id: "luxia-chat-closed",
+      duration: 5000,
+      action: {
+        label: "Undo",
+        onClick: () => setClosedChatIds((prev) => {
+          const next = new Set(prev);
+          for (const chatId of closing) next.delete(chatId);
+          return next;
+        }),
+      },
     });
   }
 
@@ -6048,8 +6467,9 @@ export default function App() {
       return;
     }
     if (workingAccessibleChats.filter((c) => c.id !== id).length === 0) return;
-    if (activeChat === id) {
-      const sameProjectOpen = openAccessibleChats.filter((c) => c.projectId === target.projectId);
+    // Only a Chat that is on screen hands over to another one; deleting from Home or any other page stays there.
+    if (activeChat === id && appView === "chat") {
+      const sameProjectOpen = openAccessibleChats.filter((c) => c.projectId === target.projectId && keepsTab(c));
       const nextChat = nextOpenChatAfter(id, target.projectId, sameProjectOpen)
         ?? workingAccessibleChats.find((c) => c.id !== id && c.projectId === target.projectId);
       if (nextChat) focusChat(nextChat);
@@ -6092,7 +6512,7 @@ export default function App() {
   /**
    * [chats bulk delete] Delete several Chats after ONE confirmation, with the single-delete rules for each
    * id: only Chats the user may delete (never a Galaxy), never the last accessible Chat, open tabs close,
-   * and an active Chat falls back like a single delete. Returns the ids that were NOT deleted.
+   * and an active Chat on screen falls back like a single delete. Returns the ids that were NOT deleted.
    */
   function handleDeleteChats(ids: string[]): string[] {
     const allowed = ids.filter((id) => canDeleteChat(id));
@@ -6101,8 +6521,8 @@ export default function App() {
     if (allowed.length === 0) return ids;
     if (workingAccessibleChats.filter((c) => !removing.has(c.id)).length === 0) return ids;
     const active = activeChat ? chats.find((c) => c.id === activeChat) : undefined;
-    if (active && removing.has(active.id)) {
-      const sameProjectOpen = openAccessibleChats.filter((c) => c.projectId === active.projectId && (c.id === active.id || !removing.has(c.id)));
+    if (active && removing.has(active.id) && appView === "chat") {
+      const sameProjectOpen = openAccessibleChats.filter((c) => c.projectId === active.projectId && (c.id === active.id || !removing.has(c.id)) && keepsTab(c));
       const nextChat = nextOpenChatAfter(active.id, active.projectId, sameProjectOpen)
         ?? workingAccessibleChats.find((c) => !removing.has(c.id) && c.projectId === active.projectId);
       if (nextChat && !removing.has(nextChat.id)) focusChat(nextChat);
@@ -6371,7 +6791,7 @@ export default function App() {
         : undefined;
       const chatSources = (constellationRecord?.connectedSources ?? []).map((source) => ({
         id: `${aid}-${source.id}`,
-        label: source.name,
+        label: answerSourceLabel(source),
       }));
       setChatMessages(p => ({
         ...p,
@@ -6479,7 +6899,7 @@ export default function App() {
     };
     const accessibleSources = (matchedRecord?.connectedSources ?? []).map((source) => ({
       id: `src-${source.id}`,
-      label: source.name,
+      label: answerSourceLabel(source),
       description:
         `${source.type === "pdf" ? "PDF" : source.type === "csv" ? "CSV" : "Database"} · ${
           source.ownership === "organizational" ? "Organizational" : "Private"
@@ -6500,7 +6920,8 @@ export default function App() {
     }));
 
     galaxyManualCollapseRef.current = false;
-    expandGalaxyIntelligencePanel({ force: true });
+    // Phones (refined): the panel is a sheet the user opens; asking a question does not cover the chat.
+    if (!phoneInspector) expandGalaxyIntelligencePanel({ force: true });
 
     const baseGalaxy: GalaxyRoutingMeta = {
       projectName,
@@ -6690,7 +7111,7 @@ export default function App() {
     const signal = activeGalaxySession.expandSignal;
     if (signal > galaxyExpandSignalSeenRef.current) {
       galaxyExpandSignalSeenRef.current = signal;
-      expandGalaxyIntelligencePanel({ force: true });
+      if (!phoneInspector) expandGalaxyIntelligencePanel({ force: true });
       return;
     }
 
@@ -7005,7 +7426,9 @@ export default function App() {
    */
   const homeProjectChatCounts = useMemo(() => {
     const counts: Record<string, number> = {};
+    // A Chat nobody started is not counted (same rule as the sidebar).
     for (const chat of overviewChats) {
+      if (chat.started === false) continue;
       const accessible = isWorkingChatAccessible({
         chatType: chat.chatSource === "galaxy" ? "galaxy" : "constellation",
         projectId: chat.projectId,
@@ -7027,8 +7450,11 @@ export default function App() {
 
   const sidebarProjectChats = useMemo(() => {
     if (!contextProjectId || !contextProjectMembership) return [];
+    // A Chat created with the Project but never used is not listed or
+    // counted as a conversation (it stays a real resource and is reused by New Chat).
     return overviewChats
       .filter((chat) => chat.projectId === contextProjectId)
+      .filter((chat) => chat.started !== false)
       .filter((chat) => isWorkingChatAccessible({
         chatType: chat.chatSource === "galaxy" ? "galaxy" : "constellation",
         projectId: chat.projectId,
@@ -7050,8 +7476,10 @@ export default function App() {
         constellationId: chat.constellationId,
         lastOpenedTimestamp: chat.lastOpenedTimestamp,
         pinned: chats.find((item) => item.id === chat.id)?.pinned,
+        draft: Boolean((draftsByChatId[chat.id] ?? "").trim()),
       }));
   }, [
+    draftsByChatId,
     contextProjectId,
     contextProjectMembership,
     overviewChats,
@@ -7146,12 +7574,6 @@ export default function App() {
     }));
   }, [contextProjectId, contextProjectMembership, pipelinesState]);
 
-  const sidebarPipelineCount = useMemo(() => {
-    if (!contextProjectId || !contextProjectMembership) return 0;
-    if (!canViewProjectPipelines()) return 0;
-    return getVisiblePipelineCountForProject(contextProjectId, pipelinesState);
-  }, [contextProjectId, contextProjectMembership, pipelinesState]);
-
   useEffect(() => {
     setDashboardFocusOutputId(null);
     setDashboardViewResetKey((value) => value + 1);
@@ -7173,6 +7595,33 @@ export default function App() {
       constellationSettingsById,
     ],
   );
+  // All conversations lists every conversation this
+  // user can open — the recent work first, then every other saved, accessible Chat or Galaxy conversation.
+  // The Home "Continue where you left off" tile keeps the recent subset.
+  const allConversationWork = useMemo<HomeRecentWorkItem[] | undefined>(() => {
+    const listed = new Set(recentWork.map((item) => item.chatId));
+    const extra = workingAccessibleChats
+      .filter((chat) => !chat.draft && !listed.has(chat.id) && !deletedChatIds.has(chat.id))
+      .filter((chat) => Boolean(getActiveProjectMembership(chat.projectId, projectMembershipsState, prototypeUserId)))
+      .filter((chat) => homeProjects.some((project) => project.id === chat.projectId && project.status !== "archived"))
+      .map((chat): HomeRecentWorkItem => {
+        const constellation = chat.constellationId ? allConstellations.find((entry) => entry.id === chat.constellationId) : undefined;
+        return {
+          id: `work-all-${chat.id}`,
+          title: chat.label,
+          kind: chat.chatType === "galaxy" ? "galaxySession" : "chat",
+          projectId: chat.projectId,
+          chatId: chat.id,
+          conversationId: chat.id,
+          constellationId: chat.chatType === "galaxy" ? undefined : chat.constellationId,
+          constellationName: chat.chatType === "galaxy" ? undefined : constellation?.label,
+          constellationSource: chat.chatType === "galaxy" ? undefined : constellation?.type,
+          updatedAt: "",
+          isPinned: Boolean(chat.pinned),
+        };
+      });
+    return [...recentWork, ...extra];
+  }, [recentWork, workingAccessibleChats, deletedChatIds, projectMembershipsState, prototypeUserId, allConstellations, homeProjects]);
 
   /**
    * Leaving a draft without sending: its unsent text goes back to the Chat it came from (where it
@@ -7405,6 +7854,365 @@ export default function App() {
     })),
     [sidebarSwitchableProjects, workingAccessibleOverviewConstellations],
   );
+  // Every accessible Project with
+  // its conversations across Ask Luxia, Galaxy and Constellation chats. Built from the existing stores; opening
+  // uses the existing handlers, so Chat Tabs stay in sync.
+  const [pendingAskDeleteId, setPendingAskDeleteId] = useState<string | null>(null);
+  // Sidebar resource management: one rename dialog and the bulk confirmations, reusing the
+  // existing handlers and rules (renameChat, handleRenameProject, the Ask Luxia store, handleDeleteChats,
+  // handleDeleteProject with its guard).
+  const [sidebarRename, setSidebarRename] = useState<{ kind: "project" | "chat" | "ask" | "dashboard"; id: string; value: string; error: string | null } | null>(null);
+  const [pendingBulkDashboardDelete, setPendingBulkDashboardDelete] = useState<{ ids: string[]; done: (failedIds: string[]) => void } | null>(null);
+  const [pendingBulkConstellationDelete, setPendingBulkConstellationDelete] = useState<{ projectId: string; ids: string[]; done: (failedIds: string[]) => void } | null>(null);
+  const [pendingBulkConversationDelete, setPendingBulkConversationDelete] = useState<{ keys: string[]; done: (failedKeys: string[]) => void } | null>(null);
+  const [pendingBulkProjectDelete, setPendingBulkProjectDelete] = useState<{ ids: string[]; skipped: string[]; done: (failedIds: string[]) => void } | null>(null);
+  // Pinned chats in the Primary Sidebar: the user's order (per user; prototype storage only). Project chats keep
+  // their existing pin flag; Ask Luxia conversations are pinned through this list alone.
+  const chatPinOrderKey = `luxia-sidebar-unified:v1:${prototypeUserId}:pinned-chat-order`;
+  const [chatPinOrder, setChatPinOrder] = useState<string[]>(() => readStoredIdList(chatPinOrderKey));
+  const chatPinOrderKeyRef = useRef(chatPinOrderKey);
+  useEffect(() => {
+    if (chatPinOrderKeyRef.current === chatPinOrderKey) return;
+    chatPinOrderKeyRef.current = chatPinOrderKey;
+    setChatPinOrder(readStoredIdList(chatPinOrderKey));
+  }, [chatPinOrderKey]);
+  const writeChatPinOrder = (next: string[]) => {
+    setChatPinOrder(next);
+    try { window.localStorage.setItem(chatPinOrderKey, JSON.stringify(next)); } catch { /* prototype only */ }
+  };
+  // Project visit order, remembered per user (the Projects panel's Recently opened group).
+  const projectVisitsKey = `luxia-sidebar-unified:v1:${prototypeUserId}:project-visits`;
+  const [projectVisits, setProjectVisits] = useState<string[]>(() => readStoredIdList(projectVisitsKey));
+  const projectVisitsKeyRef = useRef(projectVisitsKey);
+  useEffect(() => {
+    if (projectVisitsKeyRef.current === projectVisitsKey) return;
+    projectVisitsKeyRef.current = projectVisitsKey;
+    const stored = readStoredIdList(projectVisitsKey);
+    setProjectVisits(stored);
+  }, [projectVisitsKey]);
+  // When each Project was last opened (per user; prototype storage only): orders Recent Activity with chats.
+  const projectVisitTimesKey = `luxia-sidebar-unified:v1:${prototypeUserId}:project-visit-times`;
+  const readVisitTimes = (key: string): Record<string, number> => {
+    try { const parsed = JSON.parse(window.localStorage.getItem(key) ?? "{}"); return parsed && typeof parsed === "object" ? parsed : {}; } catch { return {}; }
+  };
+  const [projectVisitTimes, setProjectVisitTimes] = useState<Record<string, number>>(() => readVisitTimes(projectVisitTimesKey));
+  const projectVisitTimesKeyRef = useRef(projectVisitTimesKey);
+  useEffect(() => {
+    if (projectVisitTimesKeyRef.current === projectVisitTimesKey) return;
+    projectVisitTimesKeyRef.current = projectVisitTimesKey;
+    setProjectVisitTimes(readVisitTimes(projectVisitTimesKey));
+  }, [projectVisitTimesKey]);
+  useEffect(() => {
+    if (!contextProjectId) return;
+    setProjectVisits((prev) => {
+      if (prev[0] === contextProjectId) return prev;
+      const next = [contextProjectId, ...prev.filter((projectId) => projectId !== contextProjectId)].slice(0, 30);
+      try { window.localStorage.setItem(projectVisitsKey, JSON.stringify(next)); } catch { /* prototype only */ }
+      return next;
+    });
+  }, [contextProjectId, projectVisitsKey]);
+  // A Project counts as opened on its own pages; opening one of its chats counts as opening that chat.
+  const onProjectPage = Boolean(contextProjectId) && appView !== "chat";
+  useEffect(() => {
+    if (!onProjectPage || !contextProjectId) return;
+    setProjectVisitTimes((prev) => {
+      const next = { ...prev, [contextProjectId]: Date.now() };
+      try { window.localStorage.setItem(projectVisitTimesKey, JSON.stringify(next)); } catch { /* prototype only */ }
+      return next;
+    });
+  }, [contextProjectId, onProjectPage, projectVisitTimesKey]);
+  // When each chat was last opened by this user, however it was opened (sidebar, tab, link, reload); prototype
+  // storage only. Feeds Recent Activity; Home's own recency is unchanged.
+  const chatOpenTimesKey = `luxia-sidebar-unified:v1:${prototypeUserId}:chat-open-times`;
+  const [chatOpenTimes, setChatOpenTimes] = useState<Record<string, number>>(() => readVisitTimes(chatOpenTimesKey));
+  const chatOpenTimesKeyRef = useRef(chatOpenTimesKey);
+  useEffect(() => {
+    if (chatOpenTimesKeyRef.current === chatOpenTimesKey) return;
+    chatOpenTimesKeyRef.current = chatOpenTimesKey;
+    setChatOpenTimes(readVisitTimes(chatOpenTimesKey));
+  }, [chatOpenTimesKey]);
+  useEffect(() => {
+    if (appView !== "chat" || !activeChat) return;
+    setChatOpenTimes((prev) => {
+      const next = { ...prev, [activeChat]: Date.now() };
+      try { window.localStorage.setItem(chatOpenTimesKey, JSON.stringify(next)); } catch { /* prototype only */ }
+      return next;
+    });
+  }, [activeChat, appView, chatOpenTimesKey]);
+  const sidebarAskLuxia = useLuxiaAiConversations(prototypeUserId);
+  // Ask Luxia conversations count as opened on the Luxia AI page, and on Home when the user opens or starts one
+  // there (not on every Home visit that merely shows the last conversation). Same store as the chats above.
+  const askOpenedRef = useRef<string | null>(sidebarAskLuxia.homeConversationId);
+  useEffect(() => {
+    const askId = sidebarAskLuxia.homeConversationId;
+    if (!askId) { askOpenedRef.current = askId; return; }
+    const opened = appView === "luxia-ai" || (appView === "home" && askOpenedRef.current !== askId);
+    askOpenedRef.current = askId;
+    if (!opened) return;
+    setChatOpenTimes((prev) => {
+      const next = { ...prev, [`ask:${askId}`]: Date.now() };
+      try { window.localStorage.setItem(chatOpenTimesKey, JSON.stringify(next)); } catch { /* prototype only */ }
+      return next;
+    });
+  }, [appView, sidebarAskLuxia.homeConversationId, chatOpenTimesKey]);
+  // Owner decision (13 Dec 2026): selecting a Project as a destination always opens its Overview, from every
+  // entry point. Work is resumed only from an explicit chat or resource (Recent chats, Find a chat, Chats panel,
+  // Home Continue, chat tabs, direct links). The former "last place" memory is no longer read or written.
+  // The last Project this user worked in (shown in the switcher while no Project is current).
+  const sidebarLastProject = (() => {
+    const lastId = projectVisits.find((projectId) => accessibleHomeProjects.some((project) => project.id === projectId && project.status !== "archived"));
+    const lastProject = lastId ? accessibleHomeProjects.find((project) => project.id === lastId) : undefined;
+    if (!lastProject) return null;
+    const membership = getActiveProjectMembership(lastProject.id, projectMembershipsState, prototypeUserId);
+    const galaxyReady = Boolean(membership) && overviewConstellations.some((item) => {
+      if (item.projectId !== lastProject.id) return false;
+      const record = constellationSettingsById[item.id] ?? getConstellationSettingsRecord(item.id);
+      return evaluateConstellationUseAccess({
+        userId: prototypeUserId,
+        projectRole: membership!.projectRole,
+        membershipStatus: membership!.status,
+        connectedSourceIds: record?.connectedSources.map((source) => source.id) ?? [],
+        accessLevels: accessLevelsState,
+        dataSources: dataSourcesState,
+      }).available;
+    });
+    return { id: lastProject.id, label: lastProject.name, showGalaxy: Boolean(membership), galaxyReady };
+  })();
+  const sidebarWorkspace: SidebarWorkspace = (() => {
+    const started = (chat: Chat) => INITIAL_CHATS.some((seed) => seed.id === chat.id) || (chatMessages[chat.id]?.length ?? 0) > 0;
+    const saved = workingAccessibleChats.filter((chat) => !chat.draft);
+    const projects = accessibleHomeProjects.filter((project) => project.status !== "archived");
+    const projectName = new Map(projects.map((project) => [project.id, project.name]));
+    const seededOrder = new Map(recentWork.map((item, index) => [item.chatId, index]));
+    const projectChats = saved
+      .filter((chat) => projectName.has(chat.projectId) && started(chat))
+      .map((chat) => ({
+        key: `chat:${chat.id}`,
+        id: chat.id,
+        title: chat.label,
+        kind: (chat.chatType === "galaxy" ? "galaxy" : "constellation") as "galaxy" | "constellation",
+        projectId: chat.projectId,
+        projectName: projectName.get(chat.projectId),
+        pinned: Boolean(chat.pinned),
+        at: chatActivityAt[chat.id] ?? 0,
+        order: seededOrder.get(chat.id) ?? Number.MAX_SAFE_INTEGER,
+      }));
+    const askPins = new Set(chatPinOrder.filter((key) => key.startsWith("ask:")));
+    const asks = sidebarAskLuxia.conversations.map((conversation) => ({
+      key: `ask:${conversation.id}`,
+      id: conversation.id,
+      title: conversation.title,
+      kind: "ask" as const,
+      projectId: undefined,
+      projectName: undefined,
+      at: conversation.updatedAt,
+      order: Number.MAX_SAFE_INTEGER,
+      pinned: askPins.has(`ask:${conversation.id}`),
+    }));
+    // Activity with a real time first (newest first), then seeded demo Chats in their existing order.
+    const activityRank = new Map([...projectChats, ...asks]
+      .sort((a, b) => (b.at - a.at) || (a.order - b.order))
+      .map((item, index) => [item.key, index]));
+    const activityAt = new Map([...projectChats, ...asks].map((item) => [item.key, item.at]));
+    const lastOpenedAt = new Map(overviewChats.map((chat) => [chat.id, chat.lastOpenedTimestamp]));
+    const orderedProjects = projects.slice().sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+    // The Chats collection: every conversation this user can open, most recent activity first.
+    const constellationName = new Map(allConstellations.map((entry) => [entry.id, entry.label]));
+    const conversations: SidebarConversation[] = [
+      ...saved.filter((chat) => projectName.has(chat.projectId)).map((chat) => ({
+        key: `chat:${chat.id}`,
+        id: chat.id,
+        title: chat.label,
+        kind: (chat.chatType === "galaxy" ? "galaxy" : "constellation") as "galaxy" | "constellation",
+        projectId: chat.projectId,
+        projectName: projectName.get(chat.projectId),
+        detail: chat.chatType === "galaxy" ? undefined : (chat.constellationId ? constellationName.get(chat.constellationId) : undefined),
+        at: activityAt.get(`chat:${chat.id}`) || lastOpenedAt.get(chat.id) || undefined,
+        pinned: Boolean(chat.pinned),
+        draft: Boolean((draftsByChatId[chat.id] ?? "").trim()),
+      })),
+      ...asks.map(({ key, id, title, kind, at, pinned }) => ({ key, id, title, kind, at: at || undefined, pinned })),
+    ].sort((a, b) => (activityRank.get(a.key) ?? Number.MAX_SAFE_INTEGER) - (activityRank.get(b.key) ?? Number.MAX_SAFE_INTEGER) || a.title.localeCompare(b.title, undefined, { numeric: true }));
+    // Pinned chats in the user's order; a chat pinned elsewhere (a Chat Tab, Home) joins at the end.
+    const pinnedConversations = conversations.filter((item) => item.pinned);
+    // Never by activity: chats pinned elsewhere follow the existing pin order (when each was pinned).
+    const pinRank = new Map(chatPinOrder.map((key, index) => [key, index]));
+    const entityRank = new Map(pinnedEntityOrder.map((key, index) => [key.replace(/^galaxy:/, "chat:"), index]));
+    const pinnedChats = pinnedConversations
+      .slice()
+      .sort((a, b) => (pinRank.get(a.key) ?? Number.MAX_SAFE_INTEGER) - (pinRank.get(b.key) ?? Number.MAX_SAFE_INTEGER)
+        || (entityRank.get(a.key) ?? Number.MAX_SAFE_INTEGER) - (entityRank.get(b.key) ?? Number.MAX_SAFE_INTEGER)
+        || a.title.localeCompare(b.title, undefined, { numeric: true }));
+    // Recent Activity: Projects and chats (Project, Galaxy and Ask Luxia) ordered only by when THIS user last opened
+    // them (per-user access history in prototype storage; never creation or modification dates, never other users'
+    // activity). Built only from accessible, non-deleted items, so a removed or unauthorized resource never appears.
+    // Constellations, Dashboards, Vidgets, Pipelines, Data Sources and Tools are not included.
+    const recentActivity: SidebarActivity[] = [
+      ...orderedProjects.filter((project) => projectVisitTimes[project.id]).map((project) => ({ key: `project:${project.id}`, type: "project" as const, id: project.id, title: project.name, at: projectVisitTimes[project.id] })),
+      ...conversations.map((item) => ({ key: item.key, type: "chat" as const, id: item.id, title: item.title, chatKind: item.kind, projectName: item.projectName, at: chatOpenTimes[item.kind === "ask" ? `ask:${item.id}` : item.id] ?? 0 })).filter((item) => item.at > 0),
+    ].sort((a, b) => b.at - a.at).slice(0, 6).map(({ at: _at, ...item }) => item);
+    return {
+      projects: orderedProjects.map((project) => ({ id: project.id, name: project.name, role: project.viewerProjectRole ?? undefined })),
+      // Search: the Constellations this user can open (the same access rules as Home), in active Projects only.
+      constellations: workingAccessibleOverviewConstellations
+        .filter((item) => projectName.has(item.projectId))
+        .map((item) => ({ id: item.id, label: item.label, projectId: item.projectId, projectName: projectName.get(item.projectId) })),
+      onOpenConstellation: (projectId, constellationId) => whenUnsavedNavigationAllows(() => handleOpenConstellationFromProject(projectId, constellationId)),
+      conversations,
+      pinnedChats,
+      recentActivity,
+      recentProjectIds: projectVisits,
+      pinnedProjectIds,
+      storageScope: prototypeUserId,
+      activeChatId: appView === "chat" ? activeChat : null,
+      activeAskId: appView === "home" || appView === "luxia-ai" ? sidebarAskLuxia.homeConversationId : null,
+      allChatsActive: appView === "home" && homeBrowseMode === "your-work",
+      projectsPageActive: appView === "home" && (homeBrowseMode === "projects" || homeBrowseMode === "pinned-projects"),
+      onAllProjects: () => whenUnsavedNavigationAllows(() => navigateHomeView("projects")),
+      canCreateProject: canCreateProject(prototypeUserId),
+      onOpenProject: (projectId) => whenUnsavedNavigationAllows(() => handleOpenProjectOverview(projectId, "overview")),
+      onOpenChat: (chatId) => whenUnsavedNavigationAllows(() => handleSelectChat(chatId)),
+      onOpenAsk: (conversationId) => whenUnsavedNavigationAllows(() => handleOpenLuxiaAi(conversationId)),
+      onNewProject: () => setShowNewProjectModal(true),
+      onNewChat: () => (showProjectContext && contextProjectId
+        // Inside a Project the new chat stays in that Project (the Project's own New Chat rules); the
+        // leave guard asks when the chat is created, not when the Create Chat form opens.
+        ? whenUnsavedNavigationAllows(() => handleNewChatFromProject(contextProjectId), { capsule: false })
+        : whenUnsavedNavigationAllows(() => {
+        // Elsewhere: a fresh Ask Luxia box on Home, with the unified context selector.
+        setHomeLuxiaAiConversation(prototypeUserId, null);
+        navigateHomeView("overview");
+        window.setTimeout(() => document.querySelector<HTMLTextAreaElement>("[data-home-ask-composer] textarea")?.focus(), 120);
+      })),
+      onAllChats: () => whenUnsavedNavigationAllows(() => navigateHomeView("your-work")),
+      onTogglePinProject: (projectId) => handleToggleProjectPin(projectId),
+      onTogglePinChat: (item) => {
+        const key = `${item.kind === "ask" ? "ask" : "chat"}:${item.id}`;
+        const wasPinned = item.kind === "ask"
+          ? chatPinOrder.includes(key)
+          : Boolean(workingAccessibleChats.find((chat) => chat.id === item.id)?.pinned);
+        if (item.kind !== "ask") handleChatPin(item.id);
+        writeChatPinOrder(wasPinned ? chatPinOrder.filter((entry) => entry !== key) : [...chatPinOrder.filter((entry) => entry !== key), key]);
+      },
+      onSetChatsPinned: (items, pinned) => {
+        let order = chatPinOrder;
+        for (const item of items) {
+          const key = `${item.kind === "ask" ? "ask" : "chat"}:${item.id}`;
+          const isPinned = item.kind === "ask" ? order.includes(key) : Boolean(workingAccessibleChats.find((chat) => chat.id === item.id)?.pinned);
+          if (isPinned === pinned) continue;
+          if (item.kind !== "ask") handleChatPin(item.id);
+          order = pinned ? [...order.filter((entry) => entry !== key), key] : order.filter((entry) => entry !== key);
+        }
+        writeChatPinOrder(order);
+      },
+      onSetProjectsPinned: (projectIds, pinned) => {
+        const active = new Set(homeProjects.filter((project) => project.status !== "archived").map((project) => project.id));
+        const next = pinned
+          ? [...pinnedProjectIds, ...projectIds.filter((id) => active.has(id) && !pinnedProjectIds.includes(id))]
+          : pinnedProjectIds.filter((id) => !projectIds.includes(id));
+        setPinnedProjectIds(next);
+        writePinnedProjectIds(prototypeUserId, next);
+        setHomeProjects((prev) => prev.map((project) => (projectIds.includes(project.id) ? { ...project, isPinned: next.includes(project.id) } : project)));
+      },
+      projectPermissions: (projectId) => ({
+        rename: userCanConfigureProject(projectId),
+        archive: userCanArchiveProject(projectId),
+        delete: userCanDeleteProject(projectId),
+      }),
+      onRenameProject: (projectId) => {
+        const project = homeProjects.find((entry) => entry.id === projectId);
+        if (project && userCanConfigureProject(projectId)) setSidebarRename({ kind: "project", id: projectId, value: project.name, error: null });
+      },
+      onArchiveProject: (projectId) => { if (userCanArchiveProject(projectId)) requestArchiveProject(projectId); },
+      onDeleteProject: (projectId) => { if (userCanDeleteProject(projectId)) requestDeleteProject(projectId); },
+      onDeleteProjects: (projectIds, done) => {
+        const ids = projectIds.filter((id) => userCanDeleteProject(id));
+        if (ids.length === 0) { toast.error(PROJECT_ACTION_DENIED_MESSAGE); return; }
+        setPendingBulkProjectDelete({ ids, skipped: projectIds.filter((id) => !ids.includes(id)), done });
+      },
+      canRenameConversation: (item) => item.kind !== "galaxy",
+      onRenameConversation: (item) => {
+        if (item.kind === "ask") {
+          const conversation = sidebarAskLuxia.conversations.find((entry) => entry.id === item.id);
+          if (conversation) setSidebarRename({ kind: "ask", id: item.id, value: conversation.title, error: null });
+          return;
+        }
+        const chat = workingAccessibleChats.find((entry) => entry.id === item.id);
+        if (chat && chat.chatType !== "galaxy") setSidebarRename({ kind: "chat", id: item.id, value: chat.label, error: null });
+      },
+      onDeleteConversations: (keys, done) => setPendingBulkConversationDelete({ keys, done }),
+      dashboardPermissions: (dashboardId) => {
+        const dashboard = contextProjectId ? listProjectDashboards(contextProjectId).find((item) => item.id === dashboardId) : undefined;
+        const input = { projectRole: contextProjectMembership?.projectRole, dashboardOwnerId: dashboard?.createdByUserId ?? "", currentUserId: prototypeUserId };
+        return { rename: Boolean(dashboard) && canRenameDashboard(input), delete: Boolean(dashboard) && canDeleteDashboard(input) };
+      },
+      onRenameDashboard: (dashboardId) => {
+        const dashboard = contextProjectId ? listProjectDashboards(contextProjectId).find((item) => item.id === dashboardId) : undefined;
+        if (dashboard) setSidebarRename({ kind: "dashboard", id: dashboardId, value: dashboard.name, error: null });
+      },
+      onDeleteDashboards: (dashboardIds, done) => setPendingBulkDashboardDelete({ ids: dashboardIds, done }),
+      canDeleteConstellations: canDeleteConstellation(contextProjectMembership?.projectRole),
+      onDeleteConstellations: (constellationIds, done) => { if (contextProjectId) setPendingBulkConstellationDelete({ projectId: contextProjectId, ids: constellationIds, done }); },
+      canDeleteConversation: (item) => (item.kind === "ask"
+        ? true
+        : canDeleteChat(item.id) && workingAccessibleChats.some((chat) => chat.id !== item.id)),
+      onDeleteConversation: (item) => {
+        if (item.kind === "ask") setPendingAskDeleteId(item.id);
+        else setPendingDeleteChatId(item.id);
+      },
+    };
+  })();
+  /** Picker: member Projects with their usable knowledge count. */
+  const composerPickerProjects: HomeProjectCard[] = useMemo(
+    () => accessibleHomeProjects.flatMap((project) => {
+      const option = composerProjectOptions.find((entry) => entry.id === project.id);
+      return option ? [{ ...project, constellationCount: option.knowledgeCount }] : [];
+    }),
+    [accessibleHomeProjects, composerProjectOptions],
+  );
+  // Guided setup: facts come from the real workspace; progress is mock (prototype).
+  const setupFacts = useMemo(() => ({
+    userName: prototypeUser.name,
+    hasProject: accessibleHomeProjects.some((project) => project.status !== "archived"),
+    canCreateProject: canCreateProject(prototypeUserId),
+    usableKnowledge: workingAccessibleOverviewConstellations.length > 0,
+    canAddKnowledge: accessibleHomeProjects.some((project) => project.status !== "archived" && canCreateConstellation(project.viewerProjectRole)),
+    knowledgeProjectName: accessibleHomeProjects.find((project) => project.status !== "archived" && canCreateConstellation(project.viewerProjectRole))?.name ?? null,
+    askedQuestion: workingAccessibleChats.some((chat) => (chatMessages[chat.id] ?? []).some((message) => message.role === "user")),
+  }), [prototypeUser, accessibleHomeProjects, prototypeUserId, workingAccessibleOverviewConstellations, workingAccessibleChats, chatMessages]);
+  useEffect(() => {
+    publishSetupEnv({
+      userId: prototypeUserId,
+      facts: setupFacts,
+      view: appView,
+      actions: {
+        goHome: () => handleNavigateHome(),
+        openNewProject: () => setShowNewProjectModal(true),
+        openProject: (purpose) => {
+          const projectId = purpose === "question"
+            ? workingAccessibleOverviewConstellations[0]?.projectId
+            : accessibleHomeProjects.find((project) => project.status !== "archived" && canCreateConstellation(project.viewerProjectRole))?.id;
+          if (projectId) handleOpenProjectOverview(projectId);
+          else if (purpose === "knowledge") toast.message("A Project Owner or Manager adds knowledge.");
+        },
+        addKnowledge: () => {
+          const target = accessibleHomeProjects.find((project) => project.status !== "archived" && canCreateConstellation(project.viewerProjectRole));
+          if (target) handleOpenConstellationCreate(target.id);
+          else toast.message("A Project Owner or Manager adds knowledge.");
+        },
+        askFirstQuestion: () => {
+          // On a Constellation's settings page (just created): a chat with that Constellation.
+          if (appView === "constellation-settings" && activeProjectId && settingsConstellationId
+            && workingAccessibleOverviewConstellations.some((item) => item.id === settingsConstellationId)) {
+            handleCreateChatForConstellation(activeProjectId, settingsConstellationId);
+            return;
+          }
+          const first = workingAccessibleOverviewConstellations[0];
+          if (first) handleNewChatFromProject(first.projectId);
+        },
+      },
+    });
+  }); // eslint-disable-line react-hooks/exhaustive-deps
   /** Composer context: knowledge of the ACTIVE Chat's Project that the user can use. */
   const composerKnowledgeOptions: KnowledgeContextOption[] = useMemo(
     () => knowledgeOptionsFor(activeData?.projectId),
@@ -7564,6 +8372,11 @@ export default function App() {
   }
 
   function sendHomeProjectChat(projectId: string) {
+    // The question stays in the box; the user is told what is needed first.
+    if (galaxyNotReady(projectId)) {
+      toastAddKnowledgeFirst(projectId);
+      return;
+    }
     const current = resolveHomeSession(projectId);
     const text = current.draft.trim();
     if (!text || !current.knowledge) return;
@@ -7599,6 +8412,10 @@ export default function App() {
 
   /** Open the SAME chat in the full Chat (no duplicate, nothing sent; the draft goes along). */
   function openHomeChatInFullChat(projectId: string) {
+    if (galaxyNotReady(projectId)) {
+      guideGalaxyToKnowledge(projectId);
+      return;
+    }
     const current = resolveHomeSession(projectId);
     const chat = ensureHomeChat(projectId);
     if (!chat) return;
@@ -7665,8 +8482,10 @@ export default function App() {
     if (!projectId) return [];
     const options: KnowledgeContextOption[] = [];
     const galaxyChat = findGalaxyChatForProject(projectId, chats, homeProjects);
-    if (galaxyChat && galaxyChat.projectId === projectId && !deletedChatIds.has(galaxyChat.id) && isChatWorkingAccessible(galaxyChat)) {
-      options.push({ kind: "galaxy", id: galaxyChat.id, label: "Galaxy" });
+    // The Galaxy is offered as a context only once it can answer (see galaxyNotReady).
+    if (galaxyChat && galaxyChat.projectId === projectId && !deletedChatIds.has(galaxyChat.id) && isChatWorkingAccessible(galaxyChat) && !galaxyNotReady(projectId)) {
+      // Galaxy keeps its name; the description says what it means in everyday words.
+      options.push({ kind: "galaxy", id: galaxyChat.id, label: "Galaxy", description: "All your knowledge · opens the Galaxy chat" });
     }
     for (const item of workingAccessibleOverviewConstellations) {
       if (item.projectId !== projectId) continue;
@@ -7759,26 +8578,12 @@ export default function App() {
     const chat = chats.find((item) => item.id === activeChat);
     if (!chat) return;
     if (isChatWorkingAccessible(chat)) return;
-    // Prefer an open Chat in the same Project; keep Project, Chat, URL and view consistent.
-    const fallback = openAccessibleChats.find((item) => item.projectId === chat.projectId)
-      ?? openAccessibleChats[0]
-      ?? workingAccessibleChats[0];
-    if (fallback) {
-      focusChat(fallback, { replaceUrl: true });
-      return;
-    }
-    const projectId = chat.projectId;
-    if (canAccessProject(projectId, projectMembershipsState, prototypeUserId)) {
-      handleOpenProjectOverview(projectId, "overview");
-      return;
-    }
-    handleNavigateHome();
+    // Never swap in another chat: the Project's Chats page (if still a member) or Home, with a notice.
+    leaveUnavailableChatRef.current(chat.projectId);
   }, [
     appView,
     activeChat,
     chats,
-    workingAccessibleChats,
-    openAccessibleChats,
     projectMembershipsState,
     prototypeUserId,
     accessLevelsState,
@@ -7787,6 +8592,29 @@ export default function App() {
   ]);
 
   // External shared review: no LeftNav / Project membership required (prototype).
+  /**
+   * One readiness rule for every way into a Galaxy conversation, including
+   * links, Back/Forward, a reload, Chat Tabs and switching Projects. A Galaxy whose Project has no usable
+   * knowledge is never shown as ready: before paint, the Project Overview (which says what to add) replaces
+   * the Galaxy address in history, with the same message as every other entry point.
+   */
+  const notReadyGalaxyProjectId = appView === "chat" && activeData?.chatType === "galaxy" && activeData.projectId
+    && galaxyNotReady(activeData.projectId)
+    ? activeData.projectId
+    : null;
+  useLayoutEffect(() => {
+    if (!notReadyGalaxyProjectId) return;
+    // After the toast host has subscribed (on a first load the redirect runs before it).
+    window.setTimeout(() => toastAddKnowledgeFirst(notReadyGalaxyProjectId), 0);
+    if (typeof window !== "undefined") {
+      luxiaHistory.replace({ luxiaView: "project", projectId: notReadyGalaxyProjectId }, "", getProjectPath(notReadyGalaxyProjectId));
+    }
+    setActiveProjectId(notReadyGalaxyProjectId);
+    setProjectBrowseMode("overview");
+    setAppView("project");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notReadyGalaxyProjectId]);
+
   if (appView === "shared-review" && sharedReviewShareId) {
     return (
       <>
@@ -7846,14 +8674,16 @@ export default function App() {
   /** The Project Chat / Galaxy tab strip: one element, placed by the connected-tabs experiment flag. */
   const chatTabBar = (
     <ChatTabBar
-      chats={projectOpenChats} activeId={activeChat}
+      chats={projectOpenChats.filter((chat) => keepsTab(chat) || chat.id === activeChat)} activeId={activeChat}
       galaxyTabLabel="galaxy"
-      onSelect={handleSelectChat} onNew={handleNewChatInProject}
-      onClose={handleCloseChat}
+      onSelect={(id) => whenUnsavedNavigationAllows(() => handleSelectChat(id))}
+      onNew={handleNewChatInProject}
+      onClose={(id) => (id === activeChat ? whenUnsavedNavigationAllows(() => handleCloseChat(id)) : handleCloseChat(id))}
       onPin={handleChatPin}
       onRename={(id, label) => renameChat(id, label)}
       projects={homeProjects}
       constellations={allConstellations}
+      onCloseOthers={(id) => whenUnsavedNavigationAllows(() => handleCloseOtherTabs(id))}
     />
   );
 
@@ -7861,6 +8691,7 @@ export default function App() {
     <div
       className="flex h-dvh max-h-dvh overflow-hidden"
       style={{ background: activeData?.chatType === "galaxy" ? "#FAFAFC" : "#FAFDFF" }}
+      data-refined-phone={phoneInspector ? "" : undefined}
     >
       <MfaInAppNudge
         open={mfaNudgeOpen && Boolean(mfaNudgeEmail)}
@@ -7894,7 +8725,10 @@ export default function App() {
           <PanelLeftOpen size={18} strokeWidth={1.9} aria-hidden />
         </button>
       ) : null}
+
       <LeftNav
+        workspace={sidebarWorkspace}
+        workspaceLastProject={sidebarLastProject}
         collapsed={leftNavCollapsed}
         onToggleCollapsed={handleLeftNavToggle}
         isMobileDrawer={isMobileNav}
@@ -7941,11 +8775,7 @@ export default function App() {
         projectVidgets={sidebarProjectVidgets}
         projectPipelines={sidebarProjectPipelines}
         switchableProjects={sidebarSwitchableProjects}
-        chatTotalCount={sidebarProjectChats.length}
         constellationTotalCount={sidebarProjectConstellations.length}
-        dashboardTotalCount={sidebarProjectDashboards.length}
-        vidgetTotalCount={sidebarProjectVidgets.length}
-        pipelineTotalCount={sidebarPipelineCount}
         onHomeClick={() => whenUnsavedNavigationAllows(handleNavigateHome)}
         onOrganizationUsersClick={() => whenUnsavedNavigationAllows(handleOpenOrganizationUsers)}
         onAccessLevelsClick={() => whenUnsavedNavigationAllows(handleOpenAccessLevels)}
@@ -7955,17 +8785,11 @@ export default function App() {
         exploreActive={appView === "explore"}
         exploreUnreadCount={exploreFeed.state.hideIndicator ? 0 : exploreFeed.important.length}
         onExploreClick={() => whenUnsavedNavigationAllows(() => handleOpenExplore())}
-        onProjectSectionClick={(section) => {
-          whenUnsavedNavigationAllows(() => handleProjectNavSection(section));
-        }}
-        onSwitchProject={(projectId) => {
-          whenUnsavedNavigationAllows(() => {
-            handleOpenProjectOverview(projectId, "overview");
-          });
+        onProjectSectionClick={(section, projectId) => {
+          whenUnsavedNavigationAllows(() => handleProjectNavSection(section, projectId));
         }}
         onOpenChat={(chatId) => whenUnsavedNavigationAllows(() => handleSelectChat(chatId))}
         canDeleteChat={canDeleteChat}
-        onRequestDeleteChat={(chatId) => setPendingDeleteChatId(chatId)}
         onRequestDeleteChats={(chatIds, done) => setPendingBulkChatDelete({ ids: chatIds, done })} // [chats bulk delete]
         onOpenConstellation={(projectId, constellationId) => {
           whenUnsavedNavigationAllows(() => {
@@ -7986,7 +8810,6 @@ export default function App() {
           });
         }}
         prototypeUser={prototypeUser}
-        prototypeProjectRole={prototypeProjectRole}
         activeProjectLabel={
           activeProjectId
             ? getProjectNameById(activeProjectId, homeProjects)
@@ -7994,6 +8817,12 @@ export default function App() {
         }
         prototypeUsers={prototypeUsersForDemo}
         onPrototypeUserChange={handlePrototypeUserChange}
+        onReplaySetup={() => { whenUnsavedNavigationAllows(() => { handleNavigateHome(); replaySetup(); }); }}
+        prototypeDemo={{
+          onRestart: restartFirstTimeDemo,
+          returnName: demoReturnUserId ? organizationUsersState.find((user) => user.id === demoReturnUserId)?.name ?? "original user" : null,
+          onReturn: returnFromFirstTimeDemo,
+        }}
         onSettingsClick={() => {
           whenUnsavedNavigationAllows(() => handleOpenAccountSettings("profile"));
         }}
@@ -8015,6 +8844,7 @@ export default function App() {
               canRunVerifaiReview={homeCanRunVerifaiReview}
               projects={accessibleHomeProjects}
               recentWork={recentWork}
+              allConversationWork={allConversationWork}
               pinnedProjectIds={pinnedProjectIds}
               pinnedEntityOrder={pinnedEntityOrder}
               primaryPreference={primaryPreference}
@@ -8045,6 +8875,13 @@ export default function App() {
               onOpenGalaxySettings={handleOpenGalaxySettingsFromOverview}
               onOpenChat={handleOpenChatFromHome}
               onOpenConstellation={handleOpenConstellationFromProject}
+              unifiedSearch={sidebarWorkspace ? {
+                chats: sidebarWorkspace.conversations,
+                projects: sidebarWorkspace.projects,
+                constellations: sidebarWorkspace.constellations,
+                onOpenAsk: sidebarWorkspace.onOpenAsk,
+                onSeeAll: (query) => window.dispatchEvent(new CustomEvent(OPEN_WORKSPACE_SEARCH_EVENT, { detail: { query } })),
+              } : undefined}
               searchConstellations={workingAccessibleOverviewConstellations.map((item) => ({
                 id: item.id,
                 label: item.label,
@@ -8162,6 +8999,8 @@ export default function App() {
                 onBack={() => handleOpenProjectOverview(activeProjectId, "overview")}
                 onOpenChat={handleOpenChatFromHome}
                 onNewChat={() => handleNewChatFromProject(activeProjectId)}
+                canDeleteChat={canDeleteChat}
+                onDeleteChats={(chatIds, done) => setPendingBulkChatDelete({ ids: chatIds, done })}
               />
             ) : projectBrowseMode === "activity" && activeProjectId && projectActivityNavigationContext ? (
               <ActivityLibrary
@@ -8175,11 +9014,17 @@ export default function App() {
               />
             ) : (
               <ProjectOverviewPage
+                coreUx={activeProjectId ? {
+                  totalConstellations: overviewConstellations.filter((item) => item.projectId === activeProjectId).length,
+                } : undefined}
                 projectId={activeProjectId}
-                projects={homeProjects}
+                // Every action on the Overview uses the viewer's membership role (Galaxy
+                // settings included), the same source as Add Constellation and Create Vidget.
+                projects={homeProjects.map((project) => (project.id === activeProjectId ? { ...project, viewerProjectRole: projectRoleFor(project.id) ?? project.viewerProjectRole } : project))}
                 galaxyNameById={galaxyNameById}
                 galaxyInstructionById={galaxyInstructionById}
-                chats={workingAccessibleOverviewChats}
+                // The Chats page lists the same conversations as the sidebar and Overview.
+                chats={workingAccessibleOverviewChats.filter((chat) => chat.started !== false)}
                 constellations={workingAccessibleOverviewConstellations}
                 initialBrowseMode="overview"
                 onBrowseModeChange={setProjectBrowseMode}
@@ -8480,6 +9325,7 @@ export default function App() {
               return (
                 <ConstellationSettingsPage
                   record={settingsPageRecord}
+                  sourceDisplayName={answerSourceLabel}
                   unavailable={settingsUnavailable || !settingsRecord}
                   unavailableReason="This Constellation settings view is unavailable."
                   activeSection={settingsSection}
@@ -9469,12 +10315,23 @@ export default function App() {
                 )
                 : undefined
             }
-            onNavigateHome={handleNavigateHome}
-            onOpenProject={handleOpenProjectFromHome}
-            onOpenConstellation={handleOpenConstellationFromProject}
+            onNavigateHome={() => whenUnsavedNavigationAllows(handleNavigateHome)}
+            onOpenProject={(...args: Parameters<typeof handleOpenProjectFromHome>) =>
+              whenUnsavedNavigationAllows(() => handleOpenProjectFromHome(...args))}
+            onOpenConstellation={(...args: Parameters<typeof handleOpenConstellationFromProject>) =>
+              whenUnsavedNavigationAllows(() => handleOpenConstellationFromProject(...args))}
             onRenameChat={(name) => renameChat(activeChat, name)}
             onDeleteChat={() => handleDeleteChat(activeChat)}
-            leadingAction={
+            deleteLabel="Delete chat…"
+            settingsInMenu={phoneInspector}
+            hideDelete={!(canDeleteChat(activeChat) && workingAccessibleChats.some((chat) => chat.id !== activeChat))}
+            settingsLabel={!canAdministerProjectConfiguration(prototypeUserId, prototypeProjectRole)
+              && (activeData?.chatType === "galaxy" || !canEditConstellationKnowledge(prototypeProjectRole))
+              ? "View settings" : undefined}
+            leadingAction={phoneInspector ? (
+              // Phone: the Knowledge (or Galaxy) button sits in the header's action row, early in the focus order.
+              <span ref={setPhoneActionsSlot} className="inline-flex" data-phone-actions-slot="" />
+            ) :
               !SHOW_FIND_CHATS_HEADER_ACTION || (chatHeaderCompact && activeData?.chatType !== "galaxy") ? undefined : (
                 <Button
                   type="button"
@@ -9495,17 +10352,17 @@ export default function App() {
               : []}
             onOpenGalaxySettings={
               activeData?.chatType === "galaxy" && activeData.projectId
-                ? () => handleOpenGalaxySettingsFromOverview(activeData.projectId)
+                ? () => whenUnsavedNavigationAllows(() => handleOpenGalaxySettingsFromOverview(activeData.projectId))
                 : undefined
             }
             onOpenConstellationSettings={
               activeData?.chatType === "constellation"
                 && activeData.projectId
                 && activeData.constellationId
-                ? () => handleOpenConstellationSettings(
+                ? () => whenUnsavedNavigationAllows(() => handleOpenConstellationSettings(
                   activeData.projectId,
                   activeData.constellationId!,
-                )
+                ))
                 : undefined
             }
             // [connected-tabs experiment] with the experiment on, the strip sits above the workspace instead.
@@ -9534,7 +10391,7 @@ export default function App() {
                       onPrompt={handleSend}
                     />
                   )
-                  : <EmptyState onPrompt={handleSend} />)
+                  : <EmptyState onPrompt={handleSend} knowledgeName={activeData?.chatType === "constellation" ? activeConstellation?.label : undefined} />)
                 : <VerifaiChatActionsContext.Provider value={verifaiChatActions}>
                   <DateSeparator label="Today" />
                   {messages.map(msg =>
@@ -9558,6 +10415,8 @@ export default function App() {
                         />
                   )}
                   {knowledgeNotice?.chatId === activeChat ? <KnowledgeChangeNotice notice={knowledgeNotice} /> : null}
+                  {/* The guided setup's completion note appears here, in the conversation flow. */}
+                  <div data-core-ux-completion-slot="" className="empty:hidden" />
                   <div ref={messagesEndRef} className="h-2 flex-shrink-0" aria-hidden="true" />
                 </VerifaiChatActionsContext.Provider>}
             </div>
@@ -9566,16 +10425,20 @@ export default function App() {
               placeholder={activeVerifaiFollowUp ? "Ask a follow-up question…" : "Ask something"}
               tools={activeData?.projectId ? composerTools : undefined}
               onSelectTool={(id) => { if (id === VERIFAI_COMMAND.id) openVerifai(activeChat); }}
+              inlineContext={phoneInspector && viewportWidth < 600 && activeData?.chatType !== "galaxy"}
               contextControls={activeData?.projectId ? (
-                <ComposerContextRow
-                  projects={composerProjectOptions}
+                <UnifiedContextControl
+                  projects={composerPickerProjects}
                   projectId={activeData.projectId}
-                  onSelectProject={(projectId) => whenUnsavedNavigationAllows(() => handleComposerSelectProject(projectId))}
-                  knowledge={composerKnowledgeOptions}
-                  knowledgeId={activeData.chatType === "galaxy" ? activeData.id : activeData.constellationId ?? null}
-                  onSelectKnowledge={handleComposerSelectKnowledge}
+                  projectName={getProjectNameById(activeData.projectId, homeProjects) || "Project"}
+                  knowledge={composerKnowledgeOptions.find((o) => o.id === (activeData.chatType === "galaxy" ? activeData.id : activeData.constellationId)) ?? null}
+                  knowledgeOptionsFor={knowledgeOptionsFor}
                   hasMessages={messages.length > 0}
+                  hasDraft={Boolean((draftsByChatId[activeChat] ?? "").trim())}
                   chatLabel={activeData.chatType === "galaxy" ? "Galaxy" : activeData.label}
+                  canAddKnowledge={(projectId) => canCreateConstellation(composerPickerProjects.find((p) => p.id === projectId)?.viewerProjectRole)}
+                  onAddKnowledge={(projectId) => whenUnsavedNavigationAllows(() => handleOpenConstellationsList(projectId))}
+                  onCommit={(projectId, option) => (whenUnsavedNavigationAllows(() => handleComposerSelectContext(projectId, option)))}
                 />
               ) : undefined}
               language={language} onLanguageChange={setLanguage}
@@ -9642,7 +10505,7 @@ export default function App() {
             </div>
             </ConnectedWorkspaceColumn>
 
-          {activeData?.chatType === "galaxy" && activeGalaxySession ? (
+          {phoneInspectorSheet(activeData?.chatType === "galaxy" && activeGalaxySession ? (
             <div
               className="flex h-full min-h-0 flex-shrink-0 flex-col self-stretch overflow-hidden"
               style={{
@@ -9659,8 +10522,9 @@ export default function App() {
               ) : (
                 <GalaxyActivityPanel
                   key={activeData.id}
+                  constellationCount={workingAccessibleOverviewConstellations.filter((item) => item.projectId === activeData.projectId).length}
                   session={activeGalaxySession}
-                  width={clampedGalaxyWidth}
+                  width={phoneInspector ? Math.max(0, viewportWidth - GALAXY_OUTER_CHROME) : clampedGalaxyWidth}
                   routeOptions={galaxyRouteOptions}
                   pendingManual={pendingManual}
                   instructionValue={galaxyInstructionById[activeChat]}
@@ -9729,7 +10593,7 @@ export default function App() {
               key={`${activeData?.id ?? "chat"}-${activeConstellation.id}`}
               width={clampedInspectorWidth}
               onResizeStart={handleSidebarResizeStart}
-              collapsed={sidebarCollapsed}
+              collapsed={phoneInspector ? false : sidebarCollapsed}
               onCollapse={handleInspectorCollapseToggle}
               constellation={activeConstellation}
               allConstellations={allConstellations.filter((item) =>
@@ -9737,14 +10601,9 @@ export default function App() {
                 || item.id === activeConstellation.id,
               )}
               onConstellationChange={handleConstellationChange}
-              knowledgeOptions={activeData?.projectId ? composerKnowledgeOptions : undefined}
-              onSelectKnowledge={handleComposerSelectKnowledge}
-              knowledgeHasMessages={messages.length > 0}
-              knowledgeChatLabel={activeData?.label}
+              answersFromHeading={Boolean(activeData?.projectId)}
+              navigationGuardRef={capsuleGuardRef}
               knowledgeProjectName={getProjectNameById(activeData?.projectId, homeProjects) || undefined}
-              onOpenConstellationSettings={(projectId, constellationId) =>
-                handleOpenConstellationSettings(projectId, constellationId, "general")
-              }
               projectId={activeData?.projectId ?? homeProjects[0]?.id ?? "project-01"}
               allowConstellationChange={activeData?.chatType === "constellation"}
               isGalaxyChat={false}
@@ -9793,7 +10652,7 @@ export default function App() {
                 handleCommitChatCrawler(activeConstellation.id, next)
               }
             />
-          )}
+          ), Boolean(activeData?.chatType === "galaxy" && activeGalaxySession))}
           </div>
         </div>
         )}
@@ -9823,7 +10682,161 @@ export default function App() {
             open
             entityName={name}
             onClose={() => setPendingDeleteChatId(null)}
-            onDelete={() => handleDeleteChat(pendingDeleteChatId)}
+            onDelete={() => {
+              handleDeleteChat(pendingDeleteChatId);
+              restoreFocusAfterRemoval();
+            }}
+          />
+        );
+      })() : null}
+      {pendingAskDeleteId ? (() => {
+        const target = sidebarAskLuxia.conversations.find((conversation) => conversation.id === pendingAskDeleteId);
+        return (
+          <DeleteChatDialog
+            open
+            entityName={target?.title ?? "this conversation"}
+            entityType="conversation"
+            onClose={() => setPendingAskDeleteId(null)}
+            onDelete={() => {
+              deleteLuxiaAiConversation(prototypeUserId, pendingAskDeleteId);
+              toast("Conversation deleted", { id: "luxia-ask-deleted" });
+              restoreFocusAfterRemoval();
+            }}
+          />
+        );
+      })() : null}
+      {sidebarRename ? (
+        <LuxiaAiRenameDialog
+          open
+          autoFocus
+          title={sidebarRename.kind === "project" ? "Rename Project" : sidebarRename.kind === "chat" ? "Rename chat" : sidebarRename.kind === "dashboard" ? "Rename Dashboard" : "Rename conversation"}
+          value={sidebarRename.value}
+          error={sidebarRename.error}
+          onChange={(value) => setSidebarRename((current) => (current ? { ...current, value, error: null } : current))}
+          onCancel={() => setSidebarRename(null)}
+          onConfirm={() => {
+            const { kind, id, value } = sidebarRename;
+            const name = value.trim();
+            if (!name) return;
+            if (kind === "project") {
+              if (!userCanConfigureProject(id)) { toast.error(PROJECT_ACTION_DENIED_MESSAGE); setSidebarRename(null); return; }
+              handleRenameProject(id, name);
+            } else if (kind === "ask") {
+              renameLuxiaAiConversation(prototypeUserId, id, name);
+            } else if (kind === "dashboard") {
+              const dashboard = getProjectDashboard(id);
+              if (!dashboard || !canRenameDashboard({ projectRole: projectRoleFor(dashboard.projectId), dashboardOwnerId: dashboard.createdByUserId, currentUserId: prototypeUserId })) { toast.error(PROJECT_ACTION_DENIED_MESSAGE); setSidebarRename(null); return; }
+              renameProjectDashboard(id, name);
+            } else {
+              const error = renameChat(id, name);
+              if (error) { setSidebarRename((current) => (current ? { ...current, error } : current)); return; }
+            }
+            setSidebarRename(null);
+          }}
+        />
+      ) : null}
+      {pendingBulkConversationDelete ? (() => { // one confirmation for chats and Ask Luxia conversations together
+        const n = pendingBulkConversationDelete.keys.length;
+        return (
+          <DeleteChatDialog
+            open
+            entityName={`${n} ${n === 1 ? "conversation" : "conversations"}`}
+            title={`Delete ${n} ${n === 1 ? "conversation" : "conversations"}?`}
+            description={<p>This action cannot be undone.</p>}
+            confirmLabel="Delete"
+            onClose={() => setPendingBulkConversationDelete(null)}
+            onDelete={() => {
+              const { keys, done } = pendingBulkConversationDelete;
+              const askIds = keys.filter((key) => key.startsWith("ask:")).map((key) => key.slice(4));
+              const chatIds = keys.filter((key) => key.startsWith("chat:")).map((key) => key.slice(5)).filter((id) => canDeleteChat(id));
+              const blocked = keys.filter((key) => key.startsWith("chat:") && !chatIds.includes(key.slice(5)));
+              const failedChats = chatIds.length ? handleDeleteChats(chatIds) : [];
+              if (askIds.length) deleteLuxiaAiConversations(prototypeUserId, askIds);
+              const failed = [...blocked, ...failedChats.map((id) => `chat:${id}`)];
+              const deleted = keys.length - failed.length;
+              if (deleted > 0) toast(`${deleted} ${deleted === 1 ? "conversation" : "conversations"} deleted`, { id: "chats-bulk-deleted" });
+              if (failed.length > 0) toast.error(`${failed.length} ${failed.length === 1 ? "conversation" : "conversations"} couldn't be deleted`, { id: "chats-bulk-failed" });
+              done(failed);
+            }}
+          />
+        );
+      })() : null}
+      {pendingBulkDashboardDelete ? (() => { // Dashboards: each checked again against the Dashboard rules
+        const n = pendingBulkDashboardDelete.ids.length;
+        return (
+          <DeleteChatDialog
+            open
+            entityName={`${n} ${n === 1 ? "Dashboard" : "Dashboards"}`}
+            title={`Delete ${n} ${n === 1 ? "Dashboard" : "Dashboards"}?`}
+            description={<p>Saved outputs stay in the Project. This action cannot be undone.</p>}
+            confirmLabel="Delete"
+            onClose={() => setPendingBulkDashboardDelete(null)}
+            onDelete={() => {
+              const { ids, done } = pendingBulkDashboardDelete;
+              const failed = ids.filter((id) => {
+                const dashboard = getProjectDashboard(id);
+                if (!dashboard || !canDeleteDashboard({ projectRole: projectRoleFor(dashboard.projectId), dashboardOwnerId: dashboard.createdByUserId, currentUserId: prototypeUserId })) return true;
+                return !deleteProjectDashboard(id);
+              });
+              const deleted = ids.length - failed.length;
+              if (deleted > 0) toast(`${deleted} ${deleted === 1 ? "Dashboard" : "Dashboards"} deleted`, { id: "dashboards-bulk-deleted" });
+              if (failed.length > 0) toast.error(PROJECT_ACTION_DENIED_MESSAGE, { id: "dashboards-bulk-failed" });
+              done(failed);
+            }}
+          />
+        );
+      })() : null}
+      {pendingBulkConstellationDelete ? (() => { // Constellations: Owner / Manager only (guardConstellationDelete)
+        const n = pendingBulkConstellationDelete.ids.length;
+        const names = pendingBulkConstellationDelete.ids.map((id) => allConstellations.find((item) => item.id === id)?.label).filter(Boolean).join(", ");
+        return (
+          <DeleteChatDialog
+            open
+            entityName={`${n} ${n === 1 ? "Constellation" : "Constellations"}`}
+            title={`Delete ${n} ${n === 1 ? "Constellation" : "Constellations"}?`}
+            // The approved Constellation delete wording (Settings page), for one or several.
+            description={<p>{names}. {n === 1 ? DESTRUCTIVE_CONFIRM.constellationDelete.description : "This permanently removes the Constellations and their configuration. Connected Data Sources will not be deleted."}</p>}
+            confirmLabel="Delete"
+            onClose={() => setPendingBulkConstellationDelete(null)}
+            onDelete={() => {
+              const { projectId, ids, done } = pendingBulkConstellationDelete;
+              if (!guardConstellationDelete(projectId)) { done(ids); return; }
+              removeConstellations(projectId, ids);
+              if ((appView === "constellation-settings" || appView === "constellation-create") && settingsConstellationId && ids.includes(settingsConstellationId)) handleOpenConstellationsList(projectId);
+              toast(`${ids.length} ${ids.length === 1 ? "Constellation" : "Constellations"} deleted`, { id: "constellations-bulk-deleted" });
+              done([]);
+            }}
+          />
+        );
+      })() : null}
+      {pendingBulkProjectDelete ? (() => { // Projects: only those this user may delete (Project Owner) are ever sent
+        const n = pendingBulkProjectDelete.ids.length;
+        const names = pendingBulkProjectDelete.ids.map((id) => homeProjects.find((project) => project.id === id)?.name).filter(Boolean).join(", ");
+        return (
+          <DeleteChatDialog
+            open
+            entityName={`${n} ${n === 1 ? "Project" : "Projects"}`}
+            title={`Delete ${n} ${n === 1 ? "Project" : "Projects"}?`}
+            description={<>
+              <p>{names}. Their chats, Constellations and settings are deleted too. This action cannot be undone.</p>
+              {pendingBulkProjectDelete.skipped.length ? <p className="mt-2">{pendingBulkProjectDelete.skipped.length} selected {pendingBulkProjectDelete.skipped.length === 1 ? "Project stays" : "Projects stay"}: only a Project Owner can delete a Project.</p> : null}
+            </>}
+            confirmLabel="Delete"
+            onClose={() => setPendingBulkProjectDelete(null)}
+            onDelete={() => {
+              const { ids, skipped, done } = pendingBulkProjectDelete;
+              const failed = ids.filter((id) => !userCanDeleteProject(id));
+              const deletedIds = ids.filter((id) => !failed.includes(id));
+              deletedIds.forEach((id) => handleDeleteProject(id));
+              // One pin update for the whole selection (each single delete reads the same pin list).
+              const nextPins = pinnedProjectIds.filter((id) => !deletedIds.includes(id));
+              setPinnedProjectIds(nextPins);
+              writePinnedProjectIds(prototypeUserId, nextPins);
+              const deleted = ids.length - failed.length;
+              if (deleted > 0) toast(`${deleted} ${deleted === 1 ? "Project" : "Projects"} deleted`, { id: "projects-bulk-deleted" });
+              if (failed.length > 0) toast.error(PROJECT_ACTION_DENIED_MESSAGE, { id: "projects-bulk-failed" });
+              done([...failed, ...skipped]);
+            }}
           />
         );
       })() : null}
@@ -9847,7 +10860,7 @@ export default function App() {
       ) : null}
       {showNewChatModal && (
         <NewChatModal
-          onCreate={handleNewChatCreate}
+          onCreate={(payload: NewChatPayload, draftOverride?: string) => whenUnsavedNavigationAllows(() => handleNewChatCreate(payload, draftOverride))}
           onClose={() => {
             setShowNewChatModal(false);
             setPendingNewChat(null);
@@ -10045,13 +11058,18 @@ export default function App() {
         onCreate={handleCreateVidgetSubmit}
       />
       <Toaster richColors closeButton position="top-right" />
+      <GuidedStepLayer />
       <ProjectAssistantHost
         projectId={contextProjectId}
         projectName={contextProjectLabel ?? "Project"}
         constellations={projectAssistantConstellations}
         // Ask Navigator helps navigate a Project (Project Overview and other Project pages);
         // it is not offered inside the Chat environment (Constellation or Galaxy Chat).
-        visible={showProjectContext && appView !== "chat"}
+        // not over Create Constellation, where the floating button sat on
+        // top of the form's Continue / Create action.
+        // not offered while the Project has no knowledge it could answer from.
+        visible={showProjectContext && appView !== "chat" && appView !== "constellation-create"
+          && projectAssistantConstellations.length !== 0}
         open={projectAssistantOpen}
         onOpenChange={setProjectAssistantOpen}
         messages={projectAssistantMessages}

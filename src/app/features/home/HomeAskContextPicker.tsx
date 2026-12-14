@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronLeft, CircleAlert, X } from "lucide-react";
 import { Popover, PopoverAnchor, PopoverContent } from "@/app/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/app/components/ui/command";
@@ -39,8 +39,15 @@ export function HomeAskContextPicker({
   canAddKnowledge,
   onAddKnowledge,
   onCommit,
+  guidance,
+  general,
+  side = "bottom",
+  anchorSelector,
+  knowledgeOnly = false,
   children,
 }: {
+  /** Inside a chat: only the knowledge of this Project (no "Change Project" step). */
+  knowledgeOnly?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Where the picker opens: the Project list, or the active Project's knowledge. */
@@ -50,13 +57,25 @@ export function HomeAskContextPicker({
   /** The Project currently in context (null in general Ask Luxia). */
   activeProjectId: string | null;
   activeKnowledgeId: string | null;
-  projectChat: (projectId: string) => HomeProjectChatController | null;
+  projectChat: (projectId: string) => Pick<HomeProjectChatController, "projectId" | "options" | "messageCount" | "chatLabel"> | null;
   canAddKnowledge: (projectId: string) => boolean;
   onAddKnowledge?: (projectId: string) => void;
   onCommit: (projectId: string, option: KnowledgeContextOption) => void;
+  /** Optional explanatory text above the knowledge list. */
+  guidance?: (projectId: string, hasMessages: boolean) => ReactNode;
+  /** Optional first row in step 1 for general Ask Luxia (no Project). */
+  general?: { label: string; description: string; selected: boolean; onSelect: () => void };
+  side?: "top" | "bottom";
+  /** Anchor to this element (the context control) instead of the whole composer. */
+  anchorSelector?: string;
   /** The anchor the picker opens against (the composer). */
   children: ReactNode;
 }) {
+  const virtualAnchor = useMemo(() => ({
+    current: anchorSelector
+      ? { getBoundingClientRect: () => (document.querySelector(anchorSelector) ?? document.body).getBoundingClientRect() }
+      : null,
+  }), [anchorSelector, open]); // eslint-disable-line react-hooks/exhaustive-deps
   const [step, setStep] = useState<HomeAskPickerStep>(initialStep);
   const [projectId, setProjectId] = useState<string | null>(activeProjectId);
   // Each opening starts where the caller asked (a fresh "Ask Project" never preselects a Project).
@@ -73,7 +92,10 @@ export function HomeAskContextPicker({
       .filter((entry): entry is HomeProjectCard => Boolean(entry))
       .slice(0, 3)
     : [];
-  const rest = recent.length > 0 ? projects.filter((entry) => !recent.includes(entry)) : projects;
+  const rest = (recent.length > 0 ? projects.filter((entry) => !recent.includes(entry)) : projects)
+    // Projects that cannot answer yet stay listed (with how to add knowledge) but come last.
+    .slice()
+    .sort((a, b) => Number(a.constellationCount === 0) - Number(b.constellationCount === 0));
   const chosen = projectId ? projects.find((entry) => entry.id === projectId) ?? null : null;
   const chat = chosen ? projectChat(chosen.id) : null;
 
@@ -103,13 +125,18 @@ export function HomeAskContextPicker({
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverAnchor asChild>{children}</PopoverAnchor>
+      {anchorSelector ? (
+        <>
+          <PopoverAnchor virtualRef={virtualAnchor as React.RefObject<{ getBoundingClientRect: () => DOMRect }>} />
+          {children}
+        </>
+      ) : <PopoverAnchor asChild>{children}</PopoverAnchor>}
       <PopoverContent
         align="start"
-        side="bottom"
+        side={side}
         sideOffset={8}
         collisionPadding={12}
-        className="w-[min(360px,calc(100vw-24px))] rounded-[16px] p-1.5"
+        className={`w-[min(360px,calc(100vw-24px))] rounded-[16px] p-1.5${anchorSelector ? " max-h-[var(--radix-popover-content-available-height)] overflow-y-auto" : ""}`}
         style={{ background: "var(--luxia-surface)", borderColor: "var(--luxia-border-default)", boxShadow: "var(--luxia-shadow-lg)" }}
         aria-label="Ask Project: choose the conversation context"
         data-home-ask-context-menu=""
@@ -117,8 +144,14 @@ export function HomeAskContextPicker({
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           const menu = event.currentTarget as HTMLElement | null;
-          window.requestAnimationFrame(() => menu?.querySelector<HTMLElement>("[cmdk-input], [data-luxia-knowledge-search], [data-home-ask-picker-focus]")?.focus());
+          window.requestAnimationFrame(() => menu?.querySelector<HTMLElement>("[cmdk-input], [data-luxia-knowledge-search], [data-home-ask-picker-focus]")?.focus({ preventScroll: true }));
         }}
+        // A virtual anchor has no trigger for Radix to return focus to: return it to the control that
+        // opened the picker (a choice then moves focus on to the composer).
+        onCloseAutoFocus={anchorSelector ? (event) => {
+          event.preventDefault();
+          document.querySelector<HTMLElement>(anchorSelector)?.focus({ preventScroll: true });
+        } : undefined}
       >
         {step === "project" || !chosen ? (
           <Command
@@ -131,12 +164,31 @@ export function HomeAskContextPicker({
             <CommandInput placeholder="Find a Project" aria-label="Find a Project" />
             <CommandList className="max-h-[320px] pt-1">
               <CommandEmpty>No Projects found</CommandEmpty>
+              {general ? (
+                <CommandGroup>
+                  <CommandItem
+                    value={general.label}
+                    onSelect={() => { onOpenChange(false); general.onSelect(); }}
+                    data-home-ask-context-option="general"
+                    className="min-h-[44px] gap-2.5 rounded-[10px] px-2 py-1.5 data-[selected=true]:bg-[var(--luxia-opacity-brand-secondary-08)]"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate luxia-type-body-dense-strong" style={{ color: INK }}>{general.label}</span>
+                      <span className="block truncate luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{general.description}</span>
+                    </span>
+                    {general.selected ? <Check size={16} aria-label="Current" className="text-[var(--luxia-purple-60)]" /> : null}
+                  </CommandItem>
+                </CommandGroup>
+              ) : null}
               {recent.length > 0 ? <CommandGroup heading="Recent">{recent.map(renderProject)}</CommandGroup> : null}
               <CommandGroup heading={recent.length > 0 ? "All Projects" : "Your Projects"}>{rest.map(renderProject)}</CommandGroup>
             </CommandList>
           </Command>
         ) : (
           <div data-home-ask-picker-knowledge="">
+            {knowledgeOnly ? (
+              <p className="truncate px-2.5 pb-1 pt-1.5 luxia-type-body-dense-strong" style={{ color: INK }} data-home-ask-picker-title="">Change Constellation</p>
+            ) : (
             <div className="flex min-w-0 items-center gap-1 px-1 pb-1 pt-0.5">
               <button
                 type="button"
@@ -153,6 +205,7 @@ export function HomeAskContextPicker({
                 Step 2 of 2 · {chosen.name}
               </span>
             </div>
+            )}
             {!chat ? (
               <p role="status" className="flex items-start gap-1.5 px-2.5 py-3 luxia-type-body-dense" style={{ color: "var(--luxia-text-secondary)" }} data-home-ask-picker-empty="unavailable" data-home-ask-picker-focus="" tabIndex={-1}>
                 <CircleAlert size={15} aria-hidden className="mt-0.5 shrink-0" style={{ color: "var(--luxia-warning-70)" }} />
@@ -181,6 +234,8 @@ export function HomeAskContextPicker({
                 ) : null}
               </div>
             ) : (
+              <>
+              {guidance ? guidance(chat.projectId, chat.messageCount > 0) : null}
               <KnowledgeOptionsMenu
                 variant="compact"
                 options={chat.options}
@@ -191,6 +246,7 @@ export function HomeAskContextPicker({
                 hasMessages={chat.messageCount > 0}
                 chatLabel={chat.chatLabel ?? ""}
               />
+              </>
             )}
           </div>
         )}

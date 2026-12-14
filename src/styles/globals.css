@@ -1,0 +1,33 @@
+
+/* One hover and one selected treatment for every row. */
+.luxia-sidebar-row { transition: background-color 120ms ease; }
+.luxia-sidebar-row[data-selected] { background: rgba(255, 255, 255, 0.12); }
+.luxia-sidebar-row:not([data-selected]):hover { background: rgba(255, 255, 255, 0.06); }
+/* A page heading that receives focus programmatically (after navigation) is not a control: no ring. */
+h1[data-focus-landing]:focus { outline: none; }
+@media (prefers-reduced-motion: reduce) { .luxia-sidebar-row { transition: none; } }
+
+/* Tiles that share a row fill the row (same top and
+   bottom); the row height is its tallest content, never a fixed value. Explicit hooks, not DOM depth. */
+[data-project-overview-composition="expert"] [data-overview-preset] > [data-overview-wrap],
+[data-project-overview-composition="expert"] [data-overview-preset] [data-overview-section],
+[data-project-overview-composition="expert"] [data-overview-body],
+[data-project-overview-composition="expert"] [data-overview-body] > * { flex: 1 1 auto; }
+
+/* The knowledge panel as a full-screen sheet on phones. */
+[data-phone-inspector-sheet] > * {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+}
+
+/* The end of the Overview scrolls clear of the floating Ask Navigator button. */
+[data-project-overview-composition="expert"] {
+  padding-bottom: 4.5rem;
+}
+
+/* In the Later / Also row every header keeps two caption lines, so the cards
+   below start at the same height whether a description wraps or not. */
+[data-project-overview-composition="expert"] [data-project-overview-later] .luxia-home-tile-heading p.luxia-type-caption {
+  min-height: 2lh;
+}

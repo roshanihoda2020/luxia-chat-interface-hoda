@@ -174,6 +174,8 @@ export interface ConstellationSettingsPageProps {
   onManageCapability: (capabilityId: CapsuleCapabilityId) => void;
   onAddDataSource: (sourceId: string) => void;
   onOpenDataSourceSettings: (sourceId: string) => void;
+  /** The name this user may see for a connected Data Source (a private source they can't access reads "Private Data Source"). */
+  sourceDisplayName?: (source: { id: string; name: string; ownership: string }) => string;
   onManageSourceAccess: (sourceId: string) => void;
   onDisconnectSource: (sourceId: string) => void;
   onArchive: () => void;
@@ -214,6 +216,7 @@ export function ConstellationSettingsPage({
   onManageCapability,
   onAddDataSource,
   onOpenDataSourceSettings,
+  sourceDisplayName = (source) => source.name,
   onManageSourceAccess,
   onDisconnectSource,
   onArchive,
@@ -304,20 +307,25 @@ export function ConstellationSettingsPage({
 
   const sourceAccessRows = useMemo(
     () =>
-      accessLevels.length > 0
+      (accessLevels.length > 0
         ? buildSourceAccessRows(
             record.connectedSources,
             accessLevels,
             currentUserId,
             dataSources,
           )
-        : record.sourceAccessRows,
+        : record.sourceAccessRows
+      ).map((row) => {
+        const source = record.connectedSources.find((item) => item.id === row.sourceId);
+        return source ? { ...row, sourceName: sourceDisplayName(source) } : row;
+      }),
     [
       accessLevels,
       record.connectedSources,
       record.sourceAccessRows,
       currentUserId,
       dataSources,
+      sourceDisplayName,
     ],
   );
 
@@ -379,7 +387,7 @@ export function ConstellationSettingsPage({
       name: generalDraft.name || record.name,
       type: record.type,
       projectName: record.projectName,
-      connectedSourceNames: record.connectedSources.map((source) => source.name),
+      connectedSourceNames: record.connectedSources.map((source) => sourceDisplayName(source)),
     });
     if (token !== generateDescriptionTokenRef.current) return;
     setGeneratingDescription(false);
@@ -919,7 +927,7 @@ export function ConstellationSettingsPage({
                           className="luxia-type-body-default-strong"
                           style={{ color: "var(--luxia-text-primary)" }}
                         >
-                          {source.name}
+                          {sourceDisplayName(source)}
                         </p>
                         <p
                           className="mt-1 luxia-type-caption"
@@ -950,7 +958,7 @@ export function ConstellationSettingsPage({
                         />
                       </div>
                       <LuxiaEntityOptionsMenu
-                        entityLabel={source.name}
+                        entityLabel={sourceDisplayName(source)}
                         entityType="Data Source"
                         items={[
                           {

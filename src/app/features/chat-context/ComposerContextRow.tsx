@@ -139,7 +139,7 @@ export function KnowledgeOptionsMenu({ options, value, onSelect, hasMessages, ch
             {o.source ? <span className="luxia-ctx-tag">{o.source}</span> : null}
           </span>
           {o.kind === "galaxy" ? (
-            <span className="block luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>Picks a suitable Constellation for each question</span>
+            <span className="block luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{o.description ?? "Picks a suitable Constellation for each question"}</span>
           ) : o.description ? (
             <span className="block truncate luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }}>{o.description}</span>
           ) : null}
@@ -152,8 +152,8 @@ export function KnowledgeOptionsMenu({ options, value, onSelect, hasMessages, ch
     <>
       <p className="px-2.5 pb-1.5 luxia-type-caption" style={{ color: hasMessages ? "var(--luxia-purple-70)" : "var(--luxia-text-muted)" }}>
         {hasMessages
-          ? `Choosing other knowledge starts a new chat. "${chatLabel}" keeps its knowledge and messages.`
-          : "This chat answers from:"}
+          ? `Switching starts a new chat. "${chatLabel}" keeps its knowledge and messages.`
+          : "This chat has no messages yet, so its knowledge changes in place."}
       </p>
       <div role="listbox" aria-label="Knowledge in this Project">
         {options.map(row)}
@@ -187,7 +187,12 @@ function CompactKnowledgeList({ options, value, onSelect, onDismiss }: {
   const safe = Math.min(highlight, Math.max(0, filtered.length - 1));
   useEffect(() => { setHighlight(q ? 0 : selectedIndex); }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    listRef.current?.querySelector<HTMLElement>(`[data-index="${safe}"]`)?.scrollIntoView({ block: "nearest" });
+    const list = listRef.current;
+    const item = list?.querySelector<HTMLElement>(`[data-index="${safe}"]`);
+    if (!list || !item) return;
+    const top = item.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
+    if (top < list.scrollTop) list.scrollTop = top;
+    else if (top + item.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top + item.offsetHeight - list.clientHeight;
   }, [safe]);
   const choose = (o: KnowledgeContextOption | undefined) => {
     if (!o) return;
@@ -240,7 +245,13 @@ function CompactKnowledgeList({ options, value, onSelect, onDismiss }: {
               data-highlighted={index === safe ? "" : undefined}
             >
               {o.kind === "galaxy" ? <LuxiaGalaxyIcon size={14} color="var(--luxia-purple-60)" /> : <LuxiaConstellationIcon size={14} color="var(--luxia-purple-60)" />}
-              <span className="luxia-knowledge-option__name">{o.label}</span>
+              {o.kind === "galaxy" && o.description ? (
+                // The Galaxy says what it answers from: only the knowledge this user can access.
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="luxia-knowledge-option__name">{o.label}</span>
+                  <span className="truncate luxia-type-caption" style={{ color: "var(--luxia-text-muted)" }} data-luxia-knowledge-galaxy-caption="">{o.description}</span>
+                </span>
+              ) : <span className="luxia-knowledge-option__name">{o.label}</span>}
               {o.source ? <span className="luxia-ctx-tag">{o.source}</span> : null}
               <Check size={14} aria-hidden className="luxia-knowledge-option__check" style={{ visibility: selected ? "visible" : "hidden" }} />
             </button>

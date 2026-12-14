@@ -2,6 +2,7 @@ import { HOME_PROJECTS } from "@/app/features/project/data";
 import { buildConstellationSourceCountMap, getProjectConstellations } from "@/app/features/constellation/catalog";
 import { listUserDashboardOutputs } from "./dashboardOutputStore";
 import type { ProjectActivityItem, ProjectDashboardOutput } from "./types";
+import { presentSeed } from "@/app/features/demo/presentationDataset";
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
@@ -58,11 +59,11 @@ const DEMO_CHAT_BY_PROJECT: Record<
 const DEMO_VIDGET_BY_PROJECT: Record<
   string,
   { id: string; name: string; channelLabel: string }
-> = {
+> = presentSeed({
   "project-01": { id: "vidget-01", name: "Vidget name 01", channelLabel: "Website" },
   "project-02": { id: "vidget-p2-01", name: "Vidget name 04", channelLabel: "Totem" },
   "project-03": { id: "vidget-p3-01", name: "Vidget name 05", channelLabel: "Website" },
-};
+});
 
 function constellationSourceLabel(type: string): string {
   if (type === "pdf") return "PDF";
@@ -171,9 +172,9 @@ function buildProjectActivity(projectId: string): ProjectActivityItem[] {
   return base;
 }
 
-export const PROJECT_ACTIVITY: ProjectActivityItem[] = PROJECT_IDS.flatMap((projectId) =>
+export const PROJECT_ACTIVITY: ProjectActivityItem[] = presentSeed(PROJECT_IDS.flatMap((projectId) =>
   buildProjectActivity(projectId),
-);
+));
 
 /** Demo Dashboard creators — only users who belong to each Project. */
 const DASHBOARD_DEMO_CREATORS: Record<string, string[]> = {
@@ -190,7 +191,7 @@ function dashboardDemoCreator(projectId: string, index: number): string {
   return roster[index % roster.length] ?? "user-01";
 }
 
-export const PROJECT_DASHBOARD_OUTPUTS: ProjectDashboardOutput[] = PROJECT_IDS.flatMap(
+export const PROJECT_DASHBOARD_OUTPUTS: ProjectDashboardOutput[] = presentSeed(PROJECT_IDS.flatMap(
   (projectId) => {
     const homeProject = HOME_PROJECTS.find((project) => project.id === projectId);
     if (homeProject?.isEmpty) return [];
@@ -267,7 +268,7 @@ export const PROJECT_DASHBOARD_OUTPUTS: ProjectDashboardOutput[] = PROJECT_IDS.f
       createdByUserId: dashboardDemoCreator(projectId, index),
     }));
   },
-);
+));
 
 export const CONSTELLATION_SOURCE_COUNTS: Record<string, number> =
   buildConstellationSourceCountMap();

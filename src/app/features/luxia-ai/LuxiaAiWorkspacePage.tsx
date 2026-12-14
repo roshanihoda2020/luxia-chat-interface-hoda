@@ -498,7 +498,7 @@ export function LuxiaAiWorkspacePage({
         guideIcon={false}
         actions={(
           <Button type="button" variant="outline" size="compact" onClick={onOpenAllConversations} data-luxia-ai-all-conversations="">
-            All conversations
+            {"All chats"}
           </Button>
         )}
       />

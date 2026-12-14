@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ChevronRight, Database, FileSpreadsheet, FileText, Sheet } from "lucide-react";
+import { ChevronRight, Database, FileSpreadsheet, FileText, Plus, Sheet } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import { LuxiaArrowRightIcon } from "@/assets/icons";
 import type { ProjectDashboardOutputType } from "@/app/features/project-overview/types";
@@ -258,6 +258,57 @@ export function OpenCue({
 }
 
 /**
+ * Optional internal creation action of a tile ("New Project", "Add Constellation", "New Chat",
+ * "Create Vidget"), for tiles that stand for a family the page can create in. Tiles without it are
+ * unchanged. Hierarchy, set by the tile from its own state:
+ * - no items: it is the empty state's action (the primary way forward, beside the illustration);
+ * - one or more items: a compact secondary action in the tile's own action area (the count line,
+ *   beside "View all"), so it adds no height and never competes with Open / Continue.
+ * Only pass it where the user may create that resource in that context. `data` marks it for
+ * guidance (e.g. "data-core-ux-add-constellation") in every state.
+ */
+export interface HomeTileCreate {
+  label: string;
+  onClick: () => void;
+  ariaLabel?: string;
+  data?: string;
+  /**
+   * "primary": with no items, the empty state's action is the page's one primary next step (Luxia's
+   * primary button); otherwise it keeps the quiet outlined form. The compact form is unchanged.
+   */
+  emphasis?: "primary";
+}
+
+/** The compact form of a tile's creation action: the tile link style with a leading plus. */
+export function HomeTileCreateAction({ create, className = "" }: { create: HomeTileCreate; className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={create.onClick}
+      aria-label={create.ariaLabel}
+      className={`relative z-[1] inline-flex shrink-0 items-center gap-1 rounded-[6px] px-1 luxia-type-label-small hover:underline ${HOME_TILE_FOCUS_RING} ${className}`}
+      style={{ color: HT.link }}
+      data-home-tile-create=""
+      {...(create.data ? { [create.data]: "" } : {})}
+    >
+      <Plus size={13} strokeWidth={2.2} aria-hidden />
+      {create.label}
+    </button>
+  );
+}
+
+/** A tile's action area: the creation action (if any) before "View all" (if any). */
+export function HomeTileActions({ create, children }: { create?: HomeTileCreate; children?: ReactNode }) {
+  if (!create) return <>{children}</>;
+  return (
+    <span className="flex shrink-0 items-center gap-2">
+      <HomeTileCreateAction create={create} />
+      {children}
+    </span>
+  );
+}
+
+/**
  * A collection's own action (never an item's): "View all conversations", "View all projects", … or, where the
  * items live in several Projects and no cross-Project page exists, an honest "Browse Projects".
  * Shown whenever the collection has items, whatever their number (a one-item collection is still a
@@ -344,16 +395,21 @@ export function TileSummaryRow({
   summary,
   clearance,
   action,
+  create,
 }: {
   summary: string;
   /** HOME_TILE_CORNER_CLEARANCE value for the tile's density. */
   clearance: string;
   action?: { label: string; ariaLabel?: string; onClick: () => void };
+  /** Optional internal creation action (see HomeTileCreate). */
+  create?: HomeTileCreate;
 }) {
   return (
     <div className={`flex min-w-0 items-center justify-between gap-3 ${clearance}`}>
       <p className="min-w-0 truncate luxia-type-meta" style={{ color: HT.secondary }} title={summary}>{summary}</p>
-      {action ? <OpenCue label={action.label} ariaLabel={action.ariaLabel} onClick={action.onClick} /> : null}
+      <HomeTileActions create={create}>
+        {action ? <OpenCue label={action.label} ariaLabel={action.ariaLabel} onClick={action.onClick} /> : null}
+      </HomeTileActions>
     </div>
   );
 }
@@ -375,6 +431,182 @@ export const HOME_TILE_ROW =
 /** Panel-card button shared by card compositions (background as a class so hover can replace it). */
 export const HOME_TILE_PANEL_BUTTON =
   `flex w-full min-w-0 rounded-[10px] bg-[var(--home-tile-panel)] text-left transition-colors hover:bg-[var(--home-tile-panel-hover)] ${HOME_TILE_FOCUS_RING}`;
+
+// Collection parts (rows, stacked cards, empty states, the outline action)
+
+/** Full text as a tooltip only when it is actually cut off (truncated or line-clamped). */
+export function homeTileTooltipIfCut(full: string) {
+  return (event: { currentTarget: HTMLElement }) => {
+    const el = event.currentTarget;
+    if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 4) el.setAttribute("title", full);
+    else el.removeAttribute("title");
+  };
+}
+
+/**
+ * The outlined tile action (an empty state's way forward, a collection's "Add …"): 36px, 13/18
+ * semibold, link colour, with a trailing chevron, or a leading icon instead. `proxy` renders the same
+ * look as the visible label of an enclosing control.
+ */
+export function HomeTileOutlineAction({ label, onClick, ariaLabel, leading, proxy = false, className = "", data, chevronStrokeWidth = 2.2 }: {
+  label: string;
+  /** Stroke of the trailing chevron (collection empty states have always used 2). */
+  chevronStrokeWidth?: number;
+  onClick?: () => void;
+  ariaLabel?: string;
+  leading?: ReactNode;
+  proxy?: boolean;
+  className?: string;
+  /** A data attribute identifying the action, e.g. "data-home-collection-empty-action". */
+  data?: string;
+}) {
+  const classes = `relative z-[1] inline-flex h-9 items-center gap-1.5 rounded-[10px] border px-3 text-[13px] font-semibold leading-[18px] transition-colors hover:bg-[var(--home-tile-row-hover)] ${HOME_TILE_FOCUS_RING} ${className}`;
+  const style = { borderColor: HT.chipBorder, color: HT.link };
+  const content = (
+    <>
+      {leading}
+      {label}
+      {leading ? null : <ChevronRight size={14} strokeWidth={chevronStrokeWidth} aria-hidden />}
+    </>
+  );
+  if (proxy || !onClick) return <span aria-hidden className={classes} style={style}>{content}</span>;
+  return (
+    <button type="button" onClick={onClick} aria-label={ariaLabel} className={classes} style={style} {...(data ? { [data]: "" } : {})}>
+      {content}
+    </button>
+  );
+}
+
+/**
+ * The one empty state of collection tiles: the family's illustration, a neutral title, one sentence
+ * and the existing action, if any. Stacked and centred, or `wide` with the illustration beside the text.
+ */
+export function HomeTileEmptyState({ art, artClassName, wide, title, body, action, dataAttribute = "data-home-collection-empty", actionData, actionChevronStrokeWidth, actionEmphasis, after }: {
+  actionChevronStrokeWidth?: number;
+  /** "primary": the action as Luxia's primary button (the page's one next step). */
+  actionEmphasis?: "primary";
+  /** Optional content under the action, inside the empty state (e.g. a guidance slot). */
+  after?: ReactNode;
+  art?: (className: string) => ReactNode;
+  artClassName: string;
+  wide: boolean;
+  title: string;
+  body: string;
+  action?: { label: string; onClick: () => void };
+  dataAttribute?: string;
+  actionData?: string;
+}) {
+  const onDark = useHomeTileSurface() === "featured";
+  return (
+    <div className={`flex min-h-0 min-w-0 flex-1 items-center justify-center ${wide ? "gap-8" : "flex-col gap-3 text-center"}`} {...{ [dataAttribute]: "" }}>
+      {art ? art(artClassName) : null}
+      <div className={`flex min-w-0 flex-col ${wide ? "items-start" : "items-center"} gap-1.5`}>
+        <p className="luxia-type-title-card" style={{ color: HT.text }}>{title}</p>
+        <p className="max-w-[22rem] luxia-type-body-dense" style={{ color: HT.secondary }}>{body}</p>
+        {action && actionEmphasis === "primary" ? (
+          <Button type="button" variant="primary" size="compact" onClick={action.onClick} className={`relative z-[1] mt-1.5 gap-1.5 ${onDark ? "luxia-button--on-dark" : ""}`} {...(actionData ? { [actionData]: "" } : {})} data-home-empty-primary="">
+            <Plus size={14} strokeWidth={2.2} aria-hidden />
+            {action.label}
+          </Button>
+        ) : action ? <HomeTileOutlineAction label={action.label} onClick={action.onClick} className="mt-1.5" data={actionData} chevronStrokeWidth={actionChevronStrokeWidth} /> : null}
+        {after}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The empty state of a Small tile: the illustration (from 13.5rem of card width; the surface must be
+ * an `@container`), the title, then the action as a link or, without one, the sentence.
+ */
+export function HomeTileEmptyStateSmall({ art, title, body, action, dataAttribute = "data-home-collection-empty", actionData }: {
+  art?: (className: string) => ReactNode;
+  title: string;
+  body: string;
+  action?: { label: string; onClick: () => void };
+  dataAttribute?: string;
+  actionData?: string;
+}) {
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 items-center gap-3" {...{ [dataAttribute]: "" }}>
+      {art ? <span className="hidden @min-[13.5rem]:block">{art("w-[52px]")}</span> : null}
+      <div className="min-w-0 flex-1">
+        <p className="line-clamp-2 font-bold" style={{ fontSize: 14, lineHeight: "19px", color: HT.text }}>{title}</p>
+        {action ? (
+          <button
+            type="button"
+            onClick={action.onClick}
+            className={`relative z-[1] mt-0.5 inline-flex items-center gap-1 rounded-[6px] text-[12px] font-semibold leading-4 ${HOME_TILE_FOCUS_RING}`}
+            style={{ color: HT.link }}
+            {...(actionData ? { [actionData]: "" } : {})}
+          >
+            {action.label}<ChevronRight size={12} strokeWidth={2} aria-hidden />
+          </button>
+        ) : (
+          <p className="line-clamp-2 luxia-type-meta" style={{ color: HT.secondary }}>{body}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+interface HomeTileItemProps {
+  leading: ReactNode;
+  title: string;
+  /** The item's one destination: its stretched name. Without it the item is information only. */
+  onOpen?: () => void;
+  ariaLabel: string;
+  meta?: ReactNode;
+  aside?: ReactNode;
+  /** A separate control layered above the item's link (e.g. a settings button). */
+  control?: ReactNode;
+}
+
+const ITEM_FOCUS = "has-[[data-home-entity-link]:focus-visible]:ring-2 has-[[data-home-entity-link]:focus-visible]:ring-[var(--luxia-border-focus)]";
+
+function ItemName({ title, onOpen, ariaLabel, step }: { title: string; onOpen?: () => void; ariaLabel: string; step: HomeTileTitleStep }) {
+  const text = <span className="block truncate" onPointerEnter={homeTileTooltipIfCut(title)}>{title}</span>;
+  if (!onOpen) return <span className="block max-w-full min-w-0 font-bold" style={homeTileTitleStyle(step)}>{text}</span>;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={ariaLabel}
+      className="block max-w-full min-w-0 text-left font-bold outline-none after:absolute after:inset-0 after:rounded-[inherit] after:content-['']"
+      style={homeTileTitleStyle(step)}
+      data-home-entity-link=""
+    >
+      {text}
+    </button>
+  );
+}
+
+function ItemChevron({ size }: { size: number }) {
+  return (
+    <span aria-hidden className="pointer-events-none inline-flex shrink-0" style={{ color: HT.link }}>
+      <ChevronRight size={size} strokeWidth={2.2} className="transition-transform duration-150 group-hover/item:translate-x-0.5" />
+    </span>
+  );
+}
+
+/** A stacked panel card (2–3 items sharing a tile's height): glyph, name, a context line, an aside and a chevron. */
+export function HomeTileStackCard({ leading, title, onOpen, ariaLabel, meta, aside, control, data }: HomeTileItemProps & { data?: string }) {
+  return (
+    <div
+      className={`group/item relative flex h-full w-full min-w-0 items-center gap-3 rounded-[14px] bg-[var(--home-tile-panel)] px-3.5 py-2.5 transition-colors ${onOpen ? "hover:bg-[var(--home-tile-panel-hover)]" : ""} ${ITEM_FOCUS}`}
+      {...(data ? { [data]: "stack" } : {})}
+    >
+      {leading}
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <ItemName title={title} onOpen={onOpen} ariaLabel={ariaLabel} step="md" />
+        {meta ? <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 luxia-type-meta" style={{ color: HT.secondary }}>{meta}</span> : null}
+      </span>
+      {aside ? <span className="shrink-0 text-right tabular-nums luxia-type-meta" style={{ color: HT.secondary }}>{aside}</span> : null}
+      {control}
+      {onOpen ? <ItemChevron size={16} /> : null}
+    </div>
+  );
+}
 
 // Stage
 

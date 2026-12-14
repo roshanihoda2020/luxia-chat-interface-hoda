@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { HomeProjectCard } from "@/app/features/project/types";
 import {
   resolveVidgetSourceDisplay,
@@ -7,18 +7,10 @@ import {
 import { VIDGET_CHANNEL_LABELS, VIDGET_STATUS_LABELS } from "@/app/features/vidgets/types";
 import { getProjectActivity, getProjectDashboardOutputs } from "./data";
 import { listProjectDashboards, useProjectDashboards } from "./projectDashboardStore";
-import { ProjectAssistantOverviewEntry } from "@/app/features/project-assistant";
 import type { ActivityNavigationContext } from "./activityNavigation";
 import { openProjectActivity } from "./activityNavigation";
-import { ProjectGalaxyCard } from "./ProjectGalaxyCard";
 import { ProjectHeader, ProjectNotFoundState } from "./ProjectHeader";
-import {
-  ChatsModule,
-  ConstellationsModule,
-  DashboardsModule,
-  WidgetsModule,
-} from "./ProjectModules";
-import { RecentActivityCard } from "./RecentActivityCard";
+import { ProjectOverviewTiles } from "./ProjectOverviewTiles";
 import type {
   ProjectActivityItem,
   ProjectOverviewBrowseMode,
@@ -65,20 +57,19 @@ export interface ProjectOverviewPageProps {
   onEditProject?: (projectId: string) => void;
   onArchiveProject?: (projectId: string) => void;
   onDeleteProject?: (projectId: string) => void;
+  /**
+   * For every user and Project: the page's
+   * main actions (Add Constellation, New Chat) move to the header, as on other Luxia pages; the
+   * Overview reads Navigator → Galaxy → Constellations and Chats → Outputs → Vidgets → Activity;
+   * empty states say what is actually the case.
+   */
+  coreUx?: {
+    /** Every non-archived Constellation of the Project, whether or not this user can use it. */
+    totalConstellations: number;
+  };
 }
 
 const DESIGNED_BROWSE_MODES: ProjectOverviewBrowseMode[] = ["overview"];
-
-function OverviewLabel({ children }: { children: ReactNode }) {
-  return (
-    <p
-      className="mb-2.5 luxia-type-overline-data"
-      style={{ color: "var(--luxia-neutral-500, #64748B)" }}
-    >
-      {children}
-    </p>
-  );
-}
 
 export function ProjectOverviewPage({
   projectId,
@@ -116,7 +107,10 @@ export function ProjectOverviewPage({
   canManageVidgets,
   onAskProjectAssistant,
   vidgets = [],
+  coreUx,
 }: ProjectOverviewPageProps) {
+  // The Overview as fixed Home tiles. Without it, the original Overview.
+  // Expert layout corrections.
   const [browseMode, setBrowseMode] = useState<ProjectOverviewBrowseMode>(
     DESIGNED_BROWSE_MODES.includes(initialBrowseMode) ? initialBrowseMode : "overview",
   );
@@ -207,6 +201,7 @@ export function ProjectOverviewPage({
           sourceLabel: source.label,
           statusLabel: VIDGET_STATUS_LABELS[item.status],
           sourceAvailable: source.available,
+          updatedAt: item.updatedAt,
         };
       });
   }, [projectId, project, vidgets, galaxyNameById, projectConstellations]);
@@ -221,8 +216,6 @@ export function ProjectOverviewPage({
   }
 
   const resolvedProject = project;
-  const galaxyName = galaxyNameById[resolvedProject.galaxyId]
-    ?? `Galaxy name ${resolvedProject.id.replace("project-", "")}`;
 
   function handleActivityOpen(item: ProjectActivityItem) {
     if (!activityNavigationContext) return;
@@ -248,125 +241,60 @@ export function ProjectOverviewPage({
     hasGalaxy: Boolean(resolvedProject.galaxyId),
   };
 
+  // No header shortcuts: each container carries its own action. An empty Constellations container is
+  // itself the way to add one (for users who may).
+  const addConstellation = onAddConstellation
+    ? () => onAddConstellation(resolvedProject.id, "Constellation name", "database")
+    : undefined;
+
+  const projectRef = resolvedProject.id;
+  const canCreateVidget = canManageVidgets?.(projectRef) ?? false;
   return (
     <>
       <ProjectHeader
         project={resolvedProject}
         onNavigateHome={onNavigateHome}
-        onRenameProject={(name) => onRenameProject?.(resolvedProject.id, name)}
+        // Expert layout: rename only for users who may rename (App passes the handler only then).
+        onRenameProject={(onRenameProject ? (name) => onRenameProject(projectRef, name) : undefined)}
         onEditProject={onEditProject}
         onArchiveProject={onArchiveProject}
         onDeleteProject={onDeleteProject}
       />
-
-      <div className="flex min-w-0 flex-col gap-5">
-        {onAskProjectAssistant ? (
-          <ProjectAssistantOverviewEntry
-            onAskProject={() => onAskProjectAssistant(resolvedProject.id)}
-          />
-        ) : null}
-
-        <section className="min-w-0">
-          <OverviewLabel>Project intelligence</OverviewLabel>
-          <ProjectGalaxyCard
-            project={resolvedProject}
-            galaxyName={galaxyName}
-            galaxyInstruction={
-              resolvedProject.galaxyId
-                ? galaxyInstructionById?.[resolvedProject.galaxyId]
-                : undefined
-            }
-            usableConstellationCount={projectConstellations.length}
-            onOpenGalaxy={() => onOpenGalaxy(resolvedProject.id)}
-            onOpenGalaxySettings={() => onOpenGalaxySettings(resolvedProject.id)}
-            canCreateVidget={canManageVidgets?.(resolvedProject.id) ?? false}
-            onCreateVidget={
-              onCreateVidgetFromGalaxy
-                ? () => onCreateVidgetFromGalaxy(resolvedProject.id)
-                : undefined
-            }
-          />
-        </section>
-
-        <section className="min-w-0">
-          <OverviewLabel>Project outputs</OverviewLabel>
-          <DashboardsModule
-            outputs={dashboardOutputs}
-            dashboardCount={listProjectDashboards(resolvedProject.id).length}
-            onOpenDashboards={
-              onOpenDashboard
-                ? () => onOpenDashboard(resolvedProject.id, null)
-                : undefined
-            }
-            onOpenAllOutputs={
-              onOpenAllOutputs
-                ? () => onOpenAllOutputs(resolvedProject.id)
-                : undefined
-            }
-          />
-        </section>
-
-        <section className="min-w-0">
-          <OverviewLabel>Knowledge and interactions</OverviewLabel>
-          <div className="grid min-w-0 grid-cols-1 items-stretch gap-4 xl:grid-cols-2">
-            <ConstellationsModule
-              projectId={resolvedProject.id}
-              constellations={projectConstellations}
-              onOpenConstellation={onOpenConstellation}
-              onOpenConstellationSettings={onOpenConstellationSettings}
-              onViewAll={() => onViewAllConstellations?.(resolvedProject.id)}
-              onAddConstellation={
-                onAddConstellation
-                  ? () =>
-                      onAddConstellation(resolvedProject.id, "Constellation name", "database")
-                  : undefined
-              }
-            />
-            <ChatsModule
-              chats={projectChats}
-              onOpenChat={onOpenChat}
-              onViewAll={() => onViewAllChats?.(resolvedProject.id)}
-              onNewChat={() => onNewChat(resolvedProject.id)}
-            />
-          </div>
-        </section>
-
-        <section className="min-w-0">
-          <OverviewLabel>Deployment and Vidgets</OverviewLabel>
-          <WidgetsModule
-            widgets={widgets}
-            onViewAll={
-              onViewAllVidgets
-                ? () => onViewAllVidgets(resolvedProject.id)
-                : undefined
-            }
-            onCreateVidget={
-              canManageVidgets?.(resolvedProject.id) && onCreateVidget
-                ? () => onCreateVidget(resolvedProject.id)
-                : undefined
-            }
-            onOpen={
-              onOpenVirtualAssistant
-                ? (id) => onOpenVirtualAssistant(resolvedProject.id, id)
-                : undefined
-            }
-          />
-        </section>
-
-        <section className="min-w-0">
-          <OverviewLabel>Recent activity</OverviewLabel>
-          <RecentActivityCard
-            items={activity}
-            navigationContext={resolvedActivityContext}
-            onOpenActivity={handleActivityOpen}
-            onViewAll={
-              onViewAllActivity
-                ? () => onViewAllActivity(resolvedProject.id)
-                : undefined
-            }
-          />
-        </section>
-      </div>
+      <ProjectOverviewTiles
+        project={resolvedProject}
+        chats={projectChats}
+        constellations={projectConstellations}
+        totalConstellations={Math.max(
+          coreUx?.totalConstellations ?? resolvedProject.constellationCount,
+          projectConstellations.length,
+        )}
+        outputs={dashboardOutputs}
+        dashboardCount={listProjectDashboards(projectRef).length}
+        vidgets={widgets}
+        activity={activity}
+        activityContext={resolvedActivityContext}
+        galaxyInstruction={resolvedProject.galaxyId ? galaxyInstructionById?.[resolvedProject.galaxyId] : undefined}
+        onAskProject={onAskProjectAssistant ? () => onAskProjectAssistant(projectRef) : undefined}
+        onOpenGalaxy={() => onOpenGalaxy(projectRef)}
+        onOpenGalaxySettings={() => onOpenGalaxySettings(projectRef)}
+        onCreateVidgetFromGalaxy={canCreateVidget && onCreateVidgetFromGalaxy ? () => onCreateVidgetFromGalaxy(projectRef) : undefined}
+        onOpenConstellation={(constellationId) => onOpenConstellation(projectRef, constellationId)}
+        onOpenConstellationSettings={(constellationId) =>
+          (onOpenConstellationSettings ?? onOpenConstellation)(projectRef, constellationId)}
+        onViewAllConstellations={onViewAllConstellations ? () => onViewAllConstellations(projectRef) : undefined}
+        onAddConstellation={addConstellation}
+        onOpenChat={onOpenChat}
+        onViewAllChats={onViewAllChats ? () => onViewAllChats(projectRef) : undefined}
+        onNewChat={() => onNewChat(projectRef)}
+        onOpenDashboards={onOpenDashboard ? () => onOpenDashboard(projectRef, null) : undefined}
+        onOpenAllOutputs={onOpenAllOutputs ? () => onOpenAllOutputs(projectRef) : undefined}
+        onOpenOutput={onOpenDashboardOutput ? (outputId) => onOpenDashboardOutput(projectRef, outputId) : undefined}
+        onViewAllVidgets={onViewAllVidgets ? () => onViewAllVidgets(projectRef) : undefined}
+        onCreateVidget={canCreateVidget && onCreateVidget ? () => onCreateVidget(projectRef) : undefined}
+        onOpenVidget={onOpenVirtualAssistant ? (vidgetId) => onOpenVirtualAssistant(projectRef, vidgetId) : undefined}
+        onOpenActivity={handleActivityOpen}
+        onViewAllActivity={onViewAllActivity ? () => onViewAllActivity(projectRef) : undefined}
+      />
     </>
   );
 }

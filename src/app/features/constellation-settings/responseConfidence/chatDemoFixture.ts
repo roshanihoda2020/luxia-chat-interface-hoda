@@ -1,6 +1,7 @@
 import type { LuxiaResponsePresentation } from "@/app/features/chat/LuxiaResponseCard";
 import { applyResponsePresentationState } from "./previewModel";
 import { loadResponseConfidencePolicy } from "./persistence";
+import { PRESENTATION_DATASET, presentationAnswer, presentationUserMessage } from "@/app/features/demo/presentationDataset";
 
 /**
  * Dev-only seeded chat states. Not a product control.
@@ -35,10 +36,12 @@ export function makeResponseConfidenceDemoMessages(
   chatLabel: string,
 ): ResponseConfidenceDemoMessage[] {
   const generated = `Placeholder response for ${chatLabel}. This message history belongs only to ${chatId}.`;
-  const sources = [
-    { id: `${chatId}-s1`, label: "Source A" },
-    { id: `${chatId}-s2`, label: "Source B" },
-  ];
+  const sources = PRESENTATION_DATASET
+    ? [{ id: `${chatId}-s1`, label: "Document Name 01" }, { id: `${chatId}-s2`, label: "Document Name 02" }]
+    : [
+      { id: `${chatId}-s1`, label: "Source A" },
+      { id: `${chatId}-s2`, label: "Source B" },
+    ];
   const messages: ResponseConfidenceDemoMessage[] = [];
 
   RESPONSE_CONFIDENCE_CHAT_DEMO_STATES.forEach((state, index) => {
@@ -49,8 +52,9 @@ export function makeResponseConfidenceDemoMessages(
       id: `${chatId}-u${turn}`,
       role: "user",
       timestamp,
-      content:
-        state === "normal"
+      content: PRESENTATION_DATASET
+        ? presentationUserMessage(turn)
+        : state === "normal"
           ? `${DEMO_USER_PROMPTS.normal} ${chatLabel}.`
           : DEMO_USER_PROMPTS[state],
     });
@@ -58,7 +62,7 @@ export function makeResponseConfidenceDemoMessages(
       id: `${chatId}-a${turn}`,
       role: "ai",
       timestamp,
-      content: generated,
+      content: PRESENTATION_DATASET ? presentationAnswer(turn) : generated,
       sources: sources.map((source) => ({ ...source })),
       responsePresentation: { state },
     });
