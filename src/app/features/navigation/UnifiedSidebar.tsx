@@ -157,7 +157,7 @@ export interface UnifiedSidebarProps {
 
 const STORAGE = "luxia-sidebar-unified:v1:";
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#96dbfb]";
-const TEXT = "rgba(255,255,255,0.74)";
+const TEXT = "#E0DCE8";
 const MUTED = "rgba(255,255,255,0.5)";
 const ACCENT = "#96dbfb";
 const OVERLINE = "rgba(255,255,255,0.5)";
@@ -301,8 +301,8 @@ function SidebarRow({
 }) {
   const selected = state === "selected";
   const strong = selected || state === "ancestor";
-  const iconColor = accent ? ACCENT : strong ? "white" : "rgba(255,255,255,0.6)";
-  const textColor = selected ? "white" : state === "ancestor" ? "rgba(255,255,255,0.95)" : accent ? "rgba(255,255,255,0.92)" : TEXT;
+  const iconColor = strong ? "white" : "rgba(255,255,255,0.6)";
+  const textColor = selected ? "white" : state === "ancestor" ? "rgba(255,255,255,0.95)" : TEXT;
   const name = ariaLabel ?? (meta ? `${label}, ${meta}` : label);
   const pad = depth === 1 ? "pl-[38px]" : "pl-2.5";
   const slotW = height >= 44 ? "w-[44px]" : "w-[28px]";
@@ -366,11 +366,11 @@ function SidebarRow({
         </span>
         {subline ? (
           <span className="min-w-0 flex-1">
-            <span className={`block truncate luxia-type-nav-item ${strong ? "font-semibold" : ""}`} style={{ color: textColor }}>{label}</span>
+            <span className="block truncate luxia-type-nav-item text-[14px] font-semibold" style={{ color: textColor }}>{label}</span>
             <span className="block truncate luxia-type-caption" style={{ color: MUTED }} aria-hidden>{subline}</span>
           </span>
         ) : (
-          <span className={`min-w-0 flex-1 truncate luxia-type-nav-item ${strong || accent ? "font-semibold" : ""}`} style={{ color: textColor }}>{label}</span>
+          <span className="min-w-0 flex-1 truncate luxia-type-nav-item text-[14px] font-semibold" style={{ color: textColor }}>{label}</span>
         )}
         {meta ? <span aria-hidden className="ml-1 flex-shrink-0 luxia-type-caption tabular-nums" style={{ color: MUTED }}>{meta}</span> : null}
         {trailing}
@@ -471,7 +471,7 @@ function GroupToggle({ icon: GroupIcon, label, open, controls, onToggle, height,
  * the ⓘ can sit beside the label as its own control.
  */
 function SectionTitle({ id, label, collapse, info, height }: { id: string; label: string; collapse?: { open: boolean; controls: string; onToggle: () => void }; info?: string; height: number }) {
-  const text = <span id={id} className={`min-w-0 ${info ? "" : "flex-1"} truncate text-left text-[11px] font-bold uppercase leading-4 tracking-[0.12em]`} style={{ color: OVERLINE }} data-sidebar-overline="">{label}</span>;
+  const text = <span id={id} className={`min-w-0 ${info ? "" : "flex-1"} truncate text-left font-['Nunito',sans-serif] text-[11px] font-bold uppercase leading-4 tracking-[0.6px]`} style={{ color: ACCENT }} data-sidebar-overline="">{label}</span>;
   const infoButton = info ? (
     <Tooltip delayDuration={250}>
       <TooltipTrigger asChild>
@@ -864,7 +864,7 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
           <SidebarRow icon={LuxiaDatasourceIcon} label="Data Sources" height={rowH} state={active.dataSources ? "selected" : "idle"} onNavigate={go(props.onDataSources)} />
           <SidebarRow icon={LuxiaToolsGalleryIcon} label="Tools" height={rowH} state={active.tools ? "selected" : "idle"} onNavigate={go(props.onTools)} />
         </div>
-        <div role="group" aria-labelledby={orgTitleId} className="space-y-0.5 pt-1.5" data-sidebar-organization="">
+        <div role="group" aria-labelledby={orgTitleId} className="mt-1.5 space-y-0.5 pt-1.5" style={{ boxShadow: `inset 0 1px 0 ${DIVIDER}` }} data-sidebar-organization="">
           <SectionTitle id={orgTitleId} label="Organization" height={rowH} />
           <SidebarRow icon={OrgUsersIcon} label="Users" height={rowH} state={active.users ? "selected" : "idle"} onNavigate={go(props.onUsers)} />
           <SidebarRow icon={OrgAccessIcon} label="Access Levels" height={rowH} state={active.accessLevels ? "selected" : "idle"} onNavigate={go(props.onAccessLevels)} />
