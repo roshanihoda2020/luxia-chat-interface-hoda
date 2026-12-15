@@ -161,6 +161,7 @@ import {
   type AccountSettingsSectionId,
 } from "@/app/features/settings";
 import { Toaster, toast } from "sonner";
+import { ToolsIntegrationMount } from "@/app/features/tools-concept/ToolsIntegrationMount";
 import type { SidebarActivity, SidebarConversation, SidebarWorkspace } from "./features/navigation/UnifiedSidebar";
 
 function readStoredIdList(key: string): string[] {
@@ -11060,6 +11061,7 @@ export default function App() {
       />
       <Toaster richColors closeButton position="top-right" />
       <GuidedStepLayer />
+      <ToolsIntegrationMount />
       <ProjectAssistantHost
         projectId={contextProjectId}
         projectName={contextProjectLabel ?? "Project"}
