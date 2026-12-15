@@ -372,7 +372,7 @@ function SidebarRow({
         ) : (
           <span className="min-w-0 flex-1 truncate luxia-type-nav-item text-[14px] font-semibold" style={{ color: textColor }}>{label}</span>
         )}
-        {meta ? <span aria-hidden className="ml-1 flex-shrink-0 luxia-type-caption tabular-nums" style={{ color: MUTED }}>{meta}</span> : null}
+        {meta ? <span aria-hidden className="ml-1 max-w-[45%] flex-shrink-0 truncate luxia-type-caption tabular-nums" style={{ color: MUTED }}>{meta}</span> : null}
         {trailing}
       </button>
       {panel ? (
@@ -562,7 +562,6 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
   const touch = mode === "drawer";
   const compact = useCompactHeight();
   const rowH = touch ? 44 : compact ? 32 : 36;
-  const activityH = touch ? 52 : compact ? 40 : 44;
   const go = (run: () => void) => () => { run(); props.onNavigated(); };
 
   // Recent Activity never moves while the user is in the sidebar (pointer or keyboard focus).
@@ -741,7 +740,8 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
   const noProjects = workspace.projects.length === 0;
   const activityRow = (item: SidebarActivity) => {
     const isProject = item.type === "project";
-    const context = isProject ? "Project" : `Chat · ${item.chatKind === "ask" ? "Ask Luxia" : item.projectName ?? ""}`;
+    // One line: the name, then its context on the right (Project, the chat's Project, or Ask Luxia).
+    const context = isProject ? "Project" : item.chatKind === "ask" ? "Ask Luxia" : item.projectName ?? "";
     const isOpen = isProject ? false : item.chatKind === "ask" ? item.id === workspace.activeAskId : item.id === workspace.activeChatId;
     // The same ⋯ menu and rules as the Projects and Chats panels.
     const pinned = isProject
@@ -755,14 +755,14 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
       <SidebarRow
         icon={isProject ? LuxiaProjectsIcon : chatIcon(item.chatKind)}
         label={item.title}
-        subline={context}
+        meta={context || undefined}
         ariaLabel={isProject ? `${item.title}, Project` : `${item.title}, chat${item.chatKind === "ask" ? ", Ask Luxia" : `, in ${item.projectName}`}`}
         title={`${item.title} · ${context}`}
-        height={activityH}
+        height={rowH}
         state={isOpen && !openPanel ? "ancestor" : "idle"}
         onNavigate={go(() => (isProject ? workspace.onOpenProject(item.id) : item.chatKind === "ask" ? workspace.onOpenAsk(item.id) : workspace.onOpenChat(item.id)))}
         dataAttrs={{ "data-sidebar-activity": item.key }}
-        trailing={<span aria-hidden className={`${activityH >= 44 ? "w-11" : "w-7"} flex-shrink-0`} />}
+        trailing={<span aria-hidden className={`${rowH >= 44 ? "w-11" : "w-7"} flex-shrink-0`} />}
       />
       <RowActionsMenu actions={actions} />
       </div>
@@ -845,7 +845,7 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
               </div>
               {recentActivity.length > 0 ? (
                 <div className="mt-3" role="group" aria-labelledby={recentTitleId} data-sidebar-recent-activity="">
-                  <SectionTitle id={recentTitleId} label="Recent activity" info="Quick access to your recently opened Projects and Chats." height={rowH} collapse={{ open: recentOpen, controls: recentId, onToggle: () => setRecentOpen(!recentOpen) }} />
+                  <SectionTitle id={recentTitleId} label="Recent" info="Quick access to your recently opened Projects and Chats." height={rowH} collapse={{ open: recentOpen, controls: recentId, onToggle: () => setRecentOpen(!recentOpen) }} />
                   <div id={recentId} hidden={!recentOpen} className="mt-0.5 space-y-0.5">
                     {recentActivity.map(activityRow)}
                   </div>
