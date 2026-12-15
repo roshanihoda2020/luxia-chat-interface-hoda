@@ -193,14 +193,14 @@ export function AccountMenu({
             <>
               <DropdownMenuSeparator className="my-1" />
               <DropdownMenuLabel
-                className="px-2 py-1 luxia-type-caption font-normal uppercase tracking-wide"
-                style={{ color: "var(--luxia-text-muted)" }}
+                className="px-2 py-1 font-['Nunito',sans-serif] text-[11px] font-bold uppercase leading-4 tracking-[0.6px]"
+                style={{ color: "#96dbfb" }}
               >
                 Prototype tools
               </DropdownMenuLabel>
               <DropdownMenuSub>
-                <DropdownMenuSubTrigger className="cursor-pointer">
-                  <UserRoundCog aria-hidden className="size-4" />
+                <DropdownMenuSubTrigger className="cursor-pointer gap-2">
+                  <UserRoundCog aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                   Switch demo identity
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent className="z-[70] min-w-[15rem]" data-account-menu="">
