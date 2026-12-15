@@ -1813,7 +1813,7 @@ export function ConstellationCreatePage({
           breadcrumb={<LuxiaBreadcrumb items={breadcrumbItems} handlers={breadcrumbHandlers} />}
           context={
             <p className="luxia-type-body-small text-[var(--luxia-text-secondary)]">
-              Create a new Constellation and add the data it will use.
+              Create a focused AI knowledge environment using your selected Data Sources.
             </p>
           }
         />

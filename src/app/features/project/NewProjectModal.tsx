@@ -3,6 +3,7 @@ import { Button } from "@/app/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -42,6 +43,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
       <DialogContent className="max-w-md" data-guide-dialog="new-project">
         <DialogHeader>
           <DialogTitle>New Project</DialogTitle>
+          <DialogDescription>Organize your knowledge, conversations, and tools in one workspace.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4 px-6 py-4">
           <div className="flex flex-col gap-2">

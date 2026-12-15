@@ -92,10 +92,10 @@ const SECTION_ICON = 22;
 
 const SECTIONS = {
   navigator: { title: "Project Navigator", subtitle: "Help finding your way in this Project.", shortSubtitle: "Find your way around.", icon: <ProjectNavigatorIcon size={SECTION_ICON} /> },
-  galaxy: { title: "Galaxy", subtitle: "Answers from all of this Project's knowledge.", shortSubtitle: "All of this Project's knowledge.", icon: <LuxiaGalaxyIcon size={SECTION_ICON} color="currentColor" /> },
+  galaxy: { title: "Galaxy", subtitle: "Ask questions across your Project's Constellations.", shortSubtitle: "All of this Project's knowledge.", icon: <LuxiaGalaxyIcon size={SECTION_ICON} color="currentColor" /> },
   constellations: {
     title: "Constellations",
-    subtitle: "The knowledge this Project answers from.",
+    subtitle: "Focused AI knowledge environments built on selected Data Sources.",
     shortSubtitle: "This Project's knowledge.",
     icon: <LuxiaConstellationIcon size={SECTION_ICON} color="currentColor" />,
   },

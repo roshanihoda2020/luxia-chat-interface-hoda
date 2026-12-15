@@ -723,6 +723,9 @@ function AnswersFromHeading({ projectName, constellation }: {
         <span className="min-w-0 flex-1 truncate" style={{ fontSize: 14, lineHeight: "20px", fontWeight: 600, letterSpacing: "-0.005em" }}>{constellation.label}</span>
         <ConstellationSourceBadge type={constellation.type} className="shrink-0" />
       </div>
+      <p className="mt-1 luxia-type-caption" style={{ color: IC.textMuted }} data-luxia-inspector-scope="">
+        Manage this Constellation's knowledge and settings.
+      </p>
     </div>
   );
 }
