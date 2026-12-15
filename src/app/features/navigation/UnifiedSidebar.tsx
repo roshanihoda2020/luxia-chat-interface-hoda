@@ -631,10 +631,6 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
   const section = project?.section ?? null;
   const inProject = Boolean(project);
   const orgActive = Boolean(active.users || active.accessLevels || active.adminPipelines);
-  // Organization opens its own Secondary Sidebar (no layout shift). On an Organization page the row carries the fill
-  // until its panel opens; the panel then lists the page.
-  const [orgChoice, setOrgOpen] = useScopedChoice(`${scope}organization-open`, "session");
-  const orgOpen = orgChoice === true || orgActive;
   const [recentChoice, setRecentOpen] = useScopedChoice(`${scope}recent-activity-open`);
   const recentOpen = recentChoice !== false;
   const inChat = Boolean(workspace.activeChatId);
@@ -684,21 +680,8 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
     return () => { observer.disconnect(); mid.removeEventListener("scroll", measure); };
   }, [rail]);
 
-  const orgId = `${id}-organization`;
-  // An opened Organization group lasts for the session only; it still opens by itself on Organization pages.
-  const orgRows = (
-    <div data-sidebar-organization="">
-      <GroupToggle icon={OrgIcon} label="Organization" height={rowH} open={orgOpen} controls={orgId} emphasis={orgActive && !orgOpen} onToggle={() => setOrgOpen(!orgOpen)} />
-      <div id={orgId} hidden={!orgOpen} className="space-y-0.5" role="group" aria-label="Organization">
-        <SidebarRow icon={OrgUsersIcon} label="Users" depth={1} height={rowH} state={active.users ? "selected" : "idle"} onNavigate={go(props.onUsers)} />
-        <SidebarRow icon={OrgAccessIcon} label="Access Levels" depth={1} height={rowH} state={active.accessLevels ? "selected" : "idle"} onNavigate={go(props.onAccessLevels)} />
-        {props.canAdministerPipelines ? (
-          <SidebarRow icon={LuxiaPipelineIcon} label="Pipeline Admin" depth={1} height={rowH} state={active.adminPipelines ? "selected" : "idle"} onNavigate={go(props.onAdminPipelines)} />
-        ) : null}
-      </div>
-    </div>
-  );
-
+  const resourcesTitleId = `${id}-resources-title`;
+  const orgTitleId = `${id}-organization-title`;
   const newChatLabel = project ? `New chat in ${project.label}` : "New chat with Ask Luxia";
   const searchTitle = `Search chats, Projects and Constellations (${FIND_SHORTCUT})`;
   const projectPages = (railMode: boolean, height: number) => project ? (
@@ -874,11 +857,21 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
         {overflowBelow ? <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-9" style={{ background: "linear-gradient(180deg, rgba(17,11,36,0), #110B24)" }} data-sidebar-scroll-cue="" /> : null}
       </div>
 
-      {/* Library, Organization and account (fixed; the account sits below in LeftNav). */}
+      {/* Resources and Organization (fixed; the account sits below in LeftNav). */}
       <div className="flex-none space-y-0.5 px-2 pb-1 pt-1.5" style={{ boxShadow: `inset 0 1px 0 ${DIVIDER}` }}>
-        <SidebarRow icon={LuxiaDatasourceIcon} label="Data Sources" height={rowH} state={active.dataSources ? "selected" : "idle"} onNavigate={go(props.onDataSources)} />
-        <SidebarRow icon={LuxiaToolsGalleryIcon} label="Tools" height={rowH} state={active.tools ? "selected" : "idle"} onNavigate={go(props.onTools)} />
-        {orgRows}
+        <div role="group" aria-labelledby={resourcesTitleId} className="space-y-0.5" data-sidebar-resources="">
+          <SectionTitle id={resourcesTitleId} label="Resources" height={rowH} />
+          <SidebarRow icon={LuxiaDatasourceIcon} label="Data Sources" height={rowH} state={active.dataSources ? "selected" : "idle"} onNavigate={go(props.onDataSources)} />
+          <SidebarRow icon={LuxiaToolsGalleryIcon} label="Tools" height={rowH} state={active.tools ? "selected" : "idle"} onNavigate={go(props.onTools)} />
+        </div>
+        <div role="group" aria-labelledby={orgTitleId} className="space-y-0.5 pt-1.5" data-sidebar-organization="">
+          <SectionTitle id={orgTitleId} label="Organization" height={rowH} />
+          <SidebarRow icon={OrgUsersIcon} label="Users" height={rowH} state={active.users ? "selected" : "idle"} onNavigate={go(props.onUsers)} />
+          <SidebarRow icon={OrgAccessIcon} label="Access Levels" height={rowH} state={active.accessLevels ? "selected" : "idle"} onNavigate={go(props.onAccessLevels)} />
+          {props.canAdministerPipelines ? (
+            <SidebarRow icon={LuxiaPipelineIcon} label="Pipeline Admin" height={rowH} state={active.adminPipelines ? "selected" : "idle"} onNavigate={go(props.onAdminPipelines)} />
+          ) : null}
+        </div>
       </div>
     </nav>
     </RowTouchContext.Provider>

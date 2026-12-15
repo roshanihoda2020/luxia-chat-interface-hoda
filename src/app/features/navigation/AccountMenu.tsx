@@ -129,6 +129,7 @@ export function AccountMenu({
         align={collapsed ? "center" : "start"}
         sideOffset={8}
         className="z-[60] w-[15.5rem] min-w-[15rem] max-w-[min(18rem,calc(100vw-1rem))] p-0"
+        data-account-menu=""
       >
         <div
           className="flex items-start gap-2.5 border-b border-[var(--luxia-border-default)] px-3 py-2.5"
@@ -199,10 +200,10 @@ export function AccountMenu({
               </DropdownMenuLabel>
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger className="cursor-pointer">
-                  <UserRoundCog aria-hidden />
+                  <UserRoundCog aria-hidden className="size-4" />
                   Switch demo identity
                 </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent className="z-[70] min-w-[15rem]">
+                <DropdownMenuSubContent className="z-[70] min-w-[15rem]" data-account-menu="">
                   {prototypeUsers!.map((user) => {
                     const selected = user.id === prototypeUserId;
                     return (

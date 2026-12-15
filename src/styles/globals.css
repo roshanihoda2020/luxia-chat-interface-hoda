@@ -31,3 +31,21 @@ h1[data-focus-landing]:focus { outline: none; }
 [data-project-overview-composition="expert"] [data-project-overview-later] .luxia-home-tile-heading p.luxia-type-caption {
   min-height: 2lh;
 }
+
+/* Account menu: dark surface matching the sidebar (same items; theme tokens remapped inside the menu only). */
+[data-account-menu] {
+  --popover: #1b1333;
+  --luxia-surface-floating: #1b1333;
+  --popover-foreground: rgba(255, 255, 255, 0.92);
+  --accent: rgba(255, 255, 255, 0.08);
+  --accent-foreground: #ffffff;
+  --muted-foreground: rgba(255, 255, 255, 0.6);
+  --border: rgba(255, 255, 255, 0.1);
+  --luxia-border-default: rgba(255, 255, 255, 0.1);
+  --luxia-text-primary: #ffffff;
+  --luxia-text-secondary: rgba(255, 255, 255, 0.72);
+  --luxia-text-muted: rgba(255, 255, 255, 0.5);
+  --luxia-purple-60: #c9b8ff;
+  --luxia-opacity-brand-secondary-08: rgba(201, 184, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.1);
+}
