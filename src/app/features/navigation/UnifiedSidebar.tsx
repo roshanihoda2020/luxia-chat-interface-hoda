@@ -749,7 +749,6 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
         <div className="flex-none space-y-0.5 pt-2" style={{ boxShadow: `inset 0 1px 0 ${DIVIDER}` }}>
           <SidebarRow rail height={railH} icon={LuxiaDatasourceIcon} label="Data Sources" state={active.dataSources ? "selected" : "idle"} onNavigate={go(props.onDataSources)} />
           <SidebarRow rail height={railH} icon={LuxiaToolsGalleryIcon} label="Tools" state={active.tools ? "selected" : "idle"} onNavigate={go(props.onTools)} />
-          <SidebarRow rail height={railH} icon={ExploreIcon} label="Explore Luxia" meta={props.exploreUnread > 0 ? `${props.exploreUnread} new ${props.exploreUnread === 1 ? "update" : "updates"}` : undefined} ariaLabel={props.exploreUnread > 0 ? `Explore Luxia, ${props.exploreUnread} new ${props.exploreUnread === 1 ? "update" : "updates"}` : "Explore Luxia"} indicator={props.exploreUnread > 0} state={active.explore ? "selected" : "idle"} onNavigate={go(props.onExplore)} />
           <RailMenu icon={OrgIcon} label="Organization" title="Organization" items={orgItems} active={orgActive} height={railH} />
         </div>
       </nav>
@@ -879,15 +878,6 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
       <div className="flex-none space-y-0.5 px-2 pb-1 pt-1.5" style={{ boxShadow: `inset 0 1px 0 ${DIVIDER}` }}>
         <SidebarRow icon={LuxiaDatasourceIcon} label="Data Sources" height={rowH} state={active.dataSources ? "selected" : "idle"} onNavigate={go(props.onDataSources)} />
         <SidebarRow icon={LuxiaToolsGalleryIcon} label="Tools" height={rowH} state={active.tools ? "selected" : "idle"} onNavigate={go(props.onTools)} />
-        <SidebarRow
-          icon={ExploreIcon}
-          label="Explore Luxia"
-          height={rowH}
-          indicator={props.exploreUnread > 0}
-          ariaLabel={props.exploreUnread > 0 ? `Explore Luxia, ${props.exploreUnread} new ${props.exploreUnread === 1 ? "update" : "updates"}` : undefined}
-          state={active.explore ? "selected" : "idle"}
-          onNavigate={go(props.onExplore)}
-        />
         {orgRows}
       </div>
     </nav>
