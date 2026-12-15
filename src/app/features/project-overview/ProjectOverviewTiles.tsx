@@ -56,6 +56,8 @@ import type {
  */
 export interface ProjectOverviewTilesProps {
   project: HomeProjectCard;
+  /** The Galaxy's own name (its tile title). */
+  galaxyName: string;
   chats: ProjectOverviewChat[];
   /** Constellations of this Project the user can use. */
   constellations: ProjectOverviewConstellation[];
@@ -256,6 +258,7 @@ export function ProjectOverviewTiles(props: ProjectOverviewTilesProps) {
     id: project.id,
     // Expert: the word Galaxy first, so a shortened title in a Small tile still says what it is.
     title: `Galaxy · ${project.name}`,
+    galaxyName: props.galaxyName,
     projectName: project.name,
     constellationCount: props.constellations.length,
     sourceCount: project.sourceCount ?? 0,

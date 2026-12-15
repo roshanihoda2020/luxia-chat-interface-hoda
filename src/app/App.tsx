@@ -8841,6 +8841,7 @@ export default function App() {
           <HomePageShell scrollRequest={homeScrollRequest} variant="standard">
             <HomePage
               homeLayoutUserId={prototypeUserId}
+              galaxyNameById={galaxyNameById}
               canRunVerifaiReview={homeCanRunVerifaiReview}
               projects={accessibleHomeProjects}
               recentWork={recentWork}

@@ -51,8 +51,11 @@ import { adaptiveGridColumns, balancedGridRows } from "./ProjectListHomeTile";
 export interface HomeGalaxyTileItem {
   /** The Project id (one Galaxy per Project). */
   id: string;
-  /** "<Project> Galaxy". */
+  /** "<Project> Galaxy" (accessible names). */
   title: string;
+  /** The Galaxy's own name (the primary title on every Galaxy tile). */
+  galaxyName: string;
+  /** Its Project (secondary context). */
   projectName: string;
   constellationCount: number;
   sourceCount: number;
@@ -133,9 +136,37 @@ function GalaxyTitleLink({ galaxy, size, lines = 1, textClass = "" }: { galaxy: 
       style={homeTileTitleStyle(size)}
       data-galaxy-link=""
     >
-      <span className={`${lines === 2 ? "line-clamp-2" : "block truncate"} ${textClass}`} onPointerEnter={tooltipIfCut(galaxy.title)}>{galaxy.projectName}</span>
+      {lines === 2 ? (
+        // Two lines of room: the Galaxy name, then its Project with the Project icon.
+        <span className="block min-w-0">
+          <span className={`block truncate ${textClass}`} onPointerEnter={tooltipIfCut(`${galaxy.galaxyName} · ${galaxy.projectName}`)}>{galaxy.galaxyName}</span>
+          <GalaxyProjectLine galaxy={galaxy} />
+        </span>
+      ) : (
+        // One line: the Galaxy name, then its Project after it on the same line (no extra height).
+        <span className={`flex min-w-0 items-baseline gap-1.5 ${textClass}`} onPointerEnter={tooltipIfCut(`${galaxy.galaxyName} · ${galaxy.projectName}`)}>
+          <span className="min-w-0 shrink truncate">{galaxy.galaxyName}</span>
+          <span className="min-w-0 max-w-[50%] shrink-[2] truncate luxia-type-meta font-normal" style={{ color: HT.secondary }}>{galaxy.projectName}</span>
+        </span>
+      )}
     </button>
   );
+}
+
+/** A Galaxy's Project as secondary context: the Project icon and name. */
+function GalaxyProjectLine({ galaxy }: { galaxy: HomeGalaxyTileItem }) {
+  return (
+    <span className="mt-0.5 flex min-w-0 items-center gap-1.5 luxia-type-meta font-normal" style={{ color: HT.secondary }} data-galaxy-project-name="">
+      <LuxiaProjectsIcon size={13} color="currentColor" aria-hidden className="shrink-0" />
+      <span className="truncate">{galaxy.projectName}</span>
+    </span>
+  );
+}
+
+/** Presentation name for a Galaxy without one of its own: "Galaxy name NN" from its id. */
+export function fallbackGalaxyName(galaxyId: string | undefined, projectName: string): string {
+  const n = galaxyId?.match(/(\d+)$/)?.[1];
+  return n ? `Galaxy name ${n.padStart(2, "0")}` : `${projectName} Galaxy`;
 }
 
 /** The Galaxy identity chip: the compact Galaxy mark (empty when there is nothing to answer from). */
@@ -328,7 +359,7 @@ export function GalaxyHomeTile({ density, galaxy, openProject, details, unavaila
         <div className="flex min-h-0 min-w-0 flex-1 flex-col justify-between gap-2" data-home-galaxy-layout="small" data-home-galaxy-unavailable="">
           <div className="flex min-w-0 items-start gap-2">
             <div className="min-w-0 flex-1 space-y-0.5">
-              <h3 className="line-clamp-1 min-w-0 font-bold" style={homeTileTitleStyle("md")}>{galaxy.projectName}</h3>
+              <h3 className="min-w-0 font-bold" style={homeTileTitleStyle("md")}><span className="block truncate">{galaxy.galaxyName}</span><GalaxyProjectLine galaxy={galaxy} /></h3>
               <p className="line-clamp-2 luxia-type-meta" style={{ color: HT.secondary }}>{unavailableReason}</p>
             </div>
             <GalaxyMark size={44} strong empty />
@@ -369,7 +400,7 @@ export function GalaxyHomeTile({ density, galaxy, openProject, details, unavaila
         <HomeTileStage min={72}><GalaxyArt className={HOME_TILE_STAGE_ART} empty={empty} /></HomeTileStage>
         <div className="min-w-0 space-y-1 pt-0.5">
           {unavailableReason ? (
-            <h3 className="line-clamp-2 min-w-0 font-bold" style={homeTileTitleStyle("lg")}>{galaxy.projectName}</h3>
+            <h3 className="min-w-0 font-bold" style={homeTileTitleStyle("lg")}><span className="block truncate">{galaxy.galaxyName}</span><GalaxyProjectLine galaxy={galaxy} /></h3>
           ) : (
             <GalaxyTitleLink galaxy={galaxy} size="lg" lines={2} />
           )}

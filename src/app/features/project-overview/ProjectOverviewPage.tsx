@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { fallbackGalaxyName } from "@/app/features/home/homeBuilder";
 import type { HomeProjectCard } from "@/app/features/project/types";
 import {
   resolveVidgetSourceDisplay,
@@ -262,6 +263,7 @@ export function ProjectOverviewPage({
       />
       <ProjectOverviewTiles
         project={resolvedProject}
+        galaxyName={galaxyNameById[resolvedProject.galaxyId] ?? fallbackGalaxyName(resolvedProject.galaxyId, resolvedProject.name)}
         chats={projectChats}
         constellations={projectConstellations}
         totalConstellations={Math.max(

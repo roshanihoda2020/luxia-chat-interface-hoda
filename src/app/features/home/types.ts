@@ -82,6 +82,8 @@ export interface HomePageProps {
   /** Prototype user whose saved Home Layout is shown. */
   homeLayoutUserId: string;
   projects: HomeProjectCard[];
+  /** Each Galaxy's own name, by Galaxy id (Galaxy tiles show it as their title). */
+  galaxyNameById?: Record<string, string>;
   recentWork: HomeRecentWorkItem[];
   /** All conversations page: every conversation this user can open (unified sidebar variants). */
   allConversationWork?: HomeRecentWorkItem[];

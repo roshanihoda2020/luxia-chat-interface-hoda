@@ -148,7 +148,7 @@ export {
 export type { HomeDashboardRef, HomeDashboardResolution } from "./dashboardTargets";
 export type { HomeDashboardOutput, HomeDashboardTileItem } from "./DashboardHomeTiles";
 export { knowledgeKindOf, monogramOf } from "./homeTileIdentity";
-export { GalaxyHomeTile, GalaxiesCollectionHomeTile, galaxyCountsLabel } from "./GalaxyHomeTiles";
+export { GalaxyHomeTile, GalaxiesCollectionHomeTile, galaxyCountsLabel, fallbackGalaxyName } from "./GalaxyHomeTiles";
 export type { HomeGalaxyTileItem } from "./GalaxyHomeTiles";
 export type { HomeChatTileItem } from "./ChatHomeTiles";
 export { formatHomeChatActivity } from "./chatActivity";

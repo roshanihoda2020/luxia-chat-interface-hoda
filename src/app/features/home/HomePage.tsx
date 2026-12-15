@@ -104,7 +104,7 @@ import { useLuxiaAiConversations } from "@/app/features/luxia-ai/conversationSto
 import { LUXIA_AI_WORKSPACE_AVAILABLE } from "@/app/features/luxia-ai/availability";
 import { readUserHomePreference, writeUserHomePreference } from "./homePreferenceScope";
 import { sortContinueWorkItems } from "./browserUtils";
-import { getHomeLayoutStorageKey, type HomeDefaultStage } from "./homeBuilder";
+import { fallbackGalaxyName, getHomeLayoutStorageKey, type HomeDefaultStage } from "./homeBuilder";
 import type { HomeTileViewAll } from "./homeBuilder/homeTileVisuals";
 import {
   DiscoverSectionControls,
@@ -185,6 +185,7 @@ function isFirstHomeVisit(userId: string): boolean {
 export function HomePage({
   homeLayoutUserId,
   projects,
+  galaxyNameById,
   recentWork,
   allConversationWork,
   pinnedProjectIds,
@@ -752,6 +753,7 @@ export function HomePage({
     return {
       id: project.id,
       title: `${project.name} Galaxy`,
+      galaxyName: galaxyNameById?.[project.galaxyId] ?? fallbackGalaxyName(project.galaxyId, project.name),
       projectName: project.name,
       constellationCount: project.constellationCount,
       sourceCount: project.sourceCount ?? 0,
