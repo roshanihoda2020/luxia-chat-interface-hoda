@@ -1,3 +1,5 @@
+import { DATA_SOURCE_CONNECTORS } from "@/app/features/data-sources/creation/connectors";
+import { DataSourceTypeIcon } from "@/app/features/data-sources/creation/DataSourceTypeIcon";
 import { CreateConstellationGuide } from "@/app/features/core-ux/onboarding/GuidedSetup";
 import { publishCreateFlow } from "@/app/features/core-ux/onboarding/createFlowGuide";
 import {
@@ -124,19 +126,19 @@ const TYPE_OPTIONS: {
   {
     id: "database",
     label: "Database",
-    description: "Use structured database tables for queries and analysis.",
+    description: "Tables from a database or warehouse (PostgreSQL, MySQL, SQL Server, Snowflake, Redshift or BigQuery).",
     icon: Table2,
   },
   {
     id: "pdf",
     label: "PDF",
-    description: "Use PDF documents as searchable knowledge.",
+    description: "Upload PDF documents, or use an existing File Data Source with documents and text.",
     icon: FileText,
   },
   {
     id: "csv",
     label: "CSV",
-    description: "Use CSV files for structured analysis and lookup.",
+    description: "Upload CSV files, or use an existing CSV or Google Sheet Data Source.",
     icon: FileSpreadsheet,
   },
 ];
@@ -406,6 +408,7 @@ function DataSourceModeSelector({
         </button>
       </div>
       <p className="luxia-type-body-small text-[var(--luxia-text-secondary)]">
+        {"Select an existing Data Source or add a new one. "}
         {mode === "new"
           ? "Create and connect a new Data Source for this Constellation."
           : "Connect an existing compatible Data Source to this Constellation."}
@@ -467,7 +470,7 @@ function OwnershipRadioList({
           <span className="min-w-0 flex-1">
             <span className="luxia-creation-ownership-row-title">Private</span>
             <p id="ownership-private-desc" className="luxia-creation-ownership-row-desc">
-              Owned by you initially and shareable later.
+              Owned by you and private by default.
             </p>
           </span>
         </label>
@@ -1493,6 +1496,41 @@ export function ConstellationCreatePage({
     );
   }
 
+  /** The database type for a new Data Source: the same list and icons as New Data Source on the Data Sources page. */
+  function renderDatabaseConnectorChoice() {
+    const options = DATA_SOURCE_CONNECTORS.filter((option) => option.group === "database");
+    const error = visibleDataErrors.databaseConnector;
+    return (
+      <CreationFieldGroup title="Database type">
+        <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Database type" aria-describedby={error ? "database-connector-error" : undefined} data-creation-database-connector="">
+          {options.map((option) => {
+            const selected = draft.databaseConnector === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                className={`luxia-creation-option !flex-row !items-center gap-2.5${selected ? " is-selected" : ""}`}
+                onClick={() => updateDraft({ databaseConnector: option.id })}
+              >
+                <DataSourceTypeIcon id={option.id} selected={selected} />
+                <div className="min-w-0">
+                  <p className="luxia-type-body-dense-strong luxia-creation-option-title">{option.label}</p>
+                  <p className="luxia-type-body-small luxia-creation-option-desc">{option.helper}</p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-2 luxia-type-caption text-[var(--luxia-text-secondary)]">
+          Prototype: the connection is simulated with sample tables. No real database is connected.
+        </p>
+        {error ? <p id="database-connector-error" role="alert" className="mt-1 luxia-type-caption text-[var(--luxia-status-error,#b42318)]">{error}</p> : null}
+      </CreationFieldGroup>
+    );
+  }
+
   function renderDatabaseDataStep() {
     return (
       <div className={CONTENT_CLASS}>
@@ -1514,6 +1552,7 @@ export function ConstellationCreatePage({
             </>
           ) : (
             <>
+              {renderDatabaseConnectorChoice()}
               {renderNewSourceDetails("ds-name-db")}
               <CreationFieldGroup title="Data selection">
                 {renderDatabaseTablesViews()}

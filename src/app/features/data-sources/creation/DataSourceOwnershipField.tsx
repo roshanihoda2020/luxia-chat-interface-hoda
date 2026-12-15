@@ -36,7 +36,7 @@ export function DataSourceOwnershipField({
               <span className="min-w-0 flex-1">
                 <span className="luxia-creation-ownership-row-title">Organizational</span>
                 <p id="ds-ownership-org-desc" className="luxia-creation-ownership-row-desc">
-                  Managed through organizational access rules and Access Levels.
+                  Access is managed through Access Levels.
                 </p>
               </span>
             </label>
