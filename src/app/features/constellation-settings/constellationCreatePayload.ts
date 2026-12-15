@@ -137,7 +137,7 @@ export function buildConnectedSourceFromCreationDraft(
     id,
     name,
     type: catalogTypeForConstellation(draft.type),
-    connector: connectorForConstellation(draft.type),
+    connector: draft.type === "database" && draft.databaseConnector ? draft.databaseConnector : connectorForConstellation(draft.type),
     ownership: draft.ownership,
     ownerUserId,
     status: "active",

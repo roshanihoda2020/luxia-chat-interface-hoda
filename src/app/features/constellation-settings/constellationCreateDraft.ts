@@ -1,3 +1,4 @@
+import type { DataSourceConnector } from "@/app/features/permissions";
 import type { CapsuleConstellationType } from "@/app/features/constellation/capsuleCapabilities";
 import { deriveDatabaseSchemaFromSelection } from "./creationMockData";
 
@@ -31,6 +32,8 @@ export type ConstellationCreationDraft = {
   description: string;
   dataSourceMode: DataSourceMode;
   dataSourceName: string;
+  /** Database Constellations with a new Data Source: the database type (as on the Data Sources page). */
+  databaseConnector?: DataSourceConnector | null;
   ownership: DataSourceOwnership;
   existingDataSourceId: string | null;
   /**
@@ -150,6 +153,7 @@ export function getDataFieldErrors(
   draft: ConstellationCreationDraft,
 ): {
   dataSourceName?: string;
+  databaseConnector?: string;
   tables?: string;
   files?: string;
   existingSource?: string;
@@ -172,6 +176,7 @@ export function getDataFieldErrors(
 
   const errors: {
     dataSourceName?: string;
+    databaseConnector?: string;
     tables?: string;
     files?: string;
   } = {};
@@ -181,6 +186,9 @@ export function getDataFieldErrors(
   }
 
   if (draft.type === "database") {
+    if (!draft.databaseConnector) {
+      errors.databaseConnector = "Choose a database type.";
+    }
     if (draft.selectedTableIds.length === 0) {
       errors.tables = "Select at least one table.";
     }
