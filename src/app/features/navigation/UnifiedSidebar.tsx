@@ -793,7 +793,8 @@ export function UnifiedSidebar(props: UnifiedSidebarProps) {
       {/* Home, New chat and Search (fixed, the same in every context). */}
       <div className="flex-none space-y-0.5 px-2">
         <SidebarRow icon={LuxiaHomeIcon} label="Home" height={rowH} state={homeState} onNavigate={go(props.onHome)} />
-        <SidebarRow icon={NewChatIcon} accent label="New chat" ariaLabel={newChatLabel} title={newChatLabel} height={rowH} onNavigate={go(workspace.onNewChat)} dataGuide="sidebar-new-chat" />
+        {/* Outside a Project the row says where a new chat goes (Ask Luxia); inside a Project it stays "New chat". */}
+        <SidebarRow icon={NewChatIcon} accent label="New chat" meta={project ? undefined : "Ask Luxia"} ariaLabel={newChatLabel} title={newChatLabel} height={rowH} onNavigate={go(workspace.onNewChat)} dataGuide="sidebar-new-chat" />
         <SidebarRow
           icon={SearchIcon}
           label="Search"
