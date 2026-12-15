@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronUp, EyeOff, Lock, MousePointerClick, X } from "lucide-react";
+import { Check, ChevronUp, Compass, EyeOff, FolderPlus, Layers, Lock, MessageCircleQuestion, MousePointerClick, Sparkles, X, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/app/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/app/components/ui/dialog";
@@ -141,6 +141,14 @@ const startedJourney = (progress: SetupProgress) => progress.welcomed;
 
 type StageView = "done" | "current" | "upcoming" | "skipped" | "unavailable";
 
+/** Each setup step's icon on its step card: tour, Project, knowledge (a Constellation), first question. */
+const STEP_ICON: Record<SetupStepId, LucideIcon> = {
+  orientation: Compass,
+  project: FolderPlus,
+  knowledge: Layers,
+  question: MessageCircleQuestion,
+};
+
 /**
  * Home · the guided setup as one journey: four stages in order, each clearly done, current, upcoming
  * or unavailable, and one primary action for what really comes next. While setup is unfinished it
@@ -225,16 +233,21 @@ function SetupJourneyPanel({ setup, onHide }: { setup: NonNullable<ReturnType<ty
   return (
     <div className="min-w-0" data-core-ux-setup-panel={started ? "started" : "new"}>
       <div className="flex min-w-0 items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="luxia-type-overline-form" style={{ color: "var(--luxia-purple-60)" }}>Get started</p>
-          <h2 className="mt-1 luxia-type-title-section" style={{ color: "var(--luxia-text-primary)" }} data-core-ux-setup-headline="">{title}</h2>
-          <p className="mt-0.5 luxia-type-body-dense" style={{ color: "var(--luxia-text-secondary)" }}>{detail}</p>
+        <div className="flex min-w-0 items-start gap-3">
+          <span aria-hidden className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-[12px] border" style={{ background: "var(--luxia-neutral-50)", borderColor: "var(--luxia-border-default)", color: "var(--luxia-text-secondary)" }} data-core-ux-setup-icon="">
+            <Sparkles size={18} strokeWidth={2} />
+          </span>
+          <div className="min-w-0">
+            <p className="luxia-type-overline-form" style={{ color: "var(--luxia-text-muted)" }}>Get started</p>
+            <h2 className="mt-0.5 luxia-type-title-section" style={{ color: "var(--luxia-text-primary)" }} data-core-ux-setup-headline="">{title}</h2>
+            <p className="mt-1 luxia-type-body-dense" style={{ color: "var(--luxia-text-secondary)" }}>{detail}</p>
+          </div>
         </div>
         <span className="hidden sm:block">{hideButton}</span>
       </div>
 
       {/* One journey: a horizontal stepper on every screen size (labels shorten on phones). */}
-      <ol className="mt-4 grid min-w-0 grid-cols-4 gap-1.5 sm:gap-3" aria-label="Setup steps" data-core-ux-setup-stages="">
+      <ol className="mt-4 grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-3" aria-label="Setup steps" data-core-ux-setup-stages="">
         {steps.map((step, index) => {
           const view = viewOf(step);
           const current = view === "current";
@@ -251,25 +264,38 @@ function SetupJourneyPanel({ setup, onHide }: { setup: NonNullable<ReturnType<ty
           return (
             <li
               key={step.id}
-              className="relative flex min-w-0 flex-col items-center gap-1.5 text-center sm:flex-row sm:items-start sm:gap-2.5 sm:text-left"
+              className="relative flex min-w-0 items-start gap-2.5 rounded-[12px] border p-2.5 sm:p-3"
+              // Step cards: current = soft purple surface and border; done = white with a purple check;
+              // upcoming = white; skipped = dashed; unavailable (locked) = muted with a lock.
+              // Neutral step cards; only the current step carries a restrained purple accent (border).
+              style={current
+                ? { background: "var(--luxia-surface)", borderColor: "var(--luxia-purple-50)" }
+                : view === "skipped"
+                  ? { background: "var(--luxia-neutral-50)", borderColor: "var(--luxia-border-default)", borderStyle: "dashed" }
+                  : view === "unavailable"
+                    ? { background: "var(--luxia-neutral-50)", borderColor: "var(--luxia-border-default)", opacity: 0.75 }
+                    : { background: "var(--luxia-neutral-50)", borderColor: "var(--luxia-border-default)" }}
               data-home-guide-step={`core-ux-${step.id}`}
               data-core-ux-stage-state={view}
               aria-current={current ? "step" : undefined}
             >
               <span
                 aria-hidden
-                className="flex size-7 shrink-0 items-center justify-center rounded-full luxia-type-caption font-bold"
-                // Onboarding uses the brand purple (not operational green): done = filled with a check,
-                // current = filled number with a halo, skipped = dashed neutral, upcoming = neutral outline.
-                style={view === "done"
+                className="relative flex size-8 shrink-0 items-center justify-center rounded-[10px]"
+                style={current
                   ? { background: "var(--luxia-purple-60)", color: "var(--luxia-text-inverse)" }
-                  : current
-                    ? { background: "var(--luxia-purple-60)", color: "var(--luxia-text-inverse)", boxShadow: "0 0 0 4px var(--luxia-opacity-brand-secondary-12)" }
-                    : view === "skipped"
-                      ? { background: "var(--luxia-surface)", border: "1.5px dashed var(--luxia-border-default)", color: "var(--luxia-text-muted)" }
-                      : { background: "var(--luxia-surface)", border: "1.5px solid var(--luxia-border-default)", color: "var(--luxia-text-muted)" }}
+                  : { background: "var(--luxia-surface)", border: "1px solid var(--luxia-border-default)", color: view === "unavailable" ? "var(--luxia-text-muted)" : "var(--luxia-text-secondary)" }}
               >
-                {view === "done" ? <Check size={14} strokeWidth={3} /> : view === "unavailable" ? <Lock size={12} strokeWidth={2.5} /> : index + 1}
+                {(() => { const StepIcon = STEP_ICON[step.id]; return <StepIcon size={16} strokeWidth={2} />; })()}
+                {/* Its state, beside the step's icon: done (check), locked (lock), otherwise its number. */}
+                <span
+                  className="absolute -bottom-1 -right-1 flex size-4 items-center justify-center rounded-full text-[10px] font-bold leading-none"
+                  style={view === "done"
+                    ? { background: "var(--luxia-text-primary)", color: "var(--luxia-text-inverse)" }
+                    : { background: "var(--luxia-surface)", color: "var(--luxia-text-muted)", boxShadow: "0 0 0 1px var(--luxia-border-default)" }}
+                >
+                  {view === "done" ? <Check size={10} strokeWidth={3.5} /> : view === "unavailable" ? <Lock size={9} strokeWidth={2.5} /> : index + 1}
+                </span>
               </span>
               <span className="min-w-0">
                 <span className="sr-only">{`Step ${index + 1}, ${status}: `}</span>
@@ -818,6 +844,8 @@ export const GUIDE_NO_GO_HARD = [
   '[role="tablist"]', '[role="tab"]', "[data-chat-tab-bar]", 'input:not([type=hidden]):not([type=search]):not([aria-label^="Search"])', "select:not([data-core-ux-variant])",
   "[data-guide-create-step] textarea", "[data-guide-create-target]", 'button[aria-label="Open navigation"]',
   'nav[aria-label*="readcrumb"]',
+  // The form's own actions (Previous step, Continue, Cancel) stay reachable even inside the framed form.
+  ".luxia-creation-action-bar button",
 ].join(",");
 /** Avoided when possible: suggested questions and starter prompts (another way to ask). */
 export const GUIDE_NO_GO_SOFT = ["[data-chat-empty-prompt]", "[data-home-ai-starter]", 'input[aria-label^="Search"]'].join(",");
@@ -825,7 +853,7 @@ type Box = { left: number; top: number; right: number; bottom: number };
 function coversNoGo(box: Box, target?: Element | null, hardOnly = false): boolean {
   const selector = hardOnly ? GUIDE_NO_GO_HARD : `${GUIDE_NO_GO_HARD},${GUIDE_NO_GO_SOFT}`;
   return Array.from(document.querySelectorAll<HTMLElement>(selector)).some((element) => {
-    if (target && (target.contains(element) || element.contains(target))) return false;
+    if (target && (target.contains(element) || element.contains(target)) && !element.closest(".luxia-creation-action-bar")) return false;
     if (element.closest("[data-core-ux-guide-card]")) return false;
     const r = element.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) return false;
@@ -943,7 +971,10 @@ function GuideBar({ children, collapsed, onCollapsedChange, state, summary, onCl
         let open = at(expandedHeight.current);
         let fold = open ? null : at(56);
         if (!open && !fold) { hardOnly = true; open = at(expandedHeight.current); fold = open ? null : at(56); }
-        const pick: { bottom?: number; top?: boolean } = open ?? fold ?? { bottom: hidden + 12 };
+        // Nothing fully free: never sit on the form's sticky actions at the bottom; use the top instead.
+        const actions = document.querySelector(".luxia-creation-action-bar.is-sticky")?.getBoundingClientRect();
+        const fallback = actions && actions.height > 0 && actions.bottom > window.innerHeight - hidden - 68 && actions.top < window.innerHeight - hidden ? { top: true } : { bottom: hidden + 12 };
+        const pick: { bottom?: number; top?: boolean } = open ?? fold ?? fallback;
         next = { ...next, top: Boolean(pick.top), bottom: Math.round(pick.bottom ?? hidden + 12), tight: !open };
       }
       setFrame((current) => (current.left === next.left && current.width === next.width && current.bottom === next.bottom && current.keyboard === next.keyboard && current.top === next.top && current.tight === next.tight ? current : next));

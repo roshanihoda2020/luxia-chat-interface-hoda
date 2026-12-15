@@ -1502,7 +1502,7 @@ export function ConstellationCreatePage({
     const error = visibleDataErrors.databaseConnector;
     return (
       <CreationFieldGroup title="Database type">
-        <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Database type" aria-describedby={error ? "database-connector-error" : undefined} data-creation-database-connector="">
+        <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Database type" aria-describedby={error ? "database-connector-error" : undefined} data-creation-database-connector="">
           {options.map((option) => {
             const selected = draft.databaseConnector === option.id;
             return (

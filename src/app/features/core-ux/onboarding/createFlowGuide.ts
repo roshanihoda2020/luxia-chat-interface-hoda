@@ -15,6 +15,7 @@ export interface CreateFlowState {
     type?: string;
     name?: string;
     dataSourceName?: string;
+    databaseConnector?: string;
     files?: string;
     tables?: string;
     existingSource?: string;
@@ -99,14 +100,15 @@ export function createStageGuide(stage: CreateFlowState["step"], flow: CreateFlo
     const body = existing
       ? `Choose a Data Source already in Luxia. Only sources that suit a ${label} Constellation are listed; nothing is copied and its access rules stay as they are.${type === "pdf" ? " All its documents are included unless you narrow the selection." : type === "csv" ? " Then choose the table to use." : " Then select the tables Luxia may query."}`
       : `${type === "database"
-        ? "Your database connection is stored in a Data Source, so other Constellations can reuse it. Name it, then select the tables Luxia may query."
+        ? "Your database connection is stored in a Data Source, so other Constellations can reuse it. Choose the database type, name it, then select the tables Luxia may query."
         : type === "pdf"
           ? "Your PDFs are stored in a Data Source, so other Constellations can reuse them. Name it, then upload the documents."
           : "Your CSV file is stored in a Data Source, so other Constellations can reuse it. Name it, then upload the file; the default delimiter and header row suit most files."}${ownership}${flow?.existingAvailable ? " Already in Luxia? Choose Use existing Data Source." : ""}`;
-    const order: (keyof CreateFlowState["errors"])[] = ["existingSource", "dataSourceName", "files", "tables"];
+    const order: (keyof CreateFlowState["errors"])[] = ["existingSource", "databaseConnector", "dataSourceName", "files", "tables"];
     const visible = order.find((key) => shown(key));
     const todo: string[] = [];
     if (existing && errors.existingSource) todo.push("choose a Data Source");
+    if (!existing && type === "database" && errors.databaseConnector) todo.push("choose the database type");
     if (!existing && errors.dataSourceName) todo.push("name the Data Source");
     if (!existing && (type === "pdf" || type === "csv") && errors.files) todo.push(type === "pdf" ? "upload your PDFs" : "upload a CSV file");
     if (type === "database" && errors.tables) todo.push("select at least one table");
