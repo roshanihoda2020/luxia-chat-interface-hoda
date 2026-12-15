@@ -182,6 +182,7 @@ export function AccountMenu({
           </DropdownMenuItem>
           <DropdownMenuItem
             onSelect={() => onLogout?.()}
+            data-account-logout=""
             // purple-60 keeps the brand tint and reaches 4.5:1 on the white menu.
             className="text-[var(--luxia-purple-60)] focus:bg-[var(--luxia-opacity-brand-secondary-08)] focus:text-[var(--luxia-purple-60)]"
           >

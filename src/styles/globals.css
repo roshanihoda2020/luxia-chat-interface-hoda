@@ -49,3 +49,25 @@ h1[data-focus-landing]:focus { outline: none; }
   --luxia-opacity-brand-secondary-08: rgba(201, 184, 255, 0.14);
   border-color: rgba(255, 255, 255, 0.1);
 }
+/* Item states on the dark menu: hover, keyboard focus and an open submenu stay light on the sidebar hover surface. */
+[data-account-menu] [role="menuitem"]:focus,
+[data-account-menu] [role="menuitem"][data-highlighted],
+[data-account-menu] [role="menuitem"][data-state="open"] {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+[data-account-menu] [role="menuitem"]:focus svg,
+[data-account-menu] [role="menuitem"][data-highlighted] svg,
+[data-account-menu] [role="menuitem"][data-state="open"] svg {
+  color: #ffffff;
+}
+[data-account-menu] [role="menuitem"]:active {
+  background-color: rgba(255, 255, 255, 0.14);
+}
+/* Logout keeps its light purple in every state. */
+[data-account-menu] [role="menuitem"][data-account-logout]:focus,
+[data-account-menu] [role="menuitem"][data-account-logout][data-highlighted],
+[data-account-menu] [role="menuitem"][data-account-logout]:focus svg,
+[data-account-menu] [role="menuitem"][data-account-logout][data-highlighted] svg {
+  color: var(--luxia-purple-60);
+}

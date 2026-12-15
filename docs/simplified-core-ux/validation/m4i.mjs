@@ -148,7 +148,7 @@ await at("knowledge:data", "add data");
 b.ok((await target()) === "form:data", "the whole Add Data form is framed", await target());
 b.ok(/Data Source/.test((await card()) || ""), "Data Source introduced at this stage", await card());
 // Refined R: the floating card's no-cover check (fields, primary actions) runs in roCheck at every stage.
-b.ok(/^Name the Data Source/.test((await hint()) || ""), "data hint lists what is needed", await hint());
+b.ok((tag === "database" ? /^Choose the database type, name the Data Source and select at least one table, then select Continue\./ : /^Name the Data Source/).test((await hint()) || ""), "data hint lists what is needed", await hint());
 await shot("data");
 await b.type(`#${dsId}`, `${TYPE} source`); await sleep(500);
 // The form's own Previous step: the guide follows, entries are kept both ways.
@@ -157,6 +157,9 @@ b.ok((await substep()) === "knowledge:basics" && (await b.ev(`document.querySele
 await b.click('[data-guide-create-target="primary"]'); await sleep(900);
 b.ok((await substep()) === "knowledge:data" && (await b.ev(`document.querySelector("#${dsId}")?.value`)) === `${TYPE} source`, "back on Add Data: Data Source name kept");
 if (tag === "database") {
+  // A new database Data Source also needs its database type (as on the Data Sources page).
+  b.ok(/^Choose the database type and select at least one table, then select Continue/.test((await hint()) || ""), "database: type and tables next", await hint());
+  await b.click('[data-creation-database-connector] [role=radio]'); await sleep(600);
   b.ok(/^Select at least one table, then select Continue/.test((await hint()) || ""), "database: tables next", await hint());
   await b.ev(`document.querySelector('[data-guide-create-target="primary"]').click()`); await sleep(600);
   await shot("data-error");
