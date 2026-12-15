@@ -1,0 +1,21 @@
+// Short per-family notes for the development-only tile catalog. [C] confirmed in code · [S] design opinion.
+export const FAMILY_NOTES: Record<string, string> = {
+  Projects: "Purpose: the user's Projects across Luxia. Sizes add capacity and layout (list › stack › featured › grid); Full-tall is the separate Projects preview with Show 3/6/9/All and grid/list [C]. Hierarchy fits a browse-and-open task [S]. Options: view Pinned / Updated / A–Z [C].",
+  Project: "Purpose: one pinned Project with counts and quick access. Large and Two-thirds add the quick-access rows; Small is name + open only [C]. Archived drops pin and quick access [C].",
+  Chats: "Purpose: continue recent conversations. Sizes change composition by count (single › featured › stack › list › spotlight › row › grid) [C]. On Project Overview the same tile is list-only, max 4, with New chat [C].",
+  Chat: "Purpose: one conversation to resume. Only Small and Medium exist; a larger single chat would add little [S].",
+  Galaxies: "Purpose: one Galaxy per Project, latest first. Two-thirds is allowed but renders the Large layout — an actual inconsistency [C].",
+  Galaxy: "Purpose: ask across one Project. Featured by default. Not-ready state on Project Overview; Overview adds facts and a Settings button [C].",
+  Constellations: "Purpose: knowledge sets. On Home they render only if already saved — they cannot be added from Add Tile [C]. Overview variant: not grouped, max 4, Add Constellation [C].",
+  Constellation: "Purpose: one knowledge set with recent chats. Cannot be added on Home [C]; used on Overview when a Project has exactly one.",
+  "Data Sources": "Purpose: connected databases and files, grouped by category. Render-only on Home (not addable) [C]; the Data Sources page covers this need [S].",
+  "Data Source": "Purpose: one source with status and usage. Render-only on Home [C].",
+  Dashboards: "Purpose: named Dashboards with their outputs. Sizes add preview cards [C].",
+  Dashboard: "Purpose: one Dashboard's outputs. Unavailable state offers Choose Dashboard / Remove [C].",
+  Vidgets: "Purpose: customer-facing assistants the user manages or reviews (role-scoped) [C]. Overview copy differs by permission [C].",
+  Vidget: "Purpose: one Vidget with channel and status.",
+  Tools: "Purpose: launch Luxia tools. No Large size (Small, Medium, Two-thirds only) — uneven vs other families [C]. Unavailable tools show a reason [C].",
+  Tool: "Purpose: one tool with illustration and features; Large adds the feature list [C].",
+  "Outputs & Activity (Overview)": "Generic collection tile used only on Project Overview: Outputs as cards, Recent activity as rows [C].",
+  "Discover (system section)": "System section on Home (not a tile in the grid since the redesign) [C]; shown here at grid sizes for comparison.",
+};
