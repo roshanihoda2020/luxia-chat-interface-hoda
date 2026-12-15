@@ -242,7 +242,7 @@ function SetupJourneyPanel({ setup, onHide }: { setup: NonNullable<ReturnType<ty
             : view === "skipped" ? "Optional"
             : view === "unavailable" ? step.reason ?? "Not available yet"
             : current ? (step.optional ? "Optional · now" : "Now")
-            : step.optional ? "Optional" : step.id === "knowledge" && !env.facts.hasProject ? "After your Project" : "Next";
+            : step.optional ? "Optional" : step.id === "knowledge" && !env.facts.hasProject ? "Create a Constellation using your documents or data." : step.id === "project" ? "Organize your knowledge, conversations, and tools in one workspace." : "Next";
           // Only the tour can be replayed; completed product steps are simply done.
           const link = view === "done" && step.id === "orientation" ? { label: "Replay", run: () => reviewStep(step, env) }
             : view === "skipped" ? { label: "Take the tour", run: () => runStep(step, env) }

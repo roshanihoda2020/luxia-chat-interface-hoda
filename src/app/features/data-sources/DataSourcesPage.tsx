@@ -583,9 +583,9 @@ export function DataSourcesPage({
                   <th
                     scope="col"
                     className={`hidden lg:table-cell ${TABLE_HEADER_CELL} ${COL_CONNECTED} whitespace-nowrap text-right`}
-                    title="Connected Constellations"
+                    title="Constellations using this Data Source"
                   >
-                    Connected
+                    Used by
                   </th>
                   <th
                     scope="col"
@@ -666,7 +666,7 @@ export function DataSourcesPage({
                     <td
                       className={`hidden lg:table-cell ${TABLE_BODY_CELL} ${COL_CONNECTED} whitespace-nowrap text-right tabular-nums`}
                       style={{ color: "var(--luxia-text-secondary)" }}
-                      title="Connected Constellations"
+                      title="Constellations using this Data Source"
                     >
                       {row.connectedConstellationCount > 0 ? (
                         <button
@@ -674,7 +674,7 @@ export function DataSourcesPage({
                           className="tabular-nums cursor-pointer rounded-[4px] px-1 -mx-1 outline-none hover:bg-[var(--luxia-opacity-brand-primary-08)] focus-visible:ring-2 focus-visible:ring-[var(--luxia-border-focus)]"
                           style={{ color: "var(--luxia-brand-primary)" }}
                           aria-label={`${row.connectedConstellationCount} connected Constellations. Open usage in Data Source Settings.`}
-                          title="Connected Constellations"
+                          title="Constellations using this Data Source"
                           onClick={() => onOpenSource(row.id, { focus: "usage" })}
                         >
                           {formatConnectedConstellationCount(
